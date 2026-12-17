@@ -125,6 +125,8 @@ def _clear(
     for path in _run_buyer_files(folder / layout.ORDER_RUNS_DIR):
         _remove(path)
     _clear_conversation(workspace, order.receipt, now)
+    for copy in legacy_copies(workspace, order.receipt):
+        copy.unlink()
     store.update(
         order.receipt,
         lambda o: o.model_copy(update={"buyer_name": None, "recipient_name": None}),
@@ -239,4 +241,22 @@ def migration_copies(workspace: Workspace, receipt: int) -> list[Path]:
         for folder in folders
         if (copy := folder / record_name(workspace, source)).is_file()
         and copy.resolve().is_relative_to(migrations)
+    ]
+
+
+def legacy_copies(workspace: Workspace, receipt: int) -> list[Path]:
+    """This receipt's files from before ``state.db``: the archived ones, and any the import
+    (``state_import.py``) could not read and left in place."""
+    originals = (
+        workspace.order_file(receipt),
+        workspace.order_events_file(receipt),
+        workspace.conversation_file(receipt),
+    )
+    archives = workspace.legacy_backup_dir().glob("*")
+    folders = [workspace.state_dir(), *sorted(archives)]
+    return [
+        copy
+        for folder in folders
+        for source in originals
+        if (copy := folder / record_name(workspace, source)).is_file()
     ]

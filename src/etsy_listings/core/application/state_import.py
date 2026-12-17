@@ -1,15 +1,22 @@
 """Automatic idempotent startup import of legacy ``.state/`` JSON/JSONL records into
-``.state/state.db`` (ADR-0076, P6)."""
+``.state/state.db`` (ADR-0076, P6).
+
+A file is archived only once every complete record in it is in ``state.db``. One that is not (it
+won't parse, or ``state.db`` already holds newer rows) stays where it was, and every start logs it.
+A file or folder that can't be read at all aborts the import, so the next start tries again.
+"""
 
 from __future__ import annotations
 
 import json
 import logging
 import sqlite3
-from collections.abc import Callable
-from dataclasses import dataclass
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, Final
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -26,7 +33,7 @@ from etsy_listings.core.push.keys import KEY_FILE
 from etsy_listings.core.push.notifier import STATE_FILE as NOTIFIED_FILE
 from etsy_listings.core.push.notifier import NotifiedState
 from etsy_listings.core.workspace import jsonl
-from etsy_listings.core.workspace.atomic import read_bytes_retrying
+from etsy_listings.core.workspace.atomic import read_bytes_retrying, retrying
 from etsy_listings.core.workspace.sqlite import (
     KV_EXTENSION_HEALTH,
     KV_FOLLOW_UPS_SYNC,
@@ -40,9 +47,17 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
-META_LEGACY_IMPORTED = "legacy_imported"
+META_LEGACY_IMPORTED: Final = "legacy_imported"
+META_ARCHIVE_PENDING: Final = "legacy_archive_pending"
+"""Committed with the rows and removed once every file has moved, so a start after a crash part
+way through the moves finishes them."""
+META_KEPT: Final = "legacy_import_kept"
+"""The files left in place and why, by path under ``.state/``."""
+BUSY_WAIT_SECONDS: Final = 60.0
+"""How long a second process waits for the first one's import, past SQLite's own timeout."""
 _BACKUP_REWRITES_FILE = "backup-rewrites.json"
 _DEVICE_LIST = TypeAdapter(list[Device])
+_ALREADY_STORED: Final = "state.db already holds newer rows for it"
 
 
 @dataclass(frozen=True)
@@ -52,6 +67,8 @@ class StateImportResult:
     imported: bool
     backup_dir: Path | None = None
     files_archived: int = 0
+    kept: tuple[str, ...] = ()
+    """The legacy files not wholly imported, left in place, by path under ``.state/``."""
 
 
 @dataclass(frozen=True)
@@ -67,23 +84,39 @@ class _LegacyFiles:
     retired: tuple[Path, ...]
 
     def all_paths(self) -> list[Path]:
-        paths: list[Path] = []
-        for _, order_file, events_file in self.orders:
-            if order_file is not None:
-                paths.append(order_file)
-            if events_file is not None:
-                paths.append(events_file)
-        paths.extend(path for _, path in self.conversations)
-        paths.extend(self.batches)
-        paths.extend(self.proposals)
-        paths.extend(
-            path
-            for path in (self.push_vapid, self.push_devices, self.push_notified)
-            if path is not None
-        )
-        paths.extend(path for _, path in self.kv)
-        paths.extend(self.retired)
-        return paths
+        order_files = [path for _, *files in self.orders for path in files]
+        push_files = [self.push_vapid, self.push_devices, self.push_notified]
+        return [
+            *(path for path in (*order_files, *push_files) if path is not None),
+            *(path for _, path in (*self.conversations, *self.kv)),
+            *self.batches,
+            *self.proposals,
+            *self.retired,
+        ]
+
+
+@dataclass
+class _Import:
+    """One import transaction: its connection, its time and the files it couldn't wholly store."""
+
+    conn: sqlite3.Connection
+    at: str
+    kept: dict[Path, str] = field(default_factory=dict)
+
+    def keep(self, path: Path, reason: object) -> None:
+        self.kept[path] = str(reason)
+
+    def has(self, table: str, column: str, key: object) -> bool:
+        query = f"SELECT 1 FROM {table} WHERE {column} = ? LIMIT 1"
+        return self.conn.execute(query, (key,)).fetchone() is not None
+
+    def insert(self, path: Path, sql: str, rows: Sequence[tuple[Any, ...]]) -> None:
+        """Every row stored, or ``path`` is kept."""
+        before = self.conn.total_changes
+        self.conn.executemany(sql, rows)
+        stored = self.conn.total_changes - before
+        if stored != len(rows):
+            self.keep(path, f"{_ALREADY_STORED} ({stored} of {len(rows)} stored)")
 
 
 def ensure_state_imported(
@@ -92,43 +125,106 @@ def ensure_state_imported(
     clock: Callable[[], datetime] = utc_now,
 ) -> StateImportResult:
     """Import legacy ``.state/`` JSON/JSONL records into ``state.db`` once, transactionally, then
-    archive the imported files under ``.state/legacy-backup/<UTC-timestamp>/`` (ADR-0076)."""
-    db = state_db(workspace)
-    with db.read() as conn:
-        if _is_imported(conn):
-            return StateImportResult(imported=False)
+    archive the imported files under ``.state/legacy-backup/<UTC-timestamp>/`` (ADR-0076). Safe
+    to call from several processes at once: one imports and the others wait for it."""
+    deadline = time.monotonic() + BUSY_WAIT_SECONDS
+    while True:
+        try:
+            imported = _import_once(workspace, clock)
+            break
+        except sqlite3.OperationalError as exc:
+            if not _is_busy(exc) or time.monotonic() >= deadline:
+                raise
+    meta = _read_meta(workspace)
+    backup_dir, archived = _finish_archive(workspace, meta.get(META_ARCHIVE_PENDING))
+    kept: dict[str, str] = json.loads(meta.get(META_KEPT, "{}"))
+    for relative, reason in kept.items():
+        logger.error(
+            "legacy .state/%s was not wholly imported, left in place: %s", relative, reason
+        )
+    if imported:
+        logger.info("imported legacy .state; archived %d file(s) in %s", archived, backup_dir)
+    return StateImportResult(imported, backup_dir, archived, tuple(kept))
 
-    with db.write() as conn:
-        if _is_imported(conn):
-            return StateImportResult(imported=False)
+
+def _is_busy(exc: sqlite3.OperationalError) -> bool:
+    return (getattr(exc, "sqlite_errorcode", 0) & 0xFF) == sqlite3.SQLITE_BUSY
+
+
+def _import_once(workspace: Workspace, clock: Callable[[], datetime]) -> bool:
+    if META_LEGACY_IMPORTED in _read_meta(workspace):
+        return False
+    with state_db(workspace).write() as conn:
+        # Another process may have imported while this one waited for the write lock.
+        done = conn.execute("SELECT 1 FROM meta WHERE key = ?", (META_LEGACY_IMPORTED,)).fetchone()
+        if done is not None:
+            return False
         legacy = _discover_legacy_files(workspace)
         paths = legacy.all_paths()
         if not paths:
-            _mark_imported(conn, "1")
-            return StateImportResult(imported=False)
-        imported_at = clock()
-        _import_all_in_tx(conn, legacy, imported_at.isoformat())
-        _mark_imported(conn, imported_at.isoformat())
-
-    backup_dir = _archive_legacy_files(workspace, paths, imported_at)
-    logger.info(
-        "imported %d legacy .state file(s) into state.db; archived originals under %s",
-        len(paths),
-        backup_dir,
-    )
-    return StateImportResult(imported=True, backup_dir=backup_dir, files_archived=len(paths))
+            _set_meta(conn, META_LEGACY_IMPORTED, "1")
+            return False
+        now = clock()
+        run = _Import(conn, now.isoformat())
+        _import_all(run, legacy)
+        _set_meta(conn, META_LEGACY_IMPORTED, run.at)
+        _record_files(workspace, run, paths, now)
+    return True
 
 
-def _is_imported(conn: sqlite3.Connection) -> bool:
-    row = conn.execute("SELECT value FROM meta WHERE key = ?", (META_LEGACY_IMPORTED,)).fetchone()
-    return row is not None
+def _record_files(workspace: Workspace, run: _Import, paths: list[Path], now: datetime) -> None:
+    """Which files to archive and which stay, committed with the rows they describe."""
+    root = workspace.state_dir()
+    if run.kept:
+        kept = {path.relative_to(root).as_posix(): why for path, why in run.kept.items()}
+        _set_meta(run.conn, META_KEPT, json.dumps(kept))
+    archive = [path.relative_to(root).as_posix() for path in paths if path not in run.kept]
+    if archive:
+        stamp = now.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+        folder = _unique_backup_dir(workspace.legacy_backup_dir(), stamp).name
+        _set_meta(run.conn, META_ARCHIVE_PENDING, json.dumps({"folder": folder, "files": archive}))
 
 
-def _mark_imported(conn: sqlite3.Connection, value: str) -> None:
+def _finish_archive(workspace: Workspace, pending: str | None) -> tuple[Path | None, int]:
+    """Moves what an import committed and has not moved yet. The rows are safe by now, so a file
+    that won't move waits for the next start instead of stopping this one."""
+    if pending is None:
+        return None, 0
+    plan = json.loads(pending)
+    folder = workspace.legacy_backup_dir() / plan["folder"]
+    moved, left = 0, 0
+    for relative in plan["files"]:
+        try:
+            moved += _archive(workspace.state_dir() / relative, folder / relative)
+        except OSError as exc:
+            left += 1
+            logger.warning("legacy .state/%s: can't archive it yet: %s", relative, exc)
+    if not left:
+        with state_db(workspace).write() as conn:
+            conn.execute("DELETE FROM meta WHERE key = ?", (META_ARCHIVE_PENDING,))
+    return folder, moved
+
+
+def _archive(source: Path, destination: Path) -> bool:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        retrying(lambda: source.replace(destination))
+    except FileNotFoundError:
+        return False  # An earlier start or another process moved it.
+    return True
+
+
+def _read_meta(workspace: Workspace) -> dict[str, str]:
+    with state_db(workspace).read() as conn:
+        rows = conn.execute("SELECT key, value FROM meta").fetchall()
+    return {str(key): str(value) for key, value in rows}
+
+
+def _set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
     conn.execute(
         "INSERT INTO meta (key, value) VALUES (?, ?) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (META_LEGACY_IMPORTED, value),
+        (key, value),
     )
 
 
@@ -136,9 +232,23 @@ def _if_file(path: Path) -> Path | None:
     return path if path.is_file() else None
 
 
+def _scan(directory: Path) -> list[Path]:
+    """``directory``'s entries by name; none when it is missing. Any other failure raises:
+    ``Workspace``'s listings answer it with none, which here would mark records as imported."""
+    try:
+        return sorted(retrying(lambda: list(directory.iterdir())))
+    except FileNotFoundError:
+        return []
+
+
+def _files(directory: Path, suffix: str) -> list[Path]:
+    return [p for p in _scan(directory) if p.suffix.lower() == suffix and p.is_file()]
+
+
 def _discover_orders(workspace: Workspace) -> tuple[tuple[int, Path | None, Path | None], ...]:
     found: list[tuple[int, Path | None, Path | None]] = []
-    for receipt in workspace.order_receipts():
+    folders = _scan(workspace.orders_dir())
+    for receipt in sorted(int(f.name) for f in folders if f.name.isdigit() and f.is_dir()):
         order_file = _if_file(workspace.order_file(receipt))
         events_file = _if_file(workspace.order_events_file(receipt))
         if order_file is not None or events_file is not None:
@@ -147,32 +257,8 @@ def _discover_orders(workspace: Workspace) -> tuple[tuple[int, Path | None, Path
 
 
 def _discover_conversations(workspace: Workspace) -> tuple[tuple[int, Path], ...]:
-    directory = workspace.conversations_dir()
-    if not directory.is_dir():
-        return ()
-    found = [
-        (int(path.stem), path)
-        for path in directory.iterdir()
-        if path.is_file() and path.suffix.lower() == ".jsonl" and path.stem.isdigit()
-    ]
-    found.sort(key=lambda pair: pair[0])
-    return tuple(found)
-
-
-def _discover_proposals(workspace: Workspace) -> tuple[Path, ...]:
-    directory = workspace.proposals_dir()
-    if not directory.is_dir():
-        return ()
-    return tuple(
-        sorted(
-            (
-                path
-                for path in directory.iterdir()
-                if path.is_file() and path.suffix.lower() == ".json"
-            ),
-            key=lambda path: path.name,
-        )
-    )
+    files = _files(workspace.conversations_dir(), ".jsonl")
+    return tuple(sorted((int(path.stem), path) for path in files if path.stem.isdigit()))
 
 
 def _discover_kv(workspace: Workspace) -> tuple[tuple[str, Path], ...]:
@@ -193,8 +279,8 @@ def _discover_legacy_files(workspace: Workspace) -> _LegacyFiles:
     return _LegacyFiles(
         orders=_discover_orders(workspace),
         conversations=_discover_conversations(workspace),
-        batches=tuple(workspace.batch_file(batch_id) for batch_id in workspace.batch_ids()),
-        proposals=_discover_proposals(workspace),
+        batches=tuple(_files(workspace.batches_dir(), ".json")),
+        proposals=tuple(_files(workspace.proposals_dir(), ".json")),
         push_vapid=_if_file(push_dir / KEY_FILE),
         push_devices=_if_file(push_dir / DEVICES_FILE),
         push_notified=_if_file(push_dir / NOTIFIED_FILE),
@@ -203,74 +289,44 @@ def _discover_legacy_files(workspace: Workspace) -> _LegacyFiles:
     )
 
 
-def _import_all_in_tx(conn: sqlite3.Connection, legacy: _LegacyFiles, imported_at: str) -> None:
-    _import_orders(conn, legacy.orders, imported_at)
-    _import_conversations(conn, legacy.conversations)
-    _import_batches(conn, legacy.batches)
-    _import_proposals(conn, legacy.proposals, imported_at)
-    _import_push(conn, legacy)
-    _import_kv(conn, legacy.kv, imported_at)
+def _import_all(run: _Import, legacy: _LegacyFiles) -> None:
+    for receipt, order_file, events_file in legacy.orders:
+        _import_order(run, receipt, order_file, events_file)
+    for receipt, path in legacy.conversations:
+        _import_conversation(run, receipt, path)
+    for path in legacy.batches:
+        _import_batch(run, path)
+    for path in legacy.proposals:
+        _import_proposal(run, path)
+    _import_push(run, legacy)
+    for key, path in legacy.kv:
+        _import_kv(run, key, path)
 
 
-def _import_orders(
-    conn: sqlite3.Connection,
-    orders: tuple[tuple[int, Path | None, Path | None], ...],
-    imported_at: str,
+def _import_push(run: _Import, legacy: _LegacyFiles) -> None:
+    if legacy.push_vapid is not None:
+        _import_push_key(run, legacy.push_vapid)
+    if legacy.push_devices is not None:
+        _import_push_devices(run, legacy.push_devices)
+    if legacy.push_notified is not None:
+        _import_push_notified(run, legacy.push_notified)
+
+
+def _import_order(
+    run: _Import, receipt: int, order_file: Path | None, events_file: Path | None
 ) -> None:
-    for receipt, order_file, events_file in orders:
-        if order_file is not None:
-            _import_order_file(conn, receipt, order_file, imported_at)
-        if events_file is not None:
-            _import_order_events(conn, receipt, events_file)
-
-
-def _import_order_file(
-    conn: sqlite3.Connection, receipt: int, path: Path, imported_at: str
-) -> None:
-    order = _parse_order_file(receipt, path)
-    if order is None:
+    """An order and its events together: the events of one that wasn't stored are kept with it."""
+    problem = _store_order(run, receipt, order_file)
+    if problem is not None and order_file is not None:
+        run.keep(order_file, problem)
+    if events_file is None:
         return
-    conn.execute(
-        "INSERT OR IGNORE INTO orders (receipt, has_custom, updated_at, payload_json) "
-        "VALUES (?, ?, ?, ?)",
-        (
-            order.receipt,
-            1 if order.custom is not None else 0,
-            imported_at,
-            order.model_dump_json(by_alias=True),
-        ),
-    )
-
-
-def _parse_order_file(receipt: int, path: Path) -> Order | None:
-    try:
-        raw = json.loads(read_bytes_retrying(path))
-    except (OSError, ValueError) as exc:
-        logger.warning("legacy order %s (%s): unreadable JSON: %s", receipt, path, exc)
-        return None
-    if not isinstance(raw, dict) or raw.get("schema") != ORDER_SCHEMA:
-        logger.warning("legacy order %s (%s): unexpected schema", receipt, path)
-        return None
-    try:
-        order = Order.model_validate(raw)
-    except ValidationError as exc:
-        logger.warning("legacy order %s (%s): validation failed: %s", receipt, path, exc)
-        return None
-    if order.receipt != receipt:
-        logger.warning("legacy order %s (%s): receipt mismatch (%s)", receipt, path, order.receipt)
-        return None
-    return order
-
-
-def _import_order_events(conn: sqlite3.Connection, receipt: int, path: Path) -> None:
-    exists = conn.execute("SELECT 1 FROM orders WHERE receipt = ?", (receipt,)).fetchone()
-    if exists is None:
-        logger.warning("legacy events %s: skipping orphan events without an order row", path)
+    if problem is not None:
+        run.keep(events_file, f"its order was not imported: {problem}")
         return
-    events = _parse_events(path)
-    if not events:
-        return
-    conn.executemany(
+    events = _parse_lines(run, events_file, Event.model_validate_json)
+    run.insert(
+        events_file,
         "INSERT OR IGNORE INTO order_events (receipt, seq, at, payload_json) VALUES (?, ?, ?, ?)",
         [
             (receipt, seq, event.at.isoformat(), event.model_dump_json())
@@ -279,183 +335,175 @@ def _import_order_events(conn: sqlite3.Connection, receipt: int, path: Path) -> 
     )
 
 
-def _parse_events(path: Path) -> list[Event]:
-    events: list[Event] = []
-    for line in jsonl.read_lines(path):
+def _store_order(run: _Import, receipt: int, path: Path | None) -> str | None:
+    """Why the order wasn't stored, or ``None`` once it is."""
+    if path is None:
+        return "it has no order.json"
+    if run.has("orders", "receipt", receipt):
+        return _ALREADY_STORED
+    try:
+        raw = json.loads(read_bytes_retrying(path))
+        if not isinstance(raw, dict) or raw.get("schema") != ORDER_SCHEMA:
+            return "unexpected schema"
+        order = Order.model_validate(raw)
+    except ValueError as exc:
+        return str(exc)
+    if order.receipt != receipt:
+        return f"it is receipt {order.receipt}'s order"
+    run.conn.execute(
+        "INSERT INTO orders (receipt, has_custom, updated_at, payload_json) VALUES (?, ?, ?, ?)",
+        (receipt, int(order.custom is not None), run.at, order.model_dump_json(by_alias=True)),
+    )
+    return None
+
+
+def _parse_lines[T](run: _Import, path: Path, parse: Callable[[bytes], T]) -> list[T]:
+    """The file's readable records. A complete line that won't parse keeps the file; a torn last
+    line never held a whole record and is skipped, as the stores did."""
+    parsed: list[T] = []
+    bad: list[str] = []
+    lines = jsonl.read_lines(path)
+    for number, line in enumerate(lines, start=1):
         try:
-            events.append(Event.model_validate_json(line))
-        except (ValidationError, ValueError) as exc:
-            logger.warning("legacy events %s: skipping invalid line: %s", path, exc)
-    return events
+            parsed.append(parse(line))
+        except ValueError as exc:
+            bad.append(f"record {number}: {exc}")
+    if bad:
+        run.keep(path, f"{len(bad)} of {len(lines)} records unreadable; {bad[0]}")
+    return parsed
 
 
-def _import_conversations(
-    conn: sqlite3.Connection, conversations: tuple[tuple[int, Path], ...]
-) -> None:
-    for receipt, path in conversations:
-        rows = _parse_conversation_rows(receipt, path)
-        if not rows:
-            continue
-        conn.executemany(
-            "INSERT OR IGNORE INTO conversations "
-            "(receipt, seq, entry_kind, message_id, payload_json) "
-            "VALUES (?, ?, ?, ?, ?)",
-            rows,
-        )
-
-
-def _parse_conversation_rows(
-    receipt: int, path: Path
-) -> list[tuple[int, int, str, str | None, str]]:
-    rows: list[tuple[int, int, str, str | None, str]] = []
-    seq = 0
-    for line in jsonl.read_lines(path):
-        try:
-            entry = ENTRY.validate_json(line)
-        except (ValidationError, ValueError) as exc:
-            logger.warning("legacy conversation %s: skipping invalid line: %s", path, exc)
-            continue
-        seq += 1
-        message_id = entry.message_id if isinstance(entry, Message | Sent) else None
-        payload = ENTRY.dump_json(entry, by_alias=True).decode("utf-8")
-        rows.append((receipt, seq, entry.type, message_id, payload))
-    return rows
-
-
-def _import_batches(conn: sqlite3.Connection, batch_files: tuple[Path, ...]) -> None:
-    for path in batch_files:
-        batch = _parse_batch_file(path)
-        if batch is None:
-            continue
-        meta = batch.model_dump(mode="json", by_alias=True, exclude={"rows"})
-        conn.execute(
-            "INSERT OR IGNORE INTO batches (id, created_at, label, status, payload_json) "
-            "VALUES (?, ?, ?, ?, ?)",
+def _import_conversation(run: _Import, receipt: int, path: Path) -> None:
+    if run.has("conversations", "receipt", receipt):
+        run.keep(path, _ALREADY_STORED)
+        return
+    entries = _parse_lines(run, path, ENTRY.validate_json)
+    run.insert(
+        path,
+        "INSERT OR IGNORE INTO conversations "
+        "(receipt, seq, entry_kind, message_id, payload_json) VALUES (?, ?, ?, ?, ?)",
+        [
             (
-                batch.id,
-                batch.created_at.isoformat(),
-                batch.label,
-                batch_status(batch.rows),
-                json.dumps(meta),
-            ),
-        )
-        conn.executemany(
-            "INSERT OR IGNORE INTO batch_rows "
-            "(batch_id, row_id, position, listing_name, payload_json) "
-            "VALUES (?, ?, ?, ?, ?)",
-            [
-                (batch.id, row.id, position, row.name, row.model_dump_json())
-                for position, row in enumerate(batch.rows)
-            ],
-        )
-
-
-def _parse_batch_file(path: Path) -> Batch | None:
-    try:
-        batch = Batch.model_validate_json(read_bytes_retrying(path))
-    except (OSError, ValidationError, ValueError) as exc:
-        logger.warning("legacy batch %s: unreadable: %s", path, exc)
-        return None
-    if batch.schema_version != BATCH_SCHEMA:
-        logger.warning("legacy batch %s: unexpected schema %s", path, batch.schema_version)
-        return None
-    return batch
-
-
-def _import_proposals(
-    conn: sqlite3.Connection, proposal_files: tuple[Path, ...], imported_at: str
-) -> None:
-    for path in proposal_files:
-        record = _parse_proposal_file(path)
-        if record is None:
-            continue
-        conn.execute(
-            "INSERT OR IGNORE INTO proposals (listing_name, updated_at, payload_json) "
-            "VALUES (?, ?, ?)",
-            (record.listing, imported_at, record.model_dump_json(by_alias=True)),
-        )
-
-
-def _parse_proposal_file(path: Path) -> ProposalRecord | None:
-    try:
-        record = ProposalRecord.model_validate_json(read_bytes_retrying(path))
-    except (OSError, ValidationError, ValueError) as exc:
-        logger.warning("legacy proposal %s: unreadable: %s", path, exc)
-        return None
-    if record.schema_version != PROPOSAL_SCHEMA:
-        logger.warning("legacy proposal %s: unexpected schema %s", path, record.schema_version)
-        return None
-    if record.listing.casefold() != path.stem.casefold():
-        logger.warning("legacy proposal %s: listing mismatch (%s)", path, record.listing)
-        return None
-    return record
-
-
-def _import_push(conn: sqlite3.Connection, legacy: _LegacyFiles) -> None:
-    if legacy.push_vapid is not None:
-        _import_push_key(conn, legacy.push_vapid)
-    if legacy.push_devices is not None:
-        _import_push_devices(conn, legacy.push_devices)
-    if legacy.push_notified is not None:
-        _import_push_notified(conn, legacy.push_notified)
-
-
-def _import_push_key(conn: sqlite3.Connection, path: Path) -> None:
-    try:
-        parsed = json.loads(read_bytes_retrying(path))
-    except (OSError, ValueError) as exc:
-        logger.warning("legacy push key %s: unreadable: %s", path, exc)
-        return
-    private_key = parsed.get("private_key") if isinstance(parsed, dict) else None
-    if not isinstance(private_key, str) or not private_key:
-        logger.warning("legacy push key %s: missing private_key", path)
-        return
-    conn.execute(
-        "INSERT OR IGNORE INTO push_keys (id, payload_json) VALUES (1, ?)",
-        (json.dumps({"private_key": private_key}),),
+                receipt,
+                seq,
+                entry.type,
+                entry.message_id if isinstance(entry, Message | Sent) else None,
+                ENTRY.dump_json(entry, by_alias=True).decode("utf-8"),
+            )
+            for seq, entry in enumerate(entries, start=1)
+        ],
     )
 
 
-def _import_push_devices(conn: sqlite3.Connection, path: Path) -> None:
+def _import_batch(run: _Import, path: Path) -> None:
+    try:
+        batch = Batch.model_validate_json(read_bytes_retrying(path))
+    except ValidationError as exc:
+        run.keep(path, exc)
+        return
+    if batch.schema_version != BATCH_SCHEMA or batch.id != path.stem:
+        run.keep(path, f"unexpected schema {batch.schema_version} or id {batch.id}")
+        return
+    if run.has("batches", "id", batch.id):
+        run.keep(path, _ALREADY_STORED)
+        return
+    meta = json.dumps(batch.model_dump(mode="json", by_alias=True, exclude={"rows"}))
+    run.conn.execute(
+        "INSERT INTO batches (id, created_at, label, status, payload_json) VALUES (?, ?, ?, ?, ?)",
+        (batch.id, batch.created_at.isoformat(), batch.label, batch_status(batch.rows), meta),
+    )
+    run.insert(
+        path,
+        "INSERT OR IGNORE INTO batch_rows "
+        "(batch_id, row_id, position, listing_name, payload_json) VALUES (?, ?, ?, ?, ?)",
+        [
+            (batch.id, row.id, position, row.name, row.model_dump_json())
+            for position, row in enumerate(batch.rows)
+        ],
+    )
+
+
+def _import_proposal(run: _Import, path: Path) -> None:
+    try:
+        record = ProposalRecord.model_validate_json(read_bytes_retrying(path))
+    except ValidationError as exc:
+        run.keep(path, exc)
+        return
+    if (
+        record.schema_version != PROPOSAL_SCHEMA
+        or record.listing.casefold() != path.stem.casefold()
+    ):
+        run.keep(path, f"unexpected schema {record.schema_version} or listing {record.listing}")
+        return
+    run.insert(
+        path,
+        "INSERT OR IGNORE INTO proposals (listing_name, updated_at, payload_json) VALUES (?, ?, ?)",
+        [(record.listing, run.at, record.model_dump_json(by_alias=True))],
+    )
+
+
+def _import_push_key(run: _Import, path: Path) -> None:
+    parsed = _json_object(run, path)
+    if parsed is None:
+        return
+    private_key = parsed.get("private_key")
+    if not isinstance(private_key, str) or not private_key:
+        run.keep(path, "it has no private_key")
+        return
+    run.insert(
+        path,
+        "INSERT OR IGNORE INTO push_keys (id, payload_json) VALUES (1, ?)",
+        [(json.dumps({"private_key": private_key}),)],
+    )
+
+
+def _import_push_devices(run: _Import, path: Path) -> None:
     try:
         devices = _DEVICE_LIST.validate_json(read_bytes_retrying(path))
-    except (OSError, ValidationError, ValueError) as exc:
-        logger.warning("legacy push devices %s: unreadable: %s", path, exc)
+    except ValidationError as exc:
+        run.keep(path, exc)
         return
-    conn.executemany(
+    run.insert(
+        path,
         "INSERT OR IGNORE INTO push_devices (id, endpoint, payload_json) VALUES (?, ?, ?)",
         [(device.id, device.subscription.endpoint, device.model_dump_json()) for device in devices],
     )
 
 
-def _import_push_notified(conn: sqlite3.Connection, path: Path) -> None:
+def _import_push_notified(run: _Import, path: Path) -> None:
     try:
         state = NotifiedState.model_validate_json(read_bytes_retrying(path))
-    except (OSError, ValidationError, ValueError) as exc:
-        logger.warning("legacy push notified %s: unreadable: %s", path, exc)
+    except ValidationError as exc:
+        run.keep(path, exc)
         return
-    conn.execute(
+    run.insert(
+        path,
         "INSERT OR IGNORE INTO push_notified (id, payload_json) VALUES (1, ?)",
-        (state.model_dump_json(),),
+        [(state.model_dump_json(),)],
     )
 
 
-def _import_kv(
-    conn: sqlite3.Connection, kv_files: tuple[tuple[str, Path], ...], imported_at: str
-) -> None:
-    for key, path in kv_files:
-        try:
-            parsed = json.loads(read_bytes_retrying(path))
-        except (OSError, ValueError) as exc:
-            logger.warning("legacy state %s (%s): unreadable JSON: %s", key, path, exc)
-            continue
-        if not isinstance(parsed, dict):
-            logger.warning("legacy state %s (%s): expected JSON object", key, path)
-            continue
-        conn.execute(
-            "INSERT OR IGNORE INTO kv_state (key, updated_at, payload_json) VALUES (?, ?, ?)",
-            (key, imported_at, json.dumps(parsed)),
-        )
+def _import_kv(run: _Import, key: str, path: Path) -> None:
+    parsed = _json_object(run, path)
+    if parsed is None:
+        return
+    run.insert(
+        path,
+        "INSERT OR IGNORE INTO kv_state (key, updated_at, payload_json) VALUES (?, ?, ?)",
+        [(key, run.at, json.dumps(parsed))],
+    )
+
+
+def _json_object(run: _Import, path: Path) -> dict[str, Any] | None:
+    try:
+        parsed = json.loads(read_bytes_retrying(path))
+    except ValueError as exc:
+        run.keep(path, exc)
+        return None
+    if not isinstance(parsed, dict):
+        run.keep(path, "it is not a JSON object")
+        return None
+    return parsed
 
 
 def _unique_backup_dir(base: Path, stamp: str) -> Path:
@@ -465,15 +513,3 @@ def _unique_backup_dir(base: Path, stamp: str) -> Path:
         suffix += 1
         candidate = base / f"{stamp}-{suffix}"
     return candidate
-
-
-def _archive_legacy_files(workspace: Workspace, paths: list[Path], imported_at: datetime) -> Path:
-    stamp = imported_at.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
-    backup_dir = _unique_backup_dir(workspace.legacy_backup_dir(), stamp)
-    state_root = workspace.state_dir()
-    for source in paths:
-        relative = source.relative_to(state_root)
-        destination = backup_dir / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        source.replace(destination)
-    return backup_dir

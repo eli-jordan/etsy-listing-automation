@@ -313,6 +313,30 @@ def test_the_orders_migration_copies_of_a_cleared_order_go_too(
     assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
 
 
+def test_the_state_import_s_copies_of_a_cleared_order_go_too(
+    workspace: Workspace, store: OrderStore, clear: Clear
+) -> None:
+    """The archived originals, and any the import left in place, hold the buyer's words."""
+    archive = workspace.legacy_backup_dir() / "20261217T143000Z"
+    copies = [
+        archive / "orders" / str(RECEIPT) / "order.json",
+        archive / "orders" / str(RECEIPT) / "events.jsonl",
+        archive / "conversations" / f"{RECEIPT}.jsonl",
+        workspace.conversation_file(RECEIPT),
+    ]
+    other = archive / "conversations" / "123.jsonl"
+    for path in (*copies, other):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("Biscuit, my late dog", encoding="utf-8")
+
+    clear(DUE - timedelta(days=1))
+    assert all(copy.exists() for copy in copies)
+    clear(DUE)
+
+    assert [copy for copy in copies if copy.exists()] == []
+    assert other.exists()
+
+
 CANCELLED = AT + timedelta(days=2)
 DAY = timedelta(days=1)
 

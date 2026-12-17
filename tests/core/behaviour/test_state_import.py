@@ -6,6 +6,9 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
+import subprocess
+import sys
+import threading
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -22,6 +25,7 @@ from etsy_listings.core.ai.proposals import (
     SeoRationaleEntry,
     SeoWarningEntry,
 )
+from etsy_listings.core.application import state_import
 from etsy_listings.core.application.backup_restore import prepare_restore
 from etsy_listings.core.application.backup_run import BackupRunner
 from etsy_listings.core.application.follow_ups.sync import SyncState, sync_state
@@ -34,6 +38,7 @@ from etsy_listings.core.application.orders.intake import (
 from etsy_listings.core.application.receipts.send_watch import watching
 from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.application.state_import import (
+    META_ARCHIVE_PENDING,
     META_LEGACY_IMPORTED,
     ensure_state_imported,
 )
@@ -64,8 +69,8 @@ from etsy_listings.core.push.keys import KEY_FILE, vapid_keys
 from etsy_listings.core.push.notifier import STATE_FILE as NOTIFIED_FILE
 from etsy_listings.core.push.notifier import Notified, NotifiedState, Notifier
 from etsy_listings.core.push.sender import NoSender
-from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.sqlite import backup_sqlite, state_db
+from etsy_listings.core.workspace import atomic, layout
+from etsy_listings.core.workspace.sqlite import backup_sqlite, close_workspace_dbs, state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import configure_backups
@@ -439,10 +444,10 @@ def test_fresh_workspace_marks_imported_without_backup_dir_and_reruns_fast(
         ).fetchone()
     assert row == ("1",)
 
-    def _forbid_scan() -> list[int]:
+    def _forbid_scan(_workspace: Workspace) -> None:
         raise AssertionError("fast path must not scan the filesystem")
 
-    monkeypatch.setattr(workspace, "order_receipts", _forbid_scan)
+    monkeypatch.setattr(state_import, "_discover_legacy_files", _forbid_scan)
     second = ensure_state_imported(workspace, clock=lambda: NOW)
     assert second.imported is False
     assert second.backup_dir is None
@@ -511,10 +516,10 @@ def test_populated_legacy_workspace_imports_archives_keeps_binaries_and_reruns_a
     assert not (workspace.state_dir() / "backup-rewrites.json").exists()
 
     # 4. Re-running is a fast no-op with zero filesystem scans.
-    def _forbid_scan() -> list[int]:
+    def _forbid_scan(_workspace: Workspace) -> None:
         raise AssertionError("second run must take the fast path")
 
-    monkeypatch.setattr(workspace, "order_receipts", _forbid_scan)
+    monkeypatch.setattr(state_import, "_discover_legacy_files", _forbid_scan)
     second = ensure_state_imported(workspace, clock=lambda: NOW)
     assert second.imported is False
     assert second.backup_dir is None
@@ -563,31 +568,347 @@ def test_mid_transaction_crash_rolls_back_db_leaves_legacy_files_and_retries_cle
     _assert_domain_stores_match(workspace, expected)
 
 
-def test_malformed_and_orphan_legacy_files_are_skipped_without_failing_import(
-    workspace_root: Path,
+def _meta(workspace: Workspace) -> dict[str, str]:
+    with state_db(workspace).read() as conn:
+        return dict(conn.execute("SELECT key, value FROM meta").fetchall())
+
+
+def _counts(workspace: Workspace) -> dict[str, int]:
+    tables = (
+        "orders",
+        "order_events",
+        "conversations",
+        "batches",
+        "batch_rows",
+        "proposals",
+        "push_keys",
+        "push_devices",
+        "push_notified",
+        "kv_state",
+    )
+    with state_db(workspace).read() as conn:
+        return {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in tables}
+
+
+ALL_ROWS = {
+    "orders": 2,
+    "order_events": 2,
+    "conversations": 5,
+    "batches": 1,
+    "batch_rows": 2,
+    "proposals": 1,
+    "push_keys": 1,
+    "push_devices": 2,
+    "push_notified": 1,
+    "kv_state": 6,
+}
+"""What :func:`_populate_legacy_workspace` writes, counted by hand."""
+
+
+def test_row_counts_match_the_legacy_record_counts(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    _populate_legacy_workspace(workspace)
+
+    ensure_state_imported(workspace, clock=lambda: NOW)
+
+    assert _counts(workspace) == ALL_ROWS
+
+
+def test_malformed_files_stay_in_place_and_every_start_reports_them(
+    workspace_root: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     workspace = Workspace.discover(root_override=workspace_root)
+    expected = _populate_legacy_workspace(workspace)
     _write_json(workspace.order_file(2001), {"schema": 999, "receipt": 2001})
     _write_jsonl(workspace.order_events_file(2001), [b'{"bad":"event"}'])
+    _write_json(
+        workspace.order_file(2002), expected.regular_order.model_dump(mode="json", by_alias=True)
+    )
+    _write_jsonl(workspace.order_events_file(2003), [b"{}"])
+    half = workspace.order_file(2004)
+    half.parent.mkdir(parents=True)
+    half.write_bytes(b'{"schema": 1, "receipt": 20')
     _write_jsonl(workspace.conversation_file(2001), [b"not-valid-json"])
     _write_json(workspace.batch_file("bad-batch"), {"schema": 999})
+    _write_json(
+        workspace.batch_file("b-copy"), expected.batch.model_dump(mode="json", by_alias=True)
+    )
     _write_json(workspace.proposal_file("bad-prop"), {"schema": 999})
+    _write_json(
+        workspace.proposal_file("other"), expected.proposal.model_dump(mode="json", by_alias=True)
+    )
     _write_json(workspace.push_dir() / KEY_FILE, {"private_key": ""})
     _write_json(workspace.push_dir() / DEVICES_FILE, {"not": "a list"})
     _write_json(workspace.push_dir() / NOTIFIED_FILE, {"orders": "bad"})
     _write_json(workspace.schedule_file(), [1, 2, 3])
-    workspace.receipts_file().parent.mkdir(parents=True, exist_ok=True)
     workspace.receipts_file().write_text("{corrupt", encoding="utf-8")
+    before = {p: p.read_bytes() for p in workspace.state_dir().rglob("*.json*") if p.is_file()}
 
     result = ensure_state_imported(workspace, clock=lambda: NOW)
 
+    bad = {
+        "orders/2001/order.json",
+        "orders/2001/events.jsonl",
+        "orders/2002/order.json",
+        "orders/2003/events.jsonl",
+        "orders/2004/order.json",
+        "conversations/2001.jsonl",
+        "batches/bad-batch.json",
+        "batches/b-copy.json",
+        "proposals/bad-prop.json",
+        "proposals/other.json",
+        "push/vapid.json",
+        "push/devices.json",
+        "push/notified.json",
+        "schedule.json",
+        "receipts-sync.json",
+    }
     assert result.imported is True
-    assert result.files_archived == 10
-    assert OrderStore(workspace).receipts() == []
-    assert ConversationStore(workspace).size(2001) == 0
-    assert BatchStore(workspace).all() == []
-    assert ProposalStore(workspace).load("bad-prop") is None
-    assert DeviceStore(workspace).all() == []
+    assert set(result.kept) == bad
+    assert result.backup_dir is not None
+    # Every legacy file is byte for byte where it was, or in the archive once imported.
+    for path, data in before.items():
+        relative = path.relative_to(workspace.state_dir())
+        folder = workspace.state_dir() if relative.as_posix() in bad else result.backup_dir
+        assert (folder / relative).read_bytes() == data
+    # The good records beside them all came through.
+    assert OrderStore(workspace).receipts() == [1001, 1002]
+    assert list(ConversationStore(workspace).load(1001).entries) == expected.conversation
+    assert BatchStore(workspace).load("b-2026-01") == expected.batch
+
+    caplog.clear()
+    again = ensure_state_imported(workspace, clock=lambda: NOW)
+    assert again.imported is False
+    assert set(again.kept) == bad
+    assert all(relative in caplog.text for relative in bad)
+
+
+def test_a_bad_line_mid_file_imports_the_rest_and_keeps_the_file(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    expected = _populate_legacy_workspace(workspace)
+    entries = [ENTRY.dump_json(entry, by_alias=True) for entry in expected.conversation]
+    _write_jsonl(workspace.conversation_file(1001), [entries[0], b"{damaged", *entries[1:]])
+
+    result = ensure_state_imported(workspace, clock=lambda: NOW)
+
+    assert list(ConversationStore(workspace).load(1001).entries) == expected.conversation
+    assert result.kept == ("conversations/1001.jsonl",)
+    assert b"{damaged" in workspace.conversation_file(1001).read_bytes()
+
+
+@pytest.mark.parametrize("locked", ["file", "folder"])
+def test_a_file_or_folder_that_cannot_be_read_aborts_and_the_next_start_imports_it(
+    workspace_root: Path, monkeypatch: pytest.MonkeyPatch, locked: str
+) -> None:
+    """Skipping either would mark its records imported and lose them."""
+    workspace = Workspace.discover(root_override=workspace_root)
+    expected = _populate_legacy_workspace(workspace)
+    target = workspace.order_file(1001) if locked == "file" else workspace.orders_dir()
+    method = "read_bytes" if locked == "file" else "iterdir"
+    real = getattr(Path, method)
+
+    def _refuse(path: Path) -> object:
+        if path == target:
+            raise PermissionError(13, "in use", str(path))
+        return real(path)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(atomic, "REPLACE_BACKOFF_SECONDS", 0)
+        patched.setattr(Path, method, _refuse)
+        with pytest.raises(PermissionError):
+            ensure_state_imported(workspace, clock=lambda: NOW)
+
+    assert META_LEGACY_IMPORTED not in _meta(workspace)
+    assert not workspace.legacy_backup_dir().exists()
+    assert set(_counts(workspace).values()) == {0}
+
+    assert ensure_state_imported(workspace, clock=lambda: NOW).files_archived == 16
+    _assert_domain_stores_match(workspace, expected)
+
+
+def test_rows_already_in_state_db_win_and_their_legacy_files_are_kept(
+    workspace_root: Path,
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    expected = _populate_legacy_workspace(workspace)
+    newer = expected.regular_order.model_copy(update={"receipt": 1001})
+    OrderStore(workspace).save(newer)
+    ConversationStore(workspace).append(1001, expected.conversation[0])
+    BatchStore(workspace).save(expected.batch.model_copy(update={"label": "Newer"}))
+
+    result = ensure_state_imported(workspace, clock=lambda: NOW)
+
+    assert set(result.kept) == {
+        "orders/1001/order.json",
+        "orders/1001/events.jsonl",
+        "conversations/1001.jsonl",
+        "batches/b-2026-01.json",
+    }
+    assert OrderStore(workspace).load(1001) == newer
+    assert ConversationStore(workspace).size(1001) == 1
+    batch = BatchStore(workspace).load("b-2026-01")
+    assert batch is not None
+    assert batch.label == "Newer"
+
+
+def test_a_crash_during_archiving_is_finished_by_the_next_start(
+    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    expected = _populate_legacy_workspace(workspace)
+    real = state_import._archive
+    moved: list[Path] = []
+
+    def _die_after_five(source: Path, destination: Path) -> bool:
+        if len(moved) == 5:
+            raise KeyboardInterrupt
+        moved.append(source)
+        return real(source, destination)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(state_import, "_archive", _die_after_five)
+        with pytest.raises(KeyboardInterrupt):
+            ensure_state_imported(workspace, clock=lambda: NOW)
+    close_workspace_dbs(workspace.root)
+    assert _counts(workspace) == ALL_ROWS
+    # An order (and its first event) saved before the restart: finishing the archive must not
+    # touch rows.
+    OrderStore(workspace).save(expected.regular_order.model_copy(update={"receipt": 3001}))
+
+    restarted = ensure_state_imported(workspace, clock=lambda: NOW + timedelta(hours=1))
+
+    assert restarted.imported is False
+    assert restarted.backup_dir == workspace.legacy_backup_dir() / STAMP
+    assert restarted.files_archived == 11
+    assert [p.name for p in workspace.legacy_backup_dir().iterdir()] == [STAMP]
+    assert len([p for p in restarted.backup_dir.rglob("*") if p.is_file()]) == 16
+    assert not workspace.order_file(1001).exists()
+    assert META_ARCHIVE_PENDING not in _meta(workspace)
+    assert _counts(workspace) == ALL_ROWS | {"orders": 3, "order_events": 3}
+
+
+def test_a_file_that_will_not_move_is_archived_by_a_later_start(
+    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    expected = _populate_legacy_workspace(workspace)
+    real = state_import._archive
+
+    def _one_in_use(source: Path, destination: Path) -> bool:
+        if source == workspace.schedule_file():
+            raise PermissionError(13, "in use", str(source))
+        return real(source, destination)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(state_import, "_archive", _one_in_use)
+        first = ensure_state_imported(workspace, clock=lambda: NOW)
+    assert (first.imported, first.files_archived) == (True, 15)
+    _assert_domain_stores_match(workspace, expected)
+    assert workspace.schedule_file().is_file()
+
+    assert ensure_state_imported(workspace, clock=lambda: NOW).files_archived == 1
+    assert not workspace.schedule_file().exists()
+
+
+_START = """
+import sys, time
+from pathlib import Path
+from etsy_listings.core.application.state_import import ensure_state_imported
+from etsy_listings.core.workspace.workspace import Workspace
+workspace = Workspace.discover(root_override=Path(sys.argv[1]))
+print("ready", flush=True)
+sys.stdin.readline()
+result = ensure_state_imported(workspace)
+print(result.imported, flush=True)
+"""
+
+
+def test_processes_starting_at_once_import_exactly_once(workspace_root: Path) -> None:
+    """The server and CLI runs: real processes released together on one legacy workspace."""
+    workspace = Workspace.discover(root_override=workspace_root)
+    expected = _populate_legacy_workspace(workspace)
+    starts = [
+        subprocess.Popen(
+            [sys.executable, "-c", _START, str(workspace_root)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(3)
+    ]
+    for start in starts:
+        assert start.stdout is not None
+        assert start.stdout.readline().strip() == "ready"
+    for start in starts:
+        assert start.stdin is not None
+        start.stdin.write("\n")
+        start.stdin.flush()
+    ended = [start.communicate(timeout=60) for start in starts]
+
+    assert [start.returncode for start in starts] == [0, 0, 0], ended
+    assert sorted(out.strip() for out, _ in ended) == ["False", "False", "True"]
+    assert _counts(workspace) == ALL_ROWS
+    _assert_domain_stores_match(workspace, expected)
+    archives = list(workspace.legacy_backup_dir().iterdir())
+    assert len(archives) == 1
+    assert len([p for p in archives[0].rglob("*") if p.is_file()]) == 16
+    assert META_ARCHIVE_PENDING not in _meta(workspace)
+
+
+def test_a_start_outwaits_another_process_holding_the_database(
+    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An import longer than SQLite's busy timeout must not fail the second process's start."""
+    workspace = Workspace.discover(root_override=workspace_root)
+    _populate_legacy_workspace(workspace)
+    with state_db(workspace).read() as conn:
+        conn.execute("PRAGMA busy_timeout = 10")
+    other = sqlite3.connect(
+        workspace.state_db_file(), isolation_level=None, check_same_thread=False
+    )
+    other.execute("BEGIN IMMEDIATE")
+    with monkeypatch.context() as patched:
+        patched.setattr(state_import, "BUSY_WAIT_SECONDS", 0)
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            ensure_state_imported(workspace, clock=lambda: NOW)
+    release = threading.Timer(0.5, other.rollback)
+    release.start()
+
+    assert ensure_state_imported(workspace, clock=lambda: NOW).files_archived == 16
+
+    release.join()
+    other.close()
+
+
+def test_a_backup_from_before_state_db_imports_after_its_restore(
+    workspace_root: Path, tmp_path: Path
+) -> None:
+    """Its snapshot holds the JSON files and neither ``state.db`` nor ``state.snapshot.db``."""
+    workspace = configure_backups(
+        workspace_root, tmp_path / "backups", restic_binary=tmp_path / "restic"
+    )
+    expected = _populate_legacy_workspace(workspace)
+    assert not workspace.state_db_file().exists()
+    old_backup = tmp_path / "old-backup"
+    shutil.copytree(workspace.root, old_backup)
+    home = tmp_path / "home"
+    restic = InMemoryRestic(lambda: NOW)
+    BackupRunner(
+        workspace, ResticBinaries(home=home), home=home, restic=restic, now=lambda: NOW
+    ).run()
+    restic.on_restore = lambda target: shutil.copytree(old_backup, target, dirs_exist_ok=True)
+    target = tmp_path / "restored"
+    prepare_restore(
+        workspace, "latest", target, binaries=ResticBinaries(home=home), restic=restic
+    ).run()
+    restored = Workspace.discover(root_override=target)
+    assert not restored.state_db_file().exists()
+
+    assert ensure_state_imported(restored, clock=lambda: NOW).files_archived == 16
+
+    assert _counts(restored) == ALL_ROWS
+    _assert_domain_stores_match(restored, expected)
 
 
 def test_imported_workspace_round_trips_through_backup_and_restore_promotion(

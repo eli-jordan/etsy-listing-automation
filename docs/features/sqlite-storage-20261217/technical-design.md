@@ -350,8 +350,8 @@ storing the validated model JSON in `payload_json` gives:
 Runs via `ensure_state_imported(workspace)` on server lifespan startup (and CLI entrypoints
 that read `.state/` records):
 
-1. Check `meta['legacy_imported']`. If present and no unimported legacy files exist, return in
-   <1 ms.
+1. Check `meta['legacy_imported']`. If present, finish any pending archive (step 8) and return
+   without scanning; with none pending this takes <1 ms.
 2. Detect whether any legacy `.state/` JSON/JSONL records exist (`orders/*/order.json`,
    `orders/*/events.jsonl`, `conversations/*.jsonl`, `batches/*.json`, `proposals/*.json`,
    `push/*.json`, `schedule.json`, `receipts-sync.json`, `intake-health.json`,
@@ -367,7 +367,14 @@ that read `.state/` records):
    `.state/legacy-backup/<YYYYMMDDTHHMMSSZ>/` (preserving relative paths, leaving binary
    folders like `.state/orders/<receipt>/photo/` and `.state/batches/<id>/` in place!).
 6. If any step before commit raises, the transaction rolls back cleanly and zero legacy files
-   are moved.
+   are moved. A file or folder that can't be read raises: skipping it would mark its records
+   imported.
+7. A file not wholly imported (a malformed record, or rows `state.db` already holds) is never
+   archived. It stays in place, listed in `meta['legacy_import_kept']`, and every start logs it.
+8. The files to move are committed with the rows as `meta['legacy_archive_pending']`, removed
+   once all have moved, so the next start finishes an archive a crash interrupted.
+9. When retention clears an order it also deletes that receipt's files from
+   `.state/legacy-backup/`, which hold the buyer's words.
 
 ## Import Linter & testing invariants
 

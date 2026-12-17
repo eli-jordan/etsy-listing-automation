@@ -1013,7 +1013,8 @@ API and the UI agree and the UI keeps no rules of its own. The daily `retention`
 delivery, or after it was cancelled: it deletes `photo/`, `versions/` and `proofs/` and the one-off product
 Printify made for the order, empties every word of the receipt's conversation in place inside
 `.state/state.db` (`ConversationStore.redact`: who wrote when, each send's kind and each reading
-stay, so a message read again on Etsy is still known), keeps the order row, its events, the run
+stay, so a message read again on Etsy is still known), deletes the receipt's files under
+`.state/legacy-backup/`, keeps the order row, its events, the run
 records and `print/`, sets `buyer_data_deleted_at`, and clears any matching files under
 `.state/migrations/`. Historical restic snapshots age out on the normal retention schedule
 without `restic rewrite` (ADR-0076).
@@ -1454,6 +1455,12 @@ record in one `BEGIN IMMEDIATE` transaction and moves the legacy files into
 `.state/legacy-backup/<UTC-timestamp>/` only after commit, leaving binary folders
 (`.state/orders/<receipt>/{photo,versions,proofs,print,runs}/`, `.state/batches/<id>/`) in place.
 Subsequent startups take the `meta['legacy_imported']` fast path without scanning the filesystem.
+A file is archived only when every complete record in it was stored. One that won't parse, or whose
+rows `state.db` already holds, stays in place, and `meta['legacy_import_kept']` makes every start
+log it as an error. A file or folder that can't be read aborts the import, so the next start
+retries. `meta['legacy_archive_pending']` commits with the rows and lists the files to move, so a
+start after a crash during archiving finishes the moves. A second process waits up to a minute for
+the first one's import.
 The layout includes garment/pricing profiles, common media/copy, test designs,
 prompts, listing templates and `settings.yaml` as well as the original listing,
 design and mockup directories. Cache accessors cover catalog data, renders,
