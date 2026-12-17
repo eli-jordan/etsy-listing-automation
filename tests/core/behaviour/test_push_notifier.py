@@ -4,6 +4,7 @@ joined, and writes down what it saw, even when it pushed nothing."""
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from etsy_listings.core.push.devices import Device, DeviceStore, Subscription
 from etsy_listings.core.push.needs import Reason
 from etsy_listings.core.push.notifier import Notifier
 from etsy_listings.core.push.sender import Delivery, Push, RecordingSender
+from etsy_listings.core.workspace.sqlite import state_db
 
 from tests.support.push import ITEM, Orders, ShopAlerts, push_workspace
 
@@ -533,3 +535,29 @@ def test_the_rollup_switched_off_never_goes(morning: Shop) -> None:
 
     morning.now = local(8, 10)
     assert morning.check() == []
+
+
+def test_notifier_persists_state_in_state_db_without_legacy_json(seeded: Shop) -> None:
+    sarah = seeded.orders.add("question", "Sarah")
+    assert [push.path for push in seeded.check()] == [f"/orders/{sarah}"]
+    assert seeded.workspace.state_db_file().is_file()
+    assert not (seeded.workspace.push_dir() / "notified.json").exists()
+
+
+def test_unreadable_notified_state_logs_and_starts_afresh(
+    seeded: Shop, caplog: pytest.LogCaptureFixture
+) -> None:
+    seeded.orders.add("question", "Sarah")
+    with state_db(seeded.workspace).write() as conn:
+        conn.execute(
+            "INSERT INTO push_notified (id, payload_json) VALUES (1, ?) "
+            "ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json",
+            ("{not json",),
+        )
+
+    with caplog.at_level(logging.WARNING):
+        pushes = seeded.check()
+
+    assert pushes == []
+    assert "push_notified is unreadable" in caplog.text
+    assert not (seeded.workspace.push_dir() / "notified.json").exists()
