@@ -11,6 +11,7 @@ Windows treats as the same folder.
 from __future__ import annotations
 
 import os
+import shutil
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -22,6 +23,8 @@ from etsy_listings.core.application.backup_restore import PreparedRestore, prepa
 from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.repository import ResticCancelledError, RestoreProgress
 from etsy_listings.core.errors import MissingError, UserFacingError
+from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.sqlite import backup_sqlite, state_db, state_db_at
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import configure_backups
@@ -237,3 +240,30 @@ def test_a_target_the_settings_made_a_backup_folder_since_preparing_is_refused(
     with pytest.raises(UserFacingError, match=DESTINATION):
         prepared.run()
     assert restic.ran("restore") == 0
+
+
+def test_prepared_restore_promotes_state_snapshot_to_state_db(
+    workspace: Workspace, restic: InMemoryRestic, tmp_path: Path
+) -> None:
+    with state_db(workspace).write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES ('restored_key', 'from-snapshot')")
+    source_snapshot = tmp_path / "captured.snapshot.db"
+    backup_sqlite(workspace.state_db_file(), source_snapshot)
+
+    def write_restored_files(target: Path) -> None:
+        dest = target / layout.STATE_DIR / layout.STATE_SNAPSHOT_FILE
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_snapshot, dest)
+
+    restic.on_restore = write_restored_files
+    target = tmp_path / "restored"
+
+    _prepare(workspace, restic, target).run()
+
+    restored_db = target / layout.STATE_DIR / layout.STATE_DB_FILE
+    restored_snapshot = target / layout.STATE_DIR / layout.STATE_SNAPSHOT_FILE
+    assert restored_db.is_file()
+    assert not restored_snapshot.exists()
+    with state_db_at(restored_db).read() as conn:
+        row = conn.execute("SELECT value FROM meta WHERE key = 'restored_key'").fetchone()
+    assert row == ("from-snapshot",)

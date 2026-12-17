@@ -19,6 +19,8 @@ from etsy_listings.core.backup.repository import (
     Snapshot,
 )
 from etsy_listings.core.errors import MissingError
+from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.sqlite import promote_state_snapshot
 from etsy_listings.core.workspace.workspace import Workspace
 
 RestoreOutcome = Literal["running", "succeeded", "failed", "stopped"]
@@ -74,7 +76,12 @@ class PreparedRestore:
         target = self._backup.check_restore_target(
             self.target, now=None if settings is None else settings.backup
         )
-        return self._repository.restore(self.snapshot, target, progress=progress, cancel=cancel)
+        result = self._repository.restore(self.snapshot, target, progress=progress, cancel=cancel)
+        promote_state_snapshot(
+            target / layout.STATE_DIR / layout.STATE_DB_FILE,
+            target / layout.STATE_DIR / layout.STATE_SNAPSHOT_FILE,
+        )
+        return result
 
 
 def prepare_restore(

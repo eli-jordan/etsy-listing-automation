@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.backup_repository import backup_settings, configured_backup
+from etsy_listings.core.application.backup_restore import prepare_restore
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.backup_run import BackupRunner
 from etsy_listings.core.application.backup_setup import BackupSetUp, prepare_set_up
@@ -19,6 +20,7 @@ from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinari
 from etsy_listings.core.backup.restic import Restic
 from etsy_listings.core.config.settings import RetentionSettings
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import PASSWORD, WORKSPACE_ID, configure_backups, initialise
@@ -61,6 +63,37 @@ def test_a_backup_restores_byte_for_byte(workspace: Workspace, tmp_path: Path) -
 
     assert record.outcome == "succeeded", record.message
     assert _files(target) == _files(workspace.root)
+
+
+def test_state_db_backs_up_via_snapshot_and_promotes_on_restore(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    with state_db(workspace).write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES ('roundtrip', 'ok')")
+    home = tmp_path / "home"
+    binaries = ResticBinaries(home=home)
+
+    record = BackupRunner(workspace, binaries, home=home).run()
+    assert record.outcome == "succeeded", record.message
+
+    in_app_target = tmp_path / "restored-in-app"
+    prepare_restore(workspace, "latest", in_app_target, binaries=binaries).run()
+    in_app_ws = Workspace.discover(root_override=in_app_target)
+    assert in_app_ws.state_db_file().is_file()
+    assert not in_app_ws.state_snapshot_file().exists()
+    with state_db(in_app_ws).read() as conn:
+        assert conn.execute("SELECT value FROM meta WHERE key = 'roundtrip'").fetchone() == ("ok",)
+
+    manual_target = tmp_path / "restored-manual"
+    repository = configured_backup(workspace, binaries=binaries).open()
+    repository.restore(repository.snapshots()[-1], manual_target)
+    manual_ws = Workspace.discover(root_override=manual_target)
+    assert not manual_ws.state_db_file().exists()
+    assert manual_ws.state_snapshot_file().is_file()
+    with state_db(manual_ws).read() as conn:
+        assert conn.execute("SELECT value FROM meta WHERE key = 'roundtrip'").fetchone() == ("ok",)
+    assert manual_ws.state_db_file().is_file()
+    assert not manual_ws.state_snapshot_file().exists()
 
 
 def _kept_by_the_spec(times: list[datetime]) -> set[datetime]:

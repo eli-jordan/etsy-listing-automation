@@ -17,6 +17,7 @@ import etsy_listings
 from etsy_listings.core.application.backup_run import EXCLUDES, BackupRunner
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
 from etsy_listings.core.backup.restic import Restic, tree_path
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import PASSWORD, configure_backups, initialise
@@ -83,6 +84,12 @@ SQLITE_CACHE_FILES = (
     ".cache/cache.db-shm",
 )
 
+SQLITE_STATE_FILES = (
+    ".state/state.db",
+    ".state/state.db-wal",
+    ".state/state.db-shm",
+)
+
 KEPT = (
     ".env",
     ".state/schedule.json",
@@ -114,6 +121,14 @@ def test_sqlite_cache_files_are_excluded_from_backups() -> None:
         assert pattern in EXCLUDES
 
 
+def test_sqlite_state_files_are_excluded_from_backups() -> None:
+    assert 'STATE_DB_FILE = "state.db"' in (SOURCE / "core/workspace/layout.py").read_text(
+        encoding="utf-8"
+    )
+    for pattern in SQLITE_STATE_FILES:
+        assert pattern in EXCLUDES
+
+
 @pytest.mark.restic
 def test_the_backup_leaves_out_every_temporary_and_keeps_its_neighbours(
     restic_binary: Path, workspace_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -127,13 +142,15 @@ def test_the_backup_leaves_out_every_temporary_and_keeps_its_neighbours(
         path = workspace_root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x")
+    with state_db(workspace).write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES ('backed_up', 'yes')")
 
     record = BackupRunner(workspace, binaries, home=tmp_path / "home").run()
     stored = _snapshot_files(workspace, Restic(restic_binary, tmp_path / "backups", PASSWORD))
 
     assert record.outcome == "succeeded", record.message
-    assert sorted(set(KEPT) - stored) == []
-    assert sorted(stored & set(excluded_samples)) == []
+    assert sorted((set(KEPT) | {".state/state.snapshot.db"}) - stored) == []
+    assert sorted(stored & (set(excluded_samples) | set(SQLITE_STATE_FILES))) == []
 
 
 def _snapshot_files(workspace: Workspace, restic: Restic) -> set[str]:

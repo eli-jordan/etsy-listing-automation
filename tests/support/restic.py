@@ -129,6 +129,8 @@ class InMemoryRestic:
         """A held restore reports all but the last before it waits."""
         self.on_start: Callable[[str], None] | None = None
         """Told each operation's name as it starts."""
+        self.on_restore: Callable[[Path], None] | None = None
+        """Optional hook to populate ``target`` during an in-memory restore."""
         self.operations: list[str] = []
         self.rewritten: list[tuple[str, ...]] = []
         """Each rewrite's exclude patterns."""
@@ -310,6 +312,8 @@ class _Repository:
             if progress is not None:
                 progress(figures)
         self._restic.wait_if_held("restore", cancel)
+        if self._restic.on_restore is not None:
+            self._restic.on_restore(target)
         if progress is not None:
             progress(last)
         return last
