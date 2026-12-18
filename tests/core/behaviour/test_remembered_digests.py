@@ -20,6 +20,7 @@ from etsy_listings.core.application.scene_previews import (
     DISK_IMAGES,
     RenderedScene,
     SceneLayers,
+    peek_scene_identity,
     remembered_scene,
     remembered_scene_was_wrong,
     saved_scene,
@@ -199,3 +200,35 @@ def test_apply_renders_from_the_pixels_whatever_was_remembered(workspace_root) -
 
     rendered = workspace.render_file(FIXTURE_LISTING, TEMPLATE, "black").read_bytes()
     assert rendered == actual.png
+
+
+def test_a_wrong_remembered_digest_is_reported_after_its_full_scene_is_dropped(
+    workspace_root,
+) -> None:
+    """The preview showed a cached WebP under the remembered identity; no full PNG is left."""
+    workspace = a_context(workspace_root).workspace
+    design = workspace.design_file("take-a-hike")
+    before = _saved(workspace)
+    old_digest = PIXEL_DIGESTS.design(design)
+    assert old_digest is not None
+    Image.new("RGBA", (16, 16), "red").save(design)
+    actual = _saved(workspace)
+    _forge_design_digest(workspace, design, old_digest)
+    for png in workspace.scene_cache_dir().glob("*.png"):
+        png.unlink()
+    _restart()
+    shown = peek_scene_identity(workspace, TEMPLATE, _layers(workspace))
+    assert shown is not None
+    assert shown.remembered
+    assert shown.render_identity == before.render_identity
+    assert not shown.in_cache()
+
+    assert remembered_scene_was_wrong(workspace, TEMPLATE, _layers(workspace), images=DISK_IMAGES)
+
+    _restart()
+    corrected = peek_scene_identity(workspace, TEMPLATE, _layers(workspace))
+    assert corrected is not None
+    assert corrected.render_identity == actual.render_identity
+    assert not remembered_scene_was_wrong(
+        workspace, TEMPLATE, _layers(workspace), images=DISK_IMAGES
+    )

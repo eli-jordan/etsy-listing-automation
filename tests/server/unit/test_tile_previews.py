@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from io import BytesIO
 from pathlib import Path
 from typing import Literal
@@ -69,3 +71,48 @@ def test_a_request_that_missed_the_tile_just_before_it_was_stored_gets_the_same_
     monkeypatch.setattr(scene_responses, "_read_cached_webp", miss_then_store)
 
     assert _tile_now(tmp_path) == stored[0]
+
+
+def test_an_editor_and_a_tile_asked_at_once_encode_the_scene_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identity = "sha256:single-flight"
+    lookups: list[_Shrunk] = []
+    encodes: list[_Shrunk] = []
+    cached, encode = scene_responses._cached_shrunk, scene_responses._encode_shrunk_webp
+
+    def looking(scope: str, wanted: str, scale: _Shrunk, cache_dir: Path | None) -> bytes | None:
+        lookups.append(scale)
+        return cached(scope, wanted, scale, cache_dir)
+
+    def encoding(*args, scale: _Shrunk, **kwargs) -> bytes:
+        encodes.append(scale)
+        return encode(*args, scale=scale, **kwargs)
+
+    def slow_png() -> bytes:
+        deadline = time.monotonic() + 5
+        while len(lookups) < 3 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        return _scene_png()
+
+    monkeypatch.setattr(scene_responses, "_cached_shrunk", looking)
+    monkeypatch.setattr(scene_responses, "_encode_shrunk_webp", encoding)
+    answers: dict[_Shrunk, bytes] = {}
+
+    def ask(scale: _Shrunk) -> None:
+        answers[scale] = scene_responses._shrunk_webp(identity, slow_png, tmp_path, scale=scale)
+
+    editor = threading.Thread(target=ask, args=("editor",))
+    editor.start()
+    while not lookups:
+        time.sleep(0.01)
+    tile = threading.Thread(target=ask, args=("tile",))
+    tile.start()
+    editor.join(10)
+    tile.join(10)
+
+    assert encodes == ["editor"]
+    stored = scene_responses.cached_webp_response(identity, scale="tile", cache_dir=tmp_path)
+    assert stored is not None
+    assert answers["tile"] == bytes(stored.body)
+    assert answers["editor"] != answers["tile"]
