@@ -81,7 +81,7 @@ def test_cache_db_applies_wal_pragmas_and_initial_schema(workspace_root: Path) -
     assert sync == 0  # OFF
     assert fk == 1
     assert temp == 2  # MEMORY
-    assert version == 3
+    assert version == len(CACHE_MIGRATIONS)
     assert {
         "design_backdrops",
         "template_swatches",
@@ -93,6 +93,7 @@ def test_cache_db_applies_wal_pragmas_and_initial_schema(workspace_root: Path) -
         "market_snapshots",
         "listing_index",
         "listing_index_deps",
+        "etsy_states",
     } <= tables
 
 
@@ -439,7 +440,7 @@ def test_cache_db_migrates_v1_database_to_v2(tmp_path: Path) -> None:
             "SELECT backdrop FROM design_backdrops WHERE path_key = 'a.png'"
         ).fetchone()
 
-    assert version == 3
+    assert version == len(CACHE_MIGRATIONS)
     assert {
         "printify_catalog",
         "market_search",
@@ -492,7 +493,7 @@ def test_cache_db_migrates_v2_database_to_v3_with_cascade_delete(tmp_path: Path)
         ).fetchone()
         version = conn.execute("PRAGMA user_version").fetchone()[0]
 
-    assert version == 3
+    assert version == len(CACHE_MIGRATIONS)
     assert remaining_deps == 0
     assert snapshot == ("{}",)
 

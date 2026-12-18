@@ -683,6 +683,28 @@ class TestEtsySections:
             "sections": [{"id": s.shop_section_id, "title": s.title} for s in sections],
         }
 
+    def test_the_list_is_remembered_until_a_section_is_added(self, workspace_root: Path) -> None:
+        asked: list[int] = []
+
+        class CountingShop(FakeEtsyShopClient):
+            def shop_sections(self, shop_id: int) -> list[ShopSection]:
+                asked.append(shop_id)
+                return super().shop_sections(shop_id)
+
+        set_etsy_shop_id(workspace_root, 12345678)
+        app = serve(
+            workspace_root,
+            FakeClients(etsy_shop=CountingShop(), etsy_listing=FakeEtsyListingClient()),
+        )
+
+        app.get("/api/etsy/sections")
+        app.get("/api/etsy/sections")
+        assert len(asked) == 1
+
+        app.post("/api/etsy/sections", json={"title": "Trail Gear"})
+        app.get("/api/etsy/sections")
+        assert len(asked) == 2
+
     def test_creates_a_section_through_the_signed_in_client(self, workspace_root: Path) -> None:
         set_etsy_shop_id(workspace_root, 12345678)
         etsy = FakeEtsyListingClient(sections=[ShopSection(shop_section_id=1, title="Tees")])

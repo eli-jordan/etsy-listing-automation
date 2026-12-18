@@ -490,10 +490,23 @@ def _migrate_cache_v3(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
 
 
+def _migrate_cache_v4(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS etsy_states (
+            listing_id INTEGER PRIMARY KEY,
+            state TEXT,
+            fetched_at REAL NOT NULL
+        )
+        """
+    )
+
+
 CACHE_MIGRATIONS: tuple[Migration, ...] = (
     (1, _migrate_cache_v1),
     (2, _migrate_cache_v2),
     (3, _migrate_cache_v3),
+    (4, _migrate_cache_v4),
 )
 
 

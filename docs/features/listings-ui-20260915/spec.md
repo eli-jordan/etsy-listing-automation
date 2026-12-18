@@ -154,8 +154,11 @@ Two facts feed it, and the interesting part is where each comes from.
   whole table in one round trip, and `server/api/etsystate.py` memoises the answer
   for 30 seconds — `GET /api/listings/{name}` is also what every autosave
   PATCH returns, so without the memo a keystroke burst in the editor would be
-  a round trip apiece. A workspace with no Etsy credentials reports nothing
-  live and still opens the page.
+  a round trip apiece. A read that only draws states (the table, the editor)
+  shows the last answer, kept in `.cache/cache.db` across restarts, and
+  refreshes every expired answer in one request behind it; a read that decides
+  (deleting) always waits for one under 30 seconds old. A workspace with no
+  Etsy credentials reports nothing live and still opens the page.
 
 The four bugs:
 
