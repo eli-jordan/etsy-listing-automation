@@ -1,12 +1,12 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import type { Sample } from "../../api/samples";
 import type { UseAutosave } from "../../hooks/useAutosave";
 import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
+import { LoadingLine } from "../../components/ui/EmptyState";
 import { editButtonId } from "./entryLayers";
-import { ImageEditorDialog } from "./ImageEditorDialog";
-import { ImageValuesSheet } from "./ImageValuesSheet";
+import { ImageEditorDialog, ImageValuesSheet } from "./lazyEditors";
 
 export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
 
@@ -17,6 +17,9 @@ export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
  *
  * A phone has no canvas: the same `onEdit` opens the image's Values sheet, which leaves the
  * address alone, since the sheet keeps a history entry of its own for Back.
+ *
+ * `covering` is true while the desktop dialog fills the screen, so the page can leave its tab
+ * unmounted rather than load pictures nobody sees alongside the editor's own.
  */
 export function useImageEditorRoute({
   detail,
@@ -35,7 +38,7 @@ export function useImageEditorRoute({
   /** Shown over the editor too, whose Sample changes the gallery. */
   galleryConflict?: ReactNode;
   showImages: () => void;
-}): { edit: { onEdit?: (entry: string) => void }; dialog: ReactNode } {
+}): { edit: { onEdit?: (entry: string) => void }; dialog: ReactNode; covering: boolean } {
   const navigate = useNavigate();
   const routed = useMatch(IMAGE_EDITOR_ROUTE)?.params.entryId;
   const phone = useIsPhone();
@@ -72,6 +75,7 @@ export function useImageEditorRoute({
     onSaved: () => void autosave?.refresh(),
   };
   return {
+    covering: open && !phone,
     edit: editable
       ? {
           onEdit: (entry: string) => {
@@ -81,25 +85,27 @@ export function useImageEditorRoute({
           },
         }
       : {},
-    dialog:
-      open &&
-      (phone ? (
-        <ImageValuesSheet
-          key={entryId}
-          {...image}
-          entryId={entryId}
-          save={autosave.save}
-          onClose={closeValues}
-        />
-      ) : (
-        <ImageEditorDialog
-          {...image}
-          entryId={entryId}
-          onSwitch={(entry) =>
-            navigate(`${base}/images/${encodeURIComponent(entry)}`, { replace: true })
-          }
-          onClose={close}
-        />
-      )),
+    dialog: open && (
+      <Suspense fallback={<LoadingLine />}>
+        {phone ? (
+          <ImageValuesSheet
+            key={entryId}
+            {...image}
+            entryId={entryId}
+            save={autosave.save}
+            onClose={closeValues}
+          />
+        ) : (
+          <ImageEditorDialog
+            {...image}
+            entryId={entryId}
+            onSwitch={(entry) =>
+              navigate(`${base}/images/${encodeURIComponent(entry)}`, { replace: true })
+            }
+            onClose={close}
+          />
+        )}
+      </Suspense>
+    ),
   };
 }

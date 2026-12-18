@@ -19,6 +19,7 @@ from etsy_listings.core.layers.images import (
     LayeredImages,
 )
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api.imagecache import EDITOR_MAX_EDGE
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, write_sample
@@ -274,3 +275,84 @@ def test_a_thumbnail_of_a_turned_phone_photo_stands_upright(client: TestClient, 
 
     with Image.open(BytesIO(_thumbnail(client, "common-media/phone.jpg").content)) as small:
         assert small.size == (80, 160)
+
+
+def _editor_copy(client: TestClient, src: str, **headers: str) -> Any:
+    params = {"src": src, "listing": LISTING, "editor": True}
+    return client.get("/api/layer-picture", params=params, headers=headers)
+
+
+def test_the_editor_copy_is_a_webp_no_longer_than_the_editor_edge_that_keeps_its_transparency(
+    client: TestClient, root: Path
+) -> None:
+    cut_out = Image.new("RGBA", (1800, 900), (0, 0, 0, 0))
+    cut_out.paste((200, 30, 30, 255), (900, 0, 1800, 900))
+    cut_out.save(root / DESIGN)
+
+    response = _editor_copy(client, DESIGN)
+
+    assert response.headers["content-type"] == "image/webp"
+    with Image.open(BytesIO(response.content)) as small:
+        assert small.size == (EDITOR_MAX_EDGE, EDITOR_MAX_EDGE // 2)
+        assert small.getpixel((10, 200))[3] == 0
+        assert small.getpixel((EDITOR_MAX_EDGE - 10, 200))[3] == 255
+    assert _picture(client, DESIGN).content == (root / DESIGN).read_bytes()
+
+
+def test_the_editor_copy_is_sent_again_only_once_its_file_is_replaced(
+    client: TestClient, root: Path
+) -> None:
+    full, small, first = (
+        _picture(client, DESIGN),
+        _thumbnail(client, DESIGN),
+        _editor_copy(client, DESIGN),
+    )
+    held = {"If-None-Match": first.headers["etag"]}
+
+    again = _editor_copy(client, DESIGN, **held)
+    _save_picture(root / DESIGN, "purple")
+    replaced = _editor_copy(client, DESIGN, **held)
+
+    assert len({full.headers["etag"], small.headers["etag"], first.headers["etag"]}) == 3
+    assert (again.status_code, again.content) == (304, b"")
+    assert (replaced.status_code, replaced.content != first.content) == (200, True)
+
+
+def test_a_stickers_svg_is_the_editor_copy_as_it_is(client: TestClient, root: Path) -> None:
+    src = "sticker:fluent/red_heart"
+
+    small, full = _editor_copy(client, src), _picture(client, src)
+
+    assert small.headers["content-type"].startswith("image/svg+xml")
+    assert small.content == full.content
+
+
+def _versioned(client: TestClient, src: str, mode: str | None, **headers: str) -> Any:
+    params: dict[str, Any] = {"src": src, "listing": LISTING, "v": "7"}
+    if mode is not None:
+        params[mode] = True
+    return client.get("/api/layer-picture", params=params, headers=headers)
+
+
+@pytest.mark.parametrize("mode", [None, "thumbnail", "editor"])
+def test_a_versioned_picture_is_kept_for_good_even_when_unchanged(
+    client: TestClient, root: Path, mode: str | None
+) -> None:
+    first = _versioned(client, DESIGN, mode)
+    again = _versioned(client, DESIGN, mode, **{"If-None-Match": first.headers["etag"]})
+
+    assert first.status_code == 200
+    assert again.status_code == 304
+    for response in (first, again):
+        assert "immutable" in response.headers["cache-control"]
+        assert "max-age=31536000" in response.headers["cache-control"]
+
+
+def test_the_etag_is_the_one_a_file_response_would_send(client: TestClient, root: Path) -> None:
+    from starlette.responses import FileResponse
+
+    path = root / DESIGN
+    expected = FileResponse(path, stat_result=path.stat()).headers["etag"]
+
+    assert _picture(client, DESIGN).headers["etag"] == expected
+    assert _thumbnail(client, DESIGN).headers["etag"] == f'{expected[:-1]}-thumbnail"'

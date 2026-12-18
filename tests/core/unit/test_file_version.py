@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -88,3 +89,62 @@ def test_file_versions_detect_overwrites_while_another_writer_remains_open(tmp_p
             assert current != previous
             assert file_version(path) == current
             previous = current
+
+
+def test_a_plain_folder_is_walked_from_its_listing_without_a_stat_of_its_own(tmp_path, monkeypatch):
+    renderer = tmp_path / "_renderer" / "maps" / "generations" / "a"
+    renderer.mkdir(parents=True)
+    (tmp_path / "template.yaml").write_bytes(b"kind: single\n")
+    (renderer / "manifest.json").write_bytes(b"{}")
+
+    def no_stat(self, **_kwargs):
+        raise AssertionError(f"stat of {self}")
+
+    monkeypatch.setattr(Path, "stat", no_stat)
+    names = [Path(path).name for path, _, _ in tree_version(tmp_path)]
+
+    assert names == ["manifest.json", "template.yaml"]
+
+
+def test_a_skipped_folder_is_not_walked_and_its_edits_are_not_seen(tmp_path):
+    derived = tmp_path / "_renderer" / "derived"
+    derived.mkdir(parents=True)
+    (derived / "cache.png").write_bytes(b"one")
+    (tmp_path / "photo.png").write_bytes(b"photo")
+    before = tree_version(tmp_path, skip_dirs=frozenset({"derived"}))
+
+    (derived / "cache.png").write_bytes(b"three")
+
+    assert [Path(path).name for path, _, _ in before] == ["photo.png"]
+    assert tree_version(tmp_path, skip_dirs=frozenset({"derived"})) == before
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions are a Windows feature")
+def test_a_junction_back_to_its_own_folder_ends_the_walk(tmp_path):
+    import _winapi
+
+    template = tmp_path / "template"
+    template.mkdir()
+    (template / "photo.png").write_bytes(b"one")
+    _winapi.CreateJunction(str(template), str(template / "loop"))
+
+    names = [Path(path).name for path, _, _ in tree_version(template)]
+
+    assert names.count("photo.png") == 1
+
+
+def test_links_back_to_the_root_or_a_folder_above_them_are_not_walked_again(tmp_path):
+    template = tmp_path / "template"
+    nested = template / "a" / "b"
+    nested.mkdir(parents=True)
+    (template / "photo.png").write_bytes(b"one")
+    (nested / "mask.png").write_bytes(b"two")
+    try:
+        (template / "a" / "to-root").symlink_to(template, target_is_directory=True)
+        (nested / "to-parent").symlink_to(template / "a", target_is_directory=True)
+    except OSError:
+        pytest.skip("this machine cannot create symlinks")
+
+    names = sorted(Path(path).name for path, _, _ in tree_version(template))
+
+    assert names == ["mask.png", "photo.png"]

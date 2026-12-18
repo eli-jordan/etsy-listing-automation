@@ -53,7 +53,7 @@ from etsy_listings.core.application.scene_previews import (
     SceneFrame,
     SceneLayers,
     layer_artwork,
-    peek_cached_scene,
+    peek_scene_identity,
     remembered_scene_was_wrong,
     saved_scene,
 )
@@ -73,9 +73,9 @@ from etsy_listings.core.workspace.common_copy import CommonCopyError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, gallery_version
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api import app_state
+from etsy_listings.server.api import app_state, etsystate
 from etsy_listings.server.api.editor_projections import garment_fields, wire_prices
-from etsy_listings.server.api.etsystate import etsy_states
+from etsy_listings.server.api.etsystate import CachedStates, etsy_states
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGES
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.scene_responses import (
@@ -124,9 +124,12 @@ def _etsy_states(request: Request, *, stale_ok: bool = False) -> EtsyStates:
     """Etsy's listing states through the process's short memo (``etsystate.py``)."""
     workspace = app_state.workspace(request)
     client_for = app_state.services(request).clients.etsy_listing
+    store = CachedStates(workspace.cache_db_file())
 
     def lookup(listing_ids: Sequence[int]) -> Mapping[int, str | None]:
-        return etsy_states(workspace.root, listing_ids, client_for=client_for, stale_ok=stale_ok)
+        return etsy_states(
+            workspace.root, listing_ids, client_for=client_for, stale_ok=stale_ok, store=store
+        )
 
     return lookup
 
@@ -512,7 +515,7 @@ def scene_preview(
     if query.layers and query.entry is not None:
         image = LayeredImages(workspace, target.name).image(query.entry)
     if not isinstance(image, NoLayers):
-        cached = peek_cached_scene(workspace, template, layers, remembered=True)
+        cached = peek_scene_identity(workspace, template, layers, remembered=True)
         layered = layered_scene(
             workspace,
             image,
@@ -618,9 +621,10 @@ def describe_listing_draft(request: Request, body: DraftListingRequest) -> Listi
 
 @support_router.get("/api/garment-profiles", response_model=list[GarmentProfileSummary])
 def list_garment_profiles(request: Request) -> list[GarmentProfileSummary]:
-    facts = WorkspaceFacts.gather(app_state.workspace(request))
+    workspace = app_state.workspace(request)
+    facts = WorkspaceFacts.for_files(workspace)
     result = []
-    for name in facts.garment_profile_names:
+    for name in workspace.garment_profile_names():
         profile = facts.garment_profile(name)
         if profile is None:
             continue
@@ -662,7 +666,9 @@ def list_etsy_sections(request: Request) -> EtsySectionsResponse:
         return EtsySectionsResponse(available=False, sections=[])
     client = app_state.services(request).clients.etsy_shop(workspace.root)
     try:
-        sections = client.shop_sections(shop_id)
+        sections = etsystate.shop_sections(
+            workspace.root, shop_id, lambda: client.shop_sections(shop_id)
+        )
     except (EtsyApiError, EtsyAuthError, EtsyRefreshBusyError, MissingCredentialError):
         return EtsySectionsResponse(available=False, sections=[])
     return EtsySectionsResponse(
@@ -688,6 +694,7 @@ def create_etsy_section(request: Request, body: CreateEtsySectionRequest) -> Ets
     client = app_state.services(request).clients.etsy_listing(workspace.root)
     try:
         section = client.create_shop_section(shop_id, body.title)
+        etsystate.forget_sections(workspace.root, shop_id)
     except EtsyRefreshBusyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except (EtsyAuthError, MissingCredentialError) as exc:

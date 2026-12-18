@@ -12,6 +12,7 @@ anywhere leaves every file as it was, and a failure part way leaves the componen
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -121,9 +122,10 @@ def read_component(workspace: Workspace, component_id: str) -> Versioned[Graphic
     return Versioned(_parse(component_id, data), version)
 
 
-def list_components(workspace: Workspace) -> list[ComponentSummary]:
-    """Each readable component, by name; one that won't parse is left out of the library."""
-    counts = LayerFiles(workspace).component_counts()
+def list_components(workspace: Workspace, *, include_usage: bool = True) -> list[ComponentSummary]:
+    """Each readable component, by name; one that won't parse is left out of the library.
+    Without ``include_usage`` every usage count is 0 and no layer file is read."""
+    counts = LayerFiles(workspace).component_counts() if include_usage else Counter[str]()
     summaries: list[ComponentSummary] = []
     for component_id in workspace.graphic_component_ids():
         try:
@@ -155,7 +157,9 @@ def create_component(workspace: Workspace) -> Versioned[GraphicComponent]:
     """An empty 800 x 600 ``New component N``, numbered after the highest one there."""
     with _component_lock(workspace, "new"):
         taken = workspace.graphic_component_ids()
-        names = [summary.component.name for summary in list_components(workspace)]
+        names = [
+            summary.component.name for summary in list_components(workspace, include_usage=False)
+        ]
         numbers = [int(match[1]) for name in names if (match := _NEW_NAME.match(name))]
         name = f"New component {max(numbers, default=0) + 1}"
         component = GraphicComponent(id=new_component_id(taken, name), name=name, size=NEW_SIZE)

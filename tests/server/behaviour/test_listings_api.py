@@ -525,6 +525,16 @@ class TestSupportingEndpoints:
         profiles = by_name(client.get("/api/garment-profiles").json())
         assert profiles["comfort-colors-1717"]["preview_template"] is None
 
+    def test_garment_profiles_are_listed_without_walking_the_templates(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def no_scan(_workspace: Workspace) -> facts.WorkspaceFacts:
+            raise AssertionError("the mockup templates were scanned")
+
+        monkeypatch.setattr(facts.WorkspaceFacts, "gather", no_scan)
+
+        assert "comfort-colors-1717" in by_name(client.get("/api/garment-profiles").json())
+
     def test_lists_pricing_plans_marking_the_compatible_one(
         self, client: TestClient, workspace_root: Path
     ) -> None:
@@ -672,6 +682,28 @@ class TestEtsySections:
             "available": True,
             "sections": [{"id": s.shop_section_id, "title": s.title} for s in sections],
         }
+
+    def test_the_list_is_remembered_until_a_section_is_added(self, workspace_root: Path) -> None:
+        asked: list[int] = []
+
+        class CountingShop(FakeEtsyShopClient):
+            def shop_sections(self, shop_id: int) -> list[ShopSection]:
+                asked.append(shop_id)
+                return super().shop_sections(shop_id)
+
+        set_etsy_shop_id(workspace_root, 12345678)
+        app = serve(
+            workspace_root,
+            FakeClients(etsy_shop=CountingShop(), etsy_listing=FakeEtsyListingClient()),
+        )
+
+        app.get("/api/etsy/sections")
+        app.get("/api/etsy/sections")
+        assert len(asked) == 1
+
+        app.post("/api/etsy/sections", json={"title": "Trail Gear"})
+        app.get("/api/etsy/sections")
+        assert len(asked) == 2
 
     def test_creates_a_section_through_the_signed_in_client(self, workspace_root: Path) -> None:
         set_etsy_shop_id(workspace_root, 12345678)

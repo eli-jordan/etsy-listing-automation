@@ -1,5 +1,5 @@
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import asdict
 from typing import Annotated, Literal
 
@@ -18,8 +18,13 @@ from etsy_listings.core.application.preparation.coordinator import (
     Preparations,
 )
 from etsy_listings.core.application.preparation.models import TERMINAL, Event, Job
-from etsy_listings.core.application.preparation_views import preparation_view, read_mask
+from etsy_listings.core.application.preparation_views import (
+    map_readiness,
+    preparation_view,
+    read_mask,
+)
 from etsy_listings.core.preparation.artifacts import ArtifactError
+from etsy_listings.core.preparation.readiness import Readiness
 from etsy_listings.core.workspace.calibration import CalibrationStore, SavedMask
 from etsy_listings.core.workspace.template_state import (
     TemplateConfigMissingError,
@@ -46,16 +51,31 @@ def coordinator(request: Request) -> Preparations:
     return app_state.services(request).preparations
 
 
-def job_response(preparations: Preparations, job: Job) -> PreparationJobResponse:
-    queued = [item.id for item in preparations.list_jobs(limit=1000) if item.phase == "queued"]
+def queue_position(
+    preparations: Preparations, job: Job, queued: Sequence[str] | None
+) -> int | None:
+    if job.phase != "queued":
+        return None
+    if queued is None:
+        queued = preparations.queued_job_ids()
+    return queued.index(job.id) + 1 if job.id in queued else None
+
+
+def job_response(
+    preparations: Preparations, job: Job, *, queued_ids: Sequence[str] | None = None
+) -> PreparationJobResponse:
     return from_object(
         PreparationJobResponse,
         job,
         elapsed=max(0, (job.updated if job.phase in TERMINAL else time.time()) - job.created),
         placements_total=len(job.snapshot.placements),
-        queue_position=queued.index(job.id) + 1 if job.id in queued else None,
+        queue_position=queue_position(preparations, job, queued_ids),
         waiting_for_backup=preparations.waiting_for_backup(job),
     )
+
+
+def map_response(readiness: Readiness) -> MapReadinessResponse:
+    return MapReadinessResponse(**asdict(readiness), can_render=readiness.can_render)
 
 
 @router.get("/templates/{name}/preparation")
@@ -70,26 +90,42 @@ def status(request: Request, name: str, response: Response) -> PreparationRespon
     return from_object(
         PreparationResponse,
         view,
-        maps=MapReadinessResponse(**asdict(view.maps), can_render=view.maps.can_render),
-        active_job=job_response(preparations, view.active_job) if view.active_job else None,
-        latest_job=job_response(preparations, view.latest_job) if view.latest_job else None,
+        maps=map_response(view.maps),
+        active_job=_job_or_none(preparations, view.active_job, view.queued_ids),
+        latest_job=_job_or_none(preparations, view.latest_job, view.queued_ids),
     )
+
+
+def _job_or_none(
+    preparations: Preparations, job: Job | None, queued_ids: Sequence[str]
+) -> PreparationJobResponse | None:
+    return job_response(preparations, job, queued_ids=queued_ids) if job else None
+
+
+@router.get("/preparation/readiness")
+def readiness(request: Request, response: Response) -> dict[str, MapReadinessResponse]:
+    """Every Marigold template's map readiness, keyed by template name."""
+    response.headers["Cache-Control"] = "no-store"
+    workspace = coordinator(request).workspace
+    return {name: map_response(maps) for name, maps in map_readiness(workspace).items()}
 
 
 @router.get("/preparation/jobs")
 def jobs(
     request: Request,
+    *,
     template: str | None = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+    active_only: bool = False,
 ) -> list[PreparationJobResponse]:
     preparations = coordinator(request)
     if template is not None:
         preparations.workspace.template_dir(template)
-    return [
-        job_response(preparations, job)
-        for job in preparations.list_jobs(template=template, offset=offset, limit=limit)
-    ]
+    page, queued = preparations.job_page(
+        template=template, offset=offset, limit=limit, active_only=active_only
+    )
+    return [job_response(preparations, job, queued_ids=queued) for job in page]
 
 
 def _read_mask(request: Request, name: str, placement_id: str | None) -> SavedMask:
@@ -189,7 +225,9 @@ def cover_prepared(request: Request) -> list[PreparationJobResponse]:
     the catch-up for templates prepared before preparation covered them
     (ADR-0058, amendment *coverage belongs to preparation*)."""
     preparations = coordinator(request)
-    return [job_response(preparations, job) for job in cover_prepared_templates(preparations)]
+    covered = cover_prepared_templates(preparations)
+    queued = preparations.queued_job_ids() if any(job.phase == "queued" for job in covered) else []
+    return [job_response(preparations, job, queued_ids=queued) for job in covered]
 
 
 @router.get("/templates/{name}/coverage")

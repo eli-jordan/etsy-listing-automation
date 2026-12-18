@@ -4,6 +4,9 @@ image can't look different in the editor and on Etsy."""
 
 from __future__ import annotations
 
+import hashlib
+import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -22,7 +25,11 @@ from etsy_listings.core.layers.fonts import (
 )
 from etsy_listings.core.layers.pictures import MEDIA_TYPES, picture_file
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.files import thumbnail_response
+from etsy_listings.server.api.files import (
+    IMMUTABLE_CACHE_CONTROL,
+    editor_file_response,
+    thumbnail_response,
+)
 from etsy_listings.server.api.refusal_status import NAME_TAKEN, refusals
 from etsy_listings.server.api.schemas import ApiModel
 
@@ -111,6 +118,25 @@ async def upload_sticker(
     return StickerBody.of(stickers.Sticker.of_upload(workspace, path))
 
 
+class PictureQuery(ApiModel):
+    """Which picture ``GET /api/layer-picture`` sends, and as what."""
+
+    src: str
+    """A layer's picture value."""
+    listing: str | None = None
+    """The listing whose image draws it; left out for a graphic component."""
+    thumbnail: bool = False
+    """A small copy for the editor's pickers."""
+    editor: bool = False
+    """A WebP copy no longer than 900 px for the editor's canvas."""
+    v: str | None = None
+    """The picture's version: with it, the browser may keep the answer for good."""
+
+    @property
+    def resize(self) -> str | None:
+        return "thumbnail" if self.thumbnail else "editor" if self.editor else None
+
+
 @router.get(
     "/api/layer-picture",
     response_class=FileResponse,
@@ -120,36 +146,46 @@ async def upload_sticker(
         **refusals({400: "Not a listing's name", 404: "No picture layers can draw"}),
     },
 )
-def get_layer_picture(
-    request: Request,
-    src: Annotated[str, Query()],
-    listing: Annotated[str | None, Query()] = None,
-    *,
-    thumbnail: bool = False,
-) -> Response:
+def get_layer_picture(request: Request, query: Annotated[PictureQuery, Query()]) -> Response:
     """The file a layer's picture value (``src``) names, as the renderer draws it on an image of
     ``listing``: a sample's proof has its background removed. A graphic component shown without a
-    listing leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers."""
-    path = picture_file(app_state.workspace(request), src, listing)
-    headers = {"Cache-Control": "no-cache"}
-    media_type = MEDIA_TYPES[path.suffix.lower()]
-    picture: Response = FileResponse(
-        path, media_type=media_type, headers=headers, stat_result=path.stat()
+    listing leaves ``listing`` out. A small copy (``thumbnail`` or ``editor``) of a picture Pillow
+    can't read, such as a sticker's SVG, is the picture as it is."""
+    workspace = app_state.workspace(request)
+    path = picture_file(workspace, query.src, query.listing)
+    stat = path.stat()
+    mode = query.resize
+    headers = {
+        "Cache-Control": IMMUTABLE_CACHE_CONTROL if query.v else "no-cache",
+        "ETag": _etag(stat, mode),
+    }
+    if request.headers.get("if-none-match") == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
+    resized = (
+        None if mode is None else _resized(_RESIZES[mode], path, workspace.cache("thumbnails"))
     )
-    etag = picture.headers["etag"]
-    if thumbnail:
-        etag = f'{etag[:-1]}-thumbnail"'
-    if request.headers.get("if-none-match") == etag:
-        return Response(status_code=304, headers={**headers, "ETag": etag})
-    if thumbnail:
-        picture = _small(path, app_state.workspace(request).cache("thumbnails")) or picture
-        picture.headers["etag"] = etag
-    return picture
+    if resized is not None:
+        resized.headers.update(headers)
+        return resized
+    return FileResponse(
+        path, media_type=MEDIA_TYPES[path.suffix.lower()], headers=headers, stat_result=stat
+    )
 
 
-def _small(path: Path, cache_dir: Path) -> Response | None:
+_Resize = Callable[..., Response]
+_RESIZES: dict[str, _Resize] = {"thumbnail": thumbnail_response, "editor": editor_file_response}
+
+
+def _etag(stat: os.stat_result, mode: str | None) -> str:
+    """Starlette's ``FileResponse`` ETag for the file, marked with the resize ``mode``."""
+    base = f"{stat.st_mtime}-{stat.st_size}"
+    digest = hashlib.md5(base.encode(), usedforsecurity=False).hexdigest()
+    return f'"{digest}"' if mode is None else f'"{digest}-{mode}"'
+
+
+def _resized(resize: _Resize, path: Path, cache_dir: Path) -> Response | None:
     """None for a file Pillow can't read, such as a sticker's SVG, which is small already."""
     try:
-        return thumbnail_response(path, cache_dir=cache_dir)
+        return resize(path, cache_dir=cache_dir)
     except (OSError, ValueError):
         return None

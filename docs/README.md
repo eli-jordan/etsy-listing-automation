@@ -50,6 +50,7 @@ identify the start of the work, not its release date.
 | Push notifications | [Spec](features/push-notifications-20261208/spec.md) | [Interactions](features/push-notifications-20261208/interactions.md) | [Plan](features/push-notifications-20261208/plan.md) |
 | Layer editor | [Spec](features/layer-editor-20261213/spec.md) and [technical design](features/layer-editor-20261213/technical-design.md) | [Interactions](features/layer-editor-20261213/interactions.md) | [Plan](features/layer-editor-20261213/plan.md) |
 | SQLite workspace storage | [Spec](features/sqlite-storage-20261217/spec.md) and [technical design](features/sqlite-storage-20261217/technical-design.md) | — | [Plan](features/sqlite-storage-20261217/plan.md) |
+| Performance follow-up | [PR 1](features/perf-follow-up-20261218/01-scene-preview-webp-fast-path.md), [PR 2](features/perf-follow-up-20261218/02-preparation-jobs-cache.md), [PR 3](features/perf-follow-up-20261218/03-image-editor-canvas-perf.md), [PR 4](features/perf-follow-up-20261218/04-readiness-and-facts-cache.md), [PR 5](features/perf-follow-up-20261218/05-cache-bypasses-and-frontend-polish.md) | — | [Plan](features/perf-follow-up-20261218/plan.md) |
 
 Test suite quality also keeps an [audit-to-delivery map](features/test-suite-quality-20261003/coverage-map.md)
 and an [execution record](features/test-suite-quality-20261003/execution.md)

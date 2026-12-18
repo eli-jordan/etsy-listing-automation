@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.engine.stages.render import RenderStage
@@ -142,3 +143,108 @@ def test_tile_scale_serves_small_webp_and_versioned_entry_sets_immutable_cache_c
     assert tile.headers["cache-control"] == IMMUTABLE_CACHE_CONTROL
     with Image.open(BytesIO(tile.content)) as rendered:
         assert max(rendered.size) <= TILE_MAX_EDGE
+
+
+def _drop_full_scenes(workspace) -> None:
+    """What the scene cache's budget does to a scene nobody has read for a while."""
+    dropped = list(workspace.scene_cache_dir().glob("*.png"))
+    assert dropped, "the editor preview kept no full scene"
+    for png in dropped:
+        png.unlink()
+
+
+@pytest.fixture
+def renders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Counts every lease and composition, still doing them for real."""
+    from etsy_listings.core.application import scene_previews
+    from etsy_listings.core.preparation import scenes
+
+    calls: list[str] = []
+    real_lease, real_render = scene_previews.lease_scene, scenes.render_marigold_scene
+
+    def counting_lease(*args, **kwargs):
+        calls.append("lease")
+        return real_lease(*args, **kwargs)
+
+    def counting_render(*args, **kwargs):
+        calls.append("render")
+        return real_render(*args, **kwargs)
+
+    monkeypatch.setattr(scene_previews, "lease_scene", counting_lease)
+    monkeypatch.setattr(scenes, "render_marigold_scene", counting_render)
+    return calls
+
+
+SCENE_HEADERS = ("etag", "x-render-identity", "x-map-generation", "x-calibration-revision")
+
+
+@pytest.mark.parametrize("server", ["running", "restarted"])
+def test_editor_and_tile_webps_are_served_after_the_full_scene_is_dropped(
+    workspace_root: Path, renders: list[str], server: str
+) -> None:
+    from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS
+
+    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
+    client = TestClient(create_app(workspace))
+    shown = {
+        scale: client.get(URL, params={"template": "shirt", "scale": scale})
+        for scale in ("editor", "tile")
+    }
+    _drop_full_scenes(workspace)
+    if server == "restarted":
+        PIXEL_DIGESTS.clear()
+    renders.clear()
+
+    for scale, first in shown.items():
+        again = client.get(URL, params={"template": "shirt", "scale": scale})
+        held = client.get(
+            URL,
+            params={"template": "shirt", "scale": scale},
+            headers={"If-None-Match": first.headers["etag"]},
+        )
+
+        assert again.status_code == 200, again.text
+        assert again.content == first.content
+        assert held.status_code == 304
+        for name in SCENE_HEADERS:
+            assert again.headers[name] == first.headers[name]
+            assert held.headers[name] == first.headers[name]
+    assert renders == []
+    assert not list(workspace.scene_cache_dir().glob("*.png"))
+
+
+def test_a_full_scene_dropped_from_the_cache_is_rendered_again(
+    workspace_root: Path, renders: list[str]
+) -> None:
+    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
+    client = TestClient(create_app(workspace))
+    editor = client.get(URL, params={"template": "shirt", "scale": "editor"})
+    _drop_full_scenes(workspace)
+    renders.clear()
+
+    full = client.get(URL, params={"template": "shirt", "scale": "full"})
+
+    assert full.status_code == 200, full.text
+    assert full.headers["content-type"] == "image/png"
+    assert full.headers["x-render-identity"] == editor.headers["x-render-identity"]
+    assert "lease" in renders
+    assert list(workspace.scene_cache_dir().glob("*.png"))
+
+
+def test_the_check_after_a_restart_trusts_a_right_remembered_scene_without_its_png(
+    workspace_root: Path, renders: list[str]
+) -> None:
+    from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS
+
+    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
+    client = TestClient(create_app(workspace))
+    client.get(URL, params={"template": "shirt", "scale": "editor"})
+    _drop_full_scenes(workspace)
+    PIXEL_DIGESTS.clear()
+    renders.clear()
+
+    check = client.get(f"{URL}/check", params={"template": "shirt", "scale": "editor"})
+
+    assert check.status_code == 200, check.text
+    assert check.json() == {"changed": False}
+    assert renders == []

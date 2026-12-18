@@ -23,6 +23,7 @@ from etsy_listings.core.application.ai.readiness import (
     unready_reason,
 )
 from etsy_listings.core.application.ai.t3_provider import T3Provider, t3_providers
+from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.layout import (
     BRIEF_PROMPT_FILE,
     MARKET_QUERIES_PROMPT_FILE,
@@ -125,6 +126,17 @@ def test_a_listing_without_a_usable_garment_profile_is_not_ready(
     edit_listing(workspace_root, garment_profile="no-such-profile")
 
     assert _reason(workspace) == "the listing has no usable garment profile"
+
+
+def test_readiness_loads_the_garment_profile_without_walking_the_templates(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_scan(_workspace: Workspace) -> WorkspaceFacts:
+        raise AssertionError("the mockup templates were scanned")
+
+    monkeypatch.setattr(WorkspaceFacts, "gather", no_scan)
+
+    assert _reason(workspace) is None
 
 
 def test_no_ready_provider_names_every_provider_s_reason(workspace: Workspace) -> None:

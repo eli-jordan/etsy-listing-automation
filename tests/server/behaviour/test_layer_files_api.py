@@ -9,6 +9,9 @@ from typing import Any
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from PIL import Image
+
+from etsy_listings.core.workspace import template_swatch
 
 from tests.support.builders import edit_listing
 
@@ -204,3 +207,38 @@ def test_the_context_names_the_images_design_and_colour(client: TestClient) -> N
     context = response.json()["context"]
     assert context["listing"]["design"] == "designs/take-a-hike.png"
     assert context["image"]["colourName"] == "Black"
+
+
+def test_the_context_gives_the_scene_photos_pixel_size(
+    client: TestClient, workspace_root: Path
+) -> None:
+    with Image.open(workspace_root / "mockup-templates" / "flat-lay-01" / "black.png") as photo:
+        width, height = photo.size
+
+    image = client.get(f"{URL}/context").json()["context"]["image"]
+
+    assert (image["width"], image["height"]) == (width, height)
+
+
+def test_a_scene_photo_that_cant_be_read_leaves_the_size_out(
+    client: TestClient, workspace_root: Path
+) -> None:
+    (workspace_root / "mockup-templates" / "flat-lay-01" / "black.png").write_bytes(b"not a png")
+
+    response = client.get(f"{URL}/context")
+
+    assert response.status_code == 200
+    assert {"width", "height"}.isdisjoint(response.json()["context"]["image"])
+
+
+def test_repeat_contexts_read_the_colours_shade_from_the_swatch_cache(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = client.get(f"{URL}/context").json()["context"]["image"]["colourHex"]
+
+    def refuse_sample(*_args: object, **_kwargs: object) -> str:
+        raise AssertionError("re-sampled the template photo on a repeat context read")
+
+    monkeypatch.setattr(template_swatch, "_sample_hex", refuse_sample)
+
+    assert client.get(f"{URL}/context").json()["context"]["image"]["colourHex"] == first

@@ -23,6 +23,7 @@ from etsy_listings.core.render.config import (
     ColourMatrixTemplate,
     MultipleTemplate,
 )
+from etsy_listings.core.single_flight import SingleFlight
 from etsy_listings.core.telemetry import timed
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.file_version import TreeVersion, file_version, tree_version
@@ -37,7 +38,18 @@ _TEMPLATE_INFO: BoundedCache[tuple[str, str, TreeVersion], tuple[TemplateInfo | 
 ``None`` for one that will not load. Boxed in a tuple because the cache reads
 a bare ``None`` as a miss."""
 
-_TEMPLATE_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
+_TemplateScan = tuple[dict[str, TemplateInfo], tuple[tuple[str, TreeVersion], ...]]
+_TEMPLATE_SCANS: SingleFlight[str, _TemplateScan] = SingleFlight()
+"""Per workspace root, so simultaneous requests walk the template folders once."""
+
+TEMPLATE_READINESS_SKIP_DIRS = frozenset(
+    {
+        f"{layout.RENDERER_DIR}/{layout.DERIVED_DIR}",
+        f"{layout.RENDERER_DIR}/{layout.MAPS_DIR}/{layout.MAP_STAGING_DIR}",
+    }
+)
+"""What a template's kind, colours and map readiness never read: derived previews, and maps
+still being written (readiness reads the current generation only)."""
 _GATHER_WORKERS = 8
 
 _PROBES: BoundedCache[tuple[str, tuple[int | str, ...]], VideoFacts | ProbeFailure] = BoundedCache(
@@ -71,11 +83,13 @@ class WorkspaceFacts:
     @classmethod
     @timed("facts.gather")
     def gather(cls, workspace: Workspace) -> WorkspaceFacts:
-        templates, token = _template_info_map(workspace)
+        templates, token = _TEMPLATE_SCANS.run(
+            str(workspace.root).casefold(), partial(_template_info_map, workspace)
+        )
         return cls(
             workspace,
             garment_profile_names=tuple(workspace.garment_profile_names()),
-            templates=templates,
+            templates=dict(templates),
             templates_token=token,
         )
 
@@ -116,14 +130,12 @@ class WorkspaceFacts:
             return None
 
 
-def _template_info_map(
-    workspace: Workspace,
-) -> tuple[dict[str, TemplateInfo], tuple[tuple[str, TreeVersion], ...]]:
+def _template_info_map(workspace: Workspace) -> _TemplateScan:
     """Calibrated templates only: an uncalibrated, renamed or deleted one has no kind to compare and
     is skipped."""
     root = str(workspace.root).casefold()
     versions = [
-        (name, tree_version(workspace.template_dir(name), skip_dirs=_TEMPLATE_SKIP_DIRS))
+        (name, tree_version(workspace.template_dir(name), skip_dirs=TEMPLATE_READINESS_SKIP_DIRS))
         for name in workspace.template_names()
     ]
     found: dict[str, TemplateInfo | None] = {}

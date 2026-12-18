@@ -25,6 +25,7 @@ from etsy_listings.core.config.layers import (
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.layers.versioned import StaleVersionError, Versioned, unchanged_bytes
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, retrying, write_bytes_atomic
+from etsy_listings.core.workspace.file_version import file_version
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, ListingMissingError
 from etsy_listings.core.workspace.revisions import (
     ABSENT_REVISION,
@@ -89,6 +90,12 @@ _NamedPath = tuple[GalleryImage, Path, str | None]
 
 _MAX_CACHED_BYTES = 64 * 1024
 _LAYER_FILE_CACHE: BoundedCache[bytes, LayerFile] = BoundedCache(512)
+_ComponentCounts = tuple[tuple[str, int], ...]
+"""Frozen, so no caller can change what the cache holds."""
+_LISTING_COUNTS: BoundedCache[
+    tuple[str, tuple[int | str, ...], tuple[tuple[str, tuple[int | str, ...]], ...]],
+    _ComponentCounts,
+] = BoundedCache(1024)
 
 
 def _parse_bytes(path: Path, data: bytes) -> LayerFile:
@@ -171,14 +178,34 @@ class LayerFiles:
         return users
 
     def component_counts(self) -> Counter[str]:
-        """How many images use each component; one that can't be read uses none."""
+        """How many images use each component; one that can't be read uses none. A listing's
+        counts are remembered until its ``listing.yaml`` or a file in its folder changes."""
         counts: Counter[str] = Counter()
-        for file in self._named_files():
+        for listing in self._workspace.listing_names():
+            folder = self._workspace.layer_files(listing)
+            if folder:
+                counts.update(dict(self._listing_counts(listing, folder)))
+        return counts
+
+    def _listing_counts(self, listing: str, folder: list[Path]) -> _ComponentCounts:
+        try:
+            key = (
+                str(self._workspace.listing_dir(listing)).casefold(),
+                file_version(self._workspace.listing_file(listing)),
+                tuple((path.name, file_version(path)) for path in folder),
+            )
+        except OSError:
+            return self._count_listing(listing, folder)
+        return _LISTING_COUNTS.get_or_compute(key, lambda: self._count_listing(listing, folder))
+
+    def _count_listing(self, listing: str, folder: list[Path]) -> _ComponentCounts:
+        counts: Counter[str] = Counter()
+        for file in self._listing_files(listing, folder):
             try:
                 counts.update(file.components())
             except UnreadableLayersError:
                 continue
-        return counts
+        return tuple(sorted(counts.items()))
 
     def using_picture(self, ref: str) -> list[GalleryImage]:
         """Images whose layers name ``ref``: a layer's picture or a copy's value."""
@@ -221,11 +248,15 @@ class LayerFiles:
     def _named_files(self) -> Iterator[_NamedFile]:
         for listing in self._workspace.listing_names():
             folder = self._workspace.layer_files(listing)
-            for image, path, problem in self._named_paths(listing, folder) if folder else ():
-                try:
-                    yield _NamedFile(image, path, read_bytes_retrying(path), problem)
-                except FileNotFoundError:
-                    continue
+            if folder:
+                yield from self._listing_files(listing, folder)
+
+    def _listing_files(self, listing: str, folder: list[Path]) -> Iterator[_NamedFile]:
+        for image, path, problem in self._named_paths(listing, folder):
+            try:
+                yield _NamedFile(image, path, read_bytes_retrying(path), problem)
+            except FileNotFoundError:
+                continue
 
     def _named_paths(self, listing: str, folder: list[Path]) -> list[_NamedPath]:
         """While ``listing.yaml`` can't be read, any file in ``folder`` may be named."""

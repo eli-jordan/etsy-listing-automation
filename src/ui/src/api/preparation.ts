@@ -17,6 +17,12 @@ export function getPreparation(name: string, signal?: AbortSignal): Promise<Prep
     }),
   );
 }
+export type MapReadiness = components["schemas"]["MapReadinessResponse"];
+export function getMapReadiness(signal?: AbortSignal): Promise<Record<string, MapReadiness>> {
+  return dataOf(
+    client.GET("/api/preparation/readiness", { cache: "no-store", ...(signal ? { signal } : {}) }),
+  );
+}
 export function prepareTemplate(
   body: components["schemas"]["CreatePreparationRequest"],
 ): Promise<PreparationJob> {

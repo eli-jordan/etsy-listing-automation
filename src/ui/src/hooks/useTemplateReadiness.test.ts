@@ -1,14 +1,19 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
-import * as api from "../api/preparation";
+import { expect, it } from "vitest";
+import type { MapReadiness, PreparationJob } from "../api/preparation";
+import { delivered, fakeApi, refusal } from "../test/api";
 import { READY } from "../test/marigold";
 import type { TemplateSummary } from "../types";
 import { useTemplateReadiness } from "./useTemplateReadiness";
 
-afterEach(() => vi.restoreAllMocks());
-const row = (name: string): TemplateSummary => ({
+const READINESS = "/api/preparation/readiness";
+
+const row = (
+  name: string,
+  renderer: TemplateSummary["renderer"] = "marigold",
+): TemplateSummary => ({
   name,
-  renderer: "marigold",
+  renderer,
   kind: "single",
   colours: [],
   photos: [],
@@ -17,107 +22,90 @@ const row = (name: string): TemplateSummary => ({
   status: "calibrated",
   status_reason: null,
 });
+const job = (template: string, phase: PreparationJob["phase"]) =>
+  ({ template, id: "job", phase }) as PreparationJob;
+const NO_JOBS: PreparationJob[] = [];
 
-it("discovers rail readiness sequentially and leaves the selected row to its editor", async () => {
-  let finish!: (value: api.Preparation) => void;
-  const pending = new Promise<api.Preparation>((resolve) => {
-    finish = resolve;
-  });
-  const get = vi
-    .spyOn(api, "getPreparation")
-    .mockImplementation((name) =>
-      name === "first" ? pending : Promise.resolve({ ...READY, template: name }),
-    );
+/** Answers the readiness route with each of `answers` in turn, the last one from then on. */
+function serveReadiness(...answers: (Record<string, MapReadiness> | Response)[]) {
+  let served = 0;
+  const api = fakeApi().on("GET", READINESS, () => answers[Math.min(served++, answers.length - 1)]);
+  return { reads: () => api.sent("GET", READINESS), api };
+}
+
+it("reads every row's readiness in one request", async () => {
+  const { reads, api } = serveReadiness({ first: READY.maps, next: READY.maps });
   const { result } = renderHook(() =>
-    useTemplateReadiness([row("selected"), row("first"), row("next")], "selected", []),
+    useTemplateReadiness([row("selected"), row("first"), row("next")], "selected", NO_JOBS),
   );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  expect(get.mock.calls[0]?.[0]).toBe("first");
-  expect(result.current).toEqual({});
-  await act(async () => finish({ ...READY, template: "first" }));
   await waitFor(() => expect(result.current.next?.can_render).toBe(true));
-  expect(get.mock.calls.map(([name]) => name)).toEqual(["first", "next"]);
+  expect(reads()).toHaveLength(1);
+  expect(api.taken.filter((t) => t.path.endsWith("/preparation"))).toEqual([]);
 });
 
-it("aborts a stale discovery on template selection and ignores its late result", async () => {
-  let finish!: (value: api.Preparation) => void;
-  const pending = new Promise<api.Preparation>((resolve) => {
-    finish = resolve;
-  });
-  const get = vi.spyOn(api, "getPreparation").mockReturnValue(pending);
-  const { result, rerender } = renderHook(
-    ({ selected }) => useTemplateReadiness([row("first")], selected, []),
+it("reads nothing for a catalog without Marigold templates", async () => {
+  const { reads } = serveReadiness({});
+  renderHook(() => useTemplateReadiness([row("flat", "photo-warp")], null, NO_JOBS));
+  await delivered();
+  expect(reads()).toEqual([]);
+});
+
+it("does not read again when another row is selected", async () => {
+  const { reads } = serveReadiness({});
+  const jobs = [job("first", "running")];
+  const { rerender } = renderHook(
+    ({ selected }) => useTemplateReadiness([row("first"), row("other")], selected, jobs),
     { initialProps: { selected: "other" } },
   );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  const signal = get.mock.calls[0]?.[1];
+  await waitFor(() => expect(reads()).toHaveLength(1));
   rerender({ selected: "first" });
-  expect(signal?.aborted).toBe(true);
-  await act(async () => finish(READY));
+  rerender({ selected: "other" });
+  await delivered();
+  expect(reads()).toHaveLength(1);
+});
+
+it("ignores a stale read's late answer once the catalog changes", async () => {
+  let finish!: (value: Record<string, MapReadiness>) => void;
+  let served = 0;
+  const api = fakeApi().on("GET", READINESS, () =>
+    served++ === 0 ? new Promise((resolve) => (finish = resolve)) : {},
+  );
+  const { result, rerender } = renderHook(({ rows }) => useTemplateReadiness(rows, null, NO_JOBS), {
+    initialProps: { rows: [row("first")] },
+  });
+  await waitFor(() => expect(api.sent("GET", READINESS)).toHaveLength(1));
+  rerender({ rows: [row("first"), row("second")] });
+  await act(async () => finish({ first: READY.maps }));
+  await delivered();
   expect(result.current).toEqual({});
 });
 
-it("does not rediscover unrelated catalog rows for the selected editor's rebuild", async () => {
-  const get = vi.spyOn(api, "getPreparation").mockResolvedValue(READY);
+it("does not read again for the selected editor's own job", async () => {
+  const { reads } = serveReadiness({});
   const { rerender } = renderHook(
-    ({ jobs }: { jobs: api.PreparationJob[] }) =>
-      useTemplateReadiness([row("selected"), row("other")], "selected", jobs),
-    { initialProps: { jobs: [] as api.PreparationJob[] } },
+    ({ jobs }) => useTemplateReadiness([row("selected"), row("other")], "selected", jobs),
+    { initialProps: { jobs: NO_JOBS } },
   );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  await act(async () =>
-    rerender({
-      jobs: [{ template: "selected", id: "rebuild", phase: "running" } as api.PreparationJob],
-    }),
-  );
-  expect(get).toHaveBeenCalledTimes(1);
-  await act(async () => rerender({ jobs: [] }));
-  expect(get).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(reads()).toHaveLength(1));
+  rerender({ jobs: [job("selected", "running")] });
+  await delivered();
+  expect(reads()).toHaveLength(1);
 });
 
-it("refreshes only the background row whose job changed", async () => {
-  const get = vi.spyOn(api, "getPreparation").mockResolvedValue(READY);
-  const { rerender } = renderHook(
-    ({ jobs }: { jobs: api.PreparationJob[] }) =>
-      useTemplateReadiness([row("selected"), row("working"), row("idle")], "selected", jobs),
-    { initialProps: { jobs: [] as api.PreparationJob[] } },
+it("reads again when a background row's job changes, keeping rows after a failed read", async () => {
+  const { reads } = serveReadiness({ working: READY.maps }, refusal(500, "temporary failure"), {
+    working: { ...READY.maps, can_render: false },
+  });
+  const { result, rerender } = renderHook(
+    ({ jobs }) => useTemplateReadiness([row("selected"), row("working")], "selected", jobs),
+    { initialProps: { jobs: NO_JOBS } },
   );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-  await act(async () =>
-    rerender({
-      jobs: [{ template: "working", id: "rebuild", phase: "running" } as api.PreparationJob],
-    }),
-  );
-  expect(get.mock.calls.map(([name]) => name)).toEqual(["working", "idle", "working"]);
-});
-
-it("rediscovers a template removed and later recreated with the same name", async () => {
-  const get = vi.spyOn(api, "getPreparation").mockResolvedValue(READY);
-  const { rerender } = renderHook(
-    ({ templates }) => useTemplateReadiness(templates, "selected", []),
-    { initialProps: { templates: [row("other")] } },
-  );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  rerender({ templates: [] });
-  rerender({ templates: [row("other")] });
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-});
-
-it("retries idle readiness after a changed job status request failed", async () => {
-  const get = vi
-    .spyOn(api, "getPreparation")
-    .mockResolvedValueOnce(READY)
-    .mockRejectedValueOnce(new Error("temporary failure"))
-    .mockResolvedValue(READY);
-  const { rerender } = renderHook(
-    ({ jobs }: { jobs: api.PreparationJob[] }) =>
-      useTemplateReadiness([row("other")], "selected", jobs),
-    { initialProps: { jobs: [] as api.PreparationJob[] } },
-  );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  await act(async () =>
-    rerender({ jobs: [{ template: "other", id: "job", phase: "running" } as api.PreparationJob] }),
-  );
-  await act(async () => rerender({ jobs: [] }));
-  expect(get).toHaveBeenCalledTimes(3);
+  await waitFor(() => expect(result.current.working?.can_render).toBe(true));
+  rerender({ jobs: [job("working", "running")] });
+  await waitFor(() => expect(reads()).toHaveLength(2));
+  await delivered();
+  expect(result.current.working?.can_render).toBe(true);
+  rerender({ jobs: NO_JOBS });
+  await waitFor(() => expect(result.current.working?.can_render).toBe(false));
+  expect(reads()).toHaveLength(3);
 });

@@ -10,6 +10,7 @@ import ctypes
 import hashlib
 import os
 import sys
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -120,43 +121,75 @@ TreeVersion = tuple[tuple[str, int, int], ...]
 
 
 def tree_version(directory: Path, *, skip_dirs: frozenset[str] = frozenset()) -> TreeVersion:
-    """Stat-only: use it only where the reader that acts on the answer re-reads the files."""
-    found: list[tuple[str, int, int]] = []
-    visited: set[tuple[int, int]] = set()
-    pending = [directory]
-    while pending:
-        for entry in _unvisited_entries(pending.pop(), visited):
-            _version_entry(entry, found, pending, skip_dirs)
-    return tuple(sorted(found))
+    """Stat-only: use it only where the reader that acts on the answer re-reads the files.
+
+    ``skip_dirs`` holds folder names skipped wherever they are, and paths with a ``/``, relative
+    to ``directory``, skipped there only."""
+    walk = _Walk(str(directory), skip_dirs)
+    while walk.pending:
+        for entry in _entries(walk.pending.pop()):
+            _version_entry(entry, walk)
+    walk.found.sort()
+    return tuple(walk.found)
 
 
-def _unvisited_entries(directory: Path, visited: set[tuple[int, int]]) -> list[os.DirEntry[str]]:
+@dataclass
+class _Walk:
+    root: str
+    skip_dirs: frozenset[str]
+    found: list[tuple[str, int, int]] = field(default_factory=list)
+    linked: set[tuple[int, int]] = field(default_factory=set)
+    pending: list[str] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.pending = [self.root]
+
+    def skips(self, entry: os.DirEntry[str]) -> bool:
+        if entry.name in self.skip_dirs:
+            return True
+        relative = entry.path[len(self.root) :].lstrip("\\/").replace(os.sep, "/")
+        return relative in self.skip_dirs
+
+
+def _entries(directory: str) -> list[os.DirEntry[str]]:
     try:
-        stat = directory.stat()
-        if (stat.st_dev, stat.st_ino) in visited:
-            return []
-        visited.add((stat.st_dev, stat.st_ino))
         with os.scandir(directory) as entries:
             return list(entries)
     except OSError:
         return []
 
 
-def _version_entry(
-    entry: os.DirEntry[str],
-    found: list[tuple[str, int, int]],
-    pending: list[Path],
-    skip_dirs: frozenset[str],
-) -> None:
+def _version_entry(entry: os.DirEntry[str], walk: _Walk) -> None:
+    # DirEntry answers is_dir and stat for a plain entry from the directory listing itself,
+    # with no further syscall on Windows; only a link costs a stat of its target.
     try:
         if entry.is_dir():
-            if entry.name not in skip_dirs:
-                pending.append(Path(entry.path))
+            if not walk.skips(entry) and _first_visit(entry, walk.linked):
+                walk.pending.append(entry.path)
             return
         stat = entry.stat()
     except OSError:
         return
-    found.append((entry.path, stat.st_size, stat.st_mtime_ns))
+    walk.found.append((entry.path, stat.st_size, stat.st_mtime_ns))
+
+
+def _first_visit(entry: os.DirEntry[str], linked: set[tuple[int, int]]) -> bool:
+    """Only a symlink or junction can lead back to a folder already walked: one walked through
+    another link, or the link's own folder or one above it."""
+    if not (entry.is_symlink() or entry.is_junction()):
+        return True
+    target = Path(entry.path).stat()
+    identity = (target.st_dev, target.st_ino)
+    if identity in linked or _leads_above(entry.path):
+        return False
+    linked.add(identity)
+    return True
+
+
+def _leads_above(link: str) -> bool:
+    path = Path(link)
+    target, here = path.resolve(), path.parent.resolve()
+    return here == target or target in here.parents
 
 
 def file_version(path: Path) -> tuple[int | str, ...]:

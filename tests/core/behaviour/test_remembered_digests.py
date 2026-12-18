@@ -15,17 +15,20 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from etsy_listings.core.application import scene_previews
 from etsy_listings.core.application.listing_reads import listing_scenes
 from etsy_listings.core.application.scene_previews import (
     DISK_IMAGES,
     RenderedScene,
     SceneLayers,
+    peek_scene_identity,
     remembered_scene,
     remembered_scene_was_wrong,
     saved_scene,
 )
 from etsy_listings.core.engine import build_plan, execute
 from etsy_listings.core.engine.stages.render import RenderStage
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS, RememberedDigests
 from etsy_listings.core.workspace import Workspace, layout
 from etsy_listings.core.workspace.sqlite import cache_db
@@ -199,3 +202,55 @@ def test_apply_renders_from_the_pixels_whatever_was_remembered(workspace_root) -
 
     rendered = workspace.render_file(FIXTURE_LISTING, TEMPLATE, "black").read_bytes()
     assert rendered == actual.png
+
+
+def test_a_wrong_remembered_digest_is_reported_after_its_full_scene_is_dropped(
+    workspace_root,
+) -> None:
+    """The preview showed a cached WebP under the remembered identity; no full PNG is left."""
+    workspace = a_context(workspace_root).workspace
+    design = workspace.design_file("take-a-hike")
+    before = _saved(workspace)
+    old_digest = PIXEL_DIGESTS.design(design)
+    assert old_digest is not None
+    Image.new("RGBA", (16, 16), "red").save(design)
+    actual = _saved(workspace)
+    _forge_design_digest(workspace, design, old_digest)
+    for png in workspace.scene_cache_dir().glob("*.png"):
+        png.unlink()
+    _restart()
+    shown = peek_scene_identity(workspace, TEMPLATE, _layers(workspace))
+    assert shown is not None
+    assert shown.remembered
+    assert shown.render_identity == before.render_identity
+    assert not shown.in_cache()
+
+    assert remembered_scene_was_wrong(workspace, TEMPLATE, _layers(workspace), images=DISK_IMAGES)
+
+    _restart()
+    corrected = peek_scene_identity(workspace, TEMPLATE, _layers(workspace))
+    assert corrected is not None
+    assert corrected.render_identity == actual.render_identity
+    assert not remembered_scene_was_wrong(
+        workspace, TEMPLATE, _layers(workspace), images=DISK_IMAGES
+    )
+
+
+def test_a_photo_removed_after_the_remembered_answer_is_missing_not_a_crash(
+    workspace_root, monkeypatch
+) -> None:
+    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
+    layers = SceneLayers(None, lambda _colour: workspace.design_file("take-a-hike"))
+    saved_scene(workspace, "shirt", layers, size="full", images=DISK_IMAGES)
+    _restart()
+    real_peek = scene_previews.peek_scene_identity
+
+    def peek_then_lose_the_photo(*args, **kwargs):
+        shown = real_peek(*args, **kwargs)
+        workspace.scene_photo("shirt", None).path.unlink()
+        return shown
+
+    monkeypatch.setattr(scene_previews, "peek_scene_identity", peek_then_lose_the_photo)
+
+    with pytest.raises(MissingError):
+        remembered_scene_was_wrong(workspace, "shirt", layers, images=DISK_IMAGES)

@@ -45,7 +45,8 @@ import { ImagesTab } from "./editor/ImagesTab";
 import { GalleryConflict } from "./editor/GalleryConflict";
 import { useImageEditorRoute } from "./editor/useImageEditorRoute";
 import { SaveMeta } from "./editor/saveMeta";
-import { useListingBatch } from "./editor/useListingBatch";
+import { listingBatchQuery, useListingBatch } from "./editor/useListingBatch";
+import { designLibraryQuery, garmentProfilesQuery, templatesQuery } from "../api/queries";
 import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
 import {
@@ -101,6 +102,21 @@ function forRoute(doc: ListingDetail | null, routeName: string | null): ListingD
   return doc !== null && (doc.name || null) === routeName ? doc : null;
 }
 
+/** Starts the reads the editor's tabs make alongside the listing's own, rather than once it
+ * has loaded and the tabs mount. Not while the image editor is open over the page: there they
+ * would only compete with its own reads. */
+function useEditorReadsBeside(name: string | null, tabsShown: boolean) {
+  useEffect(() => {
+    if (!tabsShown) return;
+    void queryClient.prefetchQuery(templatesQuery);
+    void queryClient.prefetchQuery(garmentProfilesQuery);
+    void queryClient.prefetchQuery(designLibraryQuery);
+  }, [tabsShown]);
+  useEffect(() => {
+    if (tabsShown && name !== null) void queryClient.prefetchQuery(listingBatchQuery(name));
+  }, [name, tabsShown]);
+}
+
 export function ListingEditorPage() {
   const { name, entryId } = useParams<{ name?: string; entryId?: string }>();
   const navigate = useNavigate();
@@ -114,6 +130,7 @@ export function ListingEditorPage() {
     routeName === null ? getListingDraft(draftKind) : getListing(routeName),
   );
   const initial = forRoute(read.data ?? null, routeName);
+  useEditorReadsBeside(routeName, entryId === undefined);
   // The image editor opens over this page at an address of its own.
   usePageUsable(initial !== null && entryId === undefined);
   const failure =
@@ -437,6 +454,11 @@ function galleryConflictOf(autosave: UseAutosave | undefined): ReactNode {
   return <GalleryConflict message={galleryConflict} onLoad={() => void loadGallery()} />;
 }
 
+/** No tab while the image editor covers the page, so its pictures don't queue behind the tab's. */
+function unlessCovered(tab: Tab, covered: boolean): Tab | null {
+  return covered ? null : tab;
+}
+
 export function ListingEditorShell(props: ShellProps) {
   const { detail, update, flush, head } = props;
   const template = props.kind === "listing-template";
@@ -514,6 +536,7 @@ export function ListingEditorShell(props: ShellProps) {
     galleryConflict,
     showImages,
   });
+  const shown = unlessCovered(tab, imageEditor.covering);
 
   return (
     <div className="editor phone:overflow-x-clip">
@@ -589,7 +612,7 @@ export function ListingEditorShell(props: ShellProps) {
       />
 
       <TabPanel phone={isPhone} pager={pager}>
-        {tab === "variants" && (
+        {shown === "variants" && (
           <VariantsTab
             detail={detail}
             onUpdate={update}
@@ -600,8 +623,8 @@ export function ListingEditorShell(props: ShellProps) {
             {...perOrder.variants}
           />
         )}
-        {tab === "pricing" && <PricingTab detail={detail} onUpdate={update} onFlush={flush} />}
-        {tab === "images" && (
+        {shown === "pricing" && <PricingTab detail={detail} onUpdate={update} onFlush={flush} />}
+        {shown === "images" && (
           <ImagesTab
             detail={detail}
             onUpdate={update}
@@ -612,13 +635,13 @@ export function ListingEditorShell(props: ShellProps) {
             {...(owner === undefined ? {} : { owner })}
           />
         )}
-        {tab === "details" &&
+        {shown === "details" &&
           (aiSeo === null ? (
             <DetailsTab kind="listing-template" detail={detail} onUpdate={update} onFlush={flush} />
           ) : (
             <DetailsTab detail={detail} onUpdate={update} onFlush={flush} aiSeo={aiSeo} />
           ))}
-        {tab === "customisation" && (
+        {shown === "customisation" && (
           <CustomisationTab
             detail={detail}
             onUpdate={update}
@@ -634,7 +657,7 @@ export function ListingEditorShell(props: ShellProps) {
             )}
           />
         )}
-        {tab === "messages" && (
+        {shown === "messages" && (
           <BuyerMessagesTab detail={detail} onUpdate={update} onFlush={flush} />
         )}
       </TabPanel>

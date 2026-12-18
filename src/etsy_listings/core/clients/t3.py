@@ -34,7 +34,8 @@ import json
 import subprocess
 import tempfile
 import threading
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -44,6 +45,7 @@ from pydantic import JsonValue
 from etsy_listings.core.ai.host import CliHost, CommandHost
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import CliProcessError, ProcessResult
+from etsy_listings.core.keyed_locks import KeyedLocks
 
 NOT_RUNNING_MESSAGE: Final = "No running T3 Code server"
 NO_PROJECT_MESSAGE: Final = "No T3 Code project matches"
@@ -204,14 +206,107 @@ class ProjectLookup:
     """Why ``unknown``: T3 Code isn't running, or ``t3`` failed."""
 
 
+FOUND_SECONDS: Final = 30.0
+MISSING_SECONDS: Final = 5.0
+_KEPT_LIMIT: Final = 64
+
+_LookupKey = tuple[int, str, str]
+
+
+@dataclass(frozen=True)
+class _Kept:
+    host: CommandHost
+    """Kept so the host's ``id`` in the key cannot be reused by another host while this lives."""
+    answer: ProjectLookup
+    until: float
+
+
+class FoundProjects:
+    """``t3``'s answers per host, command and project: ``found`` trusted for
+    :data:`FOUND_SECONDS`, ``missing`` and ``unknown`` for :data:`MISSING_SECONDS`, so a project
+    the seller just added, or T3 Code just started, shows within seconds. Callers that arrive
+    while ``t3`` runs for their key wait for its answer rather than starting their own."""
+
+    def __init__(
+        self,
+        *,
+        seconds: float = FOUND_SECONDS,
+        missing_seconds: float = MISSING_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._seconds = {"found": seconds, "missing": missing_seconds, "unknown": missing_seconds}
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._kept: dict[_LookupKey, _Kept] = {}
+        self._asking: KeyedLocks[_LookupKey] = KeyedLocks()
+        self._generation = 0
+
+    def lookup(
+        self, host: CommandHost, key: _LookupKey, ask: Callable[[], ProjectLookup], *, fresh: bool
+    ) -> ProjectLookup:
+        kept = None if fresh else self._kept_answer(host, key)
+        if kept is not None:
+            return kept
+        with self._asking.hold(key):
+            kept = None if fresh else self._kept_answer(host, key)
+            if kept is not None:
+                return kept
+            with self._lock:
+                generation = self._generation
+            answer = ask()
+            self._remember(host, key, answer, generation)
+            return answer
+
+    def forget(self) -> None:
+        with self._lock:
+            self._kept.clear()
+            self._generation += 1
+
+    def _kept_answer(self, host: CommandHost, key: _LookupKey) -> ProjectLookup | None:
+        with self._lock:
+            kept = self._kept.get(key)
+            if kept is None or kept.host is not host or kept.until <= self._clock():
+                return None
+            return kept.answer
+
+    def _remember(
+        self, host: CommandHost, key: _LookupKey, answer: ProjectLookup, generation: int
+    ) -> None:
+        with self._lock:
+            # A forget() while t3 ran may describe a change this answer predates.
+            if generation != self._generation:
+                self._kept.pop(key, None)
+                return
+            if len(self._kept) >= _KEPT_LIMIT:
+                self._kept.clear()
+            self._kept[key] = _Kept(host, answer, self._clock() + self._seconds[answer.found])
+
+
+FOUND_PROJECTS: Final = FoundProjects()
+"""Process-wide, so every check in the app shares one ``t3`` answer."""
+
+
+def forget_found_projects() -> None:
+    """For a change ``t3`` cannot see yet, such as a new ``design_runs.t3_project``."""
+    FOUND_PROJECTS.forget()
+
+
 class T3Projects:
     """Whether a T3 Code project holds a folder, and adding one, through ``t3``."""
 
-    def __init__(self, host: CommandHost, *, command: str = "t3") -> None:
+    def __init__(
+        self, host: CommandHost, *, command: str = "t3", found: FoundProjects = FOUND_PROJECTS
+    ) -> None:
         self._host = host
         self._command = command
+        self._found = found
 
-    def lookup(self, project: str) -> ProjectLookup:
+    def lookup(self, project: str, *, fresh: bool = False) -> ProjectLookup:
+        """``fresh`` asks ``t3`` even when it answered moments ago."""
+        key = (id(self._host), self._command, project)
+        return self._found.lookup(self._host, key, lambda: self._ask(project), fresh=fresh)
+
+    def _ask(self, project: str) -> ProjectLookup:
         executable = self._host.which(self._command)
         if executable is None:
             return ProjectLookup("unknown", _NOT_INSTALLED)
@@ -240,6 +335,7 @@ class T3Projects:
         except (OSError, subprocess.SubprocessError) as exc:
             return str(exc)
         if added.returncode == 0:
+            self._found.forget()
             return None
         return _last_line(f"{added.stderr or ''}\n{added.stdout or ''}") or (
             f"t3 exited {added.returncode}"

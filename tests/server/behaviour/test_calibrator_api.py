@@ -13,6 +13,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from etsy_listings.core.workspace import template_swatch
+from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import imagecache, templates
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -281,6 +283,33 @@ def test_swatches_returns_every_requested_colour_in_one_call_and_skips_missing(
     found = client.get(f"{FLAT}/swatches", params={"colours": "black,ivory,no-such-colour"}).json()
     assert set(found) == {"black", "ivory"}
     assert all(value.startswith("#") and len(value) == 7 for value in found.values())
+
+
+def test_swatches_read_the_template_and_list_its_photos_once_for_every_colour(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = {"state": 0, "photos": 0}
+    real_state, real_photos = template_swatch.template_state, Workspace.template_photos
+
+    def counted_state(*args: Any) -> Any:
+        calls["state"] += 1
+        return real_state(*args)
+
+    def counted_photos(self: Workspace, template: str) -> list[Path]:
+        calls["photos"] += 1
+        return real_photos(self, template)
+
+    monkeypatch.setattr(template_swatch, "template_state", counted_state)
+    monkeypatch.setattr(Workspace, "template_photos", counted_photos)
+
+    found = client.get(f"{FLAT}/swatches").json()
+
+    assert len(found) > 1
+    assert calls == {"state": 1, "photos": 1}
+
+
+def test_swatches_of_a_template_that_is_not_a_colour_matrix_are_empty(client: TestClient) -> None:
+    assert client.get(f"{CHART}/swatches").json() == {}
 
 
 class TestPreviewScale:

@@ -9,6 +9,8 @@ that fail without losing the saved choice. Etsy and Printify are fakes.
 from __future__ import annotations
 
 import hashlib
+import threading
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -511,3 +513,75 @@ def test_a_printify_shop_the_token_cannot_see_is_a_lookup_problem(connected: Wor
     assert rows.printify.state == "lookup_failed"
     assert rows.printify.problem is not None
     assert "28819281" in rows.printify.problem
+
+
+# ------------------------------------------------------------- concurrency
+
+REQUEST: ContextVar[str] = ContextVar("request", default="none")
+
+
+class Together:
+    """Each lookup waits for the others, so lookups asked one after another time out; and
+    records the context each ran in."""
+
+    def __init__(self, parties: int) -> None:
+        self._barrier = threading.Barrier(parties, timeout=5)
+        self.seen: list[str] = []
+
+    def meet(self) -> None:
+        self.seen.append(REQUEST.get())
+        self._barrier.wait()
+
+
+def test_lookups_ask_etsy_and_printify_at_once_within_the_request(workspace: Workspace) -> None:
+    together = Together(4)
+
+    class TogetherEtsy(FakeEtsyListingClient):
+        def shipping_profiles(self, shop_id: int) -> list[ShippingProfile]:
+            together.meet()
+            return []
+
+        def return_policies(self, shop_id: int) -> list[ReturnPolicy]:
+            together.meet()
+            return []
+
+        def production_partners(self, shop_id: int) -> list[ProductionPartner]:
+            together.meet()
+            return []
+
+    class TogetherCatalog(FakeCatalogClient):
+        def all_print_providers(self) -> list[PrintProvider]:
+            together.meet()
+            return []
+
+    REQUEST.set("admin-shop")
+    lookups = shop_settings.shop_lookups(
+        workspace, etsy=TogetherEtsy(), catalog=TogetherCatalog([], {}, {})
+    )
+
+    assert (lookups.etsy.available, lookups.printify.available) == (True, True)
+    assert together.seen == ["admin-shop"] * 4
+
+
+def test_connections_ask_etsy_and_printify_at_once_within_the_request(
+    connected: Workspace,
+) -> None:
+    together = Together(2)
+
+    class TogetherEtsy(FakeEtsyShopClient):
+        def shop_by_owner(self, user_id: int) -> EtsyShop | None:
+            together.meet()
+            return ETSY_SHOP
+
+    class TogetherPrintify(FakePrintifyClient):
+        def shops(self) -> list[PrintifyShop]:
+            together.meet()
+            return [PRINTIFY_SHOP]
+
+    REQUEST.set("admin-connections")
+    rows = shop_settings.shop_connections(
+        connected, etsy=TogetherEtsy(), printify=TogetherPrintify()
+    )
+
+    assert (rows.etsy.state, rows.printify.state) == ("connected", "connected")
+    assert together.seen == ["admin-connections"] * 2

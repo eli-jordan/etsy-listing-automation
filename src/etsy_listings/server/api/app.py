@@ -314,13 +314,23 @@ _REVALIDATED = {"sw.js"}
 (technical design, *Service worker*)."""
 
 
+class _HashedAssets(StaticFiles):
+    """Vite names every file under ``dist/assets`` by its content hash, so one never changes."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def _serve_frontend(app: FastAPI, dist: Path) -> None:
     """Built assets under /assets; the files Vite copies from public/ (the web
     app manifest, the Home Screen icons) at the root; everything else falls back
     to index.html so client-side routing survives a hard refresh. Needs
     `npm run build`. Root HTML pages are never served by name: index.html is the
     fallback, and simulator.html belongs to the simulator alone."""
-    app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+    app.mount("/assets", _HashedAssets(directory=dist / "assets"), name="assets")
     root_files = {
         path.name: path for path in dist.iterdir() if path.is_file() and path.suffix != ".html"
     }

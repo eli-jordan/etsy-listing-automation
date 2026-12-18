@@ -18,7 +18,7 @@ from etsy_listings.core.application.scene_previews import (
 from etsy_listings.core.engine import build_plan, execute
 from etsy_listings.core.engine.stages import render
 from etsy_listings.core.engine.stages.render import RenderStage
-from etsy_listings.core.preparation import scenes
+from etsy_listings.core.preparation import scene_cache, scenes
 from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS, SceneCache
 
 from tests.support.builders import FIXTURE_LISTING, a_context, a_lock
@@ -206,3 +206,85 @@ def test_photo_warp_preview_and_apply_share_their_scenes(workspace_root, warps) 
     moss = _warp_preview(workspace, "moss")
     assert len(warps) == 4
     assert workspace.render_file(FIXTURE_LISTING, "flat-lay-01", "moss").read_bytes() == moss.png
+
+
+@pytest.fixture
+def scans(monkeypatch) -> list[Path]:
+    """Counts every scan of the cache directory, still scanning for real."""
+    seen: list[Path] = []
+    real = scene_cache._scenes_on_disk
+
+    def counting(root: Path):
+        seen.append(root)
+        return real(root)
+
+    monkeypatch.setattr(scene_cache, "_scenes_on_disk", counting)
+    return seen
+
+
+def _identity(index: int) -> str:
+    return f"sha256:{index:064x}"
+
+
+def test_stores_well_under_budget_scan_the_directory_once(workspace_root, scans) -> None:
+    workspace, _ = listing_with_marigold(workspace_root)
+    cache = SceneCache(workspace, budget=1000)
+
+    for index in range(5):
+        cache.store(_identity(index), b"0123456789")
+
+    assert len(scans) == 1
+    assert all(cache.has(_identity(index)) for index in range(5))
+
+
+def test_enough_bytes_stored_since_the_last_scan_scan_again(
+    workspace_root, scans, monkeypatch
+) -> None:
+    workspace, _ = listing_with_marigold(workspace_root)
+    monkeypatch.setattr(scene_cache, "RESCAN_BYTES", 25)
+    cache = SceneCache(workspace, budget=1000)
+
+    for index in range(4):
+        cache.store(_identity(index), b"0123456789")
+
+    assert len(scans) == 2
+
+
+def test_a_file_another_process_added_counts_at_the_next_scan(workspace_root) -> None:
+    workspace, _ = listing_with_marigold(workspace_root)
+    cache = SceneCache(workspace, budget=25)
+    cache.store(_identity(1), b"0123456789")
+    folder = workspace.scene_cache_dir()
+    stranger = folder / f"{_identity(2).removeprefix('sha256:')}.png"
+    stranger.write_bytes(b"0123456789")
+    (folder / "notes.txt").write_bytes(b"x" * 100)
+    os.utime(stranger, ns=(0, 0))
+
+    cache.store(_identity(3), b"0123456789")
+    cache.store(_identity(4), b"0123456789")
+
+    assert not stranger.exists()
+    assert (folder / "notes.txt").exists()
+    assert cache.read(_identity(4)) == b"0123456789"
+
+
+def test_bytes_stored_while_a_scan_runs_still_count_towards_the_next(
+    workspace_root, monkeypatch
+) -> None:
+    workspace, _ = listing_with_marigold(workspace_root)
+    monkeypatch.setattr(scene_cache, "RESCAN_BYTES", 25)
+    cache = SceneCache(workspace, budget=1000)
+    cache.store(_identity(1), b"0123456789")
+    real = scene_cache._scenes_on_disk
+
+    def scan_while_another_stores(root: Path):
+        monkeypatch.setattr(scene_cache, "_scenes_on_disk", real)
+        monkeypatch.setattr(scene_cache, "RESCAN_BYTES", 10**9)
+        cache.store(_identity(2), b"01234")
+        return real(root)
+
+    monkeypatch.setattr(scene_cache, "_scenes_on_disk", scan_while_another_stores)
+    cache.store(_identity(3), b"x" * 30)
+
+    key = str(workspace.scene_cache_dir()).casefold()
+    assert scene_cache._TALLIES[key].pending == 5

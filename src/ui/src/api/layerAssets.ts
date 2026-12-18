@@ -17,17 +17,19 @@ type PictureQuery = paths["/api/layer-picture"]["get"]["parameters"]["query"];
 
 /** The picture a layer's value names on an image of `listing`: the server finds the file, the
  * one the renderer draws. `version` changes the address, so a replaced file loads again.
- * `thumbnail` asks for a small copy, for a picker. */
+ * `thumbnail` asks for a small copy, for a picker; `editor` a copy no longer than 900 px, for the
+ * canvas, which draws a picture at its layer's box whatever its pixel size. */
 export function layerPictureUrl(
   src: string,
   listing?: string,
   version = 0,
-  { thumbnail = false }: { thumbnail?: boolean } = {},
+  { thumbnail = false, editor = false }: { thumbnail?: boolean; editor?: boolean } = {},
 ): string {
   const named = {
     src,
     ...(listing ? { listing } : {}),
     ...(thumbnail ? { thumbnail: "true" } : {}),
+    ...(editor ? { editor: "true" } : {}),
   } satisfies Partial<Record<keyof PictureQuery, string>>;
   const query = new URLSearchParams(named);
   if (version) query.set("v", String(version));

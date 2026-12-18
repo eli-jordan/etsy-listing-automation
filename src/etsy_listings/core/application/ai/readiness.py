@@ -47,7 +47,7 @@ def unready_reason(
         return no_design_reason(listing)
     if not listing.brief.strip() and not drafting:
         return "the listing brief is empty"
-    if WorkspaceFacts.gather(workspace).garment_profile(listing.garment_profile) is None:
+    if WorkspaceFacts.for_files(workspace).garment_profile(listing.garment_profile) is None:
         return "the listing has no usable garment profile"
     prompt_file = missing_prompt(workspace, draft_brief=drafting)
     if prompt_file is not None:

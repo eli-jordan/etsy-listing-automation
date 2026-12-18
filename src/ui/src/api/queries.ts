@@ -7,7 +7,14 @@ import { getOrder } from "./orders";
 
 /* The queries more than one component reads, so they share one key and one load. */
 
-export const templatesQuery = apiQuery($api.queryOptions("get", "/api/templates"));
+/** How long the listing editor's catalogs count as fresh: long enough that the reads the
+ * editor starts beside the listing's own are not asked again when its tabs mount. */
+export const CATALOG_FRESH_MS = 5_000;
+
+export const templatesQuery = queryOptions({
+  ...apiQuery($api.queryOptions("get", "/api/templates")),
+  staleTime: CATALOG_FRESH_MS,
+});
 
 /** The calibrator's test designs. */
 export const testDesignsQuery = apiQuery($api.queryOptions("get", "/api/designs"));
@@ -15,6 +22,7 @@ export const testDesignsQuery = apiQuery($api.queryOptions("get", "/api/designs"
 export const garmentProfilesQuery = queryOptions({
   queryKey: ["garment-profiles"],
   queryFn: () => dataOf(client.GET("/api/garment-profiles")),
+  staleTime: CATALOG_FRESH_MS,
 });
 
 export const NO_DESIGNS: ListingDesignSummary[] = [];
@@ -23,6 +31,7 @@ export const NO_DESIGNS: ListingDesignSummary[] = [];
 export const designLibraryQuery = queryOptions({
   queryKey: ["listing-designs"],
   queryFn: () => dataOf(client.GET("/api/listing-designs")).catch(() => NO_DESIGNS),
+  staleTime: CATALOG_FRESH_MS,
 });
 
 export const listingsQuery = queryOptions({
@@ -32,7 +41,14 @@ export const listingsQuery = queryOptions({
 
 export const graphicComponentsQuery = queryOptions({
   queryKey: ["graphic-components"],
-  queryFn: listGraphicComponents,
+  queryFn: () => listGraphicComponents(),
+});
+
+/** The components without their usage counts, which the image editor never shows. Under
+ * `graphicComponentsQuery`'s key, so invalidating the library refreshes it too. */
+export const graphicComponentDefinitionsQuery = queryOptions({
+  queryKey: [...graphicComponentsQuery.queryKey, "definitions"],
+  queryFn: () => listGraphicComponents(false),
 });
 
 export const workspaceQuery = queryOptions({

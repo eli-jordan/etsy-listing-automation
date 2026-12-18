@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -140,8 +142,17 @@ SETUP = "etsy-listings setup"
 def shop_connections(
     workspace: Workspace, *, etsy: EtsyShopClient, printify: PrintifyClient
 ) -> ShopConnections:
-    """Credentials are checked for presence on disk, never read out."""
-    return ShopConnections(_etsy_row(workspace, etsy), _printify_row(workspace, printify))
+    """Credentials are checked for presence on disk, never read out. Etsy and Printify are
+    asked at the same time."""
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="shop-connections") as pool:
+        etsy_row = _submit(pool, lambda: _etsy_row(workspace, etsy))
+        printify_row = _submit(pool, lambda: _printify_row(workspace, printify))
+        return ShopConnections(etsy_row.result(), printify_row.result())
+
+
+def _submit[T](pool: ThreadPoolExecutor, call: Callable[[], T]) -> Future[T]:
+    """Runs ``call`` in a copy of this context, so its timings stay part of the request."""
+    return pool.submit(copy_context().run, call)
 
 
 def _etsy_row(workspace: Workspace, client: EtsyShopClient) -> ConnectionRow:
@@ -268,21 +279,28 @@ class ShopLookups:
 def shop_lookups(
     workspace: Workspace, *, etsy: EtsyListingClient, catalog: CatalogClient
 ) -> ShopLookups:
-    return ShopLookups(_etsy_lookups(workspace, etsy), _printify_lookups(workspace, catalog))
+    """Every remote lookup at the same time, each fresh per call (ADR-0033)."""
+    with ThreadPoolExecutor(max_workers=4, thread_name_prefix="shop-lookups") as pool:
+        printify = _submit(pool, lambda: _printify_lookups(workspace, catalog))
+        return ShopLookups(_etsy_lookups(workspace, etsy, pool), printify.result())
 
 
-def _etsy_lookups(workspace: Workspace, client: EtsyListingClient) -> EtsyLookups:
+def _etsy_lookups(
+    workspace: Workspace, client: EtsyListingClient, pool: ThreadPoolExecutor
+) -> EtsyLookups:
     shop_id = workspace.defaults.etsy.shop_id
     if shop_id is None:
         return EtsyLookups(
             available=False, problem=f"No Etsy shop is configured yet. Run `{SETUP}`."
         )
-    # Fresh per call (ADR-0033).
     shop = EtsyShopCatalog(client, shop_id)
+    asked_partners = _submit(pool, shop.production_partners)
+    asked_profiles = _submit(pool, shop.shipping_profiles)
+    asked_policies = _submit(pool, shop.return_policies)
     try:
-        partners = shop.production_partners()
-        profiles = shop.shipping_profiles()
-        policies = shop.return_policies()
+        partners = asked_partners.result()
+        profiles = asked_profiles.result()
+        policies = asked_policies.result()
     except LookupFailure as exc:
         return EtsyLookups(available=False, problem=f"Could not reach Etsy: {exc}")
     return EtsyLookups(

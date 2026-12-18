@@ -27,6 +27,7 @@ from etsy_listings.core.application.refusals import (
     ListingMissingError,
 )
 from etsy_listings.core.batches import BatchStore
+from etsy_listings.core.clients.t3 import forget_found_projects
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
@@ -85,6 +86,8 @@ class AiCoordinator:
         active = self._registry.latest(listing)
         if active is not None and not active.finished:
             return Conflict(active_run=active.id)
+        # The AI Mode button may have read a found project before T3 Code stopped.
+        forget_found_projects()
         reason = self._unready(listing, draft_brief=draft_brief)
         if reason is not None:
             raise AiNotReadyError(listing, reason)

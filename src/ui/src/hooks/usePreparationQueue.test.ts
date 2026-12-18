@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { refusal } from "../test/api";
+import { fakeApi, refusal } from "../test/api";
 import { fakeCalibrator } from "../test/calibrator";
 import * as api from "../api/preparation";
 import { preparationJob } from "../test/calibratorServer";
@@ -36,6 +36,8 @@ it("keeps the queued, running and cancelling jobs, reading again every 3 seconds
   });
   expect(list).toHaveBeenCalledTimes(3);
   expect(result.current.map((job) => job.id)).toEqual(["stopping"]);
+  const sent = fakeApi().sent("GET", "/api/preparation/jobs");
+  expect(sent.map((request) => request.query.get("active_only"))).toEqual(["true", "true", "true"]);
 });
 
 it("stops reading once unmounted, even with a read in flight", async () => {

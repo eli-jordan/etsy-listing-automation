@@ -26,6 +26,7 @@ def client(
 ) -> TestClient:
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
+    (dist / "assets" / "main-abc123.js").write_bytes(b"console.log('app')")
     (dist / "index.html").write_bytes(b"<html>the app</html>")
     (dist / "simulator.html").write_bytes(b"<html>the simulator</html>")
     (dist / "manifest.webmanifest").write_bytes(MANIFEST)
@@ -58,6 +59,20 @@ def test_the_service_worker_is_revalidated_on_every_load(client: TestClient) -> 
     assert response.headers["content-type"].startswith("text/javascript")
     assert response.headers["cache-control"] == "no-cache"
     assert response.content == WORKER
+
+
+def test_hashed_assets_are_cached_for_good(client: TestClient) -> None:
+    response = client.get("/assets/main-abc123.js")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+def test_a_missing_asset_is_not_cached(client: TestClient) -> None:
+    response = client.get("/assets/main-gone.js")
+
+    assert response.status_code == 404
+    assert "cache-control" not in response.headers
 
 
 def test_other_root_files_keep_the_default_caching(client: TestClient) -> None:

@@ -1,53 +1,46 @@
-import { useEffect, useRef, useState } from "react";
-import { getPreparation, type Preparation, type PreparationJob } from "../api/preparation";
+import { useEffect, useState } from "react";
+import { getMapReadiness, type MapReadiness, type PreparationJob } from "../api/preparation";
 import type { TemplateSummary } from "../types";
 
+const jobsKey = (jobs: PreparationJob[], selected: string | null) =>
+  JSON.stringify(
+    jobs
+      .filter((job) => job.template !== selected)
+      .map((job) => [job.template, job.id + job.phase]),
+  );
+
+/** Every Marigold template's map readiness, read in one request whenever the catalog or a
+ * background row's job changes. The selected row's job is left to its editor, and choosing
+ * another row reads nothing: the answer covers every template. */
 export function useTemplateReadiness(
   templates: TemplateSummary[],
   selected: string | null,
   jobs: PreparationJob[],
 ) {
-  const names = templates.filter((t) => t.renderer === "marigold").map((t) => t.name);
-  const key = JSON.stringify(names);
-  const jobKey = JSON.stringify(
-    jobs
-      .filter((job) => job.template !== selected)
-      .map((job) => [job.template, job.id + job.phase]),
-  );
-  const checked = useRef(new Map<string, string>());
-  const [facts, setFacts] = useState<Record<string, Preparation["maps"]>>({});
+  const key = JSON.stringify(templates.filter((t) => t.renderer === "marigold").map((t) => t.name));
+  const [seen, setSeen] = useState({ jobs, all: jobsKey(jobs, null), round: 0 });
+  const all = jobsKey(jobs, null);
+  if (seen.all !== all) {
+    const moved = jobsKey(seen.jobs, selected) !== jobsKey(jobs, selected);
+    setSeen({ jobs, all, round: moved ? seen.round + 1 : seen.round });
+  }
+  const [facts, setFacts] = useState<Record<string, MapReadiness>>({});
   useEffect(() => {
+    if (key === "[]") return;
     let active = true;
     const controller = new AbortController();
-    const names: string[] = JSON.parse(key);
-    const states = JSON.parse(jobKey) as [string, string][];
-    for (const name of checked.current.keys())
-      if (!names.includes(name)) checked.current.delete(name);
-    if (selected) checked.current.delete(selected);
-    async function readOne(name: string, token: string) {
-      try {
-        const status = await getPreparation(name, controller.signal);
-        if (!active) return;
-        checked.current.set(name, token);
-        setFacts((current) => ({ ...current, [name]: status.maps }));
-      } catch {
-        // The row stays unknown; selecting it shows the error.
-      }
-    }
-    async function read() {
-      for (const name of names) {
-        if (!active) return;
-        const token = JSON.stringify(states.filter(([template]) => template === name));
-        if (name === selected || checked.current.get(name) === token) continue;
-        checked.current.delete(name);
-        await readOne(name, token);
-      }
-    }
-    void read();
+    getMapReadiness(controller.signal).then(
+      (readiness) => {
+        if (active) setFacts(readiness);
+      },
+      () => {
+        // The rows keep what they showed; selecting one shows the error.
+      },
+    );
     return () => {
       active = false;
       controller.abort();
     };
-  }, [key, selected, jobKey]);
+  }, [key, seen.round]);
   return facts;
 }

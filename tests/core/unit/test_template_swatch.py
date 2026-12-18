@@ -9,7 +9,7 @@ from PIL import Image
 
 from etsy_listings.core.render.io import load_template_base
 from etsy_listings.core.workspace import template_swatch as swatch_mod
-from etsy_listings.core.workspace.template_swatch import template_swatch
+from etsy_listings.core.workspace.template_swatch import template_swatch, template_swatches
 from etsy_listings.core.workspace.workspace import Workspace
 
 
@@ -76,3 +76,61 @@ def test_swatch_invalidates_when_bounding_box_changes(workspace: Workspace) -> N
 
     bottom_right = template_swatch(workspace, "flat-lay-01", "black", photo=load_template_base)
     assert bottom_right == "#1428c8"
+
+
+def test_batch_swatches_match_the_single_colour_answers(workspace: Workspace) -> None:
+    singles = {
+        colour: template_swatch(workspace, "flat-lay-01", colour)
+        for colour in workspace.template_colours("flat-lay-01")
+    }
+    swatch_mod._SWATCH_CACHE.clear()
+
+    assert template_swatches(workspace, "flat-lay-01") == singles
+
+
+def test_batch_swatches_read_persisted_shades_without_resampling(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = template_swatches(workspace, "flat-lay-01", ["black", "ivory"])
+    swatch_mod._SWATCH_CACHE.clear()
+
+    def refuse_sample(*_args: object, **_kwargs: object) -> str:
+        raise AssertionError("re-sampled photo instead of reading template_swatches from cache.db")
+
+    monkeypatch.setattr(swatch_mod, "_sample_hex", refuse_sample)
+
+    assert template_swatches(workspace, "flat-lay-01", ["black", "ivory"]) == first
+
+
+def test_batch_swatches_leave_out_missing_and_unreadable_photos(workspace: Workspace) -> None:
+    workspace.template_base_image("flat-lay-01", "ivory").write_bytes(b"not a png")
+
+    found = template_swatches(workspace, "flat-lay-01", ["black", "ivory", "nope", "../x"])
+
+    assert set(found) == {"black"}
+
+
+def test_photos_never_sampled_are_saved_in_one_write(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for colour, shade in {"black": (10, 10, 10), "ivory": (240, 230, 200)}.items():
+        photo = workspace.scene_photo("flat-lay-01", colour).path
+        with Image.open(photo) as existing:
+            size = existing.size
+        Image.new("RGB", size, shade).save(photo)
+    saves: list[int] = []
+    real = swatch_mod._save_swatches
+
+    def counting(workspace: Workspace, rows: list[tuple[str, str, str]]) -> None:
+        saves.append(len(rows))
+        real(workspace, rows)
+
+    monkeypatch.setattr(swatch_mod, "_save_swatches", counting)
+
+    found = template_swatches(workspace, "flat-lay-01", ["black", "ivory"])
+
+    assert found == {"black": "#0a0a0a", "ivory": "#f0e6c8"}
+    assert saves == [2]
+    swatch_mod._SWATCH_CACHE.clear()
+    monkeypatch.setattr(swatch_mod, "_sample_hex", None)
+    assert template_swatches(workspace, "flat-lay-01", ["black", "ivory"]) == found

@@ -18,7 +18,10 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.layers.files import EntryMissingError
 from etsy_listings.core.orders.samples import Sample, list_samples, proof_file
+from etsy_listings.core.render.config import ColourMatrixTemplate
+from etsy_listings.core.workspace.file_version import image_size
 from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
+from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.template_swatch import ColourHex
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 
@@ -100,12 +103,29 @@ def find_entry(listing: str, config: Listing, entry_id: str) -> tuple[int, Templ
 def layer_context(
     workspace: Workspace, listing: str, entry_id: str, *, colour_hex: ColourHex | None = None
 ) -> dict[str, Any]:
-    """The core's ``Context``: ``listing``, ``image`` and ``fields``."""
+    """The core's ``Context``: ``listing``, ``image`` and ``fields``. Its ``image`` also has the
+    scene photo's ``width`` and ``height``, the editor's canvas in pixels, where it can be read."""
     documents = ListingDocuments(workspace)
     raw = documents.read(listing)
     config = documents.validated(raw)
     _, entry = find_entry(listing, config, entry_id)
-    return entry_context(SavedListing(workspace, listing, raw, config), entry, colour_hex)
+    context = entry_context(SavedListing(workspace, listing, raw, config), entry, colour_hex)
+    size = scene_size(workspace, entry)
+    if size is not None:
+        context["image"].update(width=size[0], height=size[1])
+    return context
+
+
+def scene_size(workspace: Workspace, entry: TemplateMediaEntry) -> tuple[int, int] | None:
+    """The pixel size of the photo ``entry``'s scene is drawn on, or None if it can't be read."""
+    try:
+        config = template_state(workspace, entry.template).config
+        if config is None:
+            return None
+        depicted = entry.colour if isinstance(config, ColourMatrixTemplate) else None
+        return image_size(workspace.scene_photo(entry.template, depicted).path)
+    except (OSError, ValueError):
+        return None
 
 
 def entry_context(

@@ -141,6 +141,13 @@ export function calibratorServer(templates: TemplateSummary[] = []) {
     }))
     .on("GET", "/api/marigold/runtime", () => RUNTIME)
     .on("GET", "/api/preparation/jobs", () => [])
+    .on("GET", "/api/preparation/readiness", () =>
+      Object.fromEntries(
+        server.templates
+          .filter((t) => t.renderer === "marigold")
+          .map((t) => [t.name, server.preparation.maps]),
+      ),
+    )
     .on("POST", "/api/preparation/jobs", ({ body }) => {
       const request = body as Record<string, unknown>;
       server.jobs.push(request);

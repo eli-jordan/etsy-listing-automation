@@ -64,6 +64,13 @@ class TestLibrary:
         ]
         assert (summary["variable_count"], summary["usage_count"]) == (1, 2)
 
+    def test_usage_can_be_left_out(self, client: TestClient, components_dir: Path) -> None:
+        _use(client, ENTRIES[0], copy_of("round-badge"))
+
+        [summary] = client.get("/api/graphic-components", params={"include_usage": "false"}).json()
+
+        assert (summary["component"]["id"], summary["usage_count"]) == ("round-badge", 0)
+
     def test_no_folder_means_no_components(self, client: TestClient) -> None:
         assert client.get("/api/graphic-components").json() == []
 

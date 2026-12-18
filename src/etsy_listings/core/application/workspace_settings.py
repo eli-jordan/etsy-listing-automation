@@ -12,6 +12,7 @@ from etsy_listings.core.application.yaml_documents import (
     refuse,
     with_leaves,
 )
+from etsy_listings.core.clients.t3 import forget_found_projects
 from etsy_listings.core.config.custom_designs import RETIRED_KEYS
 from etsy_listings.core.config.market_weights import METRICS, MarketWeights
 from etsy_listings.core.config.settings import Settings, provider_cli_shaped
@@ -96,13 +97,16 @@ def edit_settings(
 ) -> DocumentView[Settings]:
     """``editable`` widens what may change, for an owner other than the Admin page."""
     refuse(_refusals(changes, editable))
-    return edit_document(
+    view = edit_document(
         workspace,
         SETTINGS,
         expected_revision=expected_revision,
         candidate=_candidate(changes),
         dry_run=dry_run,
     )
+    if not dry_run:
+        forget_found_projects()
+    return view
 
 
 def _refusals(changes: Mapping[str, object], editable: tuple[str, ...]) -> dict[str, str]:

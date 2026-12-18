@@ -1445,7 +1445,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Graphic Components */
+    /**
+     * List Graphic Components
+     * @description Every readable component. ``include_usage=false`` skips counting the images using
+     *     each one, and reports every ``usage_count`` as 0.
+     */
     get: operations["list_graphic_components_api_graphic_components_get"];
     put?: never;
     /**
@@ -1542,7 +1546,8 @@ export interface paths {
      * Get Layer Picture
      * @description The file a layer's picture value (``src``) names, as the renderer draws it on an image of
      *     ``listing``: a sample's proof has its background removed. A graphic component shown without a
-     *     listing leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers.
+     *     listing leaves ``listing`` out. A small copy (``thumbnail`` or ``editor``) of a picture Pillow
+     *     can't read, such as a sticker's SVG, is the picture as it is.
      */
     get: operations["get_layer_picture_api_layer_picture_get"];
     put?: never;
@@ -2880,6 +2885,26 @@ export interface paths {
     };
     /** Events */
     get: operations["events_api_preparation_jobs__identity__events_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/preparation/readiness": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Readiness
+     * @description Every Marigold template's map readiness, keyed by template name.
+     */
+    get: operations["readiness_api_preparation_readiness_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -15081,7 +15106,9 @@ export interface operations {
   };
   list_graphic_components_api_graphic_components_get: {
     parameters: {
-      query?: never;
+      query?: {
+        include_usage?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -15095,6 +15122,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ComponentSummaryBody"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -15328,9 +15364,16 @@ export interface operations {
   get_layer_picture_api_layer_picture_get: {
     parameters: {
       query: {
+        /** @description A layer's picture value. */
         src: string;
+        /** @description The listing whose image draws it; left out for a graphic component. */
         listing?: string | null;
+        /** @description A small copy for the editor's pickers. */
         thumbnail?: boolean;
+        /** @description A WebP copy no longer than 900 px for the editor's canvas. */
+        editor?: boolean;
+        /** @description The picture's version: with it, the browser may keep the answer for good. */
+        v?: string | null;
       };
       header?: never;
       path?: never;
@@ -18305,6 +18348,7 @@ export interface operations {
         template?: string | null;
         offset?: number;
         limit?: number;
+        active_only?: boolean;
       };
       header?: never;
       path?: never;
@@ -18458,6 +18502,28 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readiness_api_preparation_readiness_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: components["schemas"]["MapReadinessResponse"];
+          };
         };
       };
     };

@@ -94,13 +94,41 @@ class Preparations:
             return self.store.read(identity)
 
     def list_jobs(
-        self, *, template: str | None = None, offset: int = 0, limit: int = 100
+        self,
+        *,
+        template: str | None = None,
+        offset: int = 0,
+        limit: int = 100,
+        active_only: bool = False,
     ) -> list[Job]:
+        page, _ = self.job_page(
+            template=template, offset=offset, limit=limit, active_only=active_only
+        )
+        return page
+
+    def job_page(
+        self,
+        *,
+        template: str | None = None,
+        offset: int = 0,
+        limit: int = 100,
+        active_only: bool = False,
+    ) -> tuple[list[Job], list[str]]:
+        """A page of jobs and every queued job's id, in queue order, from one read of the
+        journal."""
         if offset < 0 or not 1 <= limit <= MAX_JOB_PAGE:
             raise ValueError("Invalid job pagination")
-        return [j for j in self.store.jobs() if template is None or j.template == template][
-            offset : offset + limit
-        ]
+        every = self.store.jobs()
+        page = [
+            j
+            for j in every
+            if (template is None or j.template == template)
+            and not (active_only and j.phase in TERMINAL)
+        ][offset : offset + limit]
+        return page, [j.id for j in every if j.phase == "queued"]
+
+    def queued_job_ids(self) -> list[str]:
+        return [j.id for j in self.store.jobs() if j.phase == "queued"]
 
     def events(self, identity: str, *, after: int = 0, wait: float = 0) -> tuple[Event, ...]:
         if after < 0 or not 0 <= wait <= MAX_EVENT_WAIT_S:
