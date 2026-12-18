@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { loadAppConfig, recordsTimings } from "./api/appConfig";
+import "./fonts.css";
 import "./index.css";
 // After index.css and before the phone and Tailwind sheets: the pages' own stylesheets sit there.
 import { routes } from "./routes";

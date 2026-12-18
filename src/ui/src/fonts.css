@@ -1,0 +1,10 @@
+/* The app's faces, bundled so the first paint never waits on a font host and they work
+   offline. One file per weight index.css uses: Caprasimo 400, Figtree 400/600/700, and
+   Inter 400/500/600 for the image editor's chrome. */
+@import "@fontsource/caprasimo/400.css";
+@import "@fontsource/figtree/400.css";
+@import "@fontsource/figtree/600.css";
+@import "@fontsource/figtree/700.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";

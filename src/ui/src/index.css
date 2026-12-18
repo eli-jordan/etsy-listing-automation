@@ -19,10 +19,7 @@
    the tokens already carry.
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* Linked at runtime rather than self-hosted: without network the faces fall
-   back to the system stacks. Must stay the first rule in the file -- CSS
-   ignores an `@import` that follows any other rule. */
-@import url("https://fonts.googleapis.com/css2?family=Caprasimo:wght@400&family=Figtree:wght@400;600;700&family=Inter:wght@400;500;600&display=swap");
+/* The faces are bundled: fonts.css, which main.tsx imports first. */
 
 :root {
   --shell-sidebar-width: 240px;
