@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.application.preparation.store import Store
 from etsy_listings.server.api.app import create_app
 
 from tests.support.marigold import PreparationRuntime, journal_job, marigold_template
@@ -29,15 +28,16 @@ def client(workspace_root: Path):
 
 
 @pytest.fixture
-def listings(monkeypatch: pytest.MonkeyPatch) -> list[None]:
+def listings(client, monkeypatch: pytest.MonkeyPatch) -> list[None]:
     calls: list[None] = []
-    original = Store.jobs
+    store = client.app.state.services.preparations.store
+    original = store.jobs
 
-    def counted(self: Store):
+    def counted():
         calls.append(None)
-        return original(self)
+        return original()
 
-    monkeypatch.setattr(Store, "jobs", counted)
+    monkeypatch.setattr(store, "jobs", counted)
     return calls
 
 
