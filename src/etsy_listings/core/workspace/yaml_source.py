@@ -539,13 +539,20 @@ class _Editor:
         """Before trailing blank lines and comments, which belong to whatever follows."""
         if isinstance(node, ScalarNode):
             if node.style in ("|", ">"):
-                text = self.source[node.start_mark.index : node.end_mark.index]
-                return int(node.start_mark.index) + len(text.rstrip(" \t\r\n"))
+                return self._block_scalar_end(node)
             return int(node.end_mark.index)
         if _is_flow(node) or not node.value:
             return int(node.end_mark.index)
         last = node.value[-1]
         return self._content_end(last[1] if isinstance(last, tuple) else last)
+
+    def _block_scalar_end(self, node: ScalarNode) -> int:
+        """The end of its last non-blank line: trailing spaces there are part of the value."""
+        start = int(node.start_mark.index)
+        text = self.source[start : node.end_mark.index]
+        last_line_end = text.find("\n", len(text.rstrip(" \t\r\n")))
+        end = len(text) if last_line_end < 0 else last_line_end
+        return start + (end - 1 if text[end - 1 : end] == "\r" else end)
 
     def _line_start(self, index: int) -> int:
         return self.source.rfind("\n", 0, index) + 1
