@@ -185,6 +185,7 @@ its layers draw on, such as a card showing several buyers' pets with their proof
 | Adding | **Add canvas image** in the Images tab's Add media panel puts a blank canvas at the end of the gallery; **Edit image** opens it in the image editor like a mockup. |
 | Background | Opaque white. The seller covers it with a shape layer for another colour. |
 | Colours | A canvas belongs to no colour: unticking a colour never removes it, and it is never a colour's Etsy photo. |
+| Unticking a colour | Still removes that colour's mockups with their layer files, but the Variants tab first asks to confirm, naming each image with layers it would delete. |
 | Samples | It prints no sample of its own. On a custom listing its layers show proofs through `listing.samples.*` references or picture layers. Its layer context has no `image.colour`. |
 | Blocking | A canvas with no layers blocks deploying: "Image N is a blank canvas. Open it in the image editor and add layers, or remove it." |
 | Rendering | Its layers are drawn over the blank canvas (`CanvasBase` in the render stage, cached as `.cache/canvases/square.png`). `GET /api/listings/{name}/canvas-preview?entry=…` serves it; `layers=0` is the blank canvas the image editor draws over. |
