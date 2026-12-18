@@ -91,9 +91,15 @@ def status(request: Request, name: str, response: Response) -> PreparationRespon
         PreparationResponse,
         view,
         maps=map_response(view.maps),
-        active_job=job_response(preparations, view.active_job) if view.active_job else None,
-        latest_job=job_response(preparations, view.latest_job) if view.latest_job else None,
+        active_job=_job_or_none(preparations, view.active_job, view.queued_ids),
+        latest_job=_job_or_none(preparations, view.latest_job, view.queued_ids),
     )
+
+
+def _job_or_none(
+    preparations: Preparations, job: Job | None, queued_ids: Sequence[str]
+) -> PreparationJobResponse | None:
+    return job_response(preparations, job, queued_ids=queued_ids) if job else None
 
 
 @router.get("/preparation/readiness")
@@ -116,10 +122,9 @@ def jobs(
     preparations = coordinator(request)
     if template is not None:
         preparations.workspace.template_dir(template)
-    page = preparations.list_jobs(
+    page, queued = preparations.job_page(
         template=template, offset=offset, limit=limit, active_only=active_only
     )
-    queued = preparations.queued_job_ids()
     return [job_response(preparations, job, queued_ids=queued) for job in page]
 
 
@@ -221,7 +226,7 @@ def cover_prepared(request: Request) -> list[PreparationJobResponse]:
     (ADR-0058, amendment *coverage belongs to preparation*)."""
     preparations = coordinator(request)
     covered = cover_prepared_templates(preparations)
-    queued = preparations.queued_job_ids()
+    queued = preparations.queued_job_ids() if any(job.phase == "queued" for job in covered) else []
     return [job_response(preparations, job, queued_ids=queued) for job in covered]
 
 

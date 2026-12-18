@@ -55,7 +55,26 @@ def test_every_job_carries_its_queue_position_from_one_queue_read(client, listin
         "second": 2,
         "running": None,
     }
-    assert len(listings) <= 2
+    assert len(listings) == 1
+
+
+def test_an_empty_active_only_poll_reads_the_queue_once(client, listings) -> None:
+    store = client.app.state.services.preparations.store
+    for identity in ("first", "second", "running"):
+        store.write(store.read(identity), phase="completed")
+    listings.clear()
+
+    response = client.get("/api/preparation/jobs", params={"active_only": True})
+
+    assert response.json() == []
+    assert len(listings) == 1
+
+
+def test_a_template_status_reads_the_queue_once(client, listings) -> None:
+    status = client.get("/api/templates/other/preparation").json()
+
+    assert status["active_job"]["queue_position"] == 2
+    assert len(listings) == 1
 
 
 def test_active_only_leaves_out_finished_jobs(client) -> None:

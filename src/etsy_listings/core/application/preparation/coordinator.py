@@ -101,14 +101,31 @@ class Preparations:
         limit: int = 100,
         active_only: bool = False,
     ) -> list[Job]:
+        page, _ = self.job_page(
+            template=template, offset=offset, limit=limit, active_only=active_only
+        )
+        return page
+
+    def job_page(
+        self,
+        *,
+        template: str | None = None,
+        offset: int = 0,
+        limit: int = 100,
+        active_only: bool = False,
+    ) -> tuple[list[Job], list[str]]:
+        """A page of jobs and every queued job's id, in queue order, from one read of the
+        journal."""
         if offset < 0 or not 1 <= limit <= MAX_JOB_PAGE:
             raise ValueError("Invalid job pagination")
-        return [
+        every = self.store.jobs()
+        page = [
             j
-            for j in self.store.jobs()
+            for j in every
             if (template is None or j.template == template)
             and not (active_only and j.phase in TERMINAL)
         ][offset : offset + limit]
+        return page, [j.id for j in every if j.phase == "queued"]
 
     def queued_job_ids(self) -> list[str]:
         return [j.id for j in self.store.jobs() if j.phase == "queued"]
