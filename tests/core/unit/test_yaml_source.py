@@ -99,6 +99,16 @@ def test_a_block_scalar_stays_a_block_scalar() -> None:
     )
 
 
+def test_a_block_scalar_whose_last_line_ends_in_a_space_is_replaced_whole() -> None:
+    source = "custom:\n  brief: |-\n    Line one.\n    Read the notes for \n  label: kept\n"
+    document = yaml.safe_load(source)
+    document["custom"]["brief"] = "Line one.\nRead the notes for guidance"
+
+    assert edit_yaml(source, document) == source.replace(
+        "Read the notes for \n", "Read the notes for guidance\n"
+    )
+
+
 def test_a_new_key_lands_after_its_predecessor_at_the_mapping_indent() -> None:
     document = yaml.safe_load(SOURCE)
     defaults = document["etsy"]["listing_defaults"]
