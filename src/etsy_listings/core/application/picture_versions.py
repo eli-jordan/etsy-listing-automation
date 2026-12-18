@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from etsy_listings.core.config.listing_validation import TemplateInfo
-from etsy_listings.core.config.media import TemplateMediaEntry
+from etsy_listings.core.config.media import CanvasMediaEntry, LayeredEntry, TemplateMediaEntry
+from etsy_listings.core.layers.canvas import canvas_identity
 from etsy_listings.core.layers.images import (
     BrokenLayers,
     DrawableLayers,
@@ -27,7 +28,7 @@ Printed = Callable[[TemplateMediaEntry, str | None], Path | None]
 @dataclass(frozen=True)
 class PictureVersions:
     scene: str
-    """The bare mockup's."""
+    """The bare mockup's, or a canvas's blank picture's."""
     layered: str | None
     """The mockup's with its layers drawn over it; ``None`` for an image without layers."""
 
@@ -41,7 +42,7 @@ class PictureInputs:
 
 def picture_versions(
     workspace: Workspace,
-    entries: Iterable[TemplateMediaEntry],
+    entries: Iterable[LayeredEntry],
     inputs: PictureInputs,
     layers: LayeredImages,
 ) -> dict[str, PictureVersions]:
@@ -55,7 +56,11 @@ def picture_versions(
 
     found = {}
     for entry in entries:
-        scene = _scene_version(workspace, entry, inputs, stamp)
+        scene = (
+            digest({"canvas": canvas_identity(entry.canvas)})
+            if isinstance(entry, CanvasMediaEntry)
+            else _scene_version(workspace, entry, inputs, stamp)
+        )
         found[entry.id] = PictureVersions(scene, _layered_version(scene, layers.image(entry.id)))
     return found
 

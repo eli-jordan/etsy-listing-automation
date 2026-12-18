@@ -7,19 +7,19 @@ import type { Insets } from "../../layers/editor/Canvas";
 import { EditorDialog } from "../../layers/editor/EditorDialog";
 import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
 import { Clipboard, type LayerEditor } from "../../layers/editor/store";
-import { galleryPicture, mediaLabel } from "../../media";
+import { galleryPicture, isCanvas, mediaLabel } from "../../media";
 import type { ListingDetail } from "../../types";
 import { rememberPreviewImage } from "../components/usePreviewImage";
 import { useLayerCounts } from "./entryLayers";
 import {
   type EditedImage,
   type KeptEdits,
-  isMockup,
+  isEditable,
   type LoadedLayers,
   useImageEditor,
   useImageLayers,
   useLayerContext,
-  useMockup,
+  useEditableImage,
 } from "./imageLayers";
 import { EntrySample, type EntrySampleProps } from "./SampleSelect";
 import { usePageUsable } from "../../telemetry/usable";
@@ -41,7 +41,7 @@ interface Props extends Omit<EntrySampleProps & EditedImage, "entry" | "onEditor
  */
 export function ImageEditorDialog(props: Props) {
   const { detail, entryId, onClose } = props;
-  const entry = useMockup(detail, entryId, onClose);
+  const entry = useEditableImage(detail, entryId, onClose);
   const [editor, setEditor] = useState<LayerEditor | null>(null);
   const [kept] = useState<KeptEdits>(() => ({ clipboard: new Clipboard(), histories: new Map() }));
   const id = entry?.id;
@@ -54,7 +54,7 @@ export function ImageEditorDialog(props: Props) {
     <EditorDialog
       title={detail.etsy.title || detail.name}
       label="Image editor"
-      meta={[detail.name, entry.template, entry.colour].filter(Boolean).join(" · ")}
+      meta={[detail.name, mediaLabel(entry)].join(" · ")}
       aside={<PrintedSample {...props} entry={entry} />}
       editor={editor}
       onClose={onClose}
@@ -79,7 +79,7 @@ function ImageStrip({
   const layers = useLayerCounts(detail.name, detail.media);
   return (
     <nav className="editor-filmstrip" aria-label="Images">
-      {detail.media.filter(isMockup).map((mockup) => {
+      {detail.media.filter(isEditable).map((mockup) => {
         const position = detail.media.indexOf(mockup) + 1;
         const here = mockup.id === current;
         const count = layers[mockup.id] ?? 0;
@@ -191,6 +191,8 @@ function PrintedSample(props: EntrySampleProps) {
   const { detail, entry } = props;
   const context = useLayerContext(detail, entry.id);
   const hex = context.data?.context.image?.colourHex;
+  // A canvas shows no shirt and prints no proof: its layers draw everything.
+  if (isCanvas(entry)) return <span className="text-sm text-ink-soft">Blank canvas</span>;
   return (
     <span className="inline-flex items-center gap-2 text-sm text-ink-soft">
       <ColourDot colour={entry.colour ?? null} hex={hex} />

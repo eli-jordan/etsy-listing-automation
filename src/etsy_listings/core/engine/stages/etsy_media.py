@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.clients.etsy.listings import ImageUpload
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
-from etsy_listings.core.config.media import MAX_IMAGES, media_kind
+from etsy_listings.core.config.media import MAX_IMAGES, MediaEntry, media_kind
 from etsy_listings.core.engine.change import Action, Drift, MediaChange, Verdict
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile, hash_file, to_workspace_relative_posix
@@ -149,7 +149,7 @@ def _manifest_entry(
     ctx: RunContext,
     listing: str,
     config: Listing,
-    entry: TemplateMediaEntry | str,
+    entry: MediaEntry,
     *,
     swatch_colours: Mapping[str, str],
 ) -> ManifestEntry:

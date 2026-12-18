@@ -20,7 +20,7 @@ import {
   type LoadedLayers,
   useImageEditor,
   useImageLayers,
-  useMockup,
+  useEditableImage,
 } from "./imageLayers";
 import { EntrySample, type EntrySampleProps } from "./SampleSelect";
 import { SaveMeta } from "./saveMeta";
@@ -41,7 +41,7 @@ interface Props extends Omit<EntrySampleProps & EditedImage, "entry" | "onEditor
  */
 export function ImageValuesSheet(props: Props) {
   const { detail, entryId, onClose } = props;
-  const entry = useMockup(detail, entryId, onClose);
+  const entry = useEditableImage(detail, entryId, onClose);
   const [editor, setEditor] = useState<LayerEditor | null>(null);
   const { open, close } = useClosing(editor, onClose);
   if (entry === undefined) return null;

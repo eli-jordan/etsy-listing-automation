@@ -1,6 +1,6 @@
 import type { CustomListing } from "../../api/customListings";
 import { listingDesign, mockupPreviewUrl } from "../../api/mockupPreviews";
-import type { Sample, SampleProof } from "../../api/samples";
+import { preferredProof, type Sample, type SampleProof } from "../../api/samples";
 import type { ListingDetail } from "../../types";
 
 /** The `custom:` block a listing starts designing per order with: the default proofs. */
@@ -45,14 +45,15 @@ export interface ShownProof {
   proof: SampleProof;
 }
 
-/** The newest proof across the listing's samples (the first on a tie), which the Variants
- * stage prints; `null` before any sample has a proof. View only: buyers see the listing
- * photos, and each order prints its own design. */
+/** The newest of the samples' preferred proofs (the first on a tie), which the Variants stage
+ * prints; `null` before any sample has a proof. View only: buyers see the listing photos, and
+ * each order prints its own design. */
 export function newestProof(samples: readonly Sample[]): ShownProof | null {
   let shown: ShownProof | null = null;
   for (const sample of samples) {
-    for (const proof of sample.proofs) {
-      if (shown === null || proof.made_at > shown.proof.made_at) shown = { sample, proof };
+    const proof = preferredProof(sample);
+    if (proof !== null && (shown === null || proof.made_at > shown.proof.made_at)) {
+      shown = { sample, proof };
     }
   }
   return shown;

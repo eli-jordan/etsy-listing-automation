@@ -1,3 +1,4 @@
+import { isMockup, mediaLabel } from "../../media";
 import type { ListingDetail, MediaEntry } from "../../types";
 import { settleGallery } from "./mediaEdits";
 
@@ -14,7 +15,7 @@ export function selectColours(detail: ListingDetail, next: string[]): Record<str
 
   const gone = new Set(dropped);
   const media = detail.media.filter(
-    (entry: MediaEntry) => typeof entry === "string" || !entry.colour || !gone.has(entry.colour),
+    (entry: MediaEntry) => !isMockup(entry) || !entry.colour || !gone.has(entry.colour),
   );
   if (media.length !== detail.media.length) {
     patch.media = settleGallery(media) ?? [];
@@ -45,6 +46,15 @@ function withoutKeys<T>(
   const entries = Object.entries(record).filter(([colour]) => !dropped.has(colour));
   if (entries.length === Object.keys(record).length) return null;
   return Object.fromEntries(entries);
+}
+
+/** The labels of the images with layers that `next` colours would delete, layer files and all:
+ * what the seller is asked to confirm first. */
+export function layeredImagesLostBy(detail: ListingDetail, next: string[]): string[] {
+  const kept = new Set(next);
+  return detail.media
+    .filter((entry) => isMockup(entry) && entry.layers && entry.colour && !kept.has(entry.colour))
+    .map(mediaLabel);
 }
 
 export function mediaLostBy(detail: ListingDetail, next: string[]): number {

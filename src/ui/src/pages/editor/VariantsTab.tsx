@@ -24,7 +24,13 @@ import {
   toneLabel,
   type Tone,
 } from "./artwork";
-import { mediaLostBy, selectColours, selectGarmentProfile } from "./colourSelection";
+import {
+  layeredImagesLostBy,
+  mediaLostBy,
+  selectColours,
+  selectGarmentProfile,
+} from "./colourSelection";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { PrintsCard } from "./PrintsCard";
 import { useIsPhone } from "../../phone/usePhone";
 import { printAreaUrl } from "../../api/mockupPreviews";
@@ -82,6 +88,7 @@ export function VariantsTab({
       (templatesRead.error && "failed to load templates") ||
       "");
   const [picking, setPicking] = useState<string | null>(null);
+  const [losing, setLosing] = useState<{ images: string[]; apply: () => void } | null>(null);
   const phone = useIsPhone();
 
   const profile = profiles.find((p) => p.name === detail.garment_profile);
@@ -134,8 +141,17 @@ export function VariantsTab({
   /** Reports what else the edit took with it: a bulk switch can drop a reel
    * somebody spent a while building, on a different tab. */
   function setColours(next: string[]) {
-    setStatus(lostMediaStatus(mediaLostBy(detail, next)));
-    onUpdate(selectColours(detail, next));
+    confirmLosing(next, () => {
+      setStatus(lostMediaStatus(mediaLostBy(detail, next)));
+      onUpdate(selectColours(detail, next));
+    });
+  }
+
+  /** Images with layers go with their colour, layer files and all: the seller says so first. */
+  function confirmLosing(next: string[], apply: () => void) {
+    const images = layeredImagesLostBy(detail, next);
+    if (images.length === 0) apply();
+    else setLosing({ images, apply });
   }
 
   function pickOwn(colour: string, ref: string) {
@@ -151,8 +167,10 @@ export function VariantsTab({
   function pickProfile(name: string) {
     const chosen = profiles.find((p) => p.name === name);
     const colours = chosen === undefined ? [] : Object.keys(chosen.colors).sort();
-    setStatus(lostMediaStatus(mediaLostBy(detail, colours)));
-    onUpdate(selectGarmentProfile(detail, name, colours));
+    confirmLosing(colours, () => {
+      setStatus(lostMediaStatus(mediaLostBy(detail, colours)));
+      onUpdate(selectGarmentProfile(detail, name, colours));
+    });
   }
 
   function onlyShade(shade: "dark" | "light") {
@@ -354,6 +372,7 @@ export function VariantsTab({
           onClose={() => setPicking(null)}
         />
       )}
+      {losing !== null && <LosingLayersDialog losing={losing} onDone={() => setLosing(null)} />}
     </div>
   );
 }
@@ -475,6 +494,34 @@ function ownDesignHint(
   const toneDesign = tone === undefined ? "their design" : `the design for ${toneLabel(tone)}`;
   const what = linked ? "the design for all shirts" : toneDesign;
   return `${only} ${listNames(siblings)} keep${siblings.length === 1 ? "s" : ""} ${what}.`;
+}
+
+/** Asks before a colour change deletes images the seller drew layers on. */
+function LosingLayersDialog({
+  losing,
+  onDone,
+}: {
+  losing: { images: string[]; apply: () => void };
+  onDone: () => void;
+}) {
+  const { images } = losing;
+  const one = images.length === 1;
+  return (
+    <ConfirmDialog
+      title={one ? "Remove an image with layers?" : `Remove ${images.length} images with layers?`}
+      confirmLabel={one ? "Remove image" : "Remove images"}
+      danger
+      onConfirm={() => {
+        losing.apply();
+        onDone();
+      }}
+      onCancel={onDone}
+    >
+      <p>
+        {`The colour change removes ${one ? "this image" : "these images"} from the gallery and deletes ${one ? "its" : "their"} layers: ${images.join(", ")}. To keep a design that shows no colour, rebuild it on a canvas image first.`}
+      </p>
+    </ConfirmDialog>
+  );
 }
 
 function lostMediaStatus(lost: number): string {

@@ -327,6 +327,33 @@ describe("VariantsTab", () => {
     expect(screen.getByText(/Removed 1 listing image/)).toBeInTheDocument();
   });
 
+  it("asks before a colour change deletes an image with layers", async () => {
+    const layered = {
+      id: "flat-lay-01-white",
+      template: "flat-lay-01",
+      colour: "white",
+      layers: "./layers/flat-lay-01-white.yaml",
+    };
+    const { onUpdate } = renderTab(
+      { colors: ["black", "white"], media: [layered] },
+      { profiles: BLACK_WHITE },
+    );
+
+    await toggle("white");
+    const dialog = screen.getByRole("dialog", { name: "Remove an image with layers?" });
+    expect(dialog).toHaveTextContent("flat-lay-01 · white");
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    await toggle("white");
+    fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ colors: ["black"], media: [] }),
+    );
+  });
+
   describe("the Dark/Light bulk buttons", () => {
     const TONES = [profile({ black: "dark", navy: "dark", white: "light", ivory: "light" })];
 

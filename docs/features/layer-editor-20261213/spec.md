@@ -174,6 +174,23 @@ Carried over from the gallery overlays design.
 | File entries | A bare string still works and uses its path as its name. |
 | Colour photos | Etsy's per-colour image is the first entry for that colour with no layers; if every entry for the colour has layers, the first one. |
 
+## Canvas images
+
+Added 2026-12-18. A gallery image that is not a mockup: a blank white 2048×2048 square that only
+its layers draw on, such as a card showing several buyers' pets with their proofs.
+
+| Decision | Choice |
+|---|---|
+| Entry | `{id: canvas, canvas: square, layers: ./layers/canvas.yaml}`. Ids are `canvas`, `canvas-2`…; `square` is the only shape. No template, colour or sample. |
+| Adding | **Add canvas image** in the Images tab's Add media panel puts a blank canvas at the end of the gallery; **Edit image** opens it in the image editor like a mockup. |
+| Background | Opaque white. The seller covers it with a shape layer for another colour. |
+| Colours | A canvas belongs to no colour: unticking a colour never removes it, and it is never a colour's Etsy photo. |
+| Unticking a colour | Still removes that colour's mockups with their layer files, but the Variants tab first asks to confirm, naming each image with layers it would delete. |
+| Samples | It prints no sample of its own. On a custom listing its layers show proofs through `listing.samples.*` references or picture layers. Its layer context has no `image.colour`. |
+| Blocking | A canvas with no layers blocks deploying: "Image N is a blank canvas. Open it in the image editor and add layers, or remove it." |
+| Rendering | Its layers are drawn over the blank canvas (`CanvasBase` in the render stage, cached as `.cache/canvases/square.png`). `GET /api/listings/{name}/canvas-preview?entry=…` serves it; `layers=0` is the blank canvas the image editor draws over. |
+| Listing templates | Not offered: a listing made from a template starts without canvases. |
+
 ## Rendering
 
 - The editor draws layers live in the browser with Konva. Deploy-time renders draw the **same
@@ -187,7 +204,8 @@ Carried over from the gallery overlays design.
 
 ## Out of scope for v1
 
-- Layers on plain file entries, on listing templates and on order proof mockups.
+- Layers on plain file entries, on listing templates and on order proof mockups. (Canvas images,
+  *above*, are the one gallery image besides mockups that takes layers.)
 - Sharing one layer file between images.
 - Canvas editing on the phone.
 - Listing-only (non-shared) components.

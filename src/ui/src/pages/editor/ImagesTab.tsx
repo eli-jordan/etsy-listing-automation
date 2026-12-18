@@ -11,6 +11,7 @@ import { LAYERS_FAILED, useLayersShown } from "../../hooks/useLayersShown";
 import type { Sample } from "../../api/samples";
 import {
   type Artwork,
+  isMockup,
   type MediaOwner,
   type SceneSource,
   mediaKind,
@@ -37,6 +38,7 @@ import {
   focusRef,
   isFocusRef,
   restoreFocus,
+  stillThere,
   viewFocus,
 } from "./focus";
 import * as edits from "./mediaEdits";
@@ -175,8 +177,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
   const phone = useIsPhone();
   const upright = isUpright(phone, landscape);
   const focus =
-    pointed ??
-    restoreFocus(remembered, templates, files) ??
+    stillThere(pointed ?? restoreFocus(remembered, templates, files), detail.media) ??
     initialFocus(upright, detail, templates, files);
   const view = useCheckedView(
     focus === null ? null : viewFocus(focus, detail, templates, scene, listing),
@@ -215,6 +216,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
       onToggleFile={(ref) => apply(edits.toggleFile(detail, ref))}
       onAddMissingColours={(template) => apply(edits.addEveryMissingColour(state, template))}
       onToggleSwatchSource={(template) => apply(edits.toggleSwatchSource(state, template))}
+      {...canvasAdder(detail, onEdit, () => apply(edits.addCanvas(state)))}
       onFocus={pointAt}
       scope={scope}
     />
@@ -243,6 +245,10 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
 
   function toggleFocused() {
     if (focus === null) return;
+    if (focus.kind === "canvas") {
+      if (selectedIndex !== null) apply(edits.removeAt(detail, selectedIndex));
+      return;
+    }
     apply(
       focus.kind === "file"
         ? edits.toggleFile(detail, focus.asset.ref)
@@ -431,6 +437,15 @@ function AdjustScreen({
   );
 }
 
+/** A saved listing's gallery can take a canvas, which only the image editor can draw. */
+function canvasAdder(
+  detail: ListingDetail,
+  onEdit: ((entry: string) => void) | undefined,
+  add: () => void,
+) {
+  return onEdit === undefined || detail.name === "" ? {} : { onAddCanvas: add };
+}
+
 /** Only an editable listing's layer files are read. */
 function editedListing(onEdit: ((entry: string) => void) | undefined, name: string): string {
   return onEdit === undefined ? "" : name;
@@ -527,5 +542,5 @@ function EditImage({
 }
 
 function templateEntries(detail: ListingDetail, template: string): number {
-  return detail.media.filter((e) => typeof e !== "string" && e.template === template).length;
+  return detail.media.filter((e) => isMockup(e) && e.template === template).length;
 }

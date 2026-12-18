@@ -19,7 +19,7 @@ import yaml
 from etsy_listings.core.config.errors import compose_yaml, safe_load_yaml
 from etsy_listings.core.config.layers import layer_ref_entry, raw_layer_refs
 from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.config.media import new_entry_id
+from etsy_listings.core.config.media import new_canvas_id, new_entry_id
 from etsy_listings.core.errors import ConflictError, MissingError, StaleError
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, retrying, write_yaml_atomic
@@ -38,16 +38,25 @@ def with_entry_ids(document: Mapping[str, Any]) -> Document:
     taken = [entry["id"] for entry in media if isinstance(entry, dict) and "id" in entry]
 
     def identified(entry: object) -> object:
-        if (
-            not isinstance(entry, dict)
-            or "id" in entry
-            or not isinstance(entry.get("template"), str)
-        ):
+        if not isinstance(entry, dict) or "id" in entry:
             return entry
-        taken.append(new_entry_id(taken, entry["template"], entry.get("colour")))
-        return {"id": taken[-1], **entry}
+        made = _new_id(entry, taken)
+        if made is None:
+            return entry
+        taken.append(made)
+        return {"id": made, **entry}
 
     return {**document, "media": [identified(entry) for entry in media]}
+
+
+def _new_id(entry: Mapping[str, Any], taken: list[str]) -> str | None:
+    """A mockup's id from its template and colour, a canvas's ``canvas-N``; ``None`` for an entry
+    validation will refuse anyway."""
+    if isinstance(entry.get("template"), str):
+        return new_entry_id(taken, entry["template"], entry.get("colour"))
+    if isinstance(entry.get("canvas"), str):
+        return new_canvas_id(taken)
+    return None
 
 
 def _with_layers(document: Document, refs: Mapping[str, str | None]) -> Document:

@@ -13,11 +13,18 @@ import { ErrorText } from "../../components/ui/ErrorText";
 import { useHoverPlay } from "../../hooks/useHoverPlay";
 import { useLayersShown } from "../../hooks/useLayersShown";
 import { useIsPhone } from "../../phone/usePhone";
-import { type Artwork, type MediaOwner, mediaKind, mediaLabel, pictureFor } from "../../media";
+import {
+  type Artwork,
+  isMockup,
+  type MediaOwner,
+  mediaKind,
+  mediaLabel,
+  pictureFor,
+} from "../../media";
 import type { MediaFileSummary, MediaEntry } from "../../types";
 import { MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
 import { editButtonId } from "./entryLayers";
-import type { Focus } from "./focus";
+import { entryFocus, type Focus } from "./focus";
 import { PositionGlyph } from "./positions/PositionControls";
 import { EmptyState } from "../../components/ui/EmptyState";
 
@@ -79,13 +86,9 @@ export function MediaReel({
   const videos = media.length - images;
 
   function focusFor(entry: MediaEntry) {
-    if (typeof entry !== "string") {
-      onFocus({
-        kind: "template",
-        template: entry.template,
-        colour: entry.colour ?? null,
-        ...(entry.id ? { entry: entry.id } : {}),
-      });
+    const ref = entryFocus(entry);
+    if (ref.kind !== "file") {
+      onFocus(ref);
       return;
     }
     const asset = files.find((a) => a.ref === entry);
@@ -126,12 +129,12 @@ export function MediaReel({
               index={index}
               picture={pictureFor(entry, scene, "tile", listing)}
               suppliesSwatch={
-                typeof entry !== "string" &&
+                isMockup(entry) &&
                 swatchTemplate !== null &&
                 entry.template === swatchTemplate &&
                 entry.colour !== null
               }
-              positioned={typeof entry !== "string" && (positioned?.has(entry.template) ?? false)}
+              positioned={isMockup(entry) && (positioned?.has(entry.template) ?? false)}
               state={[
                 selectedIndex === index ? "rtile--selected" : "",
                 dragIndex === index ? "rtile--dragging" : "",

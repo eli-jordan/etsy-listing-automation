@@ -347,24 +347,26 @@ mockups.
 - Once the listing has deployed as its kind (`kind_locked` on the listing),
   the other option is disabled and the hint says why, instead of the deploy
   refusing the switch.
-- **Variants**: the stage mocks the newest sample proof up on the garment
+- **Variants**: the stage mocks the newest preferred sample proof up on the garment
   profile's preview template in the colour picked on the left. Until the
   Customisation tab has made one, it shows the shirt with a dashed outline
   where each order's design prints. There is no sample picker under the stage
   (seller, 2026-12-03).
 - **Listing Images** print a sample's proof on each mockup, chosen per image
   (seller, 2026-12-03), so different images can show different pets:
-  - a new mockup prints the newest proof across the samples (the first on a
-    tie);
+  - a new mockup prints the newest of the samples' preferred proofs (the first
+    on a tie);
   - a picker under each gallery tile, and beside the preview of the selected
-    one, changes the sample and proof it prints. Its options are every proof,
-    grouped by sample ("Frenchie · Proof 2 · Nano Banana");
+    one, changes the sample it prints. Its options are each sample's preferred
+    proof ("Frenchie · Nano Banana 2.1"); no other proof can be printed
+    (seller, 2026-12-18);
   - the choice is saved with the gallery entry in `listing.yaml`, and the
     previews, the plan and the deploy's gallery images all print it at the
     mockup's own position;
-  - a mockup with no sample, or one whose sample or proof has gone, blocks the
-    deploy on the Listing Images tab ("Choose a sample for flat-lay-01 ·
-    black", "Sample s2 was removed: …"), and its picker says so in red. With
+  - a mockup with no sample, or one whose sample or proof has gone, or whose
+    proof isn't its sample's preferred one, blocks the deploy on the Listing
+    Images tab ("Choose a sample for flat-lay-01 · black", "Sample s2 was
+    removed: …"), and its picker says so in red. With
     no proofs yet the issue says to add a sample on the Customisation tab and
     generate it;
   - **Remove** on a sample that gallery images print asks first, naming them;
@@ -454,6 +456,13 @@ Samples are pretend orders for checking the setup before deploying.
   name, so mockups that print it follow it. The replaced proof is kept out of
   sight in the sample's history.
 - **max $** caps the run's spend, retries for failed checks included.
+- Each proof of a sample with more than one has **Prefer** under it; the
+  preferred one shows a filled star and **Preferred** (seller, 2026-12-18).
+  Until the seller prefers one, the sample's first proof is preferred. Only the
+  preferred proof is printed on the listing's mockups and offered in the image
+  editor; preferring another moves the gallery images that print the sample
+  to it. The proofs in the panel and its lightbox still show every proof on
+  the proof mockup, so the seller can compare them.
 - The selected sample shows its **inputs first**: each question's answer, with
   **Edit inputs** and **Remove**. Then its proofs, two side by side, each a
   design beside its mockup on Ivory. A proof that failed a check shows its

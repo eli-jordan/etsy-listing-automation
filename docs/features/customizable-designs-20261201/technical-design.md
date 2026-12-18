@@ -614,7 +614,19 @@ history. **Generate** also moves the proofs of models no longer on the
 listing's proof rows to the history. A proof is refused when its sample was
 saved after the run last read `design context`, since it would show the old
 inputs. **Edit inputs** moves the sample's proofs to the history too, and the
-sample shows Not run until its next proof. Order versions keep adding (`v1`, `v2`, …) and are never replaced.
+sample shows Not run until its next proof.
+
+`sample.json`'s `preferred` names the proof mockups print
+(`PUT /api/listings/{name}/samples/{sample}/preferred`). Unset, or naming a
+proof that has moved to the history, the sample's first proof is preferred
+(`preferred_proof`). A gallery entry still saves `{id, proof}`; the gallery
+check blocks one whose proof isn't the preferred one, `printed_proof` refuses
+to print it, and the layer context lists only the preferred proof of each
+sample. Preferring a proof moves every gallery entry of the sample to it under
+the listing's lock, so no page's older copy of the gallery decides what an
+image prints. The page saves its edits first and reads the listing again after,
+and the Samples panel reads again when its tab comes back, so a second tab sees
+the change. Order versions keep adding (`v1`, `v2`, …) and are never replaced.
 
 ### Providers and budgets
 

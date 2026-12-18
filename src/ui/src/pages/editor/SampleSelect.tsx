@@ -1,18 +1,13 @@
 import { modelInfo } from "../../api/customListings";
-import type { Sample } from "../../api/samples";
+import { preferredProof, type Sample } from "../../api/samples";
+import { isCanvas } from "../../media";
 import type { ListingDetail } from "../../types";
-import type { Mockup } from "./imageLayers";
-import {
-  type SampleChoice,
-  choiceValue,
-  missingChoice,
-  parseChoice,
-  proofLabel,
-} from "./gallerySamples";
+import type { EditableImage } from "./imageLayers";
+import { type SampleChoice, choiceValue, missingChoice, parseChoice } from "./gallerySamples";
 
 export interface EntrySampleProps {
   detail: ListingDetail;
-  entry: Mockup;
+  entry: EditableImage;
   /** A custom listing's samples; `null` until they load. */
   samples: Sample[] | null | undefined;
   onUpdate: (patch: Record<string, unknown>) => void;
@@ -21,6 +16,8 @@ export interface EntrySampleProps {
 
 /** Which sample's proof one of a custom listing's images prints, saved as it is picked. */
 export function EntrySample({ detail, entry, samples, onUpdate, onFlush }: EntrySampleProps) {
+  // A canvas prints no sample of its own: its layers name any proofs they show.
+  if (isCanvas(entry)) return null;
   return (
     <label className="inline-flex items-center gap-2 phone:flex phone:flex-col phone:[align-items:stretch] phone:font-semibold">
       Sample
@@ -38,8 +35,9 @@ export function EntrySample({ detail, entry, samples, onUpdate, onFlush }: Entry
   );
 }
 
-/** Every proof of every sample, grouped by sample. A choice that names no proof any more stays
- * shown, disabled, saying why. */
+/** Each sample that has proofs, printing its preferred one ("Frenchie · GPT Image 2"). A choice
+ * that names no proof any more, or one that isn't its sample's preferred proof, stays shown,
+ * disabled, saying why. */
 export function SampleSelect({
   choice,
   samples,
@@ -71,15 +69,15 @@ export function SampleSelect({
           {placeholder}
         </option>
       )}
-      {made.map((sample) => (
-        <optgroup key={sample.id} label={sample.label}>
-          {sample.proofs.map((proof, index) => (
-            <option key={proof.id} value={choiceValue({ id: sample.id, proof: proof.id })}>
-              {`${sample.label} · ${proofLabel(index, modelInfo(proof.model).label)}`}
-            </option>
-          ))}
-        </optgroup>
-      ))}
+      {made.map((sample) => {
+        const proof = preferredProof(sample);
+        if (proof === null) return null;
+        return (
+          <option key={sample.id} value={choiceValue({ id: sample.id, proof: proof.id })}>
+            {`${sample.label} · ${modelInfo(proof.model).label}`}
+          </option>
+        );
+      })}
     </select>
   );
 }

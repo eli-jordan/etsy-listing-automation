@@ -37,6 +37,26 @@ export async function saveSample(listing: string, draft: SampleDraft): Promise<S
   );
 }
 
+/** The one of `sample`'s proofs that mockups and the layer editor print: its `preferred`, else
+ * its first (as `preferred_proof` on the server). `null` before it has any. */
+export function preferredProof(sample: Sample): SampleProof | null {
+  return sample.proofs.find((p) => p.id === sample.preferred) ?? sample.proofs[0] ?? null;
+}
+
+/** **Preferred** on one of `sample`'s proofs. */
+export async function preferProof(
+  listing: string,
+  sample: string,
+  proof: string,
+): Promise<SamplesPage> {
+  return dataOf(
+    client.PUT("/api/listings/{name}/samples/{sample}/preferred", {
+      params: { path: { name: listing, sample } },
+      body: { proof },
+    }),
+  );
+}
+
 /** Whether a run holds Generate back: the panel shows it working. */
 export function isWorking(run: SampleRun | null): boolean {
   return run?.state === "queued" || run?.state === "running";

@@ -157,3 +157,11 @@ describe("selectGarmentProfile", () => {
     });
   });
 });
+
+describe("a canvas image", () => {
+  it("stays when every colour goes: it shows none", () => {
+    const canvas = { id: "canvas", canvas: "square" as const, layers: "./layers/canvas.yaml" };
+    const media = [{ template: "flat-lay-01", colour: "black" }, canvas];
+    expect(selectColours(detail({ media }), ["white"]).media).toEqual([canvas]);
+  });
+});

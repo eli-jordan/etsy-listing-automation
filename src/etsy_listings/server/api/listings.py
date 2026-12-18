@@ -50,6 +50,7 @@ from etsy_listings.core.application.refusals import (
     ListingMissingError,
 )
 from etsy_listings.core.application.scene_previews import (
+    RenderedScene,
     SceneFrame,
     SceneLayers,
     layer_artwork,
@@ -64,9 +65,13 @@ from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import EMPTY_DRAFT, Listing
 from etsy_listings.core.config.listing_validation import Issue as ValidationIssue
+from etsy_listings.core.config.media import CanvasMediaEntry
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.preview import lookup_preview
 from etsy_listings.core.engine.status import deploy_change
+from etsy_listings.core.layers.canvas import blank_png, canvas_identity
+from etsy_listings.core.layers.context import find_entry
+from etsy_listings.core.layers.files import EntryMissingError
 from etsy_listings.core.layers.images import ImageLayers, LayeredImages, NoLayers
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
@@ -537,6 +542,42 @@ def scene_preview(
         if_none_match=if_none_match,
         immutable=immutable,
         remembered=True,
+    )
+
+
+@router.get(
+    "/{name}/canvas-preview",
+    responses=refusals({404: "No such canvas image", 422: "The canvas's layers can't be drawn"}),
+)
+def canvas_preview(  # noqa: PLR0913 -- route path parameters, cache key and preview options
+    target: Annotated[Target, Depends(target)],
+    entry: str,
+    request: Request,
+    *,
+    scale: ScenePreviewScale = "full",
+    v: str | None = None,
+    layers: bool = True,
+) -> Response:
+    """A canvas image: its layers over the blank canvas, which is all it shows. ``v`` is the
+    picture version the gallery saved, as ``scene-preview``'s. Without ``layers`` (what the
+    image editor draws its layers over), or with none yet, it is the blank canvas."""
+    del v
+    workspace = target.workspace
+    _, found = find_entry(target.name, workspace.load_listing(target.name), entry)
+    if not isinstance(found, CanvasMediaEntry):
+        raise EntryMissingError(target.name, entry)
+    image = LayeredImages(workspace, target.name).image(entry) if layers else None
+    if image is None or isinstance(image, NoLayers):
+        return Response(blank_png(found.canvas), media_type="image/png")
+    blank = RenderedScene(
+        png=blank_png(found.canvas), render_identity=canvas_identity(found.canvas)
+    )
+    return layered_response(
+        layered_scene(workspace, image, lambda: blank),
+        scale,
+        if_none_match=request.headers.get("if-none-match"),
+        cache_dir=workspace.cache("scene-previews"),
+        immutable=True,
     )
 
 

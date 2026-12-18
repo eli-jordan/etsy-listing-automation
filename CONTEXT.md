@@ -33,6 +33,12 @@ id, its own sample choice and its own layers; two entries may show the same temp
 A bare file entry keeps its path as its identity.
 _Avoid_: scene (several entries can share one rendered scene)
 
+**Canvas image**:
+A gallery entry drawn only by its layers on a blank white 2048 square
+(`{id: canvas, canvas: square}`). It has no template, colour or sample, so
+unticking a colour never removes it; its layers name any proofs it shows.
+_Avoid_: blank mockup, free image
+
 **Template state**:
 What a mockup template's saved files amount to: absent (no `template.yaml` yet),
 unreadable (one that will not load), needs repair (a calibration transaction
@@ -195,6 +201,11 @@ What the buyer is sent to approve: a version and a mockup of it on the colour
 they ordered. A listing's `proofs` rows say how many versions, and from which
 models, each order starts with.
 _Avoid_: preview, mockup (only half of a proof)
+
+**Preferred proof**:
+The one of a custom listing sample's proofs the seller chose, else its first.
+It is the only one the listing's mockups and the image editor print.
+_Avoid_: selected proof, chosen proof (a gallery image chooses a sample)
 
 **Design run**:
 One piece of design-skill work on one order or listing, in that owner's agent

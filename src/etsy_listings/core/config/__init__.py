@@ -17,6 +17,7 @@ from etsy_listings.core.config.market_weights import MarketWeights
 from etsy_listings.core.config.media import (
     MAX_IMAGES,
     MAX_VIDEOS,
+    CanvasMediaEntry,
     MediaEntry,
     MediaKind,
     ProbeFailure,
@@ -38,6 +39,7 @@ __all__ = [
     "MAX_IMAGES",
     "MAX_VIDEOS",
     "PRINTIFY_TOKEN_VAR",
+    "CanvasMediaEntry",
     "ColourExceptions",
     "ConfigLoadError",
     "Defaults",

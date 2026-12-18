@@ -75,7 +75,11 @@ export type TemplateMediaEntry = components["schemas"]["MockupChoice"] & {
   id?: string;
   layers?: string | null;
 };
-export type MediaEntry = TemplateMediaEntry | string;
+/** A gallery image drawn wholly by its layers on a blank white canvas, tied to no colour or mockup. */
+export type CanvasMediaEntry = components["schemas"]["CanvasMediaEntry"];
+/** An image whose layers the layer editor draws: a mockup or a canvas. */
+export type LayeredEntry = TemplateMediaEntry | CanvasMediaEntry;
+export type MediaEntry = LayeredEntry | string;
 
 export type ListingTemplateSummary = components["schemas"]["ListingTemplateSummary"];
 export type ListingTemplateDetail = components["schemas"]["ListingTemplateDetail"];

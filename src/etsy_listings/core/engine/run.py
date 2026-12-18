@@ -25,7 +25,7 @@ from etsy_listings.core.engine.lock import Lockfile, canonical_hash
 from etsy_listings.core.engine.plan import PlannedRun, build_plan
 from etsy_listings.core.engine.preview import render_pending
 from etsy_listings.core.engine.stage import AnyStage
-from etsy_listings.core.engine.stages.render import ImageWork, LayerWork
+from etsy_listings.core.engine.stages.render import ImageWork, LayerWork, SceneWork
 from etsy_listings.core.errors import UserFacingError
 
 if TYPE_CHECKING:
@@ -148,9 +148,11 @@ def preview_listing(
 def _rendered(listing: str, work: ImageWork) -> EnginePreviewRendered:
     if isinstance(work, LayerWork):
         scene = work.scene
-        return EnginePreviewRendered(
-            listing, scene.template, scene.colour, (work.entry_id,), layers=True
+        # A canvas has no template: the waiting previews are matched by entry, not by scene.
+        template, colour = (
+            (scene.template, scene.colour) if isinstance(scene, SceneWork) else (scene.key, None)
         )
+        return EnginePreviewRendered(listing, template, colour, (work.entry_id,), layers=True)
     return EnginePreviewRendered(listing, work.template, work.colour, work.entries)
 
 

@@ -29,12 +29,14 @@ CUSTOM = {
 @pytest.fixture
 def workspace_root(workspace_root: Path) -> Path:
     """The fixture listing designing per order with two samples, Frenchie's proofs older
-    than Golden's, and a gallery of mockups that print no sample yet."""
+    than Golden's and its second preferred, and a gallery of mockups that print no sample
+    yet."""
     write_sample(
         workspace_root,
         "s1",
         label="Frenchie",
         proofs={"v1": (OLDER, (200, 40, 40)), "v2": (OLDER, (200, 120, 40))},
+        preferred="v2",
     )
     write_sample(workspace_root, "s2", label="Golden", proofs={"v1": (NEWER, (40, 40, 200))})
     edit_listing(
@@ -125,6 +127,6 @@ def test_the_editor_switches_a_mockups_sample_and_the_issue_clears_once_every_mo
     _eventually(page, lambda: _preview_ink(page) == "red")
     issues.get_by_text("Image 1: choose a sample for flat-lay-01 · black.").wait_for(state="hidden")
 
-    _choose_sample(page, "flat-lay-01 · ivory", "s1/v1")
+    _choose_sample(page, "flat-lay-01 · ivory", "s2/v1")
     page.get_by_text("Image 2: choose a sample for flat-lay-01 · ivory.").wait_for(state="hidden")
     assert page.get_by_text("choose a sample for").count() == 0

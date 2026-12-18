@@ -128,6 +128,8 @@ def test_an_image_showing_a_named_samples_proof_follows_the_gallery_entry_printi
     lock = execute(ctx, build_plan(ctx, LISTING, lock, STAGES), lock)
     assert _layer_states(ctx, lock) == ["cached"]
 
+    # Preferring v2 moves the entry to it, which is all that prints.
+    write_sample(workspace_root, "s2", proofs=proofs, preferred="v2")
     media = listing_yaml(workspace_root)["media"]
     media[1]["sample"]["proof"] = "v2"
     edit_listing(workspace_root, media=media)

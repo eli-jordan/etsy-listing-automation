@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { MediaFileSummary, ListingDetail, MediaEntry, TemplateSummary } from "../../types";
-import { type Focus, firstFocus, focusRef, isFocusRef, restoreFocus, viewFocus } from "./focus";
+import {
+  type Focus,
+  entryFocus,
+  firstFocus,
+  focusRef,
+  isFocusRef,
+  restoreFocus,
+  stillThere,
+  viewFocus,
+} from "./focus";
 
 /** The locator can point the preview at something the listing has *not*
  * taken: its `reelIndex` is null, and the Add/Remove button, the lightbox and
@@ -188,5 +197,16 @@ describe("a template whose photos share a filename prefix", () => {
     const teal = { kind: "template", template: "hanging", colour: "teal" } as const;
     expect(restoreFocus(white, [PREFIXED], [])).toEqual(white);
     expect(restoreFocus(teal, [PREFIXED], [])).toBeNull();
+  });
+});
+
+describe("a canvas focus", () => {
+  const CANVAS = { id: "canvas", canvas: "square" as const };
+
+  it("points at the canvas, and lets go once the gallery has lost it", () => {
+    const focus = entryFocus(CANVAS);
+    expect(focus).toEqual({ kind: "canvas", entry: "canvas" });
+    expect(stillThere(focus, [CANVAS])).toEqual(focus);
+    expect(stillThere(focus, [])).toBeNull();
   });
 });

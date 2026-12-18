@@ -17,7 +17,15 @@ from pydantic import BaseModel, ConfigDict
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
 from etsy_listings.core.config.listing_validation import NO_SAMPLES
-from etsy_listings.core.config.media import SampleChoice, SceneId, entry_scene, layered_entries
+from etsy_listings.core.config.media import (
+    CanvasMediaEntry,
+    CanvasShape,
+    LayeredEntry,
+    SampleChoice,
+    SceneId,
+    entry_scene,
+    layered_entries,
+)
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import layer_boxes
 from etsy_listings.core.engine.change import Action, Verdict
@@ -41,6 +49,7 @@ from etsy_listings.core.engine.stages.gates import (
     check_template_positions,
     resolved_design,
 )
+from etsy_listings.core.layers.canvas import blank_file, canvas_identity
 from etsy_listings.core.layers.images import DrawableLayers, LayeredImages
 from etsy_listings.core.layers.renderer import LayerRenderError
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
@@ -300,16 +309,36 @@ class SceneWork:
 
 
 @dataclass(frozen=True)
+class CanvasBase:
+    """What a canvas image's layers are drawn over: the blank picture of its shape, which has no
+    render of its own and reads no file a seller can change."""
+
+    shape: CanvasShape
+
+    @property
+    def key(self) -> str:
+        return f"canvas/{self.shape}"
+
+    def inputs(self, relative: Callable[[Path], str]) -> tuple[str, ...]:
+        del relative
+        return ()
+
+    @property
+    def current_hash(self) -> str:
+        return canvas_identity(self.shape)
+
+
+@dataclass(frozen=True)
 class LayerWork:
-    """One gallery entry's layers drawn over its scene (technical design, *Render stage*):
-    what Etsy gets for that image in place of the scene."""
+    """One gallery entry's layers drawn over its scene, or over a blank canvas (technical
+    design, *Render stage*): what Etsy gets for that image."""
 
     at_once: ClassVar[int] = 1
     key: str
     """``layers/<entry id>``."""
     entry_id: str
-    scene: SceneWork
-    """The scene it draws over."""
+    scene: SceneWork | CanvasBase
+    """The scene it draws over, or a canvas's blank picture."""
     layers: DrawableLayers
     drawn: dict[str, object]
     """``layers.drawn()`` as the stage resolved it; every hash comes from this one."""
@@ -488,11 +517,11 @@ def _render_path(workspace: Workspace, listing: str, scene: str) -> Path:
 
 
 def entry_image(
-    workspace: Workspace, listing: str, listing_cfg: Listing, entry: TemplateMediaEntry
+    workspace: Workspace, listing: str, listing_cfg: Listing, entry: LayeredEntry
 ) -> Path:
     """What Etsy gets for ``entry``: its layers over its scene when it has layers, else the
-    scene."""
-    if entry.layers is not None:
+    scene. A canvas is always its layers: a blank one never gets past the checks."""
+    if entry.layers is not None or isinstance(entry, CanvasMediaEntry):
         return workspace.layer_render_file(listing, entry.id)
     return _render_path(workspace, listing, _scene_key(*entry_scene(entry, listing_cfg.kind)))
 
@@ -795,7 +824,11 @@ def _resolve_layer_works(
             LayerWork(
                 key=_layer_key(entry.id),
                 entry_id=entry.id,
-                scene=scenes[_scene_key(*entry_scene(entry, listing_cfg.kind))],
+                scene=(
+                    CanvasBase(entry.canvas)
+                    if isinstance(entry, CanvasMediaEntry)
+                    else scenes[_scene_key(*entry_scene(entry, listing_cfg.kind))]
+                ),
                 layers=layers,
                 drawn=layers.drawn(),
                 output=workspace.layer_render_file(listing, entry.id),
@@ -831,9 +864,11 @@ class _Bench:
     designs: dict[Path, tuple[RGBA, str]] = field(default_factory=dict)
     _last_photo: tuple[Path, RGB, str] | None = None
 
-    def picture(self, scene: SceneWork) -> Path:
+    def picture(self, scene: SceneWork | CanvasBase) -> Path:
         """What layers are drawn over: the render apply has just written, or a preview's scene
-        preview, which a scene whose render is current may not have."""
+        preview, which a scene whose render is current may not have; a canvas's blank picture."""
+        if isinstance(scene, CanvasBase):
+            return blank_file(self.workspace, scene.shape)
         preview = scene.preview_path(self.workspace, self.listing)
         return preview if self.previewing and preview.is_file() else scene.output
 

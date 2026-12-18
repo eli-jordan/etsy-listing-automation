@@ -426,11 +426,12 @@ function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => voi
   }, [custom, tab, recheck]);
 }
 
-/** The gallery's picture versions come with the listing, so it is read again after what changes a
- * picture without saving the listing: its samples' proofs made again, or a picture file replaced. */
+/** The gallery's picture versions and checks come with the listing, so it is read again after what
+ * changes them without saving the listing: its samples' proofs made again or preferred, or a
+ * picture file replaced. */
 function usePictureChanges(samples: readonly Sample[] | null, refresh: (() => void) | undefined) {
   const proofs = samples?.flatMap((sample) =>
-    sample.proofs.map((proof) => `${sample.id}/${proof.id}/${proof.made_at}`),
+    sample.proofs.map((proof) => `${sample.id}/${proof.id}/${proof.made_at}/${sample.preferred}`),
   );
   const made = proofs?.join() ?? null;
   const assets = useAssetVersion();
@@ -653,6 +654,8 @@ export function ListingEditorShell(props: ShellProps) {
                 colours={detail.colors}
                 media={detail.media}
                 onSamples={onSamples}
+                beforePrefer={() => autosave?.flush() ?? Promise.resolve()}
+                onPreferred={() => autosave?.refresh()}
               />
             )}
           />

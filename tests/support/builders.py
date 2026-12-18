@@ -230,9 +230,11 @@ def write_sample(
     proofs: dict[str, tuple[str, tuple[int, int, int]]],
     label: str | None = None,
     listing: str = FIXTURE_LISTING,
+    preferred: str | None = None,
 ) -> Path:
     """A custom listing's sample, as a samples run leaves it: ``proofs`` maps each proof id to
-    when it was made and the colour of the square it shows, cut out."""
+    when it was made and the colour of the square it shows, cut out. Without ``preferred`` the
+    sample prefers its first proof."""
     folder = root / "listings" / listing / "samples" / sample
     (folder / "proofs").mkdir(parents=True, exist_ok=True)
     for proof, (_, colour) in proofs.items():
@@ -250,6 +252,8 @@ def write_sample(
         "run": "samples-1",
         "saved_at": "2026-12-01T09:00:00Z",
     }
+    if preferred is not None:
+        record["preferred"] = preferred
     (folder / "sample.json").write_bytes(json.dumps(record).encode())
     return folder
 
