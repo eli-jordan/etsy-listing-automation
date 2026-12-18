@@ -33,6 +33,8 @@ export function QuestionTypeIcon({ type }: { type: QuestionType }) {
  * question's id given to a new one would hand it the old answers. */
 /** A text answer's limit when the question sets none: deploy sends Etsy this one. */
 export const TEXT_LIMIT = 256;
+/** Etsy refuses a question longer than this. */
+const QUESTION_LIMIT = 45;
 
 function freeId(questions: CustomQuestion[]): string {
   const taken = new Set(questions.map((q) => q.id));
@@ -199,6 +201,7 @@ function QuestionForm({
           id={`${draft.id}-label`}
           className="input"
           value={draft.label}
+          maxLength={QUESTION_LIMIT}
           placeholder={PLACEHOLDER[draft.type]}
           onChange={(e) => set({ label: e.target.value })}
         />
