@@ -23400,19 +23400,22 @@
     },
     "/api/layer-picture": {
       "get": {
-        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers; with\n``editor``, a WebP copy no longer than 900 px for the editor's canvas. Either sends a picture\nPillow can't read, such as a sticker's SVG, as it is.",
+        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out. A small copy (``thumbnail`` or ``editor``) of a picture Pillow\ncan't read, such as a sticker's SVG, is the picture as it is.",
         "operationId": "get_layer_picture_api_layer_picture_get",
         "parameters": [
           {
+            "description": "A layer's picture value.",
             "in": "query",
             "name": "src",
             "required": true,
             "schema": {
+              "description": "A layer's picture value.",
               "title": "Src",
               "type": "string"
             }
           },
           {
+            "description": "The listing whose image draws it; left out for a graphic component.",
             "in": "query",
             "name": "listing",
             "required": false,
@@ -23425,27 +23428,50 @@
                   "type": "null"
                 }
               ],
+              "description": "The listing whose image draws it; left out for a graphic component.",
               "title": "Listing"
             }
           },
           {
+            "description": "A small copy for the editor's pickers.",
             "in": "query",
             "name": "thumbnail",
             "required": false,
             "schema": {
               "default": false,
+              "description": "A small copy for the editor's pickers.",
               "title": "Thumbnail",
               "type": "boolean"
             }
           },
           {
+            "description": "A WebP copy no longer than 900 px for the editor's canvas.",
             "in": "query",
             "name": "editor",
             "required": false,
             "schema": {
               "default": false,
+              "description": "A WebP copy no longer than 900 px for the editor's canvas.",
               "title": "Editor",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "The picture's version: with it, the browser may keep the answer for good.",
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The picture's version: with it, the browser may keep the answer for good.",
+              "title": "V"
             }
           }
         ],

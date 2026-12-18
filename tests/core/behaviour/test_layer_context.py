@@ -15,6 +15,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, write_sample
+from tests.support.marigold import marigold_template
 
 DESIGN = "designs/take-a-hike.png"
 FIELDS = {"tagline": {"label": "Tagline", "kind": "text", "value": "Long live {listing.name}"}}
@@ -149,3 +150,30 @@ def test_a_sample_shows_the_proof_the_listing_uses(
 def test_an_unknown_entry_is_refused(workspace_root: Path) -> None:
     with pytest.raises(EntryMissingError):
         layer_context(_workspace(workspace_root), LISTING, "nope")
+
+
+def test_a_colour_without_its_photo_has_no_size_even_beside_a_stray_scene(
+    workspace_root: Path,
+) -> None:
+    folder = workspace_root / "mockup-templates" / "flat-lay-01"
+    (folder / "blue-jean.png").unlink()
+    Image.new("RGB", (11, 7), "white").save(folder / "scene.png")
+
+    found = layer_context(_workspace(workspace_root), LISTING, "flat-lay-01-blue-jean")
+
+    assert "width" not in found["image"]
+
+
+def test_a_fixed_scene_template_reads_its_scene_whatever_the_entrys_colour(
+    workspace_root: Path,
+) -> None:
+    marigold_template(workspace_root, name="shirt")
+    folder = workspace_root / "mockup-templates" / "shirt"
+    Image.new("RGB", (11, 7), "white").save(folder / "black.png")
+    edit_listing(
+        workspace_root, media=[{"id": "shirt-black", "template": "shirt", "colour": "black"}]
+    )
+
+    found = layer_context(_workspace(workspace_root), LISTING, "shirt-black")
+
+    assert (found["image"]["width"], found["image"]["height"]) == (64, 64)

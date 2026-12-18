@@ -325,3 +325,34 @@ def test_a_stickers_svg_is_the_editor_copy_as_it_is(client: TestClient, root: Pa
 
     assert small.headers["content-type"].startswith("image/svg+xml")
     assert small.content == full.content
+
+
+def _versioned(client: TestClient, src: str, mode: str | None, **headers: str) -> Any:
+    params: dict[str, Any] = {"src": src, "listing": LISTING, "v": "7"}
+    if mode is not None:
+        params[mode] = True
+    return client.get("/api/layer-picture", params=params, headers=headers)
+
+
+@pytest.mark.parametrize("mode", [None, "thumbnail", "editor"])
+def test_a_versioned_picture_is_kept_for_good_even_when_unchanged(
+    client: TestClient, root: Path, mode: str | None
+) -> None:
+    first = _versioned(client, DESIGN, mode)
+    again = _versioned(client, DESIGN, mode, **{"If-None-Match": first.headers["etag"]})
+
+    assert first.status_code == 200
+    assert again.status_code == 304
+    for response in (first, again):
+        assert "immutable" in response.headers["cache-control"]
+        assert "max-age=31536000" in response.headers["cache-control"]
+
+
+def test_the_etag_is_the_one_a_file_response_would_send(client: TestClient, root: Path) -> None:
+    from starlette.responses import FileResponse
+
+    path = root / DESIGN
+    expected = FileResponse(path, stat_result=path.stat()).headers["etag"]
+
+    assert _picture(client, DESIGN).headers["etag"] == expected
+    assert _thumbnail(client, DESIGN).headers["etag"] == f'{expected[:-1]}-thumbnail"'

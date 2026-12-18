@@ -18,8 +18,10 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.layers.files import EntryMissingError
 from etsy_listings.core.orders.samples import Sample, list_samples, proof_file
+from etsy_listings.core.render.config import ColourMatrixTemplate
 from etsy_listings.core.workspace.file_version import image_size
 from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
+from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.template_swatch import ColourHex
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 
@@ -117,9 +119,11 @@ def layer_context(
 def scene_size(workspace: Workspace, entry: TemplateMediaEntry) -> tuple[int, int] | None:
     """The pixel size of the photo ``entry``'s scene is drawn on, or None if it can't be read."""
     try:
-        coloured = workspace.scene_photo(entry.template, entry.colour).path
-        photo = coloured if coloured.is_file() else workspace.template_scene_image(entry.template)
-        return image_size(photo)
+        config = template_state(workspace, entry.template).config
+        if config is None:
+            return None
+        depicted = entry.colour if isinstance(config, ColourMatrixTemplate) else None
+        return image_size(workspace.scene_photo(entry.template, depicted).path)
     except (OSError, ValueError):
         return None
 
