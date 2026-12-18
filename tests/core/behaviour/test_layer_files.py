@@ -198,6 +198,12 @@ class TestComponentCounts:
 
         assert files.component_counts() == {"badge": 2}
 
+    def test_changing_an_answer_leaves_the_remembered_counts_alone(self, files: LayerFiles) -> None:
+        put(files, BLACK, BADGE)
+        files.component_counts()["badge"] += 10
+
+        assert files.component_counts() == {"badge": 1}
+
     def test_a_file_edited_by_hand_is_counted_at_once(
         self, workspace: Workspace, files: LayerFiles
     ) -> None:

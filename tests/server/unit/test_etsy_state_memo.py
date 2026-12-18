@@ -8,6 +8,7 @@ so without it a keystroke burst in the editor would be a round trip apiece.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
@@ -367,3 +368,87 @@ class TestShopSections:
         etsystate.shop_sections(ROOT, 6, fetch, now=lambda: 0.0)
 
         assert len(asked) == 3
+
+
+def test_every_stale_id_is_refreshed_even_past_one_batch() -> None:
+    stale = list(range(1, 119))
+    fake = Counting(dict.fromkeys(stale, "active"))
+    etsystate.etsy_states(ROOT, stale, client_for=lambda _root: fake, now=lambda: 0.0)
+    refreshes: list[Callable[[], None]] = []
+    asked: list[list[int]] = []
+    original = fake.listing_states
+
+    def recording(listing_ids: Sequence[int]) -> dict[int, str]:
+        asked.append(list(listing_ids))
+        return original(listing_ids)
+
+    fake.listing_states = recording  # type: ignore[method-assign]  # -- records each batch asked
+
+    etsystate.etsy_states(
+        ROOT,
+        stale,
+        client_for=lambda _root: fake,
+        now=lambda: etsystate.TTL_SECONDS + 1,
+        stale_ok=True,
+        background=refreshes.append,
+    )
+    for refresh in refreshes:
+        refresh()
+
+    assert sorted(i for batch in asked for i in batch) == stale
+
+
+class TestShopSectionRaces:
+    def test_a_forget_while_sections_are_fetched_keeps_nothing_from_that_fetch(self) -> None:
+        answers = iter([[ShopSection(shop_section_id=1, title="Old")], []])
+
+        def fetch_then_forget() -> list[ShopSection]:
+            answer = next(answers)
+            etsystate.forget_sections(ROOT, 5)
+            return answer
+
+        etsystate.shop_sections(ROOT, 5, fetch_then_forget, now=lambda: 0.0)
+
+        assert etsystate.shop_sections(ROOT, 5, list, now=lambda: 1.0) == []
+
+    def test_the_ttl_runs_from_when_the_fetch_answered(self) -> None:
+        clock = [0.0]
+        asked: list[int] = []
+
+        def slow_fetch() -> list[ShopSection]:
+            asked.append(0)
+            clock[0] = 100.0
+            return []
+
+        etsystate.shop_sections(ROOT, 5, slow_fetch, now=lambda: clock[0])
+        clock[0] = etsystate.SECTIONS_TTL_SECONDS + 50
+        etsystate.shop_sections(ROOT, 5, slow_fetch, now=lambda: clock[0])
+
+        assert len(asked) == 1
+
+    def test_callers_arriving_together_share_one_fetch(self) -> None:
+        started, release = threading.Event(), threading.Event()
+        asked: list[int] = []
+
+        def slow_fetch() -> list[ShopSection]:
+            asked.append(0)
+            started.set()
+            assert release.wait(10)
+            return [ShopSection(shop_section_id=1, title="Hiking")]
+
+        answers: list[list[ShopSection]] = []
+
+        def read() -> None:
+            answers.append(etsystate.shop_sections(ROOT, 5, slow_fetch, now=lambda: 0.0))
+
+        threads = [threading.Thread(target=read) for _ in range(5)]
+        threads[0].start()
+        assert started.wait(10)
+        for thread in threads[1:]:
+            thread.start()
+        release.set()
+        for thread in threads:
+            thread.join(10)
+
+        assert len(answers) == 5
+        assert len(asked) == 1

@@ -23,6 +23,7 @@ from etsy_listings.core.clients.etsy.tokens import EtsyAuthError, EtsyRefreshBus
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.status import is_live_etsy_state
+from etsy_listings.core.keyed_locks import KeyedLocks
 from etsy_listings.core.workspace.sqlite import cache_db_at
 
 TTL_SECONDS = 30.0
@@ -99,14 +100,16 @@ Process-wide rather than per-request: the whole point is that two requests a
 second apart share an answer. The raw state is what delete/retire badges need
 (inactive vs expired vs sold_out); :func:`live_listing_ids` still collapses it."""
 
+_memos_lock = threading.Lock()
+"""Guards :data:`_memos` and every memo in it: background refreshes write while requests read."""
+
 _refreshing: set[tuple[str, int]] = set()
 """Ids a background refresh is already asking about, so a table polled every
 half second starts one refresh, not one per poll."""
 
 _refreshing_lock = threading.Lock()
 
-_sections: dict[tuple[str, int], tuple[float, list[ShopSection]]] = {}
-_sections_lock = threading.Lock()
+_SectionsKey = tuple[str, int]
 
 
 def _in_a_thread(work: Callable[[], None]) -> None:
@@ -138,13 +141,14 @@ def etsy_states(  # noqa: PLR0913 -- every argument after client_for is a test s
     wanted = set(listing_ids)
     if not wanted:
         return {}
-    memo = _memos.setdefault(_root_key(root), {})
+    with _memos_lock:
+        memo = _memos.setdefault(_root_key(root), {})
     moment = now()
     found = _remembered(memo, wanted, moment, TTL_SECONDS)
     stale: set[int] = set()
     if stale_ok:
-        _recall(memo, wanted - memo.keys(), store)
-        usable = {i: memo[i][1] for i in wanted - found.keys() if i in memo}
+        _recall(memo, wanted, store)
+        usable = _known(memo, wanted - found.keys())
         stale = set(usable)
         found |= usable
     missing = wanted - found.keys()
@@ -152,8 +156,9 @@ def etsy_states(  # noqa: PLR0913 -- every argument after client_for is a test s
     if missing:
         found |= asker.ask_and_keep(missing | stale, moment)
     elif stale:
-        batch = sorted(stale) + sorted(_expired(memo, moment) - stale)
-        _refresh_behind(asker, set(batch[:BATCH_LIMIT]), now=now, background=background)
+        extra_budget = max(0, BATCH_LIMIT - len(stale))
+        extra = sorted(_expired(memo, moment) - stale)[:extra_budget]
+        _refresh_behind(asker, stale | set(extra), now=now, background=background)
     return found
 
 
@@ -172,18 +177,37 @@ def live_listing_ids(
 
 
 def _remembered(memo: _Memo, ids: set[int], moment: float, max_age: float) -> dict[int, str | None]:
-    return {i: memo[i][1] for i in ids if i in memo and moment - memo[i][0] < max_age}
+    with _memos_lock:
+        return {i: memo[i][1] for i in ids if i in memo and moment - memo[i][0] < max_age}
+
+
+def _known(memo: _Memo, ids: set[int]) -> dict[int, str | None]:
+    with _memos_lock:
+        return {i: memo[i][1] for i in ids if i in memo}
 
 
 def _expired(memo: _Memo, moment: float) -> set[int]:
-    return {i for i, (fetched, _) in memo.copy().items() if moment - fetched >= TTL_SECONDS}
+    with _memos_lock:
+        return {i for i, (fetched, _) in memo.items() if moment - fetched >= TTL_SECONDS}
 
 
-def _recall(memo: _Memo, ids: set[int], store: StateStore | None) -> None:
-    if store is None or not ids:
+def _recall(memo: _Memo, wanted: set[int], store: StateStore | None) -> None:
+    if store is None:
         return
-    for listing_id, state in store.load(ids).items():
-        memo.setdefault(listing_id, (_NEVER, state))
+    with _memos_lock:
+        ids = wanted - memo.keys()
+    if not ids:
+        return
+    loaded = store.load(ids)
+    with _memos_lock:
+        for listing_id, state in loaded.items():
+            memo.setdefault(listing_id, (_NEVER, state))
+
+
+def _memorise(memo: _Memo, answers: Mapping[int, str | None], moment: float) -> None:
+    with _memos_lock:
+        for listing_id, state in answers.items():
+            memo[listing_id] = (moment, state)
 
 
 class _Asker:
@@ -202,8 +226,7 @@ class _Asker:
         if states is not None:
             answers |= states
             self.keep(answers)
-        for listing_id, state in answers.items():
-            self.memo[listing_id] = (moment, state)
+        _memorise(self.memo, answers, moment)
         return answers
 
     def refresh(self, listing_ids: list[int], now: Clock) -> None:
@@ -211,9 +234,7 @@ class _Asker:
         if states is None:
             return
         answers = {listing_id: states.get(listing_id) for listing_id in listing_ids}
-        moment = now()
-        for listing_id, state in answers.items():
-            self.memo[listing_id] = (moment, state)
+        _memorise(self.memo, answers, now())
         self.keep(answers)
 
     def keep(self, answers: Mapping[int, str | None]) -> None:
@@ -255,30 +276,67 @@ def shop_sections(
     *,
     now: Clock = time.monotonic,
 ) -> list[ShopSection]:
-    """The shop's sections, asking ``fetch`` at most once per :data:`SECTIONS_TTL_SECONDS`.
-    A failed ``fetch`` raises and is not remembered."""
-    key = (_root_key(root), shop_id)
-    moment = now()
-    with _sections_lock:
-        held = _sections.get(key)
-    if held is not None and moment - held[0] < SECTIONS_TTL_SECONDS:
+    """The shop's sections, asking ``fetch`` at most once per :data:`SECTIONS_TTL_SECONDS`;
+    callers that arrive while it runs share its answer. A failed ``fetch`` raises and is not
+    remembered."""
+    return _SECTIONS.get((_root_key(root), shop_id), fetch, now)
+
+
+class _Sections:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._held: dict[_SectionsKey, tuple[float, list[ShopSection]]] = {}
+        self._generation = 0
+        self._fetching: KeyedLocks[_SectionsKey] = KeyedLocks()
+
+    def get(
+        self, key: _SectionsKey, fetch: Callable[[], list[ShopSection]], now: Clock
+    ) -> list[ShopSection]:
+        held = self._fresh(key, now())
+        if held is not None:
+            return held
+        with self._fetching.hold(key):
+            held = self._fresh(key, now())
+            if held is not None:
+                return held
+            with self._lock:
+                generation = self._generation
+            sections = fetch()
+            fetched = now()
+            with self._lock:
+                # A forget while fetch ran may describe a change this answer predates.
+                if generation == self._generation:
+                    self._held[key] = (fetched, list(sections))
+            return sections
+
+    def _fresh(self, key: _SectionsKey, moment: float) -> list[ShopSection] | None:
+        with self._lock:
+            held = self._held.get(key)
+        if held is None or moment - held[0] >= SECTIONS_TTL_SECONDS:
+            return None
         return list(held[1])
-    sections = fetch()
-    with _sections_lock:
-        _sections[key] = (moment, list(sections))
-    return sections
+
+    def forget(self, key: _SectionsKey | None = None) -> None:
+        with self._lock:
+            if key is None:
+                self._held.clear()
+            else:
+                self._held.pop(key, None)
+            self._generation += 1
+
+
+_SECTIONS = _Sections()
 
 
 def forget_sections(root: Path, shop_id: int) -> None:
-    with _sections_lock:
-        _sections.pop((_root_key(root), shop_id), None)
+    _SECTIONS.forget((_root_key(root), shop_id))
 
 
 def forget() -> None:
     """Drop the memos. For tests, and for a caller that has just changed which
     workspace this process serves."""
-    _memos.clear()
+    with _memos_lock:
+        _memos.clear()
     with _refreshing_lock:
         _refreshing.clear()
-    with _sections_lock:
-        _sections.clear()
+    _SECTIONS.forget()

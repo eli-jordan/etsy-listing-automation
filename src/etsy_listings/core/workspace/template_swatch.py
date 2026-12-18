@@ -11,6 +11,7 @@ from typing import NamedTuple
 
 from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.errors import MissingError, UserFacingError
+from etsy_listings.core.parallel import map_concurrently
 from etsy_listings.core.render.config import BoundingBox, ColourMatrixTemplate
 from etsy_listings.core.render.io import load_template_base
 from etsy_listings.core.render.swatch import sample_swatch
@@ -68,10 +69,18 @@ def _load_swatches(workspace: Workspace, keys: list[_SwatchKey]) -> dict[_Swatch
 
 
 def _save_swatch(workspace: Workspace, path_key: str, file_stamp: str, value: str) -> None:
+    _save_swatches(workspace, [(path_key, file_stamp, value)])
+
+
+def _save_swatches(workspace: Workspace, rows: list[tuple[str, str, str]]) -> None:
+    """``(path_key, file_stamp, hex)`` rows, in one write."""
+    if not rows:
+        return
+
     def persist(conn: sqlite3.Connection) -> None:
-        conn.execute(
+        conn.executemany(
             "INSERT OR REPLACE INTO template_swatches (path_key, file_stamp, hex) VALUES (?, ?, ?)",
-            (path_key, file_stamp, value),
+            rows,
         )
 
     with suppress(OSError, sqlite3.Error):
@@ -145,8 +154,9 @@ def template_swatches(
     workspace: Workspace, name: str, colours: Collection[str] | None = None
 ) -> dict[str, str]:
     """Each colour's shade (every photo's when ``colours`` is ``None``), reading the template
-    and listing its photos once and the persisted shades in one query; a colour without a
-    readable photo is left out."""
+    and listing its photos once and the persisted shades in one query; photos never sampled are
+    sampled side by side and saved in one write. A colour without a readable photo is left
+    out."""
     config = _colour_matrix(workspace, name)
     keys: dict[str, tuple[Path, _SwatchKey]] = {}
     for colour, path in workspace.template_base_images(name, colours).items():
@@ -155,22 +165,33 @@ def template_swatches(
     found = {colour: _SWATCH_CACHE.get(key) for colour, (_, key) in keys.items()}
     missing = [key for colour, (_, key) in keys.items() if found[colour] is None]
     saved = _load_swatches(workspace, missing)
-    for colour, (path, key) in keys.items():
-        if found[colour] is None:
-            found[colour] = saved.get(key) or _sample_and_save(workspace, path, key, config)
+    found |= {colour: saved[key] for colour, (_, key) in keys.items() if key in saved}
+    unsampled = [(colour, path, key) for colour, (path, key) in keys.items() if not found[colour]]
+    found |= _sample_and_save(workspace, unsampled, config)
     return {colour: hex_colour for colour, hex_colour in found.items() if hex_colour is not None}
 
 
 def _sample_and_save(
-    workspace: Workspace, path: Path, key: _SwatchKey, config: ColourMatrixTemplate
-) -> str | None:
-    try:
-        value = _sample_hex(load_template_base(path), config.bounding_box)
-    except (OSError, ValueError):
-        return None
-    _save_swatch(workspace, key.path_key, key.file_stamp, value)
-    _SWATCH_CACHE.put(key, value)
-    return value
+    workspace: Workspace,
+    unsampled: list[tuple[str, Path, _SwatchKey]],
+    config: ColourMatrixTemplate,
+) -> dict[str, str]:
+    def sample(item: tuple[str, Path, _SwatchKey]) -> str | None:
+        try:
+            return _sample_hex(load_template_base(item[1]), config.bounding_box)
+        except (OSError, ValueError):
+            return None
+
+    shades = map_concurrently(sample, unsampled, name="template-swatch")
+    sampled = {
+        (colour, key): shade
+        for (colour, _, key), shade in zip(unsampled, shades, strict=True)
+        if shade is not None
+    }
+    _save_swatches(workspace, [(k.path_key, k.file_stamp, s) for (_, k), s in sampled.items()])
+    for (_, key), shade in sampled.items():
+        _SWATCH_CACHE.put(key, shade)
+    return {colour: shade for (colour, _), shade in sampled.items()}
 
 
 def _sample_hex(rgb: RGB, box: BoundingBox) -> str:

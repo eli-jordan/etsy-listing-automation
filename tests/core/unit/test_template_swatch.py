@@ -108,3 +108,29 @@ def test_batch_swatches_leave_out_missing_and_unreadable_photos(workspace: Works
     found = template_swatches(workspace, "flat-lay-01", ["black", "ivory", "nope", "../x"])
 
     assert set(found) == {"black"}
+
+
+def test_photos_never_sampled_are_saved_in_one_write(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for colour, shade in {"black": (10, 10, 10), "ivory": (240, 230, 200)}.items():
+        photo = workspace.scene_photo("flat-lay-01", colour).path
+        with Image.open(photo) as existing:
+            size = existing.size
+        Image.new("RGB", size, shade).save(photo)
+    saves: list[int] = []
+    real = swatch_mod._save_swatches
+
+    def counting(workspace: Workspace, rows: list[tuple[str, str, str]]) -> None:
+        saves.append(len(rows))
+        real(workspace, rows)
+
+    monkeypatch.setattr(swatch_mod, "_save_swatches", counting)
+
+    found = template_swatches(workspace, "flat-lay-01", ["black", "ivory"])
+
+    assert found == {"black": "#0a0a0a", "ivory": "#f0e6c8"}
+    assert saves == [2]
+    swatch_mod._SWATCH_CACHE.clear()
+    monkeypatch.setattr(swatch_mod, "_sample_hex", None)
+    assert template_swatches(workspace, "flat-lay-01", ["black", "ivory"]) == found

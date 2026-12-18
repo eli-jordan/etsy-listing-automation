@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import { fakeCalibrator } from "../test/calibrator";
-import { fakeApi, refusal } from "../test/api";
+import { delivered, fakeApi, refusal } from "../test/api";
 import { fakeSamples } from "../test/samples";
 import { briefEvent, type FakeAiRuns, fakeAiRuns, stepEvent } from "../test/aiRuns";
 import type { DesignMap, Issue, ListingDetail, ListingSummary } from "../types";
@@ -35,6 +35,7 @@ function openAt(path: string) {
     "/listings": <p>listings page</p>,
     "/listings/new": <ListingEditorPage />,
     "/listings/:name": <ListingEditorPage />,
+    "/listings/:name/images/:entryId": <ListingEditorPage />,
     "/listing-templates/new": <NewTemplateProbe />,
     "/batches/:id": <p>batch summary</p>,
   });
@@ -139,6 +140,32 @@ function inBatch(member: Partial<typeof MEMBER> = {}) {
 }
 
 describe("ListingEditorPage", () => {
+  describe("the tabs' catalogs", () => {
+    const CATALOGS = [
+      "/api/templates",
+      "/api/garment-profiles",
+      "/api/listing-designs",
+      "/api/listings/take-a-hike/batch",
+    ];
+    const asked = () => CATALOGS.filter((path) => fakeApi().sent("GET", path).length > 0);
+
+    it("are asked for while the listing itself is still loading", async () => {
+      fakeListings().getListing.mockReturnValue(deferred<ListingDetail>().promise);
+      openAt("/listings/take-a-hike");
+      await waitFor(() => expect(asked()).toEqual(CATALOGS));
+    });
+
+    it("are not asked for while the image editor opens over the page", async () => {
+      fakeListings().getListing.mockReturnValue(deferred<ListingDetail>().promise);
+      openAt("/listings/take-a-hike/images/flat-lay-01-black");
+      await waitFor(() =>
+        expect(fakeApi().sent("GET", "/api/listings/take-a-hike")).toHaveLength(1),
+      );
+      await delivered();
+      expect(asked()).toEqual([]);
+    });
+  });
+
   it("opens the unsaved listing template from a saved listing, with no dialog (UI doc §1)", async () => {
     await openListing();
 

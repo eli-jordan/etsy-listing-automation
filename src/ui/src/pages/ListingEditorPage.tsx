@@ -103,16 +103,18 @@ function forRoute(doc: ListingDetail | null, routeName: string | null): ListingD
 }
 
 /** Starts the reads the editor's tabs make alongside the listing's own, rather than once it
- * has loaded and the tabs mount. */
-function useEditorReadsBeside(name: string | null) {
+ * has loaded and the tabs mount. Not while the image editor is open over the page: there they
+ * would only compete with its own reads. */
+function useEditorReadsBeside(name: string | null, tabsShown: boolean) {
   useEffect(() => {
+    if (!tabsShown) return;
     void queryClient.prefetchQuery(templatesQuery);
     void queryClient.prefetchQuery(garmentProfilesQuery);
     void queryClient.prefetchQuery(designLibraryQuery);
-  }, []);
+  }, [tabsShown]);
   useEffect(() => {
-    if (name !== null) void queryClient.prefetchQuery(listingBatchQuery(name));
-  }, [name]);
+    if (tabsShown && name !== null) void queryClient.prefetchQuery(listingBatchQuery(name));
+  }, [name, tabsShown]);
 }
 
 export function ListingEditorPage() {
@@ -128,7 +130,7 @@ export function ListingEditorPage() {
     routeName === null ? getListingDraft(draftKind) : getListing(routeName),
   );
   const initial = forRoute(read.data ?? null, routeName);
-  useEditorReadsBeside(routeName);
+  useEditorReadsBeside(routeName, entryId === undefined);
   // The image editor opens over this page at an address of its own.
   usePageUsable(initial !== null && entryId === undefined);
   const failure =

@@ -90,8 +90,11 @@ _NamedPath = tuple[GalleryImage, Path, str | None]
 
 _MAX_CACHED_BYTES = 64 * 1024
 _LAYER_FILE_CACHE: BoundedCache[bytes, LayerFile] = BoundedCache(512)
+_ComponentCounts = tuple[tuple[str, int], ...]
+"""Frozen, so no caller can change what the cache holds."""
 _LISTING_COUNTS: BoundedCache[
-    tuple[str, tuple[int | str, ...], tuple[tuple[str, tuple[int | str, ...]], ...]], Counter[str]
+    tuple[str, tuple[int | str, ...], tuple[tuple[str, tuple[int | str, ...]], ...]],
+    _ComponentCounts,
 ] = BoundedCache(1024)
 
 
@@ -181,10 +184,10 @@ class LayerFiles:
         for listing in self._workspace.listing_names():
             folder = self._workspace.layer_files(listing)
             if folder:
-                counts.update(self._listing_counts(listing, folder))
+                counts.update(dict(self._listing_counts(listing, folder)))
         return counts
 
-    def _listing_counts(self, listing: str, folder: list[Path]) -> Counter[str]:
+    def _listing_counts(self, listing: str, folder: list[Path]) -> _ComponentCounts:
         try:
             key = (
                 str(self._workspace.listing_dir(listing)).casefold(),
@@ -195,14 +198,14 @@ class LayerFiles:
             return self._count_listing(listing, folder)
         return _LISTING_COUNTS.get_or_compute(key, lambda: self._count_listing(listing, folder))
 
-    def _count_listing(self, listing: str, folder: list[Path]) -> Counter[str]:
+    def _count_listing(self, listing: str, folder: list[Path]) -> _ComponentCounts:
         counts: Counter[str] = Counter()
         for file in self._listing_files(listing, folder):
             try:
                 counts.update(file.components())
             except UnreadableLayersError:
                 continue
-        return counts
+        return tuple(sorted(counts.items()))
 
     def using_picture(self, ref: str) -> list[GalleryImage]:
         """Images whose layers name ``ref``: a layer's picture or a copy's value."""
