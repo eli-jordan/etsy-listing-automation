@@ -7,7 +7,7 @@ import re
 import sqlite3
 import tempfile
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
@@ -15,6 +15,7 @@ from typing import TypeVar
 import numpy as np
 
 from etsy_listings.core.bounded_cache import BoundedCache
+from etsy_listings.core.keyed_locks import KeyedLocks
 from etsy_listings.core.render import load_design, load_template_base
 from etsy_listings.core.render.identity import artwork_identity
 from etsy_listings.core.render.types import RGB, RGBA
@@ -53,7 +54,7 @@ class SceneCache:
 
     def get_or_compose(self, identity: str, compose: Callable[[], bytes]) -> bytes:
         """One composition per identity at a time: a second caller reads the first's entry."""
-        with _composing(identity):
+        with _COMPOSING.hold(identity):
             png = self.read(identity)
             if png is None:
                 png = compose()
@@ -129,25 +130,7 @@ def _scenes_on_disk(root: Path) -> list[tuple[int, int, str]]:
     return entries
 
 
-_COMPOSING: dict[str, tuple[threading.Lock, int]] = {}
-_COMPOSING_GUARD = threading.Lock()
-
-
-@contextlib.contextmanager
-def _composing(identity: str) -> Iterator[None]:
-    with _COMPOSING_GUARD:
-        lock, users = _COMPOSING.get(identity, (threading.Lock(), 0))
-        _COMPOSING[identity] = (lock, users + 1)
-    try:
-        with lock:
-            yield
-    finally:
-        with _COMPOSING_GUARD:
-            lock, users = _COMPOSING[identity]
-            if users == 1:
-                del _COMPOSING[identity]
-            else:
-                _COMPOSING[identity] = (lock, users - 1)
+_COMPOSING: KeyedLocks[str] = KeyedLocks()
 
 
 def write_atomic(path: Path, data: bytes) -> None:

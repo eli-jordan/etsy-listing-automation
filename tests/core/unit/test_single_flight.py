@@ -136,3 +136,56 @@ def test_an_interrupted_run_is_an_error_for_its_waiters() -> None:
     with pytest.raises(KeyboardInterrupt):
         flights.run("root", interrupted)
     assert flights.run("root", lambda: 1) == 1
+
+
+class _InterruptsFirstWait(threading.Event):
+    """The running flight's ``done``: the first wait on it, the next caller's, is interrupted
+    once ``interrupt`` is set."""
+
+    def __init__(self, interrupt: threading.Event) -> None:
+        super().__init__()
+        self._interrupt = interrupt
+        self._interrupted = False
+
+    def wait(self, timeout: float | None = None) -> bool:
+        if not self._interrupted:
+            self._interrupted = True
+            assert self._interrupt.wait(WAIT)
+            raise KeyboardInterrupt
+        return super().wait(timeout)
+
+
+def test_a_caller_interrupted_while_waiting_its_turn_releases_its_followers_and_the_key() -> None:
+    flights: SingleFlight[str, int] = SingleFlight()
+    joined = _counting_joins(flights)
+    compute = _Gated()
+    first, first_result = _in_threads(1, lambda: flights.run("root", compute))
+    assert compute.first_started.wait(WAIT)
+    follower_joined = threading.Event()
+    flights._running["root"].done = _InterruptsFirstWait(follower_joined)
+    outcomes: list[BaseException | int] = []
+
+    def run_and_record() -> None:
+        try:
+            outcomes.append(flights.run("root", lambda: 99))
+        except BaseException as exc:  # noqa: BLE001 -- the test records what each caller met
+            outcomes.append(exc)
+
+    interrupted = threading.Thread(target=run_and_record)
+    interrupted.start()
+    assert joined.acquire(timeout=WAIT)
+    assert joined.acquire(timeout=WAIT)
+    follower = threading.Thread(target=run_and_record)
+    follower.start()
+    assert joined.acquire(timeout=WAIT)
+    follower_joined.set()
+    _join([interrupted, follower])
+    compute.release.set()
+    _join(first)
+
+    assert first_result == [1]
+    assert sorted(type(outcome).__name__ for outcome in outcomes) == [
+        "KeyboardInterrupt",
+        "RuntimeError",
+    ]
+    assert flights.run("root", lambda: 7) == 7

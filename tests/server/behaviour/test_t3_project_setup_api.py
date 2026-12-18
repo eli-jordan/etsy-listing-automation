@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.clients.t3 import forget_found_projects
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -67,4 +68,6 @@ def test_a_project_settings_yaml_names_is_the_one_checked(
     [gap] = [g for g in body["gaps"] if g["key"] == "project"]
     assert gap["fixable"] is False
     projects.roots.add("naturally-inked")
+    # A project added in T3 Code itself shows once the kept answer lapses, in a few seconds.
+    forget_found_projects()
     assert "project" not in {g["key"] for g in client.get(STATUS).json()["gaps"]}

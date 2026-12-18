@@ -38,21 +38,28 @@ class SingleFlight[K: Hashable, V]:
             flight, leads, ahead = self._join_locked(key)
         if not leads:
             return flight.result()
-        if ahead is not None:
-            ahead.done.wait()
-            with self._lock:
-                del self._next[key]
-                self._running[key] = flight
         flight.error = _INTERRUPTED
         try:
-            flight.value, flight.error = compute(), None
-        except Exception as exc:  # noqa: BLE001 -- handed to every caller of this flight
-            flight.error = exc
+            if ahead is not None:
+                ahead.done.wait()
+                with self._lock:
+                    del self._next[key]
+                    self._running[key] = flight
+            try:
+                flight.value, flight.error = compute(), None
+            except Exception as exc:  # noqa: BLE001 -- handed to every caller of this flight
+                flight.error = exc
         finally:
             with self._lock:
-                del self._running[key]
+                self._land_locked(key, flight)
             flight.done.set()
         return flight.result()
+
+    def _land_locked(self, key: K, flight: _Flight[V]) -> None:
+        """Interrupted while waiting its turn, ``flight`` is still the next one."""
+        for flights in (self._running, self._next):
+            if flights.get(key) is flight:
+                del flights[key]
 
     def _join_locked(self, key: K) -> tuple[_Flight[V], bool, _Flight[V] | None]:
         waiting = self._next.get(key)

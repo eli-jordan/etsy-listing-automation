@@ -15,12 +15,13 @@ from etsy_listings.core.preparation.readiness import (
 )
 from etsy_listings.core.render.config import MultipleTemplate
 from etsy_listings.core.wire import WIRE
-from etsy_listings.core.workspace import Workspace, layout
+from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.calibration import (
     CalibrationStore,
     MaskUnavailableError,
     SavedMask,
 )
+from etsy_listings.core.workspace.facts import TEMPLATE_READINESS_SKIP_DIRS
 from etsy_listings.core.workspace.file_version import TreeVersion, tree_version
 from etsy_listings.core.workspace.template_state import template_state
 
@@ -105,7 +106,6 @@ def read_mask(workspace: Workspace, name: str, placement_id: str | None) -> Save
 _READINESS_CACHE: BoundedCache[tuple[str, str, TreeVersion], tuple[Readiness | None]] = (
     BoundedCache(256)
 )
-_READINESS_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
 
 
 def map_readiness(workspace: Workspace) -> dict[str, Readiness]:
@@ -120,7 +120,7 @@ def _cached_readiness(workspace: Workspace, name: str) -> tuple[Readiness | None
     # A pending calibration transaction must run recovery through CalibrationStore.state().
     if workspace.template_calibration_transaction(name).exists():
         return (_readiness(workspace, name),)
-    version = tree_version(workspace.template_dir(name), skip_dirs=_READINESS_SKIP_DIRS)
+    version = tree_version(workspace.template_dir(name), skip_dirs=TEMPLATE_READINESS_SKIP_DIRS)
     key = (str(workspace.root).casefold(), name, version)
     return _READINESS_CACHE.get_or_compute(key, lambda: (_readiness(workspace, name),))
 

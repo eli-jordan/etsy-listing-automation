@@ -45,6 +45,7 @@ from pydantic import JsonValue
 from etsy_listings.core.ai.host import CliHost, CommandHost
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import CliProcessError, ProcessResult
+from etsy_listings.core.keyed_locks import KeyedLocks
 
 NOT_RUNNING_MESSAGE: Final = "No running T3 Code server"
 NO_PROJECT_MESSAGE: Final = "No T3 Code project matches"
@@ -206,44 +207,50 @@ class ProjectLookup:
 
 
 FOUND_SECONDS: Final = 30.0
-_FOUND_LIMIT: Final = 64
-_FOUND: Final = ProjectLookup("found")
+MISSING_SECONDS: Final = 5.0
+_KEPT_LIMIT: Final = 64
 
 _LookupKey = tuple[int, str, str]
 
 
 @dataclass(frozen=True)
-class _Found:
+class _Kept:
     host: CommandHost
     """Kept so the host's ``id`` in the key cannot be reused by another host while this lives."""
+    answer: ProjectLookup
     until: float
 
 
 class FoundProjects:
-    """``found`` answers per host, command and project, each trusted for :data:`FOUND_SECONDS`.
-
-    ``missing`` and ``unknown`` are never kept, so a project the seller just added, or T3 Code
-    just started, shows at once. Asking for one key is single-flight: callers that arrive while
-    ``t3`` runs wait for it rather than starting their own."""
+    """``t3``'s answers per host, command and project: ``found`` trusted for
+    :data:`FOUND_SECONDS`, ``missing`` and ``unknown`` for :data:`MISSING_SECONDS`, so a project
+    the seller just added, or T3 Code just started, shows within seconds. Callers that arrive
+    while ``t3`` runs for their key wait for its answer rather than starting their own."""
 
     def __init__(
-        self, *, seconds: float = FOUND_SECONDS, clock: Callable[[], float] = time.monotonic
+        self,
+        *,
+        seconds: float = FOUND_SECONDS,
+        missing_seconds: float = MISSING_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._seconds = seconds
+        self._seconds = {"found": seconds, "missing": missing_seconds, "unknown": missing_seconds}
         self._clock = clock
         self._lock = threading.Lock()
-        self._found: dict[_LookupKey, _Found] = {}
-        self._asking: dict[_LookupKey, threading.Lock] = {}
+        self._kept: dict[_LookupKey, _Kept] = {}
+        self._asking: KeyedLocks[_LookupKey] = KeyedLocks()
         self._generation = 0
 
     def lookup(
         self, host: CommandHost, key: _LookupKey, ask: Callable[[], ProjectLookup], *, fresh: bool
     ) -> ProjectLookup:
-        if not fresh and self._still_found(host, key):
-            return _FOUND
-        with self._asking_lock(key):
-            if not fresh and self._still_found(host, key):
-                return _FOUND
+        kept = None if fresh else self._kept_answer(host, key)
+        if kept is not None:
+            return kept
+        with self._asking.hold(key):
+            kept = None if fresh else self._kept_answer(host, key)
+            if kept is not None:
+                return kept
             with self._lock:
                 generation = self._generation
             answer = ask()
@@ -252,29 +259,27 @@ class FoundProjects:
 
     def forget(self) -> None:
         with self._lock:
-            self._found.clear()
+            self._kept.clear()
             self._generation += 1
 
-    def _still_found(self, host: CommandHost, key: _LookupKey) -> bool:
+    def _kept_answer(self, host: CommandHost, key: _LookupKey) -> ProjectLookup | None:
         with self._lock:
-            kept = self._found.get(key)
-            return kept is not None and kept.host is host and kept.until > self._clock()
-
-    def _asking_lock(self, key: _LookupKey) -> threading.Lock:
-        with self._lock:
-            return self._asking.setdefault(key, threading.Lock())
+            kept = self._kept.get(key)
+            if kept is None or kept.host is not host or kept.until <= self._clock():
+                return None
+            return kept.answer
 
     def _remember(
         self, host: CommandHost, key: _LookupKey, answer: ProjectLookup, generation: int
     ) -> None:
         with self._lock:
             # A forget() while t3 ran may describe a change this answer predates.
-            if answer.found != "found" or generation != self._generation:
-                self._found.pop(key, None)
+            if generation != self._generation:
+                self._kept.pop(key, None)
                 return
-            if len(self._found) >= _FOUND_LIMIT:
-                self._found.clear()
-            self._found[key] = _Found(host, self._clock() + self._seconds)
+            if len(self._kept) >= _KEPT_LIMIT:
+                self._kept.clear()
+            self._kept[key] = _Kept(host, answer, self._clock() + self._seconds[answer.found])
 
 
 FOUND_PROJECTS: Final = FoundProjects()
@@ -297,7 +302,7 @@ class T3Projects:
         self._found = found
 
     def lookup(self, project: str, *, fresh: bool = False) -> ProjectLookup:
-        """``fresh`` asks ``t3`` even when it answered ``found`` moments ago."""
+        """``fresh`` asks ``t3`` even when it answered moments ago."""
         key = (id(self._host), self._command, project)
         return self._found.lookup(self._host, key, lambda: self._ask(project), fresh=fresh)
 
@@ -330,6 +335,7 @@ class T3Projects:
         except (OSError, subprocess.SubprocessError) as exc:
             return str(exc)
         if added.returncode == 0:
+            self._found.forget()
             return None
         return _last_line(f"{added.stderr or ''}\n{added.stdout or ''}") or (
             f"t3 exited {added.returncode}"

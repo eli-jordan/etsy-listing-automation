@@ -42,7 +42,14 @@ _TemplateScan = tuple[dict[str, TemplateInfo], tuple[tuple[str, TreeVersion], ..
 _TEMPLATE_SCANS: SingleFlight[str, _TemplateScan] = SingleFlight()
 """Per workspace root, so simultaneous requests walk the template folders once."""
 
-_TEMPLATE_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
+TEMPLATE_READINESS_SKIP_DIRS = frozenset(
+    {
+        f"{layout.RENDERER_DIR}/{layout.DERIVED_DIR}",
+        f"{layout.RENDERER_DIR}/{layout.MAPS_DIR}/{layout.MAP_STAGING_DIR}",
+    }
+)
+"""What a template's kind, colours and map readiness never read: derived previews, and maps
+still being written (readiness reads the current generation only)."""
 _GATHER_WORKERS = 8
 
 _PROBES: BoundedCache[tuple[str, tuple[int | str, ...]], VideoFacts | ProbeFailure] = BoundedCache(
@@ -128,7 +135,7 @@ def _template_info_map(workspace: Workspace) -> _TemplateScan:
     is skipped."""
     root = str(workspace.root).casefold()
     versions = [
-        (name, tree_version(workspace.template_dir(name), skip_dirs=_TEMPLATE_SKIP_DIRS))
+        (name, tree_version(workspace.template_dir(name), skip_dirs=TEMPLATE_READINESS_SKIP_DIRS))
         for name in workspace.template_names()
     ]
     found: dict[str, TemplateInfo | None] = {}

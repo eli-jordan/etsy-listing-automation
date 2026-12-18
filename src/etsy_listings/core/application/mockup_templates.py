@@ -94,7 +94,9 @@ def require_template(workspace: Workspace, name: str) -> None:
 
 
 _OVERVIEW_CACHE: BoundedCache[tuple[str, str, TreeVersion], TemplateOverview] = BoundedCache(256)
-_OVERVIEW_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
+_OVERVIEW_SKIP_DIRS = frozenset({layout.RENDERER_DIR})
+"""An overview reads the config and the photos; ``_renderer/`` matters only while a calibration
+transaction is pending, which is never cached."""
 
 
 _OVERVIEW_SCANS: SingleFlight[str, tuple[TemplateOverview, ...]] = SingleFlight()

@@ -130,5 +130,21 @@ def test_a_junction_back_to_its_own_folder_ends_the_walk(tmp_path):
 
     names = [Path(path).name for path, _, _ in tree_version(template)]
 
-    assert names.count("photo.png") <= 2
-    assert "photo.png" in names
+    assert names.count("photo.png") == 1
+
+
+def test_links_back_to_the_root_or_a_folder_above_them_are_not_walked_again(tmp_path):
+    template = tmp_path / "template"
+    nested = template / "a" / "b"
+    nested.mkdir(parents=True)
+    (template / "photo.png").write_bytes(b"one")
+    (nested / "mask.png").write_bytes(b"two")
+    try:
+        (template / "a" / "to-root").symlink_to(template, target_is_directory=True)
+        (nested / "to-parent").symlink_to(template / "a", target_is_directory=True)
+    except OSError:
+        pytest.skip("this machine cannot create symlinks")
+
+    names = sorted(Path(path).name for path, _, _ in tree_version(template))
+
+    assert names == ["mask.png", "photo.png"]
