@@ -11,7 +11,6 @@ from etsy_listings.core.layers.context import layer_context
 from etsy_listings.core.layers.files import GalleryImage, LayerFiles, LayerSave
 from etsy_listings.core.layers.versioned import Versioned
 from etsy_listings.core.workspace.template_swatch import swatches
-from etsy_listings.server.api.imagecache import PREVIEW_IMAGES
 from etsy_listings.server.api.listings import Target, target
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import ApiModel
@@ -77,7 +76,7 @@ class LayerContextBody(ApiModel):
 def get_layer_context(listing: Annotated[Target, Depends(target)], entry: str) -> LayerContextBody:
     """The data the image's references read, as the editor feeds it to the core."""
     workspace = listing.workspace
-    colour_hex = swatches(workspace, lambda path: PREVIEW_IMAGES.base(path).image)
+    colour_hex = swatches(workspace)
     return LayerContextBody(
         context=layer_context(workspace, listing.name, entry, colour_hex=colour_hex)
     )

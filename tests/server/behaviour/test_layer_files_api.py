@@ -11,6 +11,8 @@ import yaml
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from etsy_listings.core.workspace import template_swatch
+
 from tests.support.builders import edit_listing
 
 LISTING = "take-a-hike"
@@ -227,3 +229,16 @@ def test_a_scene_photo_that_cant_be_read_leaves_the_size_out(
 
     assert response.status_code == 200
     assert {"width", "height"}.isdisjoint(response.json()["context"]["image"])
+
+
+def test_repeat_contexts_read_the_colours_shade_from_the_swatch_cache(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = client.get(f"{URL}/context").json()["context"]["image"]["colourHex"]
+
+    def refuse_sample(*_args: object, **_kwargs: object) -> str:
+        raise AssertionError("re-sampled the template photo on a repeat context read")
+
+    monkeypatch.setattr(template_swatch, "_sample_hex", refuse_sample)
+
+    assert client.get(f"{URL}/context").json()["context"]["image"]["colourHex"] == first

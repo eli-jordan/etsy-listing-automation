@@ -170,6 +170,17 @@ def _ends_with_colour_segments(stem: str, colour: str) -> bool:
     return stem_segments[len(stem_segments) - len(colour_segments) :] == colour_segments
 
 
+def _colour_photo(photos: list[Path], by_name: Mapping[str, Path], colour: str) -> Path | None:
+    try:
+        exact = by_name.get(f"{_segment(colour)}.png".casefold())
+    except InvalidNameError:
+        return None
+    if exact is not None:
+        return exact
+    matches = [photo for photo in photos if _ends_with_colour_segments(photo.stem, colour)]
+    return matches[0] if len(matches) == 1 else None
+
+
 def _looks_like_windows_absolute(ref: str) -> bool:
     """``PureWindowsPath("C:foo").is_absolute()`` is ``False`` (drive-relative),
     yet it leaves the workspace, as a UNC path does."""
@@ -855,6 +866,19 @@ class Workspace:
         if len(matches) > 1:
             raise AmbiguousColourSuffixError(template, colour, matches)
         return matches[0] if matches else exact
+
+    def template_base_images(
+        self, template: str, colours: Collection[str] | None = None
+    ) -> dict[str, Path]:
+        """Each colour's photo as ``template_base_image`` finds it, from one listing of the
+        folder; every photo when ``colours`` is ``None``. A colour with no photo, more than
+        one, or an unsafe name is left out."""
+        photos = self.template_photos(template)
+        if colours is None:
+            return {photo.stem: photo for photo in photos}
+        by_name = {photo.name.casefold(): photo for photo in photos}
+        found = {colour: _colour_photo(photos, by_name, colour) for colour in colours}
+        return {colour: photo for colour, photo in found.items() if photo is not None}
 
     def template_scene_image(self, template: str) -> Path:
         return self.template_dir(template) / f"{_SCENE_STEM}.png"

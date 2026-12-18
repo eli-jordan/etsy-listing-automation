@@ -32,12 +32,11 @@ from etsy_listings.core.batches.records import BatchRecords
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.preparation.readiness import NOT_REQUIRED, maps_required
 from etsy_listings.core.render.config import AnyTemplate, TemplateConfig
-from etsy_listings.core.render.io import load_template_base
 from etsy_listings.core.workspace.template_state import (
     TemplateConfigMissingError,
     TemplateConfigUnreadableError,
 )
-from etsy_listings.core.workspace.template_swatch import template_swatch
+from etsy_listings.core.workspace.template_swatch import template_swatch, template_swatches
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.designs import resolve_design
@@ -334,12 +333,7 @@ def swatch(template: Annotated[Target, Depends(target)], colour: str) -> SwatchR
     """This colour's real garment shade, for a quick-glance dot next to its
     name -- sampled off the colour's own photo, memoised by file version.
     Any kind but colour-matrix 404s, as a photo-less colour does."""
-    hex_colour = template_swatch(
-        template.workspace,
-        template.name,
-        colour,
-        photo=load_template_base,
-    )
+    hex_colour = template_swatch(template.workspace, template.name, colour)
     return SwatchResponse(hex=hex_colour)
 
 
@@ -350,19 +344,8 @@ def swatches(
 ) -> dict[str, str]:
     """Garment shade hex strings for every requested colour (comma-separated, or every photo
     in the template when omitted) in one request. Missing colours are left out."""
-    workspace, name = template.workspace, template.name
-    wanted = (
-        [c.strip() for c in colours.split(",") if c.strip()]
-        if colours is not None
-        else workspace.template_colours(name)
-    )
-    found: dict[str, str] = {}
-    for colour in wanted:
-        with suppress(UserFacingError, OSError, ValueError):
-            found[colour] = template_swatch(
-                workspace,
-                name,
-                colour,
-                photo=load_template_base,
-            )
-    return found
+    wanted = [c.strip() for c in colours.split(",") if c.strip()] if colours is not None else None
+    try:
+        return template_swatches(template.workspace, template.name, wanted)
+    except UserFacingError:
+        return {}
