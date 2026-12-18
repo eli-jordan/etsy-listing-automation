@@ -1,7 +1,6 @@
+import { type ComponentType, lazy, type ReactNode, Suspense } from "react";
 import { Navigate, type Params, type RouteObject } from "react-router-dom";
-import { CalibratorPage } from "./App";
-import { AdminPage } from "./pages/admin/AdminPage";
-import { BatchDeployPage } from "./pages/BatchDeployPage";
+import { LoadingLine } from "./components/ui/EmptyState";
 import { BatchesPage } from "./pages/BatchesPage";
 import { BatchSummaryPage } from "./pages/BatchSummaryPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -15,8 +14,30 @@ import { OrderPage } from "./pages/OrderPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { StagingPage } from "./pages/StagingPage";
 import { AppShell } from "./shell/AppShell";
-import { GraphicComponentsPage } from "./pages/GraphicComponentsPage";
 import type { PageTitle } from "./shell/pageTitle";
+
+/** A page few visits need, loaded with its own code the first time it opens. */
+function deferred<K extends string>(
+  load: () => Promise<Record<K, ComponentType>>,
+  name: K,
+): () => ReactNode {
+  const Page = lazy<ComponentType>(() => load().then((module) => ({ default: module[name] })));
+  return function DeferredPage() {
+    return (
+      <Suspense fallback={<LoadingLine />}>
+        <Page />
+      </Suspense>
+    );
+  };
+}
+
+const CalibratorPage = deferred(() => import("./App"), "CalibratorPage");
+const AdminPage = deferred(() => import("./pages/admin/AdminPage"), "AdminPage");
+const BatchDeployPage = deferred(() => import("./pages/BatchDeployPage"), "BatchDeployPage");
+const GraphicComponentsPage = deferred(
+  () => import("./pages/GraphicComponentsPage"),
+  "GraphicComponentsPage",
+);
 
 /** A listing or template page leads its tab title with the thing's name. */
 const byName: PageTitle = ({ name = "" }: Params) => name;

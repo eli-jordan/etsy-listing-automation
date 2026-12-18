@@ -11,6 +11,8 @@ import { fakeListings, listingDetail } from "../../test/listings";
 import { renderAt } from "../../test/router";
 import type { ListingDetail } from "../../types";
 import { layersKey } from "./entryLayers";
+// Loaded up front: the route loads it lazily, which under a busy suite outlasts findBy's wait.
+import "./ImageEditorDialog";
 import { useImageEditorRoute } from "./useImageEditorRoute";
 
 /** The image editor's ways out, over a fake server that checks versions: no edit is lost

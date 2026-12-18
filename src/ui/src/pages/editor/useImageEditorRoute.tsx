@@ -1,12 +1,12 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import type { Sample } from "../../api/samples";
 import type { UseAutosave } from "../../hooks/useAutosave";
 import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
+import { LoadingLine } from "../../components/ui/EmptyState";
 import { editButtonId } from "./entryLayers";
-import { ImageEditorDialog } from "./ImageEditorDialog";
-import { ImageValuesSheet } from "./ImageValuesSheet";
+import { ImageEditorDialog, ImageValuesSheet } from "./lazyEditors";
 
 export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
 
@@ -85,25 +85,27 @@ export function useImageEditorRoute({
           },
         }
       : {},
-    dialog:
-      open &&
-      (phone ? (
-        <ImageValuesSheet
-          key={entryId}
-          {...image}
-          entryId={entryId}
-          save={autosave.save}
-          onClose={closeValues}
-        />
-      ) : (
-        <ImageEditorDialog
-          {...image}
-          entryId={entryId}
-          onSwitch={(entry) =>
-            navigate(`${base}/images/${encodeURIComponent(entry)}`, { replace: true })
-          }
-          onClose={close}
-        />
-      )),
+    dialog: open && (
+      <Suspense fallback={<LoadingLine />}>
+        {phone ? (
+          <ImageValuesSheet
+            key={entryId}
+            {...image}
+            entryId={entryId}
+            save={autosave.save}
+            onClose={closeValues}
+          />
+        ) : (
+          <ImageEditorDialog
+            {...image}
+            entryId={entryId}
+            onSwitch={(entry) =>
+              navigate(`${base}/images/${encodeURIComponent(entry)}`, { replace: true })
+            }
+            onClose={close}
+          />
+        )}
+      </Suspense>
+    ),
   };
 }
