@@ -3,7 +3,9 @@ use (technical design, *API*; spec, *Graphic components*)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, Response
 
 from etsy_listings.core.config.layers import GraphicComponent, Layer, LayerFile
 from etsy_listings.core.layers import components
@@ -67,7 +69,11 @@ def _body(read: Versioned[GraphicComponent]) -> ComponentBody:
 
 
 @router.get("")
-def list_graphic_components(request: Request) -> list[ComponentSummaryBody]:
+def list_graphic_components(
+    request: Request, *, include_usage: Annotated[bool, Query()] = True
+) -> list[ComponentSummaryBody]:
+    """Every readable component. ``include_usage=false`` skips counting the images using
+    each one, and reports every ``usage_count`` as 0."""
     return [
         ComponentSummaryBody(
             component=summary.component,
@@ -75,7 +81,7 @@ def list_graphic_components(request: Request) -> list[ComponentSummaryBody]:
             variable_count=len(summary.component.variables),
             usage_count=summary.usage_count,
         )
-        for summary in components.list_components(_workspace(request))
+        for summary in components.list_components(_workspace(request), include_usage=include_usage)
     ]
 
 

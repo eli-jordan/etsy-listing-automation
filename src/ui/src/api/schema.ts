@@ -1445,7 +1445,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Graphic Components */
+    /**
+     * List Graphic Components
+     * @description Every readable component. ``include_usage=false`` skips counting the images using
+     *     each one, and reports every ``usage_count`` as 0.
+     */
     get: operations["list_graphic_components_api_graphic_components_get"];
     put?: never;
     /**
@@ -15077,7 +15081,9 @@ export interface operations {
   };
   list_graphic_components_api_graphic_components_get: {
     parameters: {
-      query?: never;
+      query?: {
+        include_usage?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -15091,6 +15097,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ComponentSummaryBody"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

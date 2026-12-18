@@ -95,9 +95,13 @@ async function openEditor(context: object = {}) {
     reading: Promise.resolve() as Promise<unknown>,
   };
   const answer = (id: string) => ({ layers: disk.files[id], version: `${disk.version}` });
+  const componentReads: (string | null)[] = [];
   fakeListings().getListing.mockResolvedValue(detail);
   fakeApi()
-    .on("GET", "/api/graphic-components", () => [])
+    .on("GET", "/api/graphic-components", ({ query }) => {
+      componentReads.push(query.get("include_usage"));
+      return [];
+    })
     .on("GET", "/api/listings/{name}/layers/{entry}", async ({ params }) => {
       await disk.reading;
       return disk.unreadable ? disk.unreadable.clone() : answer(params.entry ?? "");
@@ -120,7 +124,7 @@ async function openEditor(context: object = {}) {
     await act(() => router.navigate(AT));
     await screen.findByRole("textbox", { name: "Canvas text" });
   };
-  return { disk, router, show };
+  return { componentReads, disk, router, show };
 }
 const canvas = () => screen.getByRole("textbox", { name: "Canvas text" });
 /** Types and leaves the box focused, as a seller still writing does. */
@@ -226,6 +230,12 @@ it("starts from the file as it is now, not from a cached read", async () => {
   await shown;
 
   expect(canvas()).toHaveValue("From the phone");
+});
+
+it("reads the components without counting their users", async () => {
+  const { componentReads, show } = await openEditor();
+  await show();
+  expect(componentReads).toEqual(["false"]);
 });
 
 it("is the image a component previews on next", async () => {

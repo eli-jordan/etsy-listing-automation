@@ -183,6 +183,53 @@ class TestSave:
         assert path_of(workspace, BLACK).read_bytes() == b"layers: [\n"
 
 
+class TestComponentCounts:
+    def test_an_unchanged_listing_is_counted_without_reading_its_files(
+        self, files: LayerFiles, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        put(files, BLACK, BADGE)
+        put(files, ELSEWHERE, BADGE)
+        assert files.component_counts() == {"badge": 2}
+
+        def refuse(*_args: object) -> LayerFile:
+            raise AssertionError("re-read an unchanged listing's layer files")
+
+        monkeypatch.setattr(files_module, "_parse", refuse)
+
+        assert files.component_counts() == {"badge": 2}
+
+    def test_a_file_edited_by_hand_is_counted_at_once(
+        self, workspace: Workspace, files: LayerFiles
+    ) -> None:
+        put(files, BLACK, BADGE)
+        put(files, IVORY, BADGE)
+        assert files.component_counts() == {"badge": 2}
+
+        path_of(workspace, IVORY).write_text("layers: []\n", encoding="utf-8")
+
+        assert files.component_counts() == {"badge": 1}
+
+    def test_an_entry_that_stops_naming_its_file_is_counted_at_once(
+        self, workspace: Workspace, files: LayerFiles
+    ) -> None:
+        put(files, BLACK, BADGE)
+        assert files.component_counts() == {"badge": 1}
+
+        set_ref(workspace, BLACK, None)
+
+        assert files.component_counts() == {}
+
+    def test_without_usage_no_layer_file_is_read(
+        self, workspace: Workspace, files: LayerFiles, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        put(files, BLACK, BADGE)
+        monkeypatch.setattr(LayerFiles, "component_counts", None)
+
+        [summary] = list_components(workspace, include_usage=False)
+
+        assert summary.usage_count == 0
+
+
 def fail_on_write(monkeypatch: pytest.MonkeyPatch, failing: Path) -> None:
     write = files_module.write_bytes_atomic
 

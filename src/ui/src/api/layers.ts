@@ -63,8 +63,10 @@ export async function getLayerContext(listing: string, entry: string): Promise<L
   return found as LayerContext;
 }
 
-export async function listGraphicComponents(): Promise<ComponentSummary[]> {
-  return (await dataOf(client.GET("/api/graphic-components"))) as ComponentSummary[];
+/** `includeUsage: false` skips counting each component's users (every `usage_count` is 0). */
+export async function listGraphicComponents(includeUsage = true): Promise<ComponentSummary[]> {
+  const query = includeUsage ? {} : { params: { query: { include_usage: false } } };
+  return (await dataOf(client.GET("/api/graphic-components", query))) as ComponentSummary[];
 }
 
 /** An empty 800 × 600 "New component N". */

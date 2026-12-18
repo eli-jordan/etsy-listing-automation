@@ -23066,7 +23066,20 @@
     },
     "/api/graphic-components": {
       "get": {
+        "description": "Every readable component. ``include_usage=false`` skips counting the images using\neach one, and reports every ``usage_count`` as 0.",
         "operationId": "list_graphic_components_api_graphic_components_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_usage",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Usage",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -23081,6 +23094,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Graphic Components",

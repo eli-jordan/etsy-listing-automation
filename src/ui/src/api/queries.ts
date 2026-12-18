@@ -32,7 +32,14 @@ export const listingsQuery = queryOptions({
 
 export const graphicComponentsQuery = queryOptions({
   queryKey: ["graphic-components"],
-  queryFn: listGraphicComponents,
+  queryFn: () => listGraphicComponents(),
+});
+
+/** The components without their usage counts, which the image editor never shows. Under
+ * `graphicComponentsQuery`'s key, so invalidating the library refreshes it too. */
+export const graphicComponentDefinitionsQuery = queryOptions({
+  queryKey: [...graphicComponentsQuery.queryKey, "definitions"],
+  queryFn: () => listGraphicComponents(false),
 });
 
 export const workspaceQuery = queryOptions({

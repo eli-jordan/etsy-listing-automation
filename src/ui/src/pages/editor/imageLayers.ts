@@ -6,7 +6,7 @@ import {
   type LayerContext,
   type LayerFile,
 } from "../../api/layers";
-import { graphicComponentsQuery } from "../../api/queries";
+import { graphicComponentDefinitionsQuery } from "../../api/queries";
 import { type Clipboard, type KeptHistory, LayerEditor } from "../../layers/editor/store";
 import type { Component } from "../../layers/core/types";
 import { useData } from "../../shell/query";
@@ -56,7 +56,7 @@ export function useImageLayers(
   });
   const context = useData({ ...contextQuery(detail, entry), refetchOnMount: "always" });
   const components = useData({
-    ...graphicComponentsQuery,
+    ...graphicComponentDefinitionsQuery,
     select: componentsOf,
   });
   const failed = [file, context, components].find((read) => read.error)?.error;
