@@ -1,6 +1,6 @@
 import { type Mock, vi } from "vitest";
 import type { PositionedListing } from "../api/calibrator";
-import type { PositionReadiness, PreparationJob, Runtime } from "../api/preparation";
+import type { MapReadiness, PositionReadiness, PreparationJob, Runtime } from "../api/preparation";
 import type { ColourReportRow, DesignSummary, TemplateSummary } from "../types";
 import { type FakeApi, fakeApi, refusal } from "./api";
 
@@ -21,6 +21,8 @@ export interface FakeCalibrator {
   getRuntime: Mock<() => Answer<Runtime>>;
   /** `GET /api/preparation/jobs`. */
   listPreparationJobs: Mock<() => Answer<PreparationJob[]>>;
+  /** `GET /api/preparation/readiness`: no Marigold templates unless a test gives some. */
+  getMapReadiness: Mock<() => Answer<Record<string, MapReadiness>>>;
   /** `GET /api/templates/{name}/coverage`: ready unless a test says otherwise. */
   getPositionReadiness: Mock<(name: string) => Answer<PositionReadiness>>;
   /** `POST /api/templates/{name}/coverage`: the job queued, `null` for none. */
@@ -47,6 +49,7 @@ export function fakeCalibrator(): FakeCalibrator {
     ),
     getRuntime: vi.fn(async () => refusal(404, "no runtime given")),
     listPreparationJobs: vi.fn(async () => []),
+    getMapReadiness: vi.fn(async () => ({})),
     getPositionReadiness: vi.fn(async () => ({ ready: true, preparing: false })),
     queueCoverage: vi.fn(async () => null),
   };
@@ -55,6 +58,7 @@ export function fakeCalibrator(): FakeCalibrator {
     .on("GET", "/api/designs", () => calibrator.listDesigns())
     .on("GET", "/api/marigold/runtime", () => calibrator.getRuntime())
     .on("GET", "/api/preparation/jobs", () => calibrator.listPreparationJobs())
+    .on("GET", "/api/preparation/readiness", () => calibrator.getMapReadiness())
     .on("GET", "/api/templates/{name}/coverage", ({ params }) =>
       calibrator.getPositionReadiness(params.name ?? ""),
     )

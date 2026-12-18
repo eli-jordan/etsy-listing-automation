@@ -94,13 +94,24 @@ class Preparations:
             return self.store.read(identity)
 
     def list_jobs(
-        self, *, template: str | None = None, offset: int = 0, limit: int = 100
+        self,
+        *,
+        template: str | None = None,
+        offset: int = 0,
+        limit: int = 100,
+        active_only: bool = False,
     ) -> list[Job]:
         if offset < 0 or not 1 <= limit <= MAX_JOB_PAGE:
             raise ValueError("Invalid job pagination")
-        return [j for j in self.store.jobs() if template is None or j.template == template][
-            offset : offset + limit
-        ]
+        return [
+            j
+            for j in self.store.jobs()
+            if (template is None or j.template == template)
+            and not (active_only and j.phase in TERMINAL)
+        ][offset : offset + limit]
+
+    def queued_job_ids(self) -> list[str]:
+        return [j.id for j in self.store.jobs() if j.phase == "queued"]
 
     def events(self, identity: str, *, after: int = 0, wait: float = 0) -> tuple[Event, ...]:
         if after < 0 or not 0 <= wait <= MAX_EVENT_WAIT_S:

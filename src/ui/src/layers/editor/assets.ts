@@ -35,13 +35,17 @@ export async function loadPicture(url: string): Promise<HTMLImageElement> {
 }
 
 /** Loads the picture values of an image of `listing`, and the scene by its address (no picture
- * value starts with a `/`). Each loads once, unless it failed. */
+ * value starts with a `/`). Each loads once, unless it failed. A picture comes as the server's
+ * editor-sized copy: a layer's box is its size on the image, and a new layer takes only the
+ * picture's aspect ratio. */
 export function pictureLoader(listing?: string, version = 0): LoadImage {
   const loaded = new Map<string, Promise<HTMLImageElement>>();
   return (src) => {
     const known = loaded.get(src);
     if (known) return known;
-    const next = loadPicture(src.startsWith("/") ? src : layerPictureUrl(src, listing, version));
+    const next = loadPicture(
+      src.startsWith("/") ? src : layerPictureUrl(src, listing, version, { editor: true }),
+    );
     loaded.set(src, next);
     next.catch(() => loaded.delete(src));
     return next;

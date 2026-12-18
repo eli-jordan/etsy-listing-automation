@@ -23377,7 +23377,7 @@
     },
     "/api/layer-picture": {
       "get": {
-        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers.",
+        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers; with\n``editor``, a WebP copy no longer than 900 px for the editor's canvas. Either sends a picture\nPillow can't read, such as a sticker's SVG, as it is.",
         "operationId": "get_layer_picture_api_layer_picture_get",
         "parameters": [
           {
@@ -23412,6 +23412,16 @@
             "schema": {
               "default": false,
               "title": "Thumbnail",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "editor",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Editor",
               "type": "boolean"
             }
           }
@@ -27847,6 +27857,16 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "active_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Active Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -28051,6 +28071,32 @@
           }
         },
         "summary": "Events",
+        "tags": [
+          "preparation"
+        ]
+      }
+    },
+    "/api/preparation/readiness": {
+      "get": {
+        "description": "Every Marigold template's map readiness, keyed by template name.",
+        "operationId": "readiness_api_preparation_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/MapReadinessResponse"
+                  },
+                  "title": "Response Readiness Api Preparation Readiness Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness",
         "tags": [
           "preparation"
         ]

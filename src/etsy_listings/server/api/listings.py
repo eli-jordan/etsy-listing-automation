@@ -53,7 +53,7 @@ from etsy_listings.core.application.scene_previews import (
     SceneFrame,
     SceneLayers,
     layer_artwork,
-    peek_cached_scene,
+    peek_scene_identity,
     remembered_scene_was_wrong,
     saved_scene,
 )
@@ -512,7 +512,7 @@ def scene_preview(
     if query.layers and query.entry is not None:
         image = LayeredImages(workspace, target.name).image(query.entry)
     if not isinstance(image, NoLayers):
-        cached = peek_cached_scene(workspace, template, layers, remembered=True)
+        cached = peek_scene_identity(workspace, template, layers, remembered=True)
         layered = layered_scene(
             workspace,
             image,

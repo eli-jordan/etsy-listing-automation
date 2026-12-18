@@ -7,6 +7,7 @@ answered ``304`` without the body."""
 from __future__ import annotations
 
 import hashlib
+import threading
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -24,7 +25,7 @@ from etsy_listings.core.application.scene_previews import (
     SceneFrame,
     SceneLayers,
     ScenePicture,
-    peek_cached_scene,
+    peek_scene_identity,
     photo_warp_preview_identity,
     remembered_scene,
     saved_scene,
@@ -32,6 +33,7 @@ from etsy_listings.core.application.scene_previews import (
 from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.file_version import file_version
+from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.imagecache import EDITOR_MAX_EDGE, PREVIEW_IMAGES
 
@@ -158,20 +160,38 @@ def _store_cached_webp(
             write_bytes_atomic(disk, data)
 
 
+def _scope(cache_dir: Path | None) -> str:
+    return "" if cache_dir is None else str(cache_dir.resolve()).casefold()
+
+
+def _encoding(scope: str, identity: str) -> threading.RLock:
+    """One encode per scene at a time: a request that waited reads what the first stored."""
+    return keyed_lock(f"scene-webp|{scope}|{identity}")
+
+
 def _tile_from_editor(scope: str, identity: str, cache_dir: Path | None) -> bytes | None:
     editor_hit = _read_cached_webp(scope, identity, "editor", cache_dir)
     if editor_hit is None:
         return None
-    # A render that finished since the caller missed the tile stored its own, from the scene itself.
-    stored = _read_cached_webp(scope, identity, "tile", cache_dir)
-    if stored is not None:
-        return stored
-    with Image.open(BytesIO(editor_hit)) as decoded:
-        tile_img: Image.Image = decoded.convert("RGB")
-    tile_img.thumbnail((TILE_MAX_EDGE, TILE_MAX_EDGE))
-    tile_bytes = _encode_webp(tile_img, quality=TILE_WEBP_QUALITY)
-    _store_cached_webp(scope, identity, "tile", tile_bytes, cache_dir)
-    return tile_bytes
+    with _encoding(scope, identity):
+        stored = _read_cached_webp(scope, identity, "tile", cache_dir)
+        if stored is not None:
+            return stored
+        with Image.open(BytesIO(editor_hit)) as decoded:
+            tile_img: Image.Image = decoded.convert("RGB")
+        tile_img.thumbnail((TILE_MAX_EDGE, TILE_MAX_EDGE))
+        tile_bytes = _encode_webp(tile_img, quality=TILE_WEBP_QUALITY)
+        _store_cached_webp(scope, identity, "tile", tile_bytes, cache_dir)
+        return tile_bytes
+
+
+def _cached_shrunk(
+    scope: str, identity: str, scale: _ShrunkScale, cache_dir: Path | None
+) -> bytes | None:
+    hit = _read_cached_webp(scope, identity, scale, cache_dir)
+    if hit is None and scale == "tile":
+        hit = _tile_from_editor(scope, identity, cache_dir)
+    return hit
 
 
 def _webp_headers(identity: str, scale: _ShrunkScale, *, immutable: bool) -> dict[str, str]:
@@ -214,14 +234,16 @@ def _shrunk_webp(
 ) -> bytes:
     """Downscaled ``tile`` or ``editor`` WebP of a full-size scene PNG, memoised by identity.
     Encoding from PNG caches both sizes in one decode so Lightbox hits warm after reel tiles."""
-    scope = "" if cache_dir is None else str(cache_dir.resolve()).casefold()
-    hit = _read_cached_webp(scope, identity, scale, cache_dir)
+    scope = _scope(cache_dir)
+    hit = _cached_shrunk(scope, identity, scale, cache_dir)
     if hit is not None:
         return hit
-    if scale == "tile" and (from_editor := _tile_from_editor(scope, identity, cache_dir)):
-        return from_editor
-    with Image.open(BytesIO(png())) as decoded:
-        return _encode_shrunk_webp(scope, identity, decoded, cache_dir, scale=scale)
+    with _encoding(scope, identity):
+        hit = _cached_shrunk(scope, identity, scale, cache_dir)
+        if hit is not None:
+            return hit
+        with Image.open(BytesIO(png())) as decoded:
+            return _encode_shrunk_webp(scope, identity, decoded, cache_dir, scale=scale)
 
 
 def cached_webp_response(
@@ -236,10 +258,7 @@ def cached_webp_response(
     headers = _webp_headers(identity, scale, immutable=immutable)
     if if_none_match == headers["ETag"]:
         return Response(status_code=304, headers=headers)
-    scope = "" if cache_dir is None else str(cache_dir.resolve()).casefold()
-    hit = _read_cached_webp(scope, identity, scale, cache_dir)
-    if hit is None and scale == "tile":
-        hit = _tile_from_editor(scope, identity, cache_dir)
+    hit = _cached_shrunk(_scope(cache_dir), identity, scale, cache_dir)
     if hit is None:
         return None
     return Response(hit, media_type=EDITOR_MEDIA_TYPE, headers=headers)
@@ -270,8 +289,7 @@ def _frame_response(  # noqa: PLR0913 -- mirrors scene_response's HTTP cache and
         headers = _webp_headers(identity, scale, immutable=immutable)
         if if_none_match == headers["ETag"]:
             return Response(status_code=304, headers=headers)
-        scope = "" if cache_dir is None else str(cache_dir.resolve()).casefold()
-        data = _encode_shrunk_webp(scope, identity, frame.image, cache_dir, scale=scale)
+        data = _encode_shrunk_webp(_scope(cache_dir), identity, frame.image, cache_dir, scale=scale)
         return Response(content=data, media_type=EDITOR_MEDIA_TYPE, headers=headers)
     return _uncached_frame_response(frame, scale)
 
@@ -410,32 +428,19 @@ def serve_saved_scene(  # noqa: PLR0913 -- carries workspace, scene inputs and H
     remembered: bool = True,
 ) -> Response:
     """Serves a saved template scene using the full cache fast path: cached scene PNG,
-    cached photo-warp ``tile``/``editor`` WebP, ``ETag``/``304``, and remembered pixel digests."""
-    cache_dir = workspace.cache("scene-previews")
-    cached = peek_cached_scene(workspace, template, layers, remembered=remembered)
-    if cached is not None:
-        answered = cached_scene_response(
-            cached,
-            scale=scale,
-            if_none_match=if_none_match,
-            cache_dir=cache_dir,
-            immutable=immutable,
-        )
-        if answered is not None:
-            return answered
+    cached ``tile``/``editor`` WebP (kept after the scene cache drops the PNG), ``ETag``/``304``,
+    and remembered pixel digests."""
+    caching = _Caching(if_none_match, workspace.cache("scene-previews"), immutable)
+    cached = peek_scene_identity(workspace, template, layers, remembered=remembered)
+    answered = _known_scene_answer(cached, scale, caching)
+    if answered is not None:
+        return answered
     preview_id = (
         photo_warp_preview_identity(workspace, template, layers) if scale != "full" else None
     )
-    if preview_id is not None and scale != "full":
-        answered = cached_webp_response(
-            preview_id,
-            scale=scale,
-            if_none_match=if_none_match,
-            cache_dir=cache_dir,
-            immutable=immutable,
-        )
-        if answered is not None:
-            return answered
+    answered = _photo_warp_answer(preview_id, scale, caching)
+    if answered is not None:
+        return answered
     scene_size: PreviewScale = "full" if scale == "full" else "editor"
     compose = remembered_scene if remembered else saved_scene
     picture = compose(workspace, template, layers, size=scene_size, images=PREVIEW_IMAGES)
@@ -443,9 +448,45 @@ def serve_saved_scene(  # noqa: PLR0913 -- carries workspace, scene inputs and H
         picture,
         scale=scale,
         if_none_match=if_none_match,
-        cache_dir=cache_dir,
+        cache_dir=caching.cache_dir,
         immutable=immutable,
         frame_identity=preview_id,
+    )
+
+
+@dataclass(frozen=True)
+class _Caching:
+    if_none_match: str | None
+    cache_dir: Path
+    immutable: bool
+
+
+def _known_scene_answer(
+    known: CachedScene | None, scale: ScenePreviewScale, caching: _Caching
+) -> Response | None:
+    """A ``tile`` or ``editor`` WebP needs only the scene's identity; a ``full`` one its PNG."""
+    if known is None or (scale == "full" and not known.in_cache()):
+        return None
+    return cached_scene_response(
+        known,
+        scale=scale,
+        if_none_match=caching.if_none_match,
+        cache_dir=caching.cache_dir,
+        immutable=caching.immutable,
+    )
+
+
+def _photo_warp_answer(
+    preview_id: str | None, scale: ScenePreviewScale, caching: _Caching
+) -> Response | None:
+    if preview_id is None or scale == "full":
+        return None
+    return cached_webp_response(
+        preview_id,
+        scale=scale,
+        if_none_match=caching.if_none_match,
+        cache_dir=caching.cache_dir,
+        immutable=caching.immutable,
     )
 
 

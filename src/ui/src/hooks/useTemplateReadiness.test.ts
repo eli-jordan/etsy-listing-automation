@@ -6,9 +6,12 @@ import type { TemplateSummary } from "../types";
 import { useTemplateReadiness } from "./useTemplateReadiness";
 
 afterEach(() => vi.restoreAllMocks());
-const row = (name: string): TemplateSummary => ({
+const row = (
+  name: string,
+  renderer: TemplateSummary["renderer"] = "marigold",
+): TemplateSummary => ({
   name,
-  renderer: "marigold",
+  renderer,
   kind: "single",
   colours: [],
   photos: [],
@@ -17,107 +20,74 @@ const row = (name: string): TemplateSummary => ({
   status: "calibrated",
   status_reason: null,
 });
+const job = (template: string, phase: api.PreparationJob["phase"]) =>
+  ({ template, id: "job", phase }) as api.PreparationJob;
 
-it("discovers rail readiness sequentially and leaves the selected row to its editor", async () => {
-  let finish!: (value: api.Preparation) => void;
-  const pending = new Promise<api.Preparation>((resolve) => {
-    finish = resolve;
-  });
-  const get = vi
-    .spyOn(api, "getPreparation")
-    .mockImplementation((name) =>
-      name === "first" ? pending : Promise.resolve({ ...READY, template: name }),
-    );
+it("reads every row's readiness in one request", async () => {
+  const read = vi
+    .spyOn(api, "getMapReadiness")
+    .mockResolvedValue({ first: READY.maps, next: READY.maps });
+  const get = vi.spyOn(api, "getPreparation");
   const { result } = renderHook(() =>
     useTemplateReadiness([row("selected"), row("first"), row("next")], "selected", []),
   );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  expect(get.mock.calls[0]?.[0]).toBe("first");
-  expect(result.current).toEqual({});
-  await act(async () => finish({ ...READY, template: "first" }));
   await waitFor(() => expect(result.current.next?.can_render).toBe(true));
-  expect(get.mock.calls.map(([name]) => name)).toEqual(["first", "next"]);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(get).not.toHaveBeenCalled();
 });
 
-it("aborts a stale discovery on template selection and ignores its late result", async () => {
-  let finish!: (value: api.Preparation) => void;
-  const pending = new Promise<api.Preparation>((resolve) => {
-    finish = resolve;
-  });
-  const get = vi.spyOn(api, "getPreparation").mockReturnValue(pending);
+it("reads nothing for a catalog without Marigold templates", async () => {
+  const read = vi.spyOn(api, "getMapReadiness").mockResolvedValue({});
+  renderHook(() => useTemplateReadiness([row("flat", "photo-warp")], null, []));
+  await act(async () => {});
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("aborts a stale read on template selection and ignores its late result", async () => {
+  let finish!: (value: Record<string, api.MapReadiness>) => void;
+  const read = vi
+    .spyOn(api, "getMapReadiness")
+    .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    .mockResolvedValue({});
   const { result, rerender } = renderHook(
     ({ selected }) => useTemplateReadiness([row("first")], selected, []),
     { initialProps: { selected: "other" } },
   );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  const signal = get.mock.calls[0]?.[1];
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  const signal = read.mock.calls[0]?.[0];
   rerender({ selected: "first" });
   expect(signal?.aborted).toBe(true);
-  await act(async () => finish(READY));
+  await act(async () => finish({ first: READY.maps }));
   expect(result.current).toEqual({});
 });
 
-it("does not rediscover unrelated catalog rows for the selected editor's rebuild", async () => {
-  const get = vi.spyOn(api, "getPreparation").mockResolvedValue(READY);
+it("does not read again for the selected editor's own job", async () => {
+  const read = vi.spyOn(api, "getMapReadiness").mockResolvedValue({});
   const { rerender } = renderHook(
     ({ jobs }: { jobs: api.PreparationJob[] }) =>
       useTemplateReadiness([row("selected"), row("other")], "selected", jobs),
     { initialProps: { jobs: [] as api.PreparationJob[] } },
   );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  await act(async () =>
-    rerender({
-      jobs: [{ template: "selected", id: "rebuild", phase: "running" } as api.PreparationJob],
-    }),
-  );
-  expect(get).toHaveBeenCalledTimes(1);
-  await act(async () => rerender({ jobs: [] }));
-  expect(get).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  await act(async () => rerender({ jobs: [job("selected", "running")] }));
+  expect(read).toHaveBeenCalledTimes(1);
 });
 
-it("refreshes only the background row whose job changed", async () => {
-  const get = vi.spyOn(api, "getPreparation").mockResolvedValue(READY);
-  const { rerender } = renderHook(
-    ({ jobs }: { jobs: api.PreparationJob[] }) =>
-      useTemplateReadiness([row("selected"), row("working"), row("idle")], "selected", jobs),
-    { initialProps: { jobs: [] as api.PreparationJob[] } },
-  );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-  await act(async () =>
-    rerender({
-      jobs: [{ template: "working", id: "rebuild", phase: "running" } as api.PreparationJob],
-    }),
-  );
-  expect(get.mock.calls.map(([name]) => name)).toEqual(["working", "idle", "working"]);
-});
-
-it("rediscovers a template removed and later recreated with the same name", async () => {
-  const get = vi.spyOn(api, "getPreparation").mockResolvedValue(READY);
-  const { rerender } = renderHook(
-    ({ templates }) => useTemplateReadiness(templates, "selected", []),
-    { initialProps: { templates: [row("other")] } },
-  );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  rerender({ templates: [] });
-  rerender({ templates: [row("other")] });
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-});
-
-it("retries idle readiness after a changed job status request failed", async () => {
-  const get = vi
-    .spyOn(api, "getPreparation")
-    .mockResolvedValueOnce(READY)
+it("reads again when a background row's job changes, keeping rows after a failed read", async () => {
+  const read = vi
+    .spyOn(api, "getMapReadiness")
+    .mockResolvedValueOnce({ working: READY.maps })
     .mockRejectedValueOnce(new Error("temporary failure"))
-    .mockResolvedValue(READY);
-  const { rerender } = renderHook(
+    .mockResolvedValue({ working: { ...READY.maps, can_render: false } });
+  const { result, rerender } = renderHook(
     ({ jobs }: { jobs: api.PreparationJob[] }) =>
-      useTemplateReadiness([row("other")], "selected", jobs),
+      useTemplateReadiness([row("selected"), row("working")], "selected", jobs),
     { initialProps: { jobs: [] as api.PreparationJob[] } },
   );
-  await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
-  await act(async () =>
-    rerender({ jobs: [{ template: "other", id: "job", phase: "running" } as api.PreparationJob] }),
-  );
+  await waitFor(() => expect(result.current.working?.can_render).toBe(true));
+  await act(async () => rerender({ jobs: [job("working", "running")] }));
+  expect(result.current.working?.can_render).toBe(true);
   await act(async () => rerender({ jobs: [] }));
-  expect(get).toHaveBeenCalledTimes(3);
+  await waitFor(() => expect(result.current.working?.can_render).toBe(false));
+  expect(read).toHaveBeenCalledTimes(3);
 });

@@ -1542,7 +1542,9 @@ export interface paths {
      * Get Layer Picture
      * @description The file a layer's picture value (``src``) names, as the renderer draws it on an image of
      *     ``listing``: a sample's proof has its background removed. A graphic component shown without a
-     *     listing leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers.
+     *     listing leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers; with
+     *     ``editor``, a WebP copy no longer than 900 px for the editor's canvas. Either sends a picture
+     *     Pillow can't read, such as a sticker's SVG, as it is.
      */
     get: operations["get_layer_picture_api_layer_picture_get"];
     put?: never;
@@ -2859,6 +2861,26 @@ export interface paths {
     };
     /** Events */
     get: operations["events_api_preparation_jobs__identity__events_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/preparation/readiness": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Readiness
+     * @description Every Marigold template's map readiness, keyed by template name.
+     */
+    get: operations["readiness_api_preparation_readiness_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -15305,6 +15327,7 @@ export interface operations {
         src: string;
         listing?: string | null;
         thumbnail?: boolean;
+        editor?: boolean;
       };
       header?: never;
       path?: never;
@@ -18237,6 +18260,7 @@ export interface operations {
         template?: string | null;
         offset?: number;
         limit?: number;
+        active_only?: boolean;
       };
       header?: never;
       path?: never;
@@ -18390,6 +18414,28 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readiness_api_preparation_readiness_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: components["schemas"]["MapReadinessResponse"];
+          };
         };
       };
     };
