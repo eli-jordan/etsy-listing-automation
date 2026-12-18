@@ -266,3 +266,25 @@ def test_a_file_another_process_added_counts_at_the_next_scan(workspace_root) ->
     assert not stranger.exists()
     assert (folder / "notes.txt").exists()
     assert cache.read(_identity(4)) == b"0123456789"
+
+
+def test_bytes_stored_while_a_scan_runs_still_count_towards_the_next(
+    workspace_root, monkeypatch
+) -> None:
+    workspace, _ = listing_with_marigold(workspace_root)
+    monkeypatch.setattr(scene_cache, "RESCAN_BYTES", 25)
+    cache = SceneCache(workspace, budget=1000)
+    cache.store(_identity(1), b"0123456789")
+    real = scene_cache._scenes_on_disk
+
+    def scan_while_another_stores(root: Path):
+        monkeypatch.setattr(scene_cache, "_scenes_on_disk", real)
+        monkeypatch.setattr(scene_cache, "RESCAN_BYTES", 10**9)
+        cache.store(_identity(2), b"01234")
+        return real(root)
+
+    monkeypatch.setattr(scene_cache, "_scenes_on_disk", scan_while_another_stores)
+    cache.store(_identity(3), b"x" * 30)
+
+    key = str(workspace.scene_cache_dir()).casefold()
+    assert scene_cache._TALLIES[key].pending == 5

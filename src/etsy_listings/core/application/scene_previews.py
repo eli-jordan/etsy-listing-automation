@@ -299,7 +299,7 @@ def _digest_scene_files(
 ) -> None:
     config = CalibrationStore(workspace).state(name).require()
     if isinstance(config.renderer, MarigoldRenderer):
-        photo, designs = _prepared_files(workspace, name, layers)
+        photo, designs = _prepared_files(workspace, name, layers, config)
         load_photo, load_design_file = load_template_base, load_design
     else:
         scene = saved_preview(
@@ -315,13 +315,16 @@ def _digest_scene_files(
 
 
 def _prepared_files(
-    workspace: Workspace, name: str, layers: SceneLayers
+    workspace: Workspace, name: str, layers: SceneLayers, config: AnyTemplate
 ) -> tuple[Path, list[Path]]:
+    depicted = layers.colour if isinstance(config, ColourMatrixTemplate) else None
+    photo = workspace.scene_photo(name, depicted).path
+    if not photo.is_file():
+        raise MissingError(f"Template {name!r} has no photo for this scene")
     saved, _, _ = _verified_saved_template(workspace, name)
-    depicted = layers.colour if isinstance(saved.config, ColourMatrixTemplate) else None
     sources = _layer_sources(saved.config, depicted, layers.design)
     designs = list(dict.fromkeys(path for path, _ in sources))
-    return workspace.scene_photo(name, depicted).path, designs
+    return photo, designs
 
 
 @dataclass(frozen=True)

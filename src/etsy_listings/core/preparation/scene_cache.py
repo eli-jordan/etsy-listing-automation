@@ -80,6 +80,7 @@ class SceneCache:
         return self._root / f"{match.group(1)}.png"
 
     def _evict(self) -> None:
+        before = self._pending()
         entries = _scenes_on_disk(self._root)
         total = sum(size for _, size, _ in entries)
         for _, size, path in sorted(entries):
@@ -92,7 +93,14 @@ class SceneCache:
                 continue
             total -= size
         with _TALLIES_GUARD:
-            _TALLIES[self._key] = _Tally(total)
+            current = _TALLIES.get(self._key)
+            stored_since = 0 if current is None else max(0, current.pending - before)
+            _TALLIES[self._key] = _Tally(total, stored_since)
+
+    def _pending(self) -> int:
+        with _TALLIES_GUARD:
+            tally = _TALLIES.get(self._key)
+            return 0 if tally is None else tally.pending
 
 
 @dataclass
