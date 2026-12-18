@@ -9,7 +9,7 @@ from pathlib import Path
 
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.listing_validation import Issue
-from etsy_listings.core.config.media import TemplateMediaEntry
+from etsy_listings.core.config.media import CanvasMediaEntry, TemplateMediaEntry
 from etsy_listings.core.errors import ConflictError, UserFacingError
 from etsy_listings.core.listing_templates.check import check_listing_template_files
 from etsy_listings.core.workspace import layout
@@ -83,6 +83,8 @@ def from_listing(workspace: Workspace, listing: str) -> ListingTemplateDraft:
                 if isinstance(entry, TemplateMediaEntry)
                 else entry
                 for entry in source.media
+                # A canvas is nothing but its layers, which a listing template doesn't keep.
+                if not isinstance(entry, CanvasMediaEntry)
             ],
             "etsy": {
                 "description": {"text": etsy.description.text, "ref": etsy.description.ref},
@@ -119,8 +121,7 @@ def from_listing(workspace: Workspace, listing: str) -> ListingTemplateDraft:
         template=rewritten,
         assets=assets,
         layered_images=sum(
-            isinstance(entry, TemplateMediaEntry) and entry.layers is not None
-            for entry in source.media
+            not isinstance(entry, str) and entry.layers is not None for entry in source.media
         ),
     )
 

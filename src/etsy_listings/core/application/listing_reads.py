@@ -51,7 +51,13 @@ from etsy_listings.core.config.listing_validation import (
     check_listing,
     check_listing_yaml_present,
 )
-from etsy_listings.core.config.media import MediaEntry, SampleChoice, TemplateMediaEntry, media_kind
+from etsy_listings.core.config.media import (
+    LayeredEntry,
+    MediaEntry,
+    SampleChoice,
+    TemplateMediaEntry,
+    media_kind,
+)
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.pricing_plan import PricingPlan
 from etsy_listings.core.config.settings import SettingsProblem
@@ -1065,7 +1071,7 @@ def _pictures(  # noqa: PLR0913 -- optional entry slice avoids computing unused 
     name: str,
     layers: LayeredImages,
     *,
-    entries: Sequence[TemplateMediaEntry] | None = None,
+    entries: Sequence[LayeredEntry] | None = None,
 ) -> dict[str, PictureVersions]:
     artwork = _artwork(workspace, name, listing)
 
@@ -1075,7 +1081,7 @@ def _pictures(  # noqa: PLR0913 -- optional entry slice avoids computing unused 
         return None if entry.sample is None else proof_file(workspace, name, entry.sample)
 
     selected = (
-        [entry for entry in listing.media if isinstance(entry, TemplateMediaEntry)]
+        [entry for entry in listing.media if not isinstance(entry, str)]
         if entries is None
         else list(entries)
     )

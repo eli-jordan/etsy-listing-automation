@@ -1,7 +1,13 @@
 import { templateDesignPreviewUrl, templatePhotoUrl, templateThumbnailUrl } from "./api/calibrator";
 import { fileUrl, SHOP } from "./api/files";
-import { listingScenePreviewUrl } from "./api/listings";
-import type { ListingDetail, MediaEntry, TemplateMediaEntry, TemplateSummary } from "./types";
+import { listingCanvasPreviewUrl, listingScenePreviewUrl } from "./api/listings";
+import type {
+  CanvasMediaEntry,
+  ListingDetail,
+  MediaEntry,
+  TemplateMediaEntry,
+  TemplateSummary,
+} from "./types";
 
 /** The domain questions about a `media:` entry (its name, kind, picture and
  * source file), layered over the api modules' one-per-endpoint URL builders. */
@@ -53,8 +59,19 @@ export function sceneSource(
     : { listing, version: designVersion, positions };
 }
 
+/** A gallery entry drawn on a mockup's photo, as opposed to a file or a canvas. */
+export function isMockup(entry: MediaEntry | undefined): entry is TemplateMediaEntry {
+  return typeof entry === "object" && "template" in entry;
+}
+
+export function isCanvas(entry: MediaEntry | undefined): entry is CanvasMediaEntry {
+  return typeof entry === "object" && "canvas" in entry;
+}
+
 export function mediaLabel(entry: MediaEntry): string {
   if (typeof entry === "string") return refName(entry);
+  // `canvas`, `canvas-2`, ... read as Canvas, Canvas 2, ...
+  if (isCanvas(entry)) return entry.id.replace(/^canvas-?/, "Canvas ").trim();
   return entry.colour ? `${entry.template} · ${entry.colour}` : entry.template;
 }
 
@@ -63,9 +80,7 @@ export function isInMedia(
   template: string,
   colour: string | null,
 ): boolean {
-  return media.some(
-    (m) => typeof m !== "string" && m.template === template && (m.colour ?? null) === colour,
-  );
+  return media.some((m) => isMockup(m) && m.template === template && (m.colour ?? null) === colour);
 }
 
 export function missingColours(
@@ -83,6 +98,11 @@ export function pictureFor(
   owner: MediaOwner | string | null = null,
 ): string {
   if (typeof entry === "string") return filePicture(entry, size, ownerOf(owner));
+  if (isCanvas(entry)) {
+    const gallery = isSceneSource(artwork) ? artwork.gallery : undefined;
+    const name = gallery?.name ?? ownerOf(owner)?.name ?? "";
+    return gallery === undefined || name === "" ? "" : galleryPicture(gallery, entry, { size });
+  }
   return templatePicture(entry.template, entry.colour ?? null, artwork, size, entry);
 }
 
@@ -127,6 +147,15 @@ export function galleryPicture(
   if (typeof entry === "string") return pictureFor(entry, null, size, saved.name);
   const versions = entry.id === undefined ? undefined : saved.picture_versions[entry.id];
   const layered = layers ? versions?.layered : null;
+  if (isCanvas(entry))
+    // A canvas is only its layers: without them it is the blank canvas.
+    return listingCanvasPreviewUrl(
+      saved.name,
+      entry.id,
+      layered ?? versions?.scene ?? "",
+      size,
+      layers,
+    );
   return listingScenePreviewUrl(
     saved.name,
     entry.template,

@@ -21,7 +21,7 @@ from PIL import Image
 
 from etsy_listings.core.config.layers import ComponentCopy, LayerFile, layer_ref
 from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.config.media import TemplateMediaEntry, layered_entries
+from etsy_listings.core.config.media import LayeredEntry, layered_entries
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers import stickers
 from etsy_listings.core.layers.components import ComponentMissingError, read_component
@@ -232,7 +232,7 @@ class LayeredImages:
         except _CannotDrawError as exc:
             return BrokenLayers(tuple(f"Image {position}: {problem}" for problem in exc.problems))
 
-    def _drawable(self, position: int, entry: TemplateMediaEntry) -> DrawableLayers:
+    def _drawable(self, position: int, entry: LayeredEntry) -> DrawableLayers:
         self._check_path(position, entry)
         path = self._workspace.layer_file(self._listing, entry.id)
         try:
@@ -258,7 +258,7 @@ class LayeredImages:
             position, path, scene, found.resolved, files.assets, tuple(files.fonts)
         )
 
-    def _check_path(self, position: int, entry: TemplateMediaEntry) -> None:
+    def _check_path(self, position: int, entry: LayeredEntry) -> None:
         own = layer_ref(entry.id)
         if entry.layers == own:
             return

@@ -15,7 +15,7 @@ from typing import Any
 from etsy_listings.core.config.artwork import Resolved, Tone, resolve
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.config.media import TemplateMediaEntry
+from etsy_listings.core.config.media import CanvasMediaEntry, LayeredEntry, TemplateMediaEntry
 from etsy_listings.core.layers.files import EntryMissingError
 from etsy_listings.core.orders.samples import Sample, list_samples, preferred_proof, proof_file
 from etsy_listings.core.render.config import ColourMatrixTemplate
@@ -92,13 +92,13 @@ class _Reading:
     """One entry of one listing, being read."""
 
     saved: SavedListing
-    entry: TemplateMediaEntry
+    entry: LayeredEntry
 
 
-def find_entry(listing: str, config: Listing, entry_id: str) -> tuple[int, TemplateMediaEntry]:
-    """The entry and its gallery position, counted from 1."""
+def find_entry(listing: str, config: Listing, entry_id: str) -> tuple[int, LayeredEntry]:
+    """The mockup or canvas and its gallery position, counted from 1."""
     for position, entry in enumerate(config.media, start=1):
-        if isinstance(entry, TemplateMediaEntry) and entry.id == entry_id:
+        if not isinstance(entry, str) and entry.id == entry_id:
             return position, entry
     raise EntryMissingError(listing, entry_id)
 
@@ -119,8 +119,11 @@ def layer_context(
     return context
 
 
-def scene_size(workspace: Workspace, entry: TemplateMediaEntry) -> tuple[int, int] | None:
-    """The pixel size of the photo ``entry``'s scene is drawn on, or None if it can't be read."""
+def scene_size(workspace: Workspace, entry: LayeredEntry) -> tuple[int, int] | None:
+    """The pixel size of the photo ``entry``'s scene is drawn on, or None if it can't be read. A
+    canvas is its own size."""
+    if isinstance(entry, CanvasMediaEntry):
+        return entry.size
     try:
         config = template_state(workspace, entry.template).config
         if config is None:
@@ -132,7 +135,7 @@ def scene_size(workspace: Workspace, entry: TemplateMediaEntry) -> tuple[int, in
 
 
 def entry_context(
-    saved: SavedListing, entry: TemplateMediaEntry, colour_hex: ColourHex | None
+    saved: SavedListing, entry: LayeredEntry, colour_hex: ColourHex | None
 ) -> dict[str, Any]:
     reading = _Reading(saved, entry)
     return {
@@ -170,8 +173,9 @@ def _design(reading: _Reading) -> str | None:
     design wins over the core's own)."""
     entry = reading.entry
     if reading.saved.config.kind == "custom":
-        return _printed_proof(reading.saved, entry)
-    resolution = resolve(reading.saved.config.design, entry.colour, reading.saved.tones)
+        return None if isinstance(entry, CanvasMediaEntry) else _printed_proof(reading.saved, entry)
+    colour = None if isinstance(entry, CanvasMediaEntry) else entry.colour
+    resolution = resolve(reading.saved.config.design, colour, reading.saved.tones)
     if not isinstance(resolution, Resolved):
         return None
     path = reading.saved.file(resolution.ref)
@@ -217,6 +221,8 @@ def _sample_base(saved: SavedListing, sample: Sample) -> dict[str, Any]:
 def _image(reading: _Reading, colour_hex: ColourHex | None) -> dict[str, Any]:
     entry = reading.entry
     image: dict[str, Any] = {}
+    if isinstance(entry, CanvasMediaEntry):
+        return image  # shows no colour and prints no sample: its layers say everything
     if entry.colour is not None:
         image["colour"] = entry.colour
         image["colourName"] = colour_name(entry.colour)

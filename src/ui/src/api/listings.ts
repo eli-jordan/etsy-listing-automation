@@ -97,6 +97,22 @@ export function listingScenePreviewUrl(
   return `/api/listings/${encodeURIComponent(listing)}/scene-preview?${params.toString()}`;
 }
 
+/** A canvas image: its layers over the blank canvas. `cacheKey` is its picture version. */
+export function listingCanvasPreviewUrl(
+  listing: string,
+  entry: string,
+  cacheKey: string,
+  scale: "tile" | "editor" | "full" = "full",
+  layers = true,
+): string {
+  const params = new URLSearchParams({ entry });
+  if (scale !== "full") params.set("scale", scale);
+  params.set("v", cacheKey);
+  // The blank canvas alone, for the image editor to draw the layers over.
+  if (!layers) params.set("layers", "0");
+  return `/api/listings/${encodeURIComponent(listing)}/canvas-preview?${params.toString()}`;
+}
+
 /** Whether the scene behind `url` was drawn from stale remembered pixel digests. */
 export async function scenePreviewChanged(url: string): Promise<boolean> {
   const match = /^\/api\/listings\/([^/?]+)\/scene-preview\?(.*)$/.exec(url);

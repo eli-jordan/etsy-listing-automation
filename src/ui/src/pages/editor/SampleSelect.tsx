@@ -1,12 +1,13 @@
 import { modelInfo } from "../../api/customListings";
 import { preferredProof, type Sample } from "../../api/samples";
+import { isCanvas } from "../../media";
 import type { ListingDetail } from "../../types";
-import type { Mockup } from "./imageLayers";
+import type { EditableImage } from "./imageLayers";
 import { type SampleChoice, choiceValue, missingChoice, parseChoice } from "./gallerySamples";
 
 export interface EntrySampleProps {
   detail: ListingDetail;
-  entry: Mockup;
+  entry: EditableImage;
   /** A custom listing's samples; `null` until they load. */
   samples: Sample[] | null | undefined;
   onUpdate: (patch: Record<string, unknown>) => void;
@@ -15,6 +16,8 @@ export interface EntrySampleProps {
 
 /** Which sample's proof one of a custom listing's images prints, saved as it is picked. */
 export function EntrySample({ detail, entry, samples, onUpdate, onFlush }: EntrySampleProps) {
+  // A canvas prints no sample of its own: its layers name any proofs they show.
+  if (isCanvas(entry)) return null;
   return (
     <label className="inline-flex items-center gap-2 phone:flex phone:flex-col phone:[align-items:stretch] phone:font-semibold">
       Sample

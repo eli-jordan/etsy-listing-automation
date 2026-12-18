@@ -1,5 +1,5 @@
-import { isInMedia, mediaKind, missingColours } from "../../media";
-import type { MediaEntry, TemplateMediaEntry } from "../../types";
+import { isInMedia, isMockup, mediaKind, missingColours } from "../../media";
+import type { CanvasMediaEntry, MediaEntry, TemplateMediaEntry } from "../../types";
 import type { SampleChoice } from "./gallerySamples";
 
 /**
@@ -35,7 +35,7 @@ export function toggleEntry(
   if (isInMedia(detail.media, template, colour)) {
     return settled(
       detail.media.filter(
-        (m) => typeof m === "string" || m.template !== template || (m.colour ?? null) !== colour,
+        (m) => !isMockup(m) || m.template !== template || (m.colour ?? null) !== colour,
       ),
     );
   }
@@ -46,6 +46,20 @@ export function toggleEntry(
 function newEntry(detail: MediaState, template: string, colour: string | null): TemplateMediaEntry {
   const sample = detail.newSample ?? null;
   return sample === null ? { template, colour } : { template, colour, sample };
+}
+
+/** A blank square canvas at the end of the gallery, for the image editor to draw on. Its id is
+ * `canvas`, then `canvas-2` and so on, as `config/media.py`'s `new_canvas_id` gives one. */
+export function addCanvas(detail: MediaState): Patch | null {
+  if (roomLeft(detail.media) === 0) return null;
+  const taken = new Set(
+    detail.media.flatMap((m) => (typeof m === "string" || m.id === undefined ? [] : [m.id])),
+  );
+  let n = 1;
+  while (taken.has(n === 1 ? "canvas" : `canvas-${n}`)) n += 1;
+  const id = n === 1 ? "canvas" : `canvas-${n}`;
+  const canvas: CanvasMediaEntry = { id, canvas: "square" };
+  return { media: [...detail.media, canvas] };
 }
 
 export function toggleFile(detail: MediaState, ref: string): Patch | null {

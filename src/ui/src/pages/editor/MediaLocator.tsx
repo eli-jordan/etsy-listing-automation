@@ -1,4 +1,5 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { MutedClip } from "../../components/MutedClip";
 import { useHoverPlay } from "../../hooks/useHoverPlay";
@@ -28,6 +29,8 @@ interface Props {
   onToggleFile: (ref: string) => void;
   onAddMissingColours: (template: string) => void;
   onToggleSwatchSource: (template: string) => void;
+  /** Adds a blank canvas to the gallery; absent where the image editor can't draw one. */
+  onAddCanvas?: () => void;
   onFocus: (focus: Focus) => void;
   owner?: MediaOwner | null;
   scope?: ViewScope;
@@ -104,6 +107,7 @@ export function MediaLocator({
   onToggleFile,
   onAddMissingColours,
   onToggleSwatchSource,
+  onAddCanvas,
   onFocus,
   owner,
   scope = null,
@@ -156,6 +160,18 @@ export function MediaLocator({
           {phone ? "Tap a template for its colours" : "Hover to preview · click to add"}
         </span>
       </div>
+
+      {onAddCanvas !== undefined && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm self-start"
+          title="A blank white square that the image editor draws on, tied to no colour"
+          onClick={onAddCanvas}
+        >
+          <PlusIcon weight="bold" aria-hidden="true" />
+          Add canvas image
+        </button>
+      )}
 
       <Segmented
         tabs

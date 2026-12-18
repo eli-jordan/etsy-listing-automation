@@ -65,6 +65,39 @@ interface TileImage {
   pending: boolean;
 }
 
+/** A file, which has no scene, or a canvas image, which has layers and no scene. */
+function unsceneTileImage(
+  ref: string,
+  listing: ListingMediaContext,
+  renderSnapshot: RenderSnapshot | null,
+  previewsWaiting: ReadonlySet<string>,
+): TileImage {
+  const canvas = layersOf(renderSnapshot, ref);
+  if (canvas !== null) return canvasTileImage(ref, listing, canvas, previewsWaiting);
+  // An entry id has no slash or dot; a file ref always has one.
+  const file = ref.includes("/") || ref.includes(".");
+  const src = file ? pictureFor(ref, null, "tile", listing.name || null) : null;
+  return { src, pending: false };
+}
+
+/** A canvas image has layers and no scene: they are drawn over the blank canvas. */
+function canvasTileImage(
+  ref: string,
+  listing: ListingMediaContext,
+  layers: RenderSnapshot["layers"][number],
+  previewsWaiting: ReadonlySet<string>,
+): TileImage {
+  if (previewsWaiting.has(`${ref}+layers`)) return { src: null, pending: true };
+  if (layers.state !== "cached")
+    return { src: layerPreviewUrl(listing.name, ref, layers.layers_hash), pending: false };
+  const reviewed = {
+    name: listing.name,
+    picture_versions: { [ref]: { scene: "", layered: layers.layers_hash } },
+  };
+  const picture = { id: ref, canvas: "square" as const };
+  return { src: galleryPicture(reviewed, picture, { size: "tile" }), pending: false };
+}
+
 function afterTileImage(
   ref: string,
   listing: ListingMediaContext,
@@ -74,12 +107,7 @@ function afterTileImage(
 ): TileImage {
   if (imageUrlForRef !== undefined) return { src: imageUrlForRef(ref), pending: false };
   const scene = sceneOf(renderSnapshot, ref);
-  if (scene === null) {
-    // An entry id has no slash or dot; a file ref always has one.
-    const file = ref.includes("/") || ref.includes(".");
-    const src = file ? pictureFor(ref, null, "tile", listing.name || null) : null;
-    return { src, pending: false };
-  }
+  if (scene === null) return unsceneTileImage(ref, listing, renderSnapshot, previewsWaiting);
   const layers = layersOf(renderSnapshot, ref);
   // previews_waiting's keys (run_overview.previews_waiting): the entry, or its layer render.
   if (previewsWaiting.has(layers === null ? ref : `${ref}+layers`)) {

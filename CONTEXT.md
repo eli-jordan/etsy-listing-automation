@@ -33,6 +33,12 @@ id, its own sample choice and its own layers; two entries may show the same temp
 A bare file entry keeps its path as its identity.
 _Avoid_: scene (several entries can share one rendered scene)
 
+**Canvas image**:
+A gallery entry drawn only by its layers on a blank white 2048 square
+(`{id: canvas, canvas: square}`). It has no template, colour or sample, so
+unticking a colour never removes it; its layers name any proofs it shows.
+_Avoid_: blank mockup, free image
+
 **Template state**:
 What a mockup template's saved files amount to: absent (no `template.yaml` yet),
 unreadable (one that will not load), needs repair (a calibration transaction

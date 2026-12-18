@@ -1,5 +1,5 @@
-"""What a ``media:`` entry is: a rendered ``{template, colour}`` or a file ref, and
-whether it is an image or a video.
+"""What a ``media:`` entry is: a rendered ``{template, colour}``, a canvas drawn only by its
+layers, or a file ref, and whether it is an image or a video.
 
 A file ref's kind comes from its extension alone, and an extension outside the
 two lists is refused, since Etsy accepts exactly these formats."""
@@ -70,6 +70,33 @@ class TemplateMediaEntry(MockupChoice):
     listing."""
 
 
+CanvasShape = Literal["square"]
+CANVAS_SIZES: Final[dict[CanvasShape, tuple[int, int]]] = {"square": (2048, 2048)}
+"""A canvas image's pixels, which is also the editor's canvas."""
+CANVAS_BACKGROUND: Final = (255, 255, 255)
+"""What a canvas shows before its layers: opaque white, as Etsy wants no transparency."""
+
+
+class CanvasMediaEntry(BaseModel):
+    """A gallery image drawn entirely by its layers on a blank canvas: it shows no template,
+    colour or sample of its own, so no colour's photo and no sample choice depend on it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    canvas: CanvasShape = "square"
+    layers: str | None = Field(default=None, exclude_if=lambda layers: layers is None)
+    """``./layers/<id>.yaml``, as a mockup's. A canvas without layers is blank, which blocks
+    deploy until the image editor draws on it."""
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return CANVAS_SIZES[self.canvas]
+
+
+LayeredEntry = TemplateMediaEntry | CanvasMediaEntry
+"""A gallery entry that can hold layers: a mockup or a canvas."""
+
 ListingTemplateMedia = MockupChoice | str
 SceneId = tuple[str, str | None, SampleChoice | None]
 
@@ -78,23 +105,27 @@ def entry_scene(entry: TemplateMediaEntry, kind: ListingKind) -> SceneId:
     return entry.template, entry.colour, entry.sample if kind == "custom" else None
 
 
-MediaEntry = TemplateMediaEntry | str
-"""Either an explicit template reference, or a file ref (ADR-0046's two roots:
-no prefix for the workspace, ``./`` for the listing's own directory)."""
+MediaEntry = TemplateMediaEntry | CanvasMediaEntry | str
+"""An explicit template reference, a canvas, or a file ref (ADR-0046's two roots: no prefix
+for the workspace, ``./`` for the listing's own directory)."""
 
 
-def layered_entries(media: Iterable[MediaEntry]) -> list[tuple[int, TemplateMediaEntry]]:
-    """``(gallery position, entry)`` for each mockup entry with layers, counted from 1."""
+def layered_entries(media: Iterable[MediaEntry]) -> list[tuple[int, LayeredEntry]]:
+    """``(gallery position, entry)`` for each mockup or canvas with layers, counted from 1."""
     return [
         (position, entry)
         for position, entry in enumerate(media, start=1)
-        if isinstance(entry, TemplateMediaEntry) and entry.layers is not None
+        if not isinstance(entry, str) and entry.layers is not None
     ]
 
 
 def new_entry_id(taken: Iterable[str], template: str, colour: str | None) -> str:
     base = slugify(template if colour is None else f"{template}-{colour}")
     return allocate(base, taken)
+
+
+def new_canvas_id(taken: Iterable[str]) -> str:
+    return allocate("canvas", taken)
 
 
 class UnknownMediaTypeError(ValueError):
@@ -106,7 +137,7 @@ class UnknownMediaTypeError(ValueError):
 
 
 def media_kind(entry: MediaEntry | ListingTemplateMedia) -> MediaKind:
-    if isinstance(entry, MockupChoice):
+    if isinstance(entry, MockupChoice | CanvasMediaEntry):
         return "image"
     suffix = PurePosixPath(entry).suffix.lower()
     if suffix in IMAGE_EXTENSIONS:

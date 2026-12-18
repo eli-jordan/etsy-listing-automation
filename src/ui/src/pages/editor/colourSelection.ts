@@ -1,3 +1,4 @@
+import { isMockup } from "../../media";
 import type { ListingDetail, MediaEntry } from "../../types";
 import { settleGallery } from "./mediaEdits";
 
@@ -14,7 +15,7 @@ export function selectColours(detail: ListingDetail, next: string[]): Record<str
 
   const gone = new Set(dropped);
   const media = detail.media.filter(
-    (entry: MediaEntry) => typeof entry === "string" || !entry.colour || !gone.has(entry.colour),
+    (entry: MediaEntry) => !isMockup(entry) || !entry.colour || !gone.has(entry.colour),
   );
   if (media.length !== detail.media.length) {
     patch.media = settleGallery(media) ?? [];

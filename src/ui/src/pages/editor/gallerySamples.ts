@@ -1,6 +1,6 @@
 import type { components } from "../../api/schema";
 import { preferredProof, type Sample } from "../../api/samples";
-import { mediaLabel } from "../../media";
+import { isMockup, mediaLabel } from "../../media";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import { newestProof } from "./perOrder";
 
@@ -43,6 +43,6 @@ export function missingChoice(choice: SampleChoice, samples: readonly Sample[]):
 /** The gallery images that print one of `sample`'s proofs, by their labels. */
 export function imagesUsing(media: readonly MediaEntry[], sample: string): string[] {
   return media
-    .filter((m): m is TemplateMediaEntry => typeof m !== "string" && m.sample?.id === sample)
+    .filter((m): m is TemplateMediaEntry => isMockup(m) && m.sample?.id === sample)
     .map(mediaLabel);
 }

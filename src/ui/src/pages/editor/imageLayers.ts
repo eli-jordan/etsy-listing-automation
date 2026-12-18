@@ -10,14 +10,14 @@ import { graphicComponentDefinitionsQuery } from "../../api/queries";
 import { type Clipboard, type KeptHistory, LayerEditor } from "../../layers/editor/store";
 import type { Component } from "../../layers/core/types";
 import { useData } from "../../shell/query";
-import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
+import type { CanvasMediaEntry, ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { layersKey } from "./entryLayers";
 import { ImageDocument } from "./imageDocument";
 
-/** A gallery mockup of a saved listing: the images that can hold layers. */
-export type Mockup = TemplateMediaEntry & { id: string };
+/** A saved gallery image that can hold layers: a mockup, or a canvas drawn by its layers alone. */
+export type EditableImage = (TemplateMediaEntry & { id: string }) | CanvasMediaEntry;
 
-export const isMockup = (entry: MediaEntry): entry is Mockup =>
+export const isEditable = (entry: MediaEntry): entry is EditableImage =>
   typeof entry !== "string" && entry.id !== undefined;
 
 /** What editing one image's layers starts from. */
@@ -72,9 +72,9 @@ export function useImageLayers(
   };
 }
 
-/** The gallery's mockup `entryId`; once it is gone, what shows it closes. */
-export function useMockup(detail: ListingDetail, entryId: string, onClose: () => void) {
-  const entry = detail.media.filter(isMockup).find((mockup) => mockup.id === entryId);
+/** The gallery's image `entryId`; once it is gone, what shows it closes. */
+export function useEditableImage(detail: ListingDetail, entryId: string, onClose: () => void) {
+  const entry = detail.media.filter(isEditable).find((mockup) => mockup.id === entryId);
   useEffect(() => {
     if (entry === undefined) onClose();
   }, [entry, onClose]);
@@ -84,7 +84,7 @@ export function useMockup(detail: ListingDetail, entryId: string, onClose: () =>
 /** One image being edited, and who hears of it. */
 export interface EditedImage {
   detail: ListingDetail;
-  entry: Mockup;
+  entry: EditableImage;
   /** The image's layers or the listing's fields changed on disk: read the listing again. */
   onSaved: () => void;
   onEditor: (editor: LayerEditor | null) => void;

@@ -1,5 +1,7 @@
 import {
   type Artwork,
+  isCanvas,
+  isMockup,
   type MediaOwner,
   mediaKind,
   mediaLabel,
@@ -25,11 +27,19 @@ import type {
 /** A template's `null` colour is its fixed scene, as every `multiple`/`single` template's is. */
 export type Focus =
   | { kind: "template"; template: string; colour: string | null; entry?: string }
-  | { kind: "file"; asset: MediaFileSummary };
+  | { kind: "file"; asset: MediaFileSummary }
+  | CanvasFocus;
+
+/** A canvas image of the gallery, by its entry id: only the gallery offers one. */
+export interface CanvasFocus {
+  kind: "canvas";
+  entry: string;
+}
 
 export type FocusRef =
   | { kind: "template"; template: string; colour: string | null; entry?: string }
-  | { kind: "file"; ref: string };
+  | { kind: "file"; ref: string }
+  | CanvasFocus;
 
 export function focusRef(focus: Focus): FocusRef {
   return focus.kind === "file" ? { kind: "file", ref: focus.asset.ref } : focus;
@@ -39,6 +49,7 @@ export function isFocusRef(value: unknown): value is FocusRef {
   if (typeof value !== "object" || value === null) return false;
   const ref = value as Record<string, unknown>;
   if (ref.kind === "file") return typeof ref.ref === "string";
+  if (ref.kind === "canvas") return typeof ref.entry === "string";
   return (
     ref.kind === "template" &&
     typeof ref.template === "string" &&
@@ -52,6 +63,7 @@ export function restoreFocus(
   files: readonly MediaFileSummary[],
 ): Focus | null {
   if (ref === null) return null;
+  if (ref.kind === "canvas") return ref;
   if (ref.kind === "file") {
     const asset = files.find((file) => file.ref === ref.ref);
     return asset === undefined ? null : { kind: "file", asset };
@@ -76,16 +88,28 @@ export function firstFocus(
 ): Focus | null {
   const first = media[0];
   if (first === undefined) return null;
-  const ref: FocusRef =
-    typeof first === "string"
-      ? { kind: "file", ref: first }
-      : {
-          kind: "template",
-          template: first.template,
-          colour: first.colour ?? null,
-          ...(first.id ? { entry: first.id } : {}),
-        };
-  return restoreFocus(ref, templates, files);
+  return restoreFocus(entryFocus(first), templates, files);
+}
+
+/** What pointing at one gallery entry focuses. */
+export function entryFocus(entry: MediaEntry): FocusRef {
+  if (typeof entry === "string") return { kind: "file", ref: entry };
+  if (isCanvas(entry)) return { kind: "canvas", entry: entry.id };
+  return {
+    kind: "template",
+    template: entry.template,
+    colour: entry.colour ?? null,
+    ...(entry.id ? { entry: entry.id } : {}),
+  };
+}
+
+/** `focus`, unless it is a canvas the gallery no longer has. */
+export function stillThere<F extends Focus | FocusRef>(
+  focus: F | null,
+  media: readonly MediaEntry[],
+): F | null {
+  if (focus?.kind !== "canvas") return focus;
+  return media.some((entry) => isCanvas(entry) && entry.id === focus.entry) ? focus : null;
 }
 
 export interface FocusView {
@@ -121,11 +145,12 @@ export function viewFocus(
       reelIndex: found(detail.media.indexOf(focus.asset.ref)),
     };
   }
+  if (focus.kind === "canvas") return canvasView(focus, detail, scene);
   const summary = templates.find((t) => t.name === focus.template);
   const reelIndex = found(
     detail.media.findIndex(
       (entry) =>
-        typeof entry !== "string" &&
+        isMockup(entry) &&
         entry.template === focus.template &&
         (entry.colour ?? null) === focus.colour &&
         (focus.entry === undefined || entry.id === focus.entry),
@@ -140,10 +165,23 @@ export function viewFocus(
       focus.colour,
       scene,
       "full",
-      typeof entry === "object" ? entry : undefined,
+      isMockup(entry) ? entry : undefined,
     ),
     kind: "image",
     notes: [],
     reelIndex,
+  };
+}
+
+function canvasView(focus: CanvasFocus, detail: ListingDetail, scene: Artwork | null): FocusView {
+  const reelIndex = detail.media.findIndex((entry) => isCanvas(entry) && entry.id === focus.entry);
+  const entry = detail.media[reelIndex];
+  return {
+    title: entry === undefined ? "Canvas" : mediaLabel(entry),
+    path: "",
+    picture: entry === undefined ? "" : pictureFor(entry, scene, "full"),
+    kind: "image",
+    notes: [],
+    reelIndex: found(reelIndex),
   };
 }

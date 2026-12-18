@@ -24,6 +24,7 @@ from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import (
+    CanvasMediaEntry,
     MockupChoice,
     ProbeFailure,
     VideoFacts,
@@ -954,6 +955,21 @@ def _check_positions(listing: Listing, inputs: CheckInputs) -> list[Issue]:
     )
 
 
+def _check_blank_canvases(listing: Listing) -> list[Issue]:
+    """A canvas is drawn only by its layers: without them it would upload a white square."""
+    return [
+        Issue(
+            "block",
+            "images",
+            _GALLERY_WHERE,
+            f"Image {position} is a blank canvas. Open it in the image editor and add layers, "
+            "or remove it.",
+        )
+        for position, entry in enumerate(listing.media, start=1)
+        if isinstance(entry, CanvasMediaEntry) and entry.layers is None
+    ]
+
+
 def check_listing(
     listing: Listing,
     inputs: CheckInputs,
@@ -986,6 +1002,7 @@ def check_listing(
     issues += check_videos(inputs.videos)
     issues += _check_tags(listing)
     issues += check_customisation(listing, inputs)
+    issues += _check_blank_canvases(listing)
     issues += [
         Issue("block", "images", _GALLERY_WHERE, problem) for problem in inputs.layer_problems
     ]

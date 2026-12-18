@@ -452,3 +452,25 @@ describe("ownedTile", () => {
     );
   });
 });
+
+describe("a canvas image", () => {
+  const CANVAS = { id: "canvas-2", canvas: "square" as const, layers: "./layers/canvas-2.yaml" };
+  const SAVED = listingDetail({
+    name: "pet-tee",
+    media: [CANVAS],
+    picture_versions: { "canvas-2": { scene: "c1", layered: "l1" } },
+  });
+  const ADDRESS = "/api/listings/pet-tee/canvas-preview?entry=canvas-2";
+
+  it("is its layers over the blank canvas, or the blank canvas alone for the image editor", () => {
+    expect(galleryPicture(SAVED, CANVAS)).toBe(`${ADDRESS}&scale=editor&v=l1`);
+    expect(galleryPicture(SAVED, CANVAS, { layers: false })).toBe(
+      `${ADDRESS}&scale=editor&v=c1&layers=0`,
+    );
+  });
+
+  it("is named by its number", () => {
+    expect(mediaLabel({ id: "canvas", canvas: "square" })).toBe("Canvas");
+    expect(mediaLabel(CANVAS)).toBe("Canvas 2");
+  });
+});

@@ -1899,6 +1899,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/canvas-preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Canvas Preview
+     * @description A canvas image: its layers over the blank canvas, which is all it shows. ``v`` is the
+     *     picture version the gallery saved, as ``scene-preview``'s. Without ``layers`` (what the
+     *     image editor draws its layers over), or with none yet, it is the blank canvas.
+     */
+    get: operations["canvas_preview_api_listings__name__canvas_preview_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listings/{name}/deleted-on-etsy": {
     parameters: {
       query?: never;
@@ -2186,7 +2208,8 @@ export interface paths {
     /**
      * Prefer Proof
      * @description **Preferred** on a proof: the only one of the sample's proofs that mockups and the layer
-     *     editor print.
+     *     editor print. The listing's gallery images of the sample move to it, so the page reads the
+     *     listing again.
      */
     put: operations["prefer_proof_api_listings__name__samples__sample__preferred_put"];
     post?: never;
@@ -5179,6 +5202,23 @@ export interface components {
       request_id: string;
     };
     /**
+     * CanvasMediaEntry
+     * @description A gallery image drawn entirely by its layers on a blank canvas: it shows no template,
+     *     colour or sample of its own, so no colour's photo and no sample choice depend on it.
+     */
+    CanvasMediaEntry: {
+      /**
+       * Canvas
+       * @default square
+       * @constant
+       */
+      canvas: "square";
+      /** Id */
+      id: string;
+      /** Layers */
+      layers?: string | null;
+    };
+    /**
      * CaptureReport
      * @description What one capture saw: the conversation page's messages, or the inbox's rows.
      */
@@ -7446,7 +7486,10 @@ export interface components {
        * Entry
        * @description The first non-video entry of ``listing.media``.
        */
-      entry: components["schemas"]["TemplateMediaEntry"] | string;
+      entry:
+        | components["schemas"]["TemplateMediaEntry"]
+        | components["schemas"]["CanvasMediaEntry"]
+        | string;
       /** @description Its scene/layered cache tokens when ``entry`` is a template mockup. */
       versions?: components["schemas"]["PictureVersions"] | null;
     };
@@ -7640,7 +7683,11 @@ export interface components {
       /** Lifecycle */
       lifecycle?: ("retired" | "deleted" | "renew") | null;
       /** Media */
-      media: (components["schemas"]["TemplateMediaEntry"] | string)[];
+      media: (
+        | components["schemas"]["TemplateMediaEntry"]
+        | components["schemas"]["CanvasMediaEntry"]
+        | string
+      )[];
       /**
        * Media Version
        * @description The gallery's version, which a PATCH of ``media`` names.
@@ -16213,6 +16260,51 @@ export interface operations {
         };
       };
       /** @description A placeholder this listing doesn't have */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  canvas_preview_api_listings__name__canvas_preview_get: {
+    parameters: {
+      query: {
+        entry: string;
+        scale?: "tile" | "editor" | "full";
+        v?: string | null;
+        layers?: boolean;
+      };
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such canvas image */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The canvas's layers can't be drawn */
       422: {
         headers: {
           [name: string]: unknown;
