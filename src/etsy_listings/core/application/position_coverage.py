@@ -4,11 +4,8 @@ import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from etsy_listings.core.application.preparation.coordinator import (
-    MAX_JOB_PAGE,
-    Preparations,
-)
-from etsy_listings.core.application.preparation.models import TERMINAL, Job
+from etsy_listings.core.application.preparation.coordinator import Preparations
+from etsy_listings.core.application.preparation.models import Job
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.preparation.artifacts import Artifacts
@@ -108,8 +105,7 @@ class PositionReadiness:
 
 
 def position_readiness(preparations: Preparations, template: str) -> PositionReadiness:
-    jobs = preparations.list_jobs(template=template, limit=MAX_JOB_PAGE)
-    if any(job.phase not in TERMINAL for job in jobs):
+    if preparations.list_jobs(template=template, limit=1, active_only=True):
         return PositionReadiness(ready=False, preparing=True)
     workspace = preparations.workspace
     limits = _limits(workspace, f"checking {template!r}'s coverage")

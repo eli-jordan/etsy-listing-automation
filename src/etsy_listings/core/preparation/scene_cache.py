@@ -8,6 +8,7 @@ import sqlite3
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
@@ -24,6 +25,10 @@ from etsy_listings.core.workspace.sqlite import cache_db
 SCENE_CACHE_BYTES = 2 * 1024**3
 """About 400 full-size scenes. Past it the least recently read go first."""
 
+RESCAN_BYTES = 32 * 1024**2
+"""Bytes stored since the last scan after which a store scans again, so files another process
+added count towards the budget."""
+
 _IDENTITY = re.compile(r"^sha256:([0-9a-f]{64})$")
 
 
@@ -31,6 +36,7 @@ class SceneCache:
     def __init__(self, workspace: Workspace, *, budget: int = SCENE_CACHE_BYTES) -> None:
         self._root = workspace.scene_cache_dir()
         self._budget = budget
+        self._key = str(self._root).casefold()
 
     def has(self, identity: str) -> bool:
         return self._path(identity).is_file()
@@ -56,7 +62,16 @@ class SceneCache:
 
     def store(self, identity: str, png: bytes) -> None:
         write_atomic(self._path(identity), png)
-        self._evict()
+        if self._needs_scan(len(png)):
+            self._evict()
+
+    def _needs_scan(self, stored: int) -> bool:
+        with _TALLIES_GUARD:
+            tally = _TALLIES.get(self._key)
+            if tally is None:
+                return True
+            tally.pending += stored
+            return tally.pending >= RESCAN_BYTES or tally.scanned + tally.pending > self._budget
 
     def _path(self, identity: str) -> Path:
         match = _IDENTITY.match(identity)
@@ -65,23 +80,45 @@ class SceneCache:
         return self._root / f"{match.group(1)}.png"
 
     def _evict(self) -> None:
-        entries = []
-        for path in self._root.glob("*.png"):
-            try:
-                stat = path.stat()
-            except OSError:
-                continue
-            entries.append((stat.st_mtime_ns, stat.st_size, path))
+        entries = _scenes_on_disk(self._root)
         total = sum(size for _, size, _ in entries)
         for _, size, path in sorted(entries):
             if total <= self._budget:
                 break
             try:
-                path.unlink()
+                Path(path).unlink()
             except OSError:
                 # Another thread is reading it (Windows), or already removed it.
                 continue
             total -= size
+        with _TALLIES_GUARD:
+            _TALLIES[self._key] = _Tally(total)
+
+
+@dataclass
+class _Tally:
+    """A cache directory's bytes at its last scan, and what this process stored since."""
+
+    scanned: int
+    pending: int = 0
+
+
+_TALLIES: dict[str, _Tally] = {}
+_TALLIES_GUARD = threading.Lock()
+
+
+def _scenes_on_disk(root: Path) -> list[tuple[int, int, str]]:
+    entries = []
+    with os.scandir(root) as found:
+        for entry in found:
+            if not entry.name.endswith(".png"):
+                continue
+            try:
+                stat = entry.stat()
+            except OSError:
+                continue
+            entries.append((stat.st_mtime_ns, stat.st_size, entry.path))
+    return entries
 
 
 _COMPOSING: dict[str, tuple[threading.Lock, int]] = {}

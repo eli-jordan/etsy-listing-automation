@@ -27857,6 +27857,16 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "active_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Active Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -28061,6 +28071,32 @@
           }
         },
         "summary": "Events",
+        "tags": [
+          "preparation"
+        ]
+      }
+    },
+    "/api/preparation/readiness": {
+      "get": {
+        "description": "Every Marigold template's map readiness, keyed by template name.",
+        "operationId": "readiness_api_preparation_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/MapReadinessResponse"
+                  },
+                  "title": "Response Readiness Api Preparation Readiness Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness",
         "tags": [
           "preparation"
         ]

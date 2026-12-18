@@ -2869,6 +2869,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/preparation/readiness": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Readiness
+     * @description Every Marigold template's map readiness, keyed by template name.
+     */
+    get: operations["readiness_api_preparation_readiness_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pricing-plans": {
     parameters: {
       query?: never;
@@ -18240,6 +18260,7 @@ export interface operations {
         template?: string | null;
         offset?: number;
         limit?: number;
+        active_only?: boolean;
       };
       header?: never;
       path?: never;
@@ -18393,6 +18414,28 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readiness_api_preparation_readiness_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: components["schemas"]["MapReadinessResponse"];
+          };
         };
       };
     };

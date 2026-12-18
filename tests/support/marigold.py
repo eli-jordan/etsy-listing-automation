@@ -196,6 +196,27 @@ def preparation_inputs(ids=(None,), size=(16, 16)):
     )
 
 
+def journal_job(identity, order, phase="queued", template="shirt"):
+    """A preparation journal record that no worker will pick up."""
+    from etsy_listings.core.application.preparation.models import Job
+
+    return Job(
+        id=identity,
+        order=order,
+        template=template,
+        request_id=identity,
+        request_digest="d" * 64,
+        action="prepare",
+        kind="prepare",
+        config_revision="r" * 64,
+        snapshot=preparation_inputs(),
+        phase=phase,
+        step=phase,
+        created=1.0,
+        updated=2.0,
+    )
+
+
 def rewrite_map_manifest(workspace, template, generation, document):
     """Corrupt or edit a fixture coherently, retaining the public pointer checksum."""
     import hashlib
