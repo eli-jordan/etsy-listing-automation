@@ -2,9 +2,11 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
-import { dismissShipBy, recordShipBy, type OrderPage } from "../../api/orders";
+import { dismissShipBy, getShipByNote, recordShipBy, type OrderPage } from "../../api/orders";
+import { copyText } from "../../clipboard";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { useIsPhone } from "../../phone/usePhone";
+import { useData } from "../../shell/query";
 import { blocked, type ShipBy } from "./extension";
 import { etsyShipByUrl } from "./links";
 import { dayHeading } from "./orderText";
@@ -19,18 +21,33 @@ function choice(from: string, to: string): string {
 }
 
 /** Picks the new date, opens Etsy's dialog for it, and takes the seller's word for a change
- * the extension didn't see. */
+ * the extension didn't see. A phone has no extension to fill in the note to the buyer, so it
+ * copies the note on the way to Etsy's app. */
 export function ExtendShipBy({ receipt, shipBy }: { receipt: number; shipBy: ShipBy }) {
   const { busy, refusal, run } = useReceiptAction(receipt);
   const phone = useIsPhone();
   const [picked, setPicked] = useState<string | null>(null);
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState<{ copied: boolean } | null>(null);
   const why = blocked(shipBy);
   const to = picked ?? shipBy.suggested;
+  // Loaded before the tap: iOS only copies inside the tap itself, not after a load.
+  const note = useData({
+    queryKey: ["ship-by-note", receipt, to],
+    queryFn: () => getShipByNote(receipt, to ?? ""),
+    enabled: phone && !why && Boolean(to),
+  }).data;
   if (why || !to) return <p className={NEXT_BODY}>{why}</p>;
+  const pick = `In Etsy, open the order's menu, choose Update ship by date and pick ${dayHeading(to)}`;
+  const onPhone = opened?.copied
+    ? `Copied your message. ${pick}, then paste it over Etsy's note.`
+    : `${pick}.`;
   const after = phone
-    ? `In Etsy, open the order's menu, choose Update ship by date and pick ${dayHeading(to)}.`
+    ? onPhone
     : "Studio assist fills in the date and your message. Check them, then press Update and message buyer.";
+  const open = () => {
+    if (!phone || !note) return setOpened({ copied: false });
+    void copyText(note).then((copied) => setOpened({ copied }));
+  };
   return (
     <>
       <div className={`items-center ${NEXT_ACTIONS}`}>
@@ -49,12 +66,12 @@ export function ExtendShipBy({ receipt, shipBy }: { receipt: number; shipBy: Shi
           href={etsyShipByUrl(receipt, to)}
           target="_blank"
           rel="noreferrer"
-          onClick={() => setOpened(true)}
+          onClick={open}
         >
           <ArrowSquareOutIcon aria-hidden="true" /> Extend on Etsy
         </a>
       </div>
-      <p className={NEXT_BODY}>
+      <p className={NEXT_BODY} role={opened ? "status" : undefined}>
         {opened
           ? after
           : "Etsy messages the buyer with the new date, and takes one change per order."}

@@ -1,7 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { OrderPage } from "../api/orders";
+import * as clipboard from "../clipboard";
+import { queryClient } from "../shell/query";
 import { refusal } from "../test/api";
 import { renderOrderPage } from "../test/orderPage";
 import { nextCard, orderPage, regularPage } from "../test/orders";
@@ -145,6 +147,28 @@ describe("the ship-by date", () => {
     link.addEventListener("click", (event) => event.preventDefault());
     await userEvent.click(link);
     expect(screen.getByText(/choose Update ship by date and pick Mon 28 Dec/)).toBeInTheDocument();
+  });
+
+  it("copies the note to the buyer on a phone before opening Etsy's app", async () => {
+    onPhone();
+    const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
+    renderOrderPage(atRisk()).on("GET", "/api/orders/{receipt}/ship-by/note", ({ query }) => ({
+      note: `Hi Judy, the new date is ${query.get("to")}`,
+    }));
+    const warning = await card();
+    await userEvent.selectOptions(within(warning).getByLabelText("New date"), DEC_30);
+    // Loaded before the tap, which iOS needs to copy.
+    await waitFor(() =>
+      expect(queryClient.getQueryData(["ship-by-note", RECEIPT, DEC_30])).toBeDefined(),
+    );
+    const link = within(warning).getByRole("link", { name: "Extend on Etsy" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    await userEvent.click(link);
+
+    expect(copy).toHaveBeenCalledWith(`Hi Judy, the new date is ${DEC_30}`);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Copied your message. In Etsy, open the order's menu, choose Update ship by date and pick Wed 30 Dec, then paste it over Etsy's note.",
+    );
   });
 });
 

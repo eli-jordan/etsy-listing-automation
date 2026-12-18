@@ -148,9 +148,22 @@ def test_the_extension_fills_etsys_dialog_and_reports_the_date_it_took(client: T
     assert int(datetime.fromisoformat(due).timestamp()) == to
 
 
+def test_a_phone_gets_the_same_note_to_copy(client: TestClient) -> None:
+    to = DUE + timedelta(days=7)
+
+    copied = client.get(f"{PAGE}/ship-by/note", params={"to": to.isoformat()}).json()
+    filled = client.get(EXTENSION, params={"to": int(to.timestamp())}).json()
+
+    assert copied["note"].startswith("Hi Judy,")
+    assert copied["note"] == filled["note"]
+
+
 def test_an_order_the_app_doesnt_know_is_a_404(client: TestClient) -> None:
     missing = "/api/extension/orders/1/ship-by"
 
     assert client.get(missing, params={"to": 1}).status_code == 404
     assert client.post(missing, json={"to": 1}).status_code == 404
     assert client.post("/api/orders/1/ship-by/dismiss").status_code == 404
+    assert (
+        client.get("/api/orders/1/ship-by/note", params={"to": NOW.isoformat()}).status_code == 404
+    )
