@@ -56,6 +56,12 @@ class ShipByMove(BaseModel):
     """The date picked on Etsy."""
 
 
+class ShipByNote(BaseModel):
+    note: str | None
+    """The note to the buyer that goes with the new date; ``None`` when the message is off,
+    which leaves Etsy's own."""
+
+
 class OrderStreamEvent(Event):
     """An order event on its SSE stream: ``seq`` is its 1-based sequence number in
     ``order_events``, the frame's id, so ``Last-Event-ID`` replays what came after it."""
@@ -379,6 +385,14 @@ def record_ship_by(request: Request, receipt: int, body: ShipByMove) -> OrderPag
     workspace = app_state.workspace(request)
     ship_by.record_extension(workspace, receipt, body.to, at=utc_now())
     return order_page(workspace, receipt)
+
+
+@router.get("/{receipt}/ship-by/note", responses=refusals({404: "No such order"}))
+def ship_by_note(request: Request, receipt: int, to: AwareDatetime) -> ShipByNote:
+    """The note for Etsy's *Update ship by date* dialog, filled for ``to``: a phone, which has
+    no extension to fill it in, copies it to paste there."""
+    workspace = app_state.workspace(request)
+    return ShipByNote(note=ship_by.buyer_note(workspace, receipt, to, at=utc_now()))
 
 
 @router.post("/{receipt}/ship-by/dismiss", responses=refusals({404: "No such order"}))

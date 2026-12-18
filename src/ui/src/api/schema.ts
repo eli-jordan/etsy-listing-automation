@@ -2797,6 +2797,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/ship-by/note": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Ship By Note
+     * @description The note for Etsy's *Update ship by date* dialog, filled for ``to``: a phone, which has
+     *     no extension to fill it in, copies it to paste there.
+     */
+    get: operations["ship_by_note_api_orders__receipt__ship_by_note_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/preparation/coverage": {
     parameters: {
       query?: never;
@@ -11082,6 +11103,11 @@ export interface components {
        */
       to: number;
     };
+    /** ShipByNote */
+    ShipByNote: {
+      /** Note */
+      note: string | null;
+    };
     /**
      * ShopChanges
      * @description Only the keys sent are changed; ``null`` removes an optional one.
@@ -18232,6 +18258,48 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  ship_by_note_api_orders__receipt__ship_by_note_get: {
+    parameters: {
+      query: {
+        to: string;
+      };
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ShipByNote"];
         };
       };
       /** @description No such order */

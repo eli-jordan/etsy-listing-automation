@@ -76,6 +76,17 @@ export function recordShipBy(receipt: number, to: string): OrderAnswer {
   return client.POST("/api/orders/{receipt}/ship-by", { ...orderPath(receipt), body: { to } });
 }
 
+/** The note Etsy's *Update ship by date* dialog takes with `to`, for a phone to copy;
+ * `null` when the message is off, which leaves Etsy's own. */
+export async function getShipByNote(receipt: number, to: string): Promise<string | null> {
+  const answer = await dataOf(
+    client.GET("/api/orders/{receipt}/ship-by/note", {
+      params: { path: { receipt }, query: { to } },
+    }),
+  );
+  return answer.note;
+}
+
 /** No more late warnings about the order's present ship-by date. */
 export function dismissShipBy(receipt: number): OrderAnswer {
   return client.POST("/api/orders/{receipt}/ship-by/dismiss", orderPath(receipt));

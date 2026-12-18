@@ -16517,6 +16517,26 @@
         "title": "ShipByMoved",
         "type": "object"
       },
+      "ShipByNote": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "ShipByNote",
+        "type": "object"
+      },
       "ShopChanges": {
         "additionalProperties": false,
         "description": "Only the keys sent are changed; ``null`` removes an optional one.\nValues are loosely typed on purpose: the whole candidate document is\nvalidated by ``Defaults``, which names each refused field.",
@@ -27833,6 +27853,69 @@
           }
         },
         "summary": "Dismiss Ship By",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/ship-by/note": {
+      "get": {
+        "description": "The note for Etsy's *Update ship by date* dialog, filled for ``to``: a phone, which has\nno extension to fill it in, copies it to paste there.",
+        "operationId": "ship_by_note_api_orders__receipt__ship_by_note_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipByNote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ship By Note",
         "tags": [
           "orders"
         ]
