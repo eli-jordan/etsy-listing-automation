@@ -45,7 +45,8 @@ import { ImagesTab } from "./editor/ImagesTab";
 import { GalleryConflict } from "./editor/GalleryConflict";
 import { useImageEditorRoute } from "./editor/useImageEditorRoute";
 import { SaveMeta } from "./editor/saveMeta";
-import { useListingBatch } from "./editor/useListingBatch";
+import { listingBatchQuery, useListingBatch } from "./editor/useListingBatch";
+import { designLibraryQuery, garmentProfilesQuery, templatesQuery } from "../api/queries";
 import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
 import {
@@ -101,6 +102,19 @@ function forRoute(doc: ListingDetail | null, routeName: string | null): ListingD
   return doc !== null && (doc.name || null) === routeName ? doc : null;
 }
 
+/** Starts the reads the editor's tabs make alongside the listing's own, rather than once it
+ * has loaded and the tabs mount. */
+function useEditorReadsBeside(name: string | null) {
+  useEffect(() => {
+    void queryClient.prefetchQuery(templatesQuery);
+    void queryClient.prefetchQuery(garmentProfilesQuery);
+    void queryClient.prefetchQuery(designLibraryQuery);
+  }, []);
+  useEffect(() => {
+    if (name !== null) void queryClient.prefetchQuery(listingBatchQuery(name));
+  }, [name]);
+}
+
 export function ListingEditorPage() {
   const { name, entryId } = useParams<{ name?: string; entryId?: string }>();
   const navigate = useNavigate();
@@ -114,6 +128,7 @@ export function ListingEditorPage() {
     routeName === null ? getListingDraft(draftKind) : getListing(routeName),
   );
   const initial = forRoute(read.data ?? null, routeName);
+  useEditorReadsBeside(routeName);
   // The image editor opens over this page at an address of its own.
   usePageUsable(initial !== null && entryId === undefined);
   const failure =
