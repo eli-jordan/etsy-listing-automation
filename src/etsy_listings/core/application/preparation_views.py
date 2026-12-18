@@ -6,7 +6,11 @@ from etsy_listings.core.application.mockup_templates import require_template
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.models import TERMINAL, Job
 from etsy_listings.core.errors import UserFacingError
-from etsy_listings.core.preparation.readiness import Readiness, saved_preparation_facts
+from etsy_listings.core.preparation.readiness import (
+    Readiness,
+    maps_required,
+    saved_preparation_facts,
+)
 from etsy_listings.core.render.config import MultipleTemplate
 from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace import Workspace
@@ -15,6 +19,7 @@ from etsy_listings.core.workspace.calibration import (
     MaskUnavailableError,
     SavedMask,
 )
+from etsy_listings.core.workspace.template_state import template_state
 
 
 @dataclass(frozen=True)
@@ -89,3 +94,12 @@ def read_mask(workspace: Workspace, name: str, placement_id: str | None) -> Save
         if isinstance(saved.config, MultipleTemplate) != (placement_id is not None):
             raise MaskUnavailableError("Mask route must match the template kind")
         return store.mask(name, placement_id)
+
+
+def map_readiness(workspace: Workspace) -> dict[str, Readiness]:
+    readiness: dict[str, Readiness] = {}
+    for name in workspace.template_names(include_uncalibrated=True):
+        config = template_state(workspace, name).config
+        if config is not None and maps_required(config):
+            readiness[name] = saved_preparation_facts(workspace, name).maps
+    return readiness

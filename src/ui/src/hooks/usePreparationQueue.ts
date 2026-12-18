@@ -12,7 +12,11 @@ const unfinished = (jobs: PreparationJob[]) =>
 export function usePreparationQueue(): PreparationJob[] {
   return (
     useData({
-      ...apiQuery($api.queryOptions("get", "/api/preparation/jobs")),
+      ...apiQuery(
+        $api.queryOptions("get", "/api/preparation/jobs", {
+          params: { query: { active_only: true } },
+        }),
+      ),
       select: unfinished,
       refetchInterval: 3000,
     }).data ?? NO_JOBS
