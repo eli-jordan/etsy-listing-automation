@@ -891,7 +891,8 @@ def _is_photo(url: str) -> bool:
     """Whether `url` is the picture the canvas draws its layers over."""
     parsed = urlparse(url)
     query = parse_qs(parsed.query)
-    return parsed.path.endswith("/scene-preview") and "scale" not in query and "layers" not in query
+    drawn_over = query.get("scale", ["full"])[0] in {"editor", "full"}
+    return parsed.path.endswith("/scene-preview") and drawn_over and "layers" not in query
 
 
 def test_the_mockup_photo_stays_up_until_the_new_one_has_loaded(page, workspace_root: Path) -> None:

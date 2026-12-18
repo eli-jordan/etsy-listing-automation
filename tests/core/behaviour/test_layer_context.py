@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from etsy_listings.core.layers.context import layer_context
 from etsy_listings.core.layers.files import EntryMissingError
@@ -36,6 +37,9 @@ def test_a_stock_image_reads_the_listing_its_colour_and_its_design(workspace_roo
         fields=FIELDS,
     )
 
+    with Image.open(workspace_root / "mockup-templates" / "flat-lay-01" / "blue-jean.png") as photo:
+        width, height = photo.size
+
     found = layer_context(
         _workspace(workspace_root),
         LISTING,
@@ -58,6 +62,8 @@ def test_a_stock_image_reads_the_listing_its_colour_and_its_design(workspace_roo
         "colourName": "Blue Jean",
         "colourHex": "#flblue",
         "tone": "dark",
+        "width": width,
+        "height": height,
     }
     assert found["fields"] == [{"name": "tagline", **FIELDS["tagline"]}]
 
