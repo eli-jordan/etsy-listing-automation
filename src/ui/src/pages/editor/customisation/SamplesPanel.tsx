@@ -2,6 +2,7 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
@@ -21,6 +22,8 @@ import {
   type SamplesPage,
   isWorking,
   listingPath,
+  preferProof,
+  preferredProof,
   sampleFileUrl,
   saveSample,
 } from "../../../api/samples";
@@ -68,6 +71,8 @@ export function SamplesPanel({
   colours,
   media = [],
   onSamples,
+  beforePrefer,
+  onPreferred,
 }: {
   listing: string;
   custom: CustomListing;
@@ -77,6 +82,11 @@ export function SamplesPanel({
   /** The samples as each load, save, removal or run's poll leaves them: the tab's proof
    * mockup previews the first proof. */
   onSamples?: (samples: readonly Sample[]) => void;
+  /** Settles the listing's unsaved edits before a preference moves its gallery images. */
+  beforePrefer?: () => Promise<unknown>;
+  /** A sample's preferred proof changed: the server moved the gallery's images of it, and the
+   * listing's checks changed with them. */
+  onPreferred?: () => void;
 }) {
   const queryKey = ["samples-page", listing];
   // The run's proofs land while it works, and nothing pushes them: look again meanwhile,
@@ -85,6 +95,8 @@ export function SamplesPanel({
     queryKey,
     queryFn: () => dataOf(client.GET("/api/listings/{name}/samples", listingPath(listing))),
     refetchInterval: (query) => (isWorking(query.state.data?.run ?? null) ? POLL_MS : false),
+    // Another tab may have saved a sample or a preference meanwhile.
+    meta: { refresh: "page" },
   });
   const page = read.data ?? null;
   const setPage = (next: SamplesPage) => showAnswer(["samples-page", listing], next);
@@ -120,6 +132,16 @@ export function SamplesPanel({
         }),
       ),
     );
+
+  // **Preferred**: the server moves the gallery's images of the sample to it, since only that
+  // proof prints.
+  const prefer = (sample: string, proof: string) =>
+    act(async () => {
+      await beforePrefer?.();
+      const next = await preferProof(listing, sample, proof);
+      onPreferred?.();
+      return next;
+    });
 
   const colour = useProofColour(custom.proof_mockup?.template, colours);
 
@@ -236,6 +258,7 @@ export function SamplesPanel({
             else setRemoving({ sample: current, images });
           }}
           onOpen={(proof, kind) => setOpen(itemId(current, proof, kind))}
+          onPrefer={(proof) => void prefer(current.id, proof.id)}
         />
       ) : (
         page && (
@@ -393,6 +416,7 @@ function SampleDetail({
   onEdit,
   onRemove,
   onOpen,
+  onPrefer,
 }: {
   listing: string;
   sample: Sample;
@@ -402,7 +426,9 @@ function SampleDetail({
   onEdit: () => void;
   onRemove: () => void;
   onOpen: (proof: SampleProof, kind: "design" | "mockup") => void;
+  onPrefer: (proof: SampleProof) => void;
 }) {
+  const preferred = preferredProof(sample);
   return (
     <div className="flex flex-col gap-3">
       <dl className="m-0 flex flex-col gap-[6px] border-b border-b-divider pb-2 text-md [&_dd]:[margin:1px_0_0] [&_dd_img]:block [&_dd_img]:h-[48px] [&_dd_img]:w-[48px] [&_dd_img]:rounded-[4px] [&_dd_img]:object-cover [&_dt]:text-xs [&_dt]:text-ink-soft">
@@ -460,8 +486,16 @@ function SampleDetail({
                     </button>
                   )}
                 </span>
-                <figcaption>
+                <figcaption className="flex flex-wrap items-center gap-x-2">
                   {label}
+                  {sample.proofs.length > 1 && (
+                    <PreferButton
+                      preferred={proof.id === preferred?.id}
+                      label={label}
+                      disabled={working}
+                      onPrefer={() => onPrefer(proof)}
+                    />
+                  )}
                   {proof.warning && !working && <span className={WARN}>{proof.warning}</span>}
                 </figcaption>
               </figure>
@@ -474,6 +508,38 @@ function SampleDetail({
         )}
       </div>
     </div>
+  );
+}
+
+/** Marks the proof mockups and the layer editor print; the preferred one shows a filled star. */
+function PreferButton({
+  preferred,
+  label,
+  disabled,
+  onPrefer,
+}: {
+  preferred: boolean;
+  label: string;
+  disabled: boolean;
+  onPrefer: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`${LINK} text-[length:inherit] ${preferred ? "text-accent" : "text-ink-soft"}`}
+      aria-pressed={preferred}
+      aria-label={preferred ? `${label} is preferred` : `Prefer ${label}`}
+      title={
+        preferred ? "Mockups and the image editor print this proof" : "Print this proof instead"
+      }
+      disabled={disabled}
+      onClick={() => {
+        if (!preferred) onPrefer();
+      }}
+    >
+      <StarIcon aria-hidden="true" weight={preferred ? "fill" : "regular"} />
+      {preferred ? "Preferred" : "Prefer"}
+    </button>
   );
 }
 
@@ -501,7 +567,7 @@ function SampleStrip({
       aria-label="Samples"
     >
       {samples.map((s) => {
-        const first = s.proofs[0];
+        const first = preferredProof(s);
         const photo = photoOf(s, custom);
         const warned = s.proofs.some((p) => p.warning);
         return (

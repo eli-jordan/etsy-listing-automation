@@ -13089,6 +13089,20 @@
         "title": "PositionedListingResponse",
         "type": "object"
       },
+      "PreferProofRequest": {
+        "properties": {
+          "proof": {
+            "description": "One of the sample's proof ids, such as ``v2``.",
+            "title": "Proof",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proof"
+        ],
+        "title": "PreferProofRequest",
+        "type": "object"
+      },
       "PreparationJobResponse": {
         "properties": {
           "config_revision": {
@@ -15632,6 +15646,17 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "preferred": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred"
           },
           "proofs": {
             "default": [],
@@ -25670,6 +25695,88 @@
           }
         },
         "summary": "Edit Sample",
+        "tags": [
+          "samples"
+        ]
+      }
+    },
+    "/api/listings/{name}/samples/{sample}/preferred": {
+      "put": {
+        "description": "**Preferred** on a proof: the only one of the sample's proofs that mockups and the layer\neditor print.",
+        "operationId": "prefer_proof_api_listings__name__samples__sample__preferred_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sample",
+            "required": true,
+            "schema": {
+              "title": "Sample",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferProofRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SamplesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or sample"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The listing isn't a custom listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prefer Proof",
         "tags": [
           "samples"
         ]

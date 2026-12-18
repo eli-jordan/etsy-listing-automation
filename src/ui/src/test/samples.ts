@@ -11,6 +11,8 @@ export interface FakeSamples {
   generateSamples: Mock<(listing: string, maxSpend: string) => Answer<SamplesPage>>;
   /** `DELETE /api/listings/{name}/samples/{sample}`. */
   removeSample: Mock<(listing: string, sample: string) => Answer<SamplesPage>>;
+  /** `PUT /api/listings/{name}/samples/{sample}/preferred`. */
+  preferProof: Mock<(listing: string, sample: string, proof: string) => Answer<SamplesPage>>;
 }
 
 let made: { server: object; samples: FakeSamples } | undefined;
@@ -28,6 +30,7 @@ export function fakeSamples(): FakeSamples {
     listSamples: vi.fn(gone),
     generateSamples: vi.fn(gone),
     removeSample: vi.fn(gone),
+    preferProof: vi.fn(gone),
   };
   server
     .on("GET", "/api/listings/{name}/samples", ({ params }) => s.listSamples(params.name ?? ""))
@@ -36,6 +39,9 @@ export function fakeSamples(): FakeSamples {
     )
     .on("DELETE", "/api/listings/{name}/samples/{sample}", ({ params }) =>
       s.removeSample(params.name ?? "", params.sample ?? ""),
+    )
+    .on("PUT", "/api/listings/{name}/samples/{sample}/preferred", ({ params, body }) =>
+      s.preferProof(params.name ?? "", params.sample ?? "", (body as { proof: string }).proof),
     );
   made = { server, samples: s };
   return s;

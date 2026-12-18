@@ -410,6 +410,54 @@ describe("removing a sample", () => {
   });
 });
 
+describe("preferring a proof", () => {
+  it("marks the first proof preferred until another is chosen, saving the listing first", async () => {
+    fakeSamples().listSamples.mockResolvedValue(pageOf([sample("s1", "Golden")]));
+    const prefer = fakeSamples().preferProof.mockResolvedValue(
+      pageOf([sample("s1", "Golden", { preferred: "v2" })]),
+    );
+    const order: string[] = [];
+    const beforePrefer = vi.fn(async () => {
+      order.push("flush");
+    });
+    prefer.mockImplementation(async () => {
+      order.push("prefer");
+      return pageOf([sample("s1", "Golden", { preferred: "v2" })]);
+    });
+    const onPreferred = vi.fn(() => order.push("refresh"));
+    render(
+      <SamplesPanel
+        listing="western-pet-tee"
+        custom={custom()}
+        colours={["ivory"]}
+        beforePrefer={beforePrefer}
+        onPreferred={onPreferred}
+      />,
+    );
+
+    const first = await screen.findByRole("button", { name: "Nano Banana 2.1 is preferred" });
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Prefer GPT Image 2" }));
+
+    await waitFor(() => expect(order).toEqual(["flush", "prefer", "refresh"]));
+    expect(prefer).toHaveBeenCalledWith("western-pet-tee", "s1", "v2");
+    expect(await screen.findByRole("button", { name: "GPT Image 2 is preferred" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("offers no choice for a sample with one proof", async () => {
+    fakeSamples().listSamples.mockResolvedValue(
+      pageOf([sample("s1", "Golden", { proofs: [proof("v1", "gpt-image-2")] })]),
+    );
+    renderPanel(null);
+
+    await screen.findByRole("button", { name: /Open .* design/ });
+    expect(screen.queryByRole("button", { name: /prefer/i })).toBeNull();
+  });
+});
+
 /** On a phone (interactions, *Phone*): Add sample and Edit inputs open the form as a
  * full-screen sheet over the panel. */
 describe.each([

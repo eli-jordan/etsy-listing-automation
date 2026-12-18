@@ -78,6 +78,11 @@ class SamplesPage(ApiModel):
     """**max $**'s starting value: the shop's ``custom_designs.budget.max_spend``."""
 
 
+class PreferProofRequest(ApiModel):
+    proof: str
+    """One of the sample's proof ids, such as ``v2``."""
+
+
 class StartSamplesRunRequest(ApiModel):
     max_spend: Decimal | None = Field(default=None, ge=0, decimal_places=2)
     """US dollars the run may spend, retries for failed checks included."""
@@ -161,6 +166,17 @@ def edit_sample(
 @router.delete("/{sample}", responses=refusals(_MISSING | _NOT_CUSTOM))
 def remove_sample(target: Annotated[Target, Depends(target)], sample: str) -> SamplesPage:
     samples.remove_sample(target.workspace, target.name, sample)
+    return _page(target)
+
+
+@router.put("/{sample}/preferred", responses=refusals(_MISSING | _NOT_CUSTOM))
+def prefer_proof(
+    target: Annotated[Target, Depends(target)], sample: str, body: PreferProofRequest
+) -> SamplesPage:
+    """**Preferred** on a proof: the only one of the sample's proofs that mockups and the layer
+    editor print. The listing's gallery images of the sample move to it, so the page reads the
+    listing again."""
+    samples.prefer_proof(target.workspace, target.name, sample, body.proof)
     return _page(target)
 
 

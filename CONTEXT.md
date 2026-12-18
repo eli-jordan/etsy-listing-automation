@@ -196,6 +196,11 @@ they ordered. A listing's `proofs` rows say how many versions, and from which
 models, each order starts with.
 _Avoid_: preview, mockup (only half of a proof)
 
+**Preferred proof**:
+The one of a custom listing sample's proofs the seller chose, else its first.
+It is the only one the listing's mockups and the image editor print.
+_Avoid_: selected proof, chosen proof (a gallery image chooses a sample)
+
 **Design run**:
 One piece of design-skill work on one order or listing, in that owner's agent
 thread: checking the photo, generating, editing, making samples or a print file (one turn the app sends, which the agent ends with

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { CustomListing } from "../../api/customListings";
-import type { Sample } from "../../api/samples";
+import { preferredProof, type Sample } from "../../api/samples";
 import { listingDesign, type MockupChoice, mockupPreviewUrl } from "../../api/mockupPreviews";
 import { MockupPicker } from "../../mockups/MockupPicker";
 import { useProofColour } from "../../mockups/useProofColour";
@@ -50,7 +50,7 @@ export function CustomisationTab({
   };
   const [loadedSamples, setLoadedSamples] = useState<readonly Sample[]>([]);
   const ref = custom.style_reference;
-  // The proof mockup previews the first sample's proof, else the style reference.
+  // The proof mockup previews the first sample's preferred proof, else the style reference.
   const shown = firstProof(loadedSamples);
   const preview: Preview | null =
     shown !== null && detail.name !== ""
@@ -287,8 +287,8 @@ function firstProof(
   samples: readonly Sample[],
 ): { sample: Sample; proof: Sample["proofs"][number] } | null {
   for (const sample of samples) {
-    const proof = sample.proofs[0];
-    if (proof !== undefined) return { sample, proof };
+    const proof = preferredProof(sample);
+    if (proof !== null) return { sample, proof };
   }
   return null;
 }

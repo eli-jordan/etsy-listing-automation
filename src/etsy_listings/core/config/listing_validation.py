@@ -443,6 +443,8 @@ class SampleFacts:
 
     label: str
     proofs: frozenset[str]
+    preferred: str | None = None
+    """The one of ``proofs`` mockups may print."""
 
 
 NO_SAMPLES: Final[Mapping[str, SampleFacts]] = MappingProxyType({})
@@ -467,6 +469,11 @@ def _sample_issue(entry: MockupChoice, samples: Mapping[str, SampleFacts]) -> st
         return (
             f"{found.label}'s proof {choice.proof} is gone, made again since. Choose a proof "
             f"for {scene}."
+        )
+    if found.preferred is not None and choice.proof != found.preferred:
+        return (
+            f"{found.label}'s proof {choice.proof} isn't its preferred proof. Choose "
+            f"{found.label} again for {scene}, or prefer that proof on the Customisation tab."
         )
     return None
 

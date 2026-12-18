@@ -51,6 +51,7 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.orders.samples import PROOFS_DIR, Sample, list_samples, sample_number
 from etsy_listings.core.workspace import layout, locks
 from etsy_listings.core.workspace.atomic import write_json_atomic
+from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 
 _PHOTO_SUFFIXES: Final = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
@@ -155,6 +156,40 @@ def _replace_photo(folder: Path, name: str | None, photo: bytes | None) -> None:
     for old in folder.glob("photo.*"):
         old.unlink()
     (folder / name).write_bytes(photo)
+
+
+def prefer_proof(workspace: Workspace, listing: str, sample: str, proof: str) -> Sample:
+    """**Preferred**: the one of ``sample``'s proofs that mockups and the layer editor print.
+    Every gallery image that prints the sample moves to it in the same lock, so no page's copy
+    of the gallery, however old, decides which proof an image prints."""
+    custom_of(workspace, listing)
+    with lock(workspace, listing):
+        found = require_sample(workspace, listing, sample)
+        if not any(made.id == proof for made in found.proofs):
+            raise MissingError(f"sample {found.id} has no proof {proof!r}")
+        preferred = found.model_copy(update={"preferred": proof})
+        _write_sample(workspace.listing_samples_dir(listing) / found.id, preferred)
+        ListingDocuments(workspace).edit(listing, lambda doc: _follow(doc, sample, proof))
+        return preferred
+
+
+def _follow(document: Document, sample: str, proof: str) -> Document | None:
+    """``document`` with each gallery image of ``sample`` printing ``proof``, or ``None`` when
+    none has to move."""
+    media = document.get("media")
+    if not isinstance(media, list):
+        return None
+    moved = [_moved(entry, sample, proof) for entry in media]
+    return None if moved == media else {**document, "media": moved}
+
+
+def _moved(entry: object, sample: str, proof: str) -> object:
+    if not isinstance(entry, dict):
+        return entry
+    chosen = entry.get("sample")
+    if not isinstance(chosen, dict) or chosen.get("id") != sample:
+        return entry
+    return {**entry, "sample": {**chosen, "proof": proof}}
 
 
 def remove_sample(workspace: Workspace, listing: str, sample: str) -> None:

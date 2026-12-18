@@ -2175,6 +2175,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/samples/{sample}/preferred": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Prefer Proof
+     * @description **Preferred** on a proof: the only one of the sample's proofs that mockups and the layer
+     *     editor print.
+     */
+    put: operations["prefer_proof_api_listings__name__samples__sample__preferred_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listings/{name}/scene-artwork": {
     parameters: {
       query?: never;
@@ -9546,6 +9567,14 @@ export interface components {
       /** Placements */
       placements: string[];
     };
+    /** PreferProofRequest */
+    PreferProofRequest: {
+      /**
+       * Proof
+       * @description One of the sample's proof ids, such as ``v2``.
+       */
+      proof: string;
+    };
     /** PreparationJobResponse */
     PreparationJobResponse: {
       /** Config Revision */
@@ -10679,6 +10708,8 @@ export interface components {
       id: string;
       /** Label */
       label: string;
+      /** Preferred */
+      preferred?: string | null;
       /**
        * Proofs
        * @default []
@@ -16858,6 +16889,60 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing isn't a custom listing */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  prefer_proof_api_listings__name__samples__sample__preferred_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sample: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PreferProofRequest"];
+      };
+    };
     responses: {
       /** @description Successful Response */
       200: {

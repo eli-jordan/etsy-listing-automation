@@ -158,3 +158,60 @@ def test_one_design_file_keeps_the_choices_and_ignores_them(
 
     assert _gallery_issues(body) == []
     assert _written_media(workspace_root) == [_mockup("s9")]
+
+
+def test_a_proof_that_isnt_its_samples_preferred_one_blocks_and_prints_nothing(
+    client: TestClient, workspace_root: Path
+) -> None:
+    body = _patch(client, {"media": [_mockup("s2", "v2")]})
+
+    assert _gallery_issues(body) == [
+        "Image 1: Frenchie's proof v2 isn't its preferred proof. Choose Frenchie again for "
+        "flat-lay-01 · black, or prefer that proof on the Customisation tab."
+    ]
+    response = client.get(
+        f"{URL}/scene-preview",
+        params={"template": "flat-lay-01", "colour": "black", "entry": "flat-lay-01-black"},
+    )
+    assert response.content == expected_scene(workspace_root, "flat-lay-01", "black", {})
+
+
+def test_preferring_a_proof_lets_a_mockup_print_it(
+    client: TestClient, workspace_root: Path
+) -> None:
+    preferred = client.put(f"{URL}/samples/s2/preferred", json={"proof": "v2"})
+    assert preferred.status_code == 200, preferred.text
+    body = _patch(client, {"media": [_mockup("s2", "v2")]})
+
+    assert _gallery_issues(body) == []
+    response = client.get(
+        f"{URL}/scene-preview",
+        params={"template": "flat-lay-01", "colour": "black", "entry": "flat-lay-01-black"},
+    )
+    proof = f"listings/{LISTING}/samples/s2/proofs/v2.png"
+    assert response.content == expected_scene(
+        workspace_root, "flat-lay-01", "black", {"black": proof}
+    )
+
+
+def test_only_a_proof_the_sample_has_can_be_preferred(client: TestClient) -> None:
+    assert client.put(f"{URL}/samples/s2/preferred", json={"proof": "v9"}).status_code == 404
+    assert client.put(f"{URL}/samples/s9/preferred", json={"proof": "v1"}).status_code == 404
+    page = client.get(f"{URL}/samples").json()
+    assert [s.get("preferred") for s in page["samples"]] == [None, None]
+
+
+def test_preferring_a_proof_moves_every_image_of_the_sample_to_it(
+    client: TestClient, workspace_root: Path
+) -> None:
+    _patch(client, {"media": [_mockup("s2"), {**_mockup("s1"), "id": "other"}, "./front.png"]})
+
+    response = client.put(f"{URL}/samples/s2/preferred", json={"proof": "v2"})
+
+    assert response.status_code == 200, response.text
+    assert _written_media(workspace_root) == [
+        _mockup("s2", "v2"),
+        {**_mockup("s1"), "id": "other"},
+        "./front.png",
+    ]
+    assert _gallery_issues(client.get(URL).json()) == []

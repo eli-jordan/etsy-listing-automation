@@ -17,7 +17,7 @@ from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.layers.files import EntryMissingError
-from etsy_listings.core.orders.samples import Sample, list_samples, proof_file
+from etsy_listings.core.orders.samples import Sample, list_samples, preferred_proof, proof_file
 from etsy_listings.core.render.config import ColourMatrixTemplate
 from etsy_listings.core.workspace.file_version import image_size
 from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
@@ -70,6 +70,9 @@ class SavedListing:
         if self.config.custom is None:
             return ()
         return tuple(list_samples(self.workspace, self.name))
+
+    def sample(self, identifier: str) -> Sample | None:
+        return next((sample for sample in self.samples if sample.id == identifier), None)
 
     @cached_property
     def sample_records(self) -> tuple[tuple[Sample, dict[str, Any]], ...]:
@@ -157,21 +160,17 @@ def _listing(reading: _Reading) -> dict[str, Any]:
             {"id": q.id, "fills": q.fills, "label": q.label, "type": q.type}
             for q in config.custom.questions
         ]
-        found["samples"] = [
-            _sample_for(reading, sample, base) for sample, base in reading.saved.sample_records
-        ]
+        found["samples"] = [base for _sample, base in reading.saved.sample_records]
     return found
 
 
 def _design(reading: _Reading) -> str | None:
     """What this mockup prints: the Python artwork resolver's pick for its colour, or on a custom
-    listing the proof its sample prints (PR 2a: a supplied design wins over the core's own)."""
+    listing its sample's preferred proof, when that is the proof it names (PR 2a: a supplied
+    design wins over the core's own)."""
     entry = reading.entry
     if reading.saved.config.kind == "custom":
-        if entry.sample is None:
-            return None
-        proof = proof_file(reading.saved.workspace, reading.saved.name, entry.sample)
-        return reading.saved.picture(proof) if proof.is_file() else None
+        return _printed_proof(reading.saved, entry)
     resolution = resolve(reading.saved.config.design, entry.colour, reading.saved.tones)
     if not isinstance(resolution, Resolved):
         return None
@@ -179,37 +178,40 @@ def _design(reading: _Reading) -> str | None:
     return None if path is None else reading.saved.picture(path)
 
 
-def _shown_proof(reading: _Reading, sample: Sample) -> str | None:
-    """The proof the listing uses for ``sample``: the one this image prints, else the first in
-    the gallery, else the newest."""
-    made = {proof.id for proof in sample.proofs}
-    printed = (entry.sample for entry in (reading.entry, *reading.saved.gallery_entries))
-    used = (c.proof for c in printed if c is not None and c.id == sample.id and c.proof in made)
-    newest = max(sample.proofs, key=lambda proof: proof.made_at, default=None)
-    return next(used, None if newest is None else newest.id)
+def _printed_proof(saved: SavedListing, entry: TemplateMediaEntry) -> str | None:
+    choice = entry.sample
+    sample = None if choice is None else saved.sample(choice.id)
+    preferred = None if sample is None else preferred_proof(sample)
+    if choice is None or preferred is None or preferred.id != choice.proof:
+        return None
+    proof = proof_file(saved.workspace, saved.name, choice)
+    return saved.picture(proof) if proof.is_file() else None
 
 
 def _sample_base(saved: SavedListing, sample: Sample) -> dict[str, Any]:
+    """A sample as the references read it. Its only proof is its preferred one: the layer
+    editor offers no other."""
     folder = saved.workspace.listing_samples_dir(saved.name) / sample.id
 
     def answer(value: str) -> str:
         photo = folder / value
         return saved.picture(photo) if value and photo.is_file() else value
 
-    proofs = {
-        proof.id: saved.picture(folder / "proofs" / f"{proof.id}.png") for proof in sample.proofs
-    }
-    return {
+    preferred = preferred_proof(sample)
+    proofs = (
+        {}
+        if preferred is None
+        else {preferred.id: saved.picture(folder / "proofs" / f"{preferred.id}.png")}
+    )
+    found: dict[str, Any] = {
         "id": sample.id,
         "label": sample.label,
         "answers": {question: answer(value) for question, value in sample.answers.items()},
         "proofs": proofs,
     }
-
-
-def _sample_for(reading: _Reading, sample: Sample, base: dict[str, Any]) -> dict[str, Any]:
-    shown = _shown_proof(reading, sample)
-    return base if shown is None else {**base, "proof": base["proofs"][shown]}
+    if preferred is not None:
+        found["proof"] = proofs[preferred.id]
+    return found
 
 
 def _image(reading: _Reading, colour_hex: ColourHex | None) -> dict[str, Any]:

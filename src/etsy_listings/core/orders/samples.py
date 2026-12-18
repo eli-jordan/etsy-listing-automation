@@ -31,12 +31,21 @@ class Sample(BaseModel):
     """The latest run's proofs, ``proofs/<id>.png``; empty until a run makes them (Not run)."""
     run: str | None = None
     """The run that made ``proofs``."""
+    preferred: str | None = None
+    """The proof the seller chose for this sample: the only one a mockup or the layer editor
+    may print. Unset, or naming a proof made again since, it is the first of ``proofs``."""
     saved_at: datetime
 
 
 def sample_number(identifier: str) -> int:
     tail = identifier.rpartition("-")[2] if "-" in identifier else identifier[1:]
     return int(tail) if tail.isdigit() else 0
+
+
+def preferred_proof(sample: Sample) -> Version | None:
+    """The one of ``sample``'s proofs mockups print: its ``preferred``, else its first."""
+    chosen = (proof for proof in sample.proofs if proof.id == sample.preferred)
+    return next(chosen, sample.proofs[0] if sample.proofs else None)
 
 
 def list_samples(workspace: Workspace, listing: str) -> list[Sample]:
@@ -56,18 +65,37 @@ class ProofGoneError(FileNotFoundError):
         super().__init__(f"sample {choice.id} has no proof {choice.proof}")
 
 
+class NotPreferredError(ValueError):
+    def __init__(self, choice: SampleChoice, preferred: str | None) -> None:
+        super().__init__(
+            f"sample {choice.id}'s preferred proof is {preferred}, not {choice.proof}; "
+            "choose the sample again"
+        )
+
+
 def printed_proof(workspace: Workspace, listing: str, choice: SampleChoice) -> Path:
-    """The file a mockup prints for ``choice``: its proof. Raises :class:`ProofGoneError`,
-    or what :func:`require_cut_out` raises for a proof that still has its background."""
+    """The file a mockup prints for ``choice``: its proof, which must be its sample's
+    preferred one. Raises :class:`ProofGoneError`, :class:`NotPreferredError`, or what
+    :func:`require_cut_out` raises for a proof that still has its background."""
     source = proof_file(workspace, listing, choice)
-    if not source.is_file():
+    record = workspace.listing_samples_dir(listing) / choice.id / layout.SAMPLE_FILE
+    sample = read_model(record, Sample, None)
+    if not source.is_file() or sample is None:
         raise ProofGoneError(choice)
+    preferred = preferred_proof(sample)
+    if preferred is None or preferred.id != choice.proof:
+        raise NotPreferredError(choice, None if preferred is None else preferred.id)
     return require_cut_out(source)
 
 
 def sample_facts(workspace: Workspace, listing: str) -> dict[str, SampleFacts]:
-    """What the gallery checks need of each sample: its label and the proofs it has."""
+    """What the gallery checks need of each sample: its label, the proofs it has and the
+    preferred one."""
     return {
-        sample.id: SampleFacts(sample.label, frozenset(proof.id for proof in sample.proofs))
+        sample.id: SampleFacts(
+            sample.label,
+            frozenset(proof.id for proof in sample.proofs),
+            None if (preferred := preferred_proof(sample)) is None else preferred.id,
+        )
         for sample in list_samples(workspace, listing)
     }
