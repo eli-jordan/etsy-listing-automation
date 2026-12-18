@@ -825,6 +825,9 @@ MAX_QUESTIONS: Final = 5
 """Etsy's limit on personalization questions (design.md, *Custom listing*)."""
 MAX_PHOTO_QUESTIONS: Final = 1
 """Etsy allows one upload question (interactions.md, *Inputs*)."""
+MAX_QUESTION_TEXT: Final = 45
+"""Etsy refuses a question's text past this ("question/text: cannot be more than 45
+characters"), as the custom-metal-guitar-pet deploy measured on 2026-12-18."""
 MAX_PROOFS: Final = 4
 """interactions.md, *Outputs*: at least one proof, and four is the most."""
 
@@ -863,6 +866,16 @@ def _check_questions(custom: CustomListing) -> list[Issue]:
                 f"{photos} photo questions; Etsy allows one photo upload per listing.",
             )
         )
+    for number, question in enumerate(custom.questions, start=1):
+        length = len(question.label)
+        if length > MAX_QUESTION_TEXT:
+            issues.append(
+                _custom_issue(
+                    _QUESTIONS_WHERE,
+                    f"Question {number} is {length} characters; Etsy allows at most "
+                    f"{MAX_QUESTION_TEXT}. Shorten {question.label!r}.",
+                )
+            )
     return issues
 
 

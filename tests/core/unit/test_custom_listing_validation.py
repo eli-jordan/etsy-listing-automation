@@ -114,6 +114,30 @@ def test_a_second_photo_question_is_an_issue(reference: Path) -> None:
     assert "one photo" in issue.message
 
 
+def test_a_question_longer_than_etsy_allows_is_an_issue(reference: Path) -> None:
+    notes = {
+        "id": "notes",
+        "type": "text",
+        "label": "Anything we should keep? Markings, eye color, a collar",
+        "fills": "notes",
+    }
+    listing = _listing(custom=_custom(questions=[PHOTO, NAME, notes]))
+
+    [issue] = _customisation(listing, style_reference=reference)
+
+    assert issue.where == "Customisation › Buyer questions"
+    assert "Question 3" in issue.message
+    assert "54 characters" in issue.message
+    assert "45" in issue.message
+
+
+def test_a_question_of_exactly_45_characters_is_not_an_issue(reference: Path) -> None:
+    notes = {"id": "notes", "type": "text", "label": "x" * 45, "fills": "notes"}
+    listing = _listing(custom=_custom(questions=[PHOTO, NAME, notes]))
+
+    assert _customisation(listing, style_reference=reference) == []
+
+
 def test_a_brief_placeholder_no_question_fills_is_an_issue(reference: Path) -> None:
     listing = _listing(custom=_custom(brief="A badge of the {subject} under a {banner}."))
 
