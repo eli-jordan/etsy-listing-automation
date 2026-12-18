@@ -16,11 +16,33 @@ import { useImageEditorRoute } from "./useImageEditorRoute";
 /** The image editor's ways out, over a fake server that checks versions: no edit is lost
  * without the seller being told. The stand-in canvas shows the text and can change it. */
 
-const { loadPicture } = vi.hoisted(() => ({
-  loadPicture: async () => ({ width: 100, height: 100 }),
-}));
+const { loadPicture, drawn } = vi.hoisted(() => {
+  const drawn = {
+    loaded: [] as string[],
+    canvas: null as {
+      background: string | undefined;
+      size: { width: number; height: number };
+    } | null,
+  };
+  return {
+    drawn,
+    loadPicture: async (src: string) => {
+      drawn.loaded.push(src);
+      return { width: 100, height: 100 };
+    },
+  };
+});
 vi.mock("../../layers/editor/Canvas", () => ({
-  Canvas: ({ editor }: { editor: LayerEditor }) => {
+  Canvas: ({
+    editor,
+    background,
+    size,
+  }: {
+    editor: LayerEditor;
+    background?: string;
+    size: { width: number; height: number };
+  }) => {
+    drawn.canvas = { background, size };
     const { layers } = useSyncExternalStore(editor.subscribe, editor.snapshot);
     return (
       <textarea
@@ -55,7 +77,7 @@ function Page({ initial }: { initial: ListingDetail }) {
   return <>{dialog || <p>The listing</p>}</>;
 }
 
-async function openEditor() {
+async function openEditor(context: object = {}) {
   const entry = (id: string, colour: string) => ({
     id,
     template: "flat-lay-01",
@@ -88,7 +110,7 @@ async function openEditor() {
       disk.version += 1;
       return answer(params.entry ?? "");
     })
-    .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context: {} }));
+    .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context }));
   const page = <Page initial={detail} />;
   const { router } = renderAt(PAGE, {
     "/listings/:name": page,
@@ -108,7 +130,11 @@ function type(text: string) {
 }
 const dialog = () => within(screen.getByRole("dialog", { name: "Image editor" }));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  drawn.loaded = [];
+  drawn.canvas = null;
+});
 
 type Router = Awaited<ReturnType<typeof openEditor>>["router"];
 const WAYS_OUT: [string, (router: Router) => void, string][] = [
@@ -220,4 +246,39 @@ it("asks before the page is closed or reloaded on unsaved edits", async () => {
   disk.refuse = refusal(500, "no");
   type("Mine");
   expect(unload()).toBe(true);
+});
+
+/** A scene preview's size: the server's default, `full`, when the address leaves it out. */
+const scaleOf = (url: string | null | undefined) =>
+  new URLSearchParams(String(url).split("?")[1]).get("scale") ?? "full";
+
+it("paints a small copy of the scene over the full-size coordinates the context gives", async () => {
+  const { show } = await openEditor({ image: { width: 4000, height: 3000 } });
+  await show();
+
+  expect(scaleOf(drawn.canvas?.background)).toBe("editor");
+  expect(drawn.loaded).toContain(drawn.canvas?.background);
+  expect(drawn.canvas?.size).toEqual({ width: 4000, height: 3000 });
+});
+
+it("loads the full-size scene to learn its size when the context doesn't say", async () => {
+  const { show } = await openEditor({ image: { width: 4000 } });
+  await show();
+
+  expect(scaleOf(drawn.canvas?.background)).toBe("full");
+  expect(drawn.canvas?.size).toEqual({ width: 100, height: 100 });
+});
+
+it("shows the strip's images as tiles, decoded off the main thread once near the screen", async () => {
+  const { show } = await openEditor();
+  await show();
+
+  const strip = screen.getByRole("navigation", { name: "Images" });
+  const tiles = strip.querySelectorAll("img");
+  expect(tiles).toHaveLength(2);
+  for (const tile of tiles) {
+    expect(scaleOf(tile.getAttribute("src"))).toBe("tile");
+    expect(tile).toHaveAttribute("loading", "lazy");
+    expect(tile).toHaveAttribute("decoding", "async");
+  }
 });

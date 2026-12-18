@@ -117,7 +117,7 @@ it("sizes whatever picture the server says is an SVG", async () => {
   expect(reader.result).toBe('<svg width="1024" height="1024"></svg>');
 });
 
-it("loads a value once, by the value alone, and the scene by its own address", async () => {
+it("loads a value once, by the value alone, as the editor-sized copy, and the scene by its own address", async () => {
   fakePictures();
   const api = fakeApi().otherwise(() => new Response("png"));
   const load = pictureLoader("shirt", 3);
@@ -125,7 +125,7 @@ it("loads a value once, by the value alone, and the scene by its own address", a
   await Promise.all([load("designs/old.png"), load("designs/old.png"), load("/api/scene?x=1")]);
 
   expect(api.taken.map(({ path, query }) => `${path}?${query.toString()}`)).toEqual([
-    "/api/layer-picture?src=designs%2Fold.png&listing=shirt&v=3",
+    "/api/layer-picture?src=designs%2Fold.png&listing=shirt&editor=true&v=3",
     "/api/scene?x=1",
   ]);
 });

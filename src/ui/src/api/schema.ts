@@ -1542,7 +1542,9 @@ export interface paths {
      * Get Layer Picture
      * @description The file a layer's picture value (``src``) names, as the renderer draws it on an image of
      *     ``listing``: a sample's proof has its background removed. A graphic component shown without a
-     *     listing leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers.
+     *     listing leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers; with
+     *     ``editor``, a WebP copy no longer than 900 px for the editor's canvas. Either sends a picture
+     *     Pillow can't read, such as a sticker's SVG, as it is.
      */
     get: operations["get_layer_picture_api_layer_picture_get"];
     put?: never;
@@ -15305,6 +15307,7 @@ export interface operations {
         src: string;
         listing?: string | null;
         thumbnail?: boolean;
+        editor?: boolean;
       };
       header?: never;
       path?: never;

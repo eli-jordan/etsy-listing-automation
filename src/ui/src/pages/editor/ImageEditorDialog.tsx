@@ -94,7 +94,8 @@ function ImageStrip({
           >
             <LayeredImage
               className="size-full object-cover"
-              src={galleryPicture(detail, mockup)}
+              src={galleryPicture(detail, mockup, { size: "tile" })}
+              decoding="async"
               draggable={false}
             />
             <span className="editor-frame-number">{position}</span>
@@ -122,10 +123,13 @@ function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { editor, state } = useImageEditor(image, params.get("selected"), image.kept);
+  const known = sceneSize(context.context.image);
   // Bare: the canvas draws the layers.
-  const background = galleryPicture(detail, entry, { size: "full", layers: false });
+  const background = galleryPicture(detail, entry, {
+    size: known ? "editor" : "full",
+    layers: false,
+  });
   const load = usePictureLoader(detail.name);
-  // Layer coordinates are the full-size scene's pixels.
   const { loaded: scene, failed, retry } = usePicture(background, load);
   usePageUsable(Boolean(scene));
 
@@ -145,7 +149,7 @@ function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
           context={{ ...context.context, fields: state.fields }}
           background={scene.src}
           title={detail.etsy.title || detail.name}
-          size={{ width: scene.drawable.width, height: scene.drawable.height }}
+          size={known ?? { width: scene.drawable.width, height: scene.drawable.height }}
           load={load}
           insets={INSETS}
           frameKey={entry.id}
@@ -164,6 +168,13 @@ function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
       )}
     </>
   );
+}
+
+/** Layer coordinates are the full-size scene's pixels: the context's size of it, so the canvas
+ * can draw a smaller copy, or none, when the full-size picture is the only way to learn it. */
+function sceneSize(image: { width?: number; height?: number } | undefined) {
+  const { width, height } = image ?? {};
+  return width && height ? { width, height } : null;
 }
 
 function OverCanvas({ children }: { children: ReactNode }) {

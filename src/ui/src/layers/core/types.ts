@@ -88,6 +88,9 @@ export interface Context {
     colourHex?: string;
     tone?: "light" | "dark";
     sample?: { id: string; proof: string };
+    /** The scene photo's pixel size, the coordinates layers are placed in. */
+    width?: number;
+    height?: number;
   };
   fields?: Field[];
 }

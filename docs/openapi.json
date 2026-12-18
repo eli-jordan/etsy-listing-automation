@@ -23377,7 +23377,7 @@
     },
     "/api/layer-picture": {
       "get": {
-        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers.",
+        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers; with\n``editor``, a WebP copy no longer than 900 px for the editor's canvas. Either sends a picture\nPillow can't read, such as a sticker's SVG, as it is.",
         "operationId": "get_layer_picture_api_layer_picture_get",
         "parameters": [
           {
@@ -23412,6 +23412,16 @@
             "schema": {
               "default": false,
               "title": "Thumbnail",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "editor",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Editor",
               "type": "boolean"
             }
           }
