@@ -618,9 +618,10 @@ def describe_listing_draft(request: Request, body: DraftListingRequest) -> Listi
 
 @support_router.get("/api/garment-profiles", response_model=list[GarmentProfileSummary])
 def list_garment_profiles(request: Request) -> list[GarmentProfileSummary]:
-    facts = WorkspaceFacts.gather(app_state.workspace(request))
+    workspace = app_state.workspace(request)
+    facts = WorkspaceFacts.for_files(workspace)
     result = []
-    for name in facts.garment_profile_names:
+    for name in workspace.garment_profile_names():
         profile = facts.garment_profile(name)
         if profile is None:
             continue

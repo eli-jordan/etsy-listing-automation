@@ -525,6 +525,16 @@ class TestSupportingEndpoints:
         profiles = by_name(client.get("/api/garment-profiles").json())
         assert profiles["comfort-colors-1717"]["preview_template"] is None
 
+    def test_garment_profiles_are_listed_without_walking_the_templates(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def no_scan(_workspace: Workspace) -> facts.WorkspaceFacts:
+            raise AssertionError("the mockup templates were scanned")
+
+        monkeypatch.setattr(facts.WorkspaceFacts, "gather", no_scan)
+
+        assert "comfort-colors-1717" in by_name(client.get("/api/garment-profiles").json())
+
     def test_lists_pricing_plans_marking_the_compatible_one(
         self, client: TestClient, workspace_root: Path
     ) -> None:

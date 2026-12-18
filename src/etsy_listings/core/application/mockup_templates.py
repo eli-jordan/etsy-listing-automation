@@ -40,6 +40,7 @@ from etsy_listings.core.render.config import (
 )
 from etsy_listings.core.render.pipeline import Layer, render_scene
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
+from etsy_listings.core.single_flight import SingleFlight
 from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.calibration import CalibrationStore, MaskEdit
@@ -96,11 +97,19 @@ _OVERVIEW_CACHE: BoundedCache[tuple[str, str, TreeVersion], TemplateOverview] = 
 _OVERVIEW_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
 
 
+_OVERVIEW_SCANS: SingleFlight[str, tuple[TemplateOverview, ...]] = SingleFlight()
+
+
 def list_templates(workspace: Workspace) -> list[TemplateOverview]:
-    return [
+    key = str(workspace.root).casefold()
+    return list(_OVERVIEW_SCANS.run(key, lambda: _overviews(workspace)))
+
+
+def _overviews(workspace: Workspace) -> tuple[TemplateOverview, ...]:
+    return tuple(
         _cached_overview(workspace, name)
         for name in workspace.template_names(include_uncalibrated=True)
-    ]
+    )
 
 
 def _cached_overview(workspace: Workspace, name: str) -> TemplateOverview:

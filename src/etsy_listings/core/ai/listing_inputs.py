@@ -40,7 +40,7 @@ class ListingAiInputs:
         if not ListingDocuments(workspace).exists(name):
             raise UserFacingError(f"the listing {name!r} no longer exists")
         listing = workspace.load_listing(name)
-        facts = facts or WorkspaceFacts.gather(workspace)
+        facts = facts or WorkspaceFacts.for_files(workspace)
         profile = facts.garment_profile(listing.garment_profile)
         blueprint = profile.blueprint if profile is not None else None
         snapshot = SeoProposalSnapshot(

@@ -23,6 +23,7 @@ from etsy_listings.core.render.config import (
     ColourMatrixTemplate,
     MultipleTemplate,
 )
+from etsy_listings.core.single_flight import SingleFlight
 from etsy_listings.core.telemetry import timed
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.file_version import TreeVersion, file_version, tree_version
@@ -36,6 +37,10 @@ _TEMPLATE_INFO: BoundedCache[tuple[str, str, TreeVersion], tuple[TemplateInfo | 
 """(workspace root, template, its directory's version) -> its entry, or
 ``None`` for one that will not load. Boxed in a tuple because the cache reads
 a bare ``None`` as a miss."""
+
+_TemplateScan = tuple[dict[str, TemplateInfo], tuple[tuple[str, TreeVersion], ...]]
+_TEMPLATE_SCANS: SingleFlight[str, _TemplateScan] = SingleFlight()
+"""Per workspace root, so simultaneous requests walk the template folders once."""
 
 _TEMPLATE_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
 _GATHER_WORKERS = 8
@@ -71,11 +76,13 @@ class WorkspaceFacts:
     @classmethod
     @timed("facts.gather")
     def gather(cls, workspace: Workspace) -> WorkspaceFacts:
-        templates, token = _template_info_map(workspace)
+        templates, token = _TEMPLATE_SCANS.run(
+            str(workspace.root).casefold(), partial(_template_info_map, workspace)
+        )
         return cls(
             workspace,
             garment_profile_names=tuple(workspace.garment_profile_names()),
-            templates=templates,
+            templates=dict(templates),
             templates_token=token,
         )
 
@@ -116,9 +123,7 @@ class WorkspaceFacts:
             return None
 
 
-def _template_info_map(
-    workspace: Workspace,
-) -> tuple[dict[str, TemplateInfo], tuple[tuple[str, TreeVersion], ...]]:
+def _template_info_map(workspace: Workspace) -> _TemplateScan:
     """Calibrated templates only: an uncalibrated, renamed or deleted one has no kind to compare and
     is skipped."""
     root = str(workspace.root).casefold()

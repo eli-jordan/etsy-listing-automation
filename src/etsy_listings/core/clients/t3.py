@@ -34,7 +34,8 @@ import json
 import subprocess
 import tempfile
 import threading
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -204,14 +205,103 @@ class ProjectLookup:
     """Why ``unknown``: T3 Code isn't running, or ``t3`` failed."""
 
 
+FOUND_SECONDS: Final = 30.0
+_FOUND_LIMIT: Final = 64
+_FOUND: Final = ProjectLookup("found")
+
+_LookupKey = tuple[int, str, str]
+
+
+@dataclass(frozen=True)
+class _Found:
+    host: CommandHost
+    """Kept so the host's ``id`` in the key cannot be reused by another host while this lives."""
+    until: float
+
+
+class FoundProjects:
+    """``found`` answers per host, command and project, each trusted for :data:`FOUND_SECONDS`.
+
+    ``missing`` and ``unknown`` are never kept, so a project the seller just added, or T3 Code
+    just started, shows at once. Asking for one key is single-flight: callers that arrive while
+    ``t3`` runs wait for it rather than starting their own."""
+
+    def __init__(
+        self, *, seconds: float = FOUND_SECONDS, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self._seconds = seconds
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._found: dict[_LookupKey, _Found] = {}
+        self._asking: dict[_LookupKey, threading.Lock] = {}
+        self._generation = 0
+
+    def lookup(
+        self, host: CommandHost, key: _LookupKey, ask: Callable[[], ProjectLookup], *, fresh: bool
+    ) -> ProjectLookup:
+        if not fresh and self._still_found(host, key):
+            return _FOUND
+        with self._asking_lock(key):
+            if not fresh and self._still_found(host, key):
+                return _FOUND
+            with self._lock:
+                generation = self._generation
+            answer = ask()
+            self._remember(host, key, answer, generation)
+            return answer
+
+    def forget(self) -> None:
+        with self._lock:
+            self._found.clear()
+            self._generation += 1
+
+    def _still_found(self, host: CommandHost, key: _LookupKey) -> bool:
+        with self._lock:
+            kept = self._found.get(key)
+            return kept is not None and kept.host is host and kept.until > self._clock()
+
+    def _asking_lock(self, key: _LookupKey) -> threading.Lock:
+        with self._lock:
+            return self._asking.setdefault(key, threading.Lock())
+
+    def _remember(
+        self, host: CommandHost, key: _LookupKey, answer: ProjectLookup, generation: int
+    ) -> None:
+        with self._lock:
+            # A forget() while t3 ran may describe a change this answer predates.
+            if answer.found != "found" or generation != self._generation:
+                self._found.pop(key, None)
+                return
+            if len(self._found) >= _FOUND_LIMIT:
+                self._found.clear()
+            self._found[key] = _Found(host, self._clock() + self._seconds)
+
+
+FOUND_PROJECTS: Final = FoundProjects()
+"""Process-wide, so every check in the app shares one ``t3`` answer."""
+
+
+def forget_found_projects() -> None:
+    """For a change ``t3`` cannot see yet, such as a new ``design_runs.t3_project``."""
+    FOUND_PROJECTS.forget()
+
+
 class T3Projects:
     """Whether a T3 Code project holds a folder, and adding one, through ``t3``."""
 
-    def __init__(self, host: CommandHost, *, command: str = "t3") -> None:
+    def __init__(
+        self, host: CommandHost, *, command: str = "t3", found: FoundProjects = FOUND_PROJECTS
+    ) -> None:
         self._host = host
         self._command = command
+        self._found = found
 
-    def lookup(self, project: str) -> ProjectLookup:
+    def lookup(self, project: str, *, fresh: bool = False) -> ProjectLookup:
+        """``fresh`` asks ``t3`` even when it answered ``found`` moments ago."""
+        key = (id(self._host), self._command, project)
+        return self._found.lookup(self._host, key, lambda: self._ask(project), fresh=fresh)
+
+    def _ask(self, project: str) -> ProjectLookup:
         executable = self._host.which(self._command)
         if executable is None:
             return ProjectLookup("unknown", _NOT_INSTALLED)

@@ -104,7 +104,7 @@ def list_listing_templates(
 ) -> list[ListingTemplateCard]:
     """A template whose file will not load is left out rather than failing
     the page."""
-    facts = WorkspaceFacts.gather(workspace)
+    facts = WorkspaceFacts.for_files(workspace)
     used = Counter(batch.listing_template for batch in batches.all())
     cards: list[ListingTemplateCard] = []
     for name in workspace.listing_template_names():

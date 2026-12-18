@@ -8,6 +8,7 @@ lives with them (`tests/server/behaviour/test_listings_api.py`).
 from __future__ import annotations
 
 import shutil
+import threading
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from etsy_listings.core.config.media import ProbeFailure, VideoFacts
 from etsy_listings.core.preparation import readiness
 from etsy_listings.core.preparation.readiness import Readiness
 from etsy_listings.core.render.config import AnyTemplate
+from etsy_listings.core.single_flight import SingleFlight
 from etsy_listings.core.workspace import facts as facts_module
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
@@ -155,6 +157,61 @@ class TestTemplates:
         WorkspaceFacts.gather(workspace)
 
         assert sorted(read) == sorted([*once, changed])
+
+    def test_a_template_yaml_edited_on_disk_shows_in_the_very_next_gather(
+        self, workspace_root: Path
+    ) -> None:
+        workspace = Workspace.discover(root_override=workspace_root)
+        name = next(iter(WorkspaceFacts.gather(workspace).templates))
+
+        (workspace.template_dir(name) / "template.yaml").write_bytes(b"kind: [not, a, kind]\n")
+
+        assert name not in WorkspaceFacts.gather(workspace).templates
+
+    def test_gathers_arriving_during_a_walk_share_the_next_walk(
+        self, workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        workspace = Workspace.discover(root_override=workspace_root)
+        scans: SingleFlight[str, object] = SingleFlight()
+        joined = threading.Semaphore(0)
+        join = scans._join_locked
+
+        def counted_locked(key: str):  # type: ignore[no-untyped-def]  # -- the private signature
+            answer = join(key)
+            joined.release()
+            return answer
+
+        scans._join_locked = counted_locked  # type: ignore[method-assign]  # -- observes joins
+        monkeypatch.setattr(facts_module, "_TEMPLATE_SCANS", scans)
+        walks: list[int] = []
+        started, release = threading.Event(), threading.Event()
+        real = facts_module._template_info_map
+
+        def gated(workspace: Workspace):  # type: ignore[no-untyped-def]  # -- the private signature
+            walks.append(1)
+            started.set()
+            assert release.wait(10)
+            return real(workspace)
+
+        monkeypatch.setattr(facts_module, "_template_info_map", gated)
+        gathered: list[WorkspaceFacts] = []
+        threads = [
+            threading.Thread(target=lambda: gathered.append(WorkspaceFacts.gather(workspace)))
+            for _ in range(6)
+        ]
+        threads[0].start()
+        assert started.wait(10)
+        for thread in threads[1:]:
+            thread.start()
+        for _ in threads:
+            assert joined.acquire(timeout=10)
+        release.set()
+        for thread in threads:
+            thread.join(10)
+
+        assert len(walks) == 2
+        assert len(gathered) == 6
+        assert all(facts.templates == gathered[0].templates for facts in gathered)
 
 
 VIDEOS = Path(__file__).parents[2] / "fixtures" / "video"

@@ -122,20 +122,17 @@ TreeVersion = tuple[tuple[str, int, int], ...]
 def tree_version(directory: Path, *, skip_dirs: frozenset[str] = frozenset()) -> TreeVersion:
     """Stat-only: use it only where the reader that acts on the answer re-reads the files."""
     found: list[tuple[str, int, int]] = []
-    visited: set[tuple[int, int]] = set()
-    pending = [directory]
+    linked: set[tuple[int, int]] = set()
+    pending = [str(directory)]
     while pending:
-        for entry in _unvisited_entries(pending.pop(), visited):
-            _version_entry(entry, found, pending, skip_dirs)
-    return tuple(sorted(found))
+        for entry in _entries(pending.pop()):
+            _version_entry(entry, found, pending, skip_dirs, linked)
+    found.sort()
+    return tuple(found)
 
 
-def _unvisited_entries(directory: Path, visited: set[tuple[int, int]]) -> list[os.DirEntry[str]]:
+def _entries(directory: str) -> list[os.DirEntry[str]]:
     try:
-        stat = directory.stat()
-        if (stat.st_dev, stat.st_ino) in visited:
-            return []
-        visited.add((stat.st_dev, stat.st_ino))
         with os.scandir(directory) as entries:
             return list(entries)
     except OSError:
@@ -145,18 +142,33 @@ def _unvisited_entries(directory: Path, visited: set[tuple[int, int]]) -> list[o
 def _version_entry(
     entry: os.DirEntry[str],
     found: list[tuple[str, int, int]],
-    pending: list[Path],
+    pending: list[str],
     skip_dirs: frozenset[str],
+    linked: set[tuple[int, int]],
 ) -> None:
+    # DirEntry answers is_dir and stat for a plain entry from the directory listing itself,
+    # with no further syscall on Windows; only a link costs a stat of its target.
     try:
         if entry.is_dir():
-            if entry.name not in skip_dirs:
-                pending.append(Path(entry.path))
+            if entry.name not in skip_dirs and _first_visit(entry, linked):
+                pending.append(entry.path)
             return
         stat = entry.stat()
     except OSError:
         return
     found.append((entry.path, stat.st_size, stat.st_mtime_ns))
+
+
+def _first_visit(entry: os.DirEntry[str], linked: set[tuple[int, int]]) -> bool:
+    """Only a symlink or junction can lead back to a folder already walked."""
+    if not (entry.is_symlink() or entry.is_junction()):
+        return True
+    target = Path(entry.path).stat()
+    identity = (target.st_dev, target.st_ino)
+    if identity in linked:
+        return False
+    linked.add(identity)
+    return True
 
 
 def file_version(path: Path) -> tuple[int | str, ...]:

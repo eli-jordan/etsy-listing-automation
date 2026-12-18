@@ -1592,7 +1592,17 @@ later. Each traces to a decision.
   `check_design_resolution`; full purity is an unmet contract (F04). Build one
   `WorkspaceFacts` where a request begins and hand it down; never load a
   profile or a template config beside a check (each listings-table row used to
-  re-parse the entire template catalogue).
+  re-parse the entire template catalogue). A reader that needs only garment
+  profiles, settings or videos uses `WorkspaceFacts.for_files`, which walks no
+  template folder. Simultaneous `gather` calls for one workspace share one
+  template walk that started after each of them arrived, so coalescing never
+  hides an edit made on disk before the call.
+- **T3 Code's answer that a project exists is reused for 30 seconds, and only
+  that answer.** `T3Projects.lookup` keeps `found` per host and project;
+  `missing` and `unknown` are asked again every time, so a project just added
+  or T3 Code just started shows at once. Starting an AI run and saving
+  `settings.yaml` forget every kept answer, so a run never starts on a stale
+  `found`.
 - **`will_run` is derived from a reason, never computed beside one.** Two
   expressions of one rule are how a stage comes to run while reporting nothing
   to do.
