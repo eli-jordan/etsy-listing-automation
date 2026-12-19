@@ -7,6 +7,7 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useId } from "react";
 import { MutedClip } from "../../../components/MutedClip";
+import { Chip } from "../../../components/ui/Chip";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { IconButton } from "../../../components/ui/IconButton";
 import { BackLink } from "../../../components/ui/PageHead";
@@ -220,7 +221,6 @@ function Place({
       : undefined;
   const earlier = move(stepTo(media, index, -1));
   const later = move(stepTo(media, index, 1));
-  const first = index === 0 ? undefined : move(0);
   return video && index === 1 ? (
     <p className="hint m-0">Etsy shows a listing&rsquo;s video second, so it stays in that place</p>
   ) : (
@@ -228,22 +228,14 @@ function Place({
       <IconButton label="Move earlier" disabled={earlier === undefined} onClick={earlier}>
         <ArrowLeftIcon aria-hidden="true" />
       </IconButton>
-      <span className="min-w-0 flex-1 text-center text-md font-semibold">
-        {index === 0 ? "1 · Etsy thumbnail" : `${index + 1} of ${media.length}`}
+      {/* The first image is the thumbnail; dragging one first in the list makes it so. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-2 text-md font-semibold">
+        {`${index + 1} of ${media.length}`}
+        {index === 0 && <Chip on>Etsy thumbnail</Chip>}
       </span>
       <IconButton label="Move later" disabled={later === undefined} onClick={later}>
         <ArrowRightIcon aria-hidden="true" />
       </IconButton>
-      {!video && (
-        <button
-          type="button"
-          className="btn btn-secondary min-h-[44px]"
-          disabled={first === undefined}
-          onClick={first}
-        >
-          Make thumbnail
-        </button>
-      )}
     </div>
   );
 }

@@ -388,7 +388,7 @@ describe("the phone image page", () => {
     const router = openAt("/listings/take-a-hike/images/flat-lay-01-black");
 
     const page = within(await imagePage());
-    expect(page.getByText("1 · Etsy thumbnail")).toBeInTheDocument();
+    expect(page.getByText("Etsy thumbnail")).toBeInTheDocument();
     fireEvent.click(page.getByRole("button", { name: "Images" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
@@ -422,7 +422,11 @@ describe("editing from the phone's slideshow", () => {
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@3"),
     );
     const page = within(await screen.findByRole("dialog", { name: "Image 3 of 3" }));
-    fireEvent.click(page.getByRole("button", { name: "Make thumbnail" }));
+    fireEvent.click(page.getByRole("button", { name: "Move earlier" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@2"),
+    );
+    fireEvent.click(page.getByRole("button", { name: "Move earlier" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@1"),
     );

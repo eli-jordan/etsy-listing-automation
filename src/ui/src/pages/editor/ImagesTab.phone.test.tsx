@@ -172,7 +172,7 @@ describe("the image page on a phone", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("moves the image earlier, later and to the thumbnail by the gallery's rules", async () => {
+  it("moves the image earlier and later by the gallery's rules, with no Make thumbnail", async () => {
     const { onUpdate, detail } = mount();
     const opened = await openPage("Fence 01 · Ivory");
     const place = within(opened.getByRole("region", { name: "Place in the gallery" }));
@@ -181,9 +181,9 @@ describe("the image page on a phone", () => {
     // Earlier steps over the video, which keeps its place.
     fireEvent.click(place.getByRole("button", { name: "Move earlier" }));
     expect(onUpdate).toHaveBeenLastCalledWith(edits.reorder(detail, 2, 0));
-    fireEvent.click(place.getByRole("button", { name: "Make thumbnail" }));
-    expect(onUpdate).toHaveBeenLastCalledWith(edits.reorder(detail, 2, 0));
+    expect(place.queryByRole("button", { name: "Make thumbnail" })).toBeNull();
     expect(place.getByText("3 of 4")).toBeInTheDocument();
+    expect(place.queryByText("Etsy thumbnail")).toBeNull();
   });
 
   it("removes the image from the gallery and closes", async () => {
@@ -198,9 +198,10 @@ describe("the image page on a phone", () => {
     mount();
     const opened = await openPage("Flat Lay 01 · Black");
     const place = within(opened.getByRole("region", { name: "Place in the gallery" }));
-    expect(place.getByText("1 · Etsy thumbnail")).toBeInTheDocument();
+    expect(place.getByText("1 of 4")).toBeInTheDocument();
+    expect(place.getByText("Etsy thumbnail")).toHaveClass("chip--on");
     expect(place.getByRole("button", { name: "Move earlier" })).toBeDisabled();
-    expect(place.getByRole("button", { name: "Make thumbnail" })).toBeDisabled();
+    expect(place.queryByRole("button", { name: "Make thumbnail" })).toBeNull();
   });
 
   it("says the video stays second", async () => {

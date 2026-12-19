@@ -587,20 +587,24 @@ def test_a_drag_at_the_screens_edge_scrolls_the_list(phone_page, workspace_root:
     assert moved[1] == ids[1]
 
 
-def test_make_thumbnail_moves_the_open_image_first_at_the_same_address(
+def test_moving_the_open_image_first_makes_it_the_thumbnail_at_the_same_address(
     phone_page, workspace_root: Path
 ) -> None:
     page = phone_page
     _open_editor(page, "Listing images")
     screen = _open_image(page, "Flat Lay 01 · Ivory")
     screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
-    screen.get_by_role("button", name="Make thumbnail").tap()
+    # No Make thumbnail: the first place is the thumbnail, reached by moving or dragging there.
+    assert screen.get_by_role("button", name="Make thumbnail").count() == 0
+    screen.get_by_role("button", name="Move earlier").tap()
+    page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
+    screen.get_by_role("button", name="Move earlier").tap()
 
-    screen.get_by_text("1 · Etsy thumbnail", exact=True).wait_for(state="visible")
+    screen.get_by_text("Etsy thumbnail", exact=True).wait_for(state="visible")
     page.get_by_role("dialog", name="Image 1 of 4").wait_for(state="visible")
     # The address names the image, not its place, so it still opens this one.
     assert page.url.endswith("/images/flat-lay-01-ivory")
-    assert screen.get_by_role("button", name="Make thumbnail").is_disabled()
+    assert screen.get_by_role("button", name="Move earlier").is_disabled()
     _saved(
         page,
         workspace_root / _LISTING / "listing.yaml",
@@ -664,7 +668,7 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
 def test_edit_from_the_slideshow_comes_back_to_the_picture_at_its_new_place(
     phone_page, workspace_root: Path
 ) -> None:
-    """Plan PR 4: the Lightbox's Edit opens the image's page, whose Make thumbnail moves it
+    """Plan PR 4: the Lightbox's Edit opens the image's page, whose Move earlier moves it
     first; Slideshow comes back to it there, and the phone's Back steps page, slideshow, list."""
     page = phone_page
     _open_editor(page)
@@ -678,7 +682,9 @@ def test_edit_from_the_slideshow_comes_back_to_the_picture_at_its_new_place(
     page.get_by_role("button", name="Edit", exact=True).tap()
     page.wait_for_url("**/listings/take-a-hike/images/flat-lay-01-ivory")
     image = page.get_by_role("dialog", name="Image 3 of 4")
-    image.get_by_role("button", name="Make thumbnail").tap()
+    image.get_by_role("button", name="Move earlier").tap()
+    image = page.get_by_role("dialog", name="Image 2 of 4")
+    image.get_by_role("button", name="Move earlier").tap()
     image = page.get_by_role("dialog", name="Image 1 of 4")
     image.wait_for(state="visible")
     listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
