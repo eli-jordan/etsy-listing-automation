@@ -128,6 +128,15 @@ describe("the phone listing page", () => {
     for (const icon of icons) expect(icon).toHaveClass("bg-accent-2-100", "text-accent-2-700");
   });
 
+  it("rules the rows off in one card, with no gap of the panel's between them", async () => {
+    await openListing();
+
+    const list = screen.getByRole("list", { name: "Sections" });
+    expect(list).toHaveClass("rounded-[22px]");
+    expect(list).not.toHaveClass("gap-3");
+    for (const row of within(list).getAllByRole("listitem")) expect(row).toHaveClass("border-b");
+  });
+
   it("gives each row its summary and its issue count", async () => {
     const issues = [
       { severity: "block", tab: "pricing", where: "Pricing", message: "No pricing plan" },

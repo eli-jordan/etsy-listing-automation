@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import shutil
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -142,6 +143,25 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
 
     page.get_by_role("button", name="Deploy changes").tap()
     page.wait_for_url("**/listings/take-a-hike/deploy")
+
+
+def test_the_section_rows_sit_flush_and_tight_as_the_prototype_drew_them(phone_page) -> None:
+    """The rows touch, ruled off edge to edge in one card, and a row with no pictures under its
+    summary is about 72px tall, as in the prototype."""
+    page = phone_page
+    _open_editor(page)
+    sections = page.get_by_role("list", name="Sections")
+    card = sections.bounding_box()
+    rows = [row.bounding_box() for row in sections.get_by_role("listitem").all()]
+    for above, below in pairwise(rows):
+        assert below["y"] == pytest.approx(above["y"] + above["height"], abs=1)
+    for row in rows:
+        assert row["x"] == pytest.approx(card["x"], abs=1)
+        assert row["width"] == pytest.approx(card["width"], abs=1)
+    pricing = sections.get_by_role("link", name=re.compile("^Pricing")).bounding_box()
+    assert 64 <= pricing["height"] <= 76, pricing
+    icon = sections.locator(".section-row__icon").first.bounding_box()
+    assert icon["width"] == pytest.approx(36, abs=0.5)
 
 
 def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
