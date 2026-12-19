@@ -1,12 +1,14 @@
-import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useEffect, useRef } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
-import type { Sample } from "../../api/samples";
+import { preferProof, type Sample } from "../../api/samples";
+import type { ListingSave } from "../../hooks/listingAutosave";
 import type { UseAutosave } from "../../hooks/useAutosave";
 import { useIsPhone } from "../../phone/usePhone";
+import { queryClient } from "../../shell/query";
 import type { ListingDetail } from "../../types";
 import { LoadingLine } from "../../components/ui/EmptyState";
 import { editButtonId } from "./entryLayers";
-import { ImageEditorDialog, ImageValuesSheet } from "./lazyEditors";
+import { ImageEditorDialog } from "./lazyEditors";
 
 export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
 
@@ -23,6 +25,19 @@ export interface ImagePageRoute {
   close: () => void;
 }
 
+/** What a phone's image page edits beyond the gallery: its layers and its sample (plan P6). */
+export interface ImagePageEdits {
+  /** Where the listing's own saves stand: the Sample card's. */
+  save: ListingSave | undefined;
+  /** Shown on the Layers card too, whose Sample changes the gallery. */
+  galleryConflict?: ReactNode;
+  /** The image's layers or the listing's fields changed on disk: read the listing again. */
+  onSaved: () => void;
+  /** Settles the listing's edits, then makes `proof` its sample's preferred proof, which the
+   * server applies to the gallery's images of that sample. */
+  prefer: (sample: string, proof: string) => Promise<void>;
+}
+
 /** Marks a history entry the images list pushed, which the page's back pops. */
 const FROM_IMAGES = { fromImages: true };
 
@@ -31,9 +46,8 @@ const FROM_IMAGES = { fromImages: true };
  * opens it over the listing's Images tab; closing goes back to the listing. Only a saved
  * listing has it (`autosave`), never a listing template.
  *
- * A phone has no canvas: the address opens the image's page instead (`imagePage`), and `onEdit`
- * opens its Values sheet, which leaves the address alone, since the sheet keeps a history entry
- * of its own for Back.
+ * A phone has no canvas: the address opens the image's page instead (`imagePage`), whose Layers
+ * and Sample cards edit what the dialog would (`pageEdits`).
  *
  * `covering` is true while the desktop dialog fills the screen, so the page can leave its tab
  * unmounted rather than load pictures nobody sees alongside the editor's own.
@@ -51,12 +65,16 @@ export function useImageEditorRoute({
   update: (patch: Record<string, unknown>) => void;
   flush: () => void;
   samples: Sample[] | null | undefined;
-  autosave: Pick<UseAutosave, "save" | "refresh"> | undefined;
+  autosave: Pick<UseAutosave, "save" | "refresh" | "flush"> | undefined;
   /** Shown over the editor too, whose Sample changes the gallery. */
   galleryConflict?: ReactNode;
   showImages: () => void;
 }): {
-  edit: { onEdit?: (entry: string) => void; imagePage?: ImagePageRoute };
+  edit: {
+    onEdit?: (entry: string) => void;
+    imagePage?: ImagePageRoute;
+    pageEdits?: ImagePageEdits;
+  };
   dialog: ReactNode;
   covering: boolean;
 } {
@@ -64,14 +82,12 @@ export function useImageEditorRoute({
   const fromImages = (useLocation().state as typeof FROM_IMAGES | null)?.fromImages === true;
   const routed = useMatch(IMAGE_EDITOR_ROUTE)?.params.entryId;
   const phone = useIsPhone();
-  const [valuesOf, setValuesOf] = useState<string>();
-  const entryId = phone ? valuesOf : routed;
+  const entryId = routed;
   const listing = detail.name;
   const base = `/listings/${encodeURIComponent(listing)}`;
   const editable = autosave !== undefined && listing !== "";
-  const open = editable && entryId !== undefined;
+  const open = editable && !phone && entryId !== undefined;
   const close = useCallback(() => navigate(base), [navigate, base]);
-  const closeValues = useCallback(() => setValuesOf(undefined), []);
 
   useEffect(() => {
     if (open) showImages();
@@ -94,16 +110,30 @@ export function useImageEditorRoute({
     onSaved: () => void autosave?.refresh(),
   };
   return {
-    covering: open && !phone,
+    covering: open,
     edit: editable
       ? {
+          // A phone's address opens the image's page, which holds what the dialog edits.
           onEdit: (entry: string) => {
             flush();
-            if (phone) setValuesOf(entry);
-            else navigate(`${base}/images/${encodeURIComponent(entry)}`);
+            navigate(`${base}/images/${encodeURIComponent(entry)}`, {
+              state: phone ? FROM_IMAGES : null,
+            });
           },
           ...(phone
             ? {
+                pageEdits: {
+                  save: autosave.save,
+                  galleryConflict,
+                  onSaved: () => void autosave.refresh(),
+                  prefer: async (sample: string, proof: string) => {
+                    await autosave.flush();
+                    await preferProof(listing, sample, proof);
+                    // The listing's samples, and the gallery the server moved onto the proof.
+                    await queryClient.invalidateQueries({ queryKey: ["samples", listing] });
+                    void autosave.refresh();
+                  },
+                },
                 imagePage: {
                   key: routed,
                   // A key is path-safe as it is (`imageKey`), `@` included.
@@ -122,24 +152,14 @@ export function useImageEditorRoute({
       : {},
     dialog: open && (
       <Suspense fallback={<LoadingLine />}>
-        {phone ? (
-          <ImageValuesSheet
-            key={entryId}
-            {...image}
-            entryId={entryId}
-            save={autosave.save}
-            onClose={closeValues}
-          />
-        ) : (
-          <ImageEditorDialog
-            {...image}
-            entryId={entryId}
-            onSwitch={(entry) =>
-              navigate(`${base}/images/${encodeURIComponent(entry)}`, { replace: true })
-            }
-            onClose={close}
-          />
-        )}
+        <ImageEditorDialog
+          {...image}
+          entryId={entryId}
+          onSwitch={(entry) =>
+            navigate(`${base}/images/${encodeURIComponent(entry)}`, { replace: true })
+          }
+          onClose={close}
+        />
       </Suspense>
     ),
   };

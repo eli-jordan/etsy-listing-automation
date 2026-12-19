@@ -18,8 +18,8 @@ import { canReorder } from "../mediaEdits";
 
 /**
  * One gallery image's own page on a phone (interactions.md, *Image page*; plan P6): the
- * picture, then cards. Place in the gallery is here; the Sample and Layers cards (PR 3) go
- * between it and the Mockup template card, which the Images tab passes as `template`.
+ * picture, then cards: Place in the gallery, then the Sample, Layers and Mockup template cards
+ * the Images tab passes.
  */
 
 interface Props {
@@ -32,7 +32,11 @@ interface Props {
   onClose: () => void;
   onReorder: (from: number, to: number) => void;
   onRemove: (index: number) => void;
-  /** The values in the image's layers, until PR 3 brings them onto the page. */
+  /** Over the picture: the boxes that select and move its layers. */
+  overlay: ReactNode;
+  /** A custom listing's Sample card. */
+  sample: ReactNode;
+  /** The Layers card, for an image with layers. */
   layers: ReactNode;
   /** The Mockup template card's controls, for a mockup. */
   template: ReactNode;
@@ -50,6 +54,8 @@ export function ImagePage({
   onClose,
   onReorder,
   onRemove,
+  overlay,
+  sample,
   layers,
   template,
   templateName,
@@ -85,7 +91,7 @@ export function ImagePage({
       }
     >
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <Picture entry={entry} picture={picture} />
+        <Picture entry={entry} picture={picture} overlay={overlay} />
         <div className="flex flex-col gap-3 p-3 pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]">
           <h3 className="m-0 text-lg">{label}</h3>
           <Card title="Place in the gallery">
@@ -96,6 +102,7 @@ export function ImagePage({
               onRemove={() => onRemove(index)}
             />
           </Card>
+          {sample}
           {layers}
           {templateName !== null && (
             <Card title="Mockup template" aside={templateName}>
@@ -122,15 +129,17 @@ export function ImagePage({
 export function Card({
   title,
   aside,
+  className = "",
   children,
 }: {
   title: string;
   aside?: string;
+  className?: string;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <section className={PANEL} aria-labelledby={id}>
+    <section className={`${PANEL} ${className}`} aria-labelledby={id}>
       <h4 className="m-0 flex items-baseline gap-2 font-heading text-md">
         <span id={id}>{title}</span>
         {aside !== undefined && (
@@ -144,15 +153,26 @@ export function Card({
   );
 }
 
-function Picture({ entry, picture }: { entry: MediaEntry; picture: string }) {
+function Picture({
+  entry,
+  picture,
+  overlay,
+}: {
+  entry: MediaEntry;
+  picture: string;
+  overlay: ReactNode;
+}) {
   const { src, failed } = useLayersShown(picture);
   const label = mediaLabel(entry);
   return (
-    <div className="bg-neutral-100 [&>img]:block [&>img]:aspect-square [&>img]:w-full [&>img]:object-contain [&>video]:block [&>video]:w-full">
+    <div className="bg-neutral-100 [&_img]:block [&_img]:aspect-square [&_img]:w-full [&_img]:object-contain [&>video]:block [&>video]:w-full">
       {mediaKind(entry) === "video" ? (
         <MutedClip src={picture} label={label} />
       ) : (
-        <img src={src} alt={label} decoding="async" />
+        <div className="relative">
+          <img src={src} alt={label} decoding="async" />
+          {overlay}
+        </div>
       )}
       {failed && <ErrorText className="p-2">Layers failed to render</ErrorText>}
     </div>

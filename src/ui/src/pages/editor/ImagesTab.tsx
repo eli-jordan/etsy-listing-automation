@@ -39,7 +39,7 @@ import { imageIndex, useImagePage } from "./phone/imageAddress";
 import { PhoneImages } from "./phone/PhoneImages";
 import type { LiveSource } from "./positions/useLiveScene";
 import { type Positioning, positionTarget, usePositioning } from "./positions/usePositioning";
-import type { ImagePageRoute } from "./useImageEditorRoute";
+import type { ImagePageEdits, ImagePageRoute } from "./useImageEditorRoute";
 
 interface Props {
   detail: ListingDetail;
@@ -49,11 +49,13 @@ interface Props {
   onFlush?: () => void;
   /** A custom listing's samples, whose proofs its mockups print; `null` until they load. */
   samples?: Sample[] | null;
-  /** Opens the image editor (a phone's Values sheet) on a gallery mockup, by entry id; only a
+  /** Opens the image editor (a phone's image page) on a gallery mockup, by entry id; only a
    * saved listing's. */
   onEdit?: (entry: string) => void;
   /** A phone's image page by address; without it the page is this tab's own state. */
   imagePage?: ImagePageRoute;
+  /** What a phone's image page edits in a saved listing: its layers and its sample. */
+  pageEdits?: ImagePageEdits;
 }
 
 /** A draft and an unsaved listing template (one with `copies`) have no
@@ -79,6 +81,7 @@ export function ImagesTab({
   samples,
   onEdit,
   imagePage,
+  pageEdits,
 }: Props) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
@@ -256,7 +259,10 @@ export function ImagesTab({
         apply={apply}
         templates={templates}
         templateActions={templateActions}
-        valuesOf={valuesButton(detail.kind, onEdit)}
+        samples={perOrder}
+        onUpdate={onUpdate}
+        onFlush={onFlush}
+        pageEdits={pageEdits}
         onPosition={adjustHandler(adjustable, startAdjusting)}
         adjust={adjust}
       />
@@ -385,17 +391,6 @@ function adjustTarget(
   return phone && selectedIndex !== null ? positioning : null;
 }
 
-/** What a phone's image page offers to change, until PR 3 brings the values onto the page: the
- * values in its layers, and on a custom listing its sample, whether it has layers or not. */
-function valuesButton(kind: ListingDetail["kind"], onEdit: ((entry: string) => void) | undefined) {
-  return (entry: MediaEntry) => {
-    if (onEdit === undefined || typeof entry === "string") return undefined;
-    const { id, layers } = entry;
-    if (id === undefined || (kind !== "custom" && !layers)) return undefined;
-    return () => onEdit(id);
-  };
-}
-
 function AdjustScreen({
   open,
   target,
@@ -489,7 +484,7 @@ function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => voi
 
 /** Beside the preview of a gallery mockup: opens it in the image editor, where its sample
  * is chosen too (interactions.md, *Opening the editors*). A plain file has none, nor has a
- * phone, where the tile's Values button stands for it. */
+ * phone, whose image page holds its layers and sample. */
 function EditImage({
   media,
   index,
