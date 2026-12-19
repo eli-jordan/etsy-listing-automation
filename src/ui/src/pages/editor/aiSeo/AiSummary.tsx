@@ -35,7 +35,7 @@ function Row({
     <li>
       <button
         type="button"
-        className="flex w-full items-center gap-3 rounded-[14px] [background:var(--color-neutral-100)] p-3 text-left min-h-[44px]"
+        className="flex w-full items-center gap-3 font-body rounded-[14px] [background:var(--color-neutral-100)] p-3 text-left min-h-[44px]"
         onClick={onClick}
       >
         {icon}
