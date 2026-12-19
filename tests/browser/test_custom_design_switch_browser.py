@@ -197,13 +197,12 @@ def test_the_switch_card_and_samples_fit_a_phone(phone_page, workspace_root: Pat
     _make_custom(workspace_root)
     _seed_samples(workspace_root)
     page = phone_page
-    # On a phone the switch is the Design section's, and the stage the Variants section's.
+    # On a phone the switch is the Design section's, and the stage the Variants slideshow's.
     open_listing(page, tab="Variants")
-    page.wait_for_function(
-        "(document.querySelector('.variants-preview .preview-stage img')?.src ?? '')"
-        ".includes('samples')"
-    )
-    assert "samples/s1/proofs/v1.png" in unquote(_stage(page).get_attribute("src") or "")
+    slide = "[aria-roledescription='slide'] .preview-stage img"
+    page.wait_for_function(f"(document.querySelector({slide!r})?.src ?? '').includes('samples')")
+    stage = page.locator(slide)
+    assert "samples/s1/proofs/v1.png" in unquote(stage.get_attribute("src") or "")
     assert_mobile_page_fits(page)
 
     page.goto(f"{origin(page)}/listings/{FIXTURE_LISTING}/design")

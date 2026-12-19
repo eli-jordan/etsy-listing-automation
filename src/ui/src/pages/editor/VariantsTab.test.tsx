@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { fakeCalibrator } from "../../test/calibrator";
@@ -6,6 +6,7 @@ import { delivered } from "../../test/api";
 import type { GarmentProfileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { listingDetail, fakeListings } from "../../test/listings";
 import { deferred } from "../../test/helpers";
+import { drag, onPhone } from "../../test/touch";
 import { VariantsTab as VariantsTabView } from "./VariantsTab";
 
 type ShellProps = Omit<ComponentProps<typeof VariantsTabView>, "previewed" | "onPreview">;
@@ -694,5 +695,147 @@ describe("VariantsTab's colour designs (interactions §5-§7)", () => {
     await previewColour("moss");
     fireEvent.click(within(prints()).getByRole("button", { name: "Use automatic design" }));
     expect(onUpdate).toHaveBeenCalledWith({ design: left });
+  });
+});
+
+describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
+  /* Interactions, *Variants*: a slide per colour with its picture and switch,
+     the colours on sale as chips that jump to their slide, and the garment,
+     size and shade controls below. Plan P1: phone only. */
+  const PROFILE = profile(
+    { black: "dark", ivory: "light", navy: "dark" },
+    { preview_template: "flat-lay-01" },
+  );
+
+  beforeEach(() => onPhone({ reducedMotion: true }));
+  afterEach(() => void vi.unstubAllGlobals());
+
+  function renderPhone(over: Partial<ListingDetail> = {}, profiles = [PROFILE]) {
+    return renderTab(
+      { colors: ["black", "ivory"], media: [], ...over },
+      { profiles, templates: [FLAT_LAY] },
+    );
+  }
+
+  const slide = (colour: string) =>
+    screen.findByRole("group", { name: new RegExp(`^${colour}, \\d+ of \\d+$`) });
+  const onSale = () => screen.getByRole("group", { name: /^On sale/ });
+
+  it("shows one slide per colour, in order, each with its picture", async () => {
+    const { container } = renderPhone();
+    const first = await slide("black");
+    expect(first).toHaveAccessibleName("black, 1 of 3");
+    expect(within(first).getByAltText("black on flat-lay-01")).toBeInTheDocument();
+    // The slideshow replaces the colour rows and the sticky stage.
+    expect(container.querySelector(".color-row")).toBeNull();
+
+    act(() => drag(first, [300, 100], [100, 100]));
+    const second = await slide("ivory");
+    expect(second).toHaveAccessibleName("ivory, 2 of 3");
+    expect(within(second).getByAltText("ivory on flat-lay-01")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next colour" }));
+    expect(await slide("navy")).toHaveAccessibleName("navy, 3 of 3");
+    expect(screen.getByRole("button", { name: "Next colour" })).toBeDisabled();
+  });
+
+  it("switches a colour on and off from its slide", async () => {
+    const { onUpdate } = renderPhone();
+    await slide("black");
+    fireEvent.click(screen.getByRole("button", { name: "Next colour" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next colour" }));
+    const navy = await slide("navy");
+    expect(within(navy).getByText("Not on sale")).toBeInTheDocument();
+
+    fireEvent.click(within(navy).getByRole("switch", { name: "navy" }));
+
+    expect(onUpdate).toHaveBeenCalledWith({ colors: ["black", "ivory", "navy"] });
+  });
+
+  it("lists the colours on sale in slide order", async () => {
+    renderPhone({ colors: ["navy", "black"] });
+    // The first slide shown is the listing's first colour, as the desktop previews it.
+    await slide("navy");
+    expect(onSale()).toHaveAccessibleName("On sale · 2 of 3");
+    expect(
+      within(onSale())
+        .getAllByRole("button")
+        .map((chip) => chip.textContent),
+    ).toEqual(["black", "navy"]);
+  });
+
+  it("says so when no colour is on sale", async () => {
+    renderPhone({ colors: [] });
+    await slide("black");
+    expect(within(onSale()).getByText("No colours on sale yet.")).toBeInTheDocument();
+  });
+
+  it("goes to a colour's slide from its On sale chip", async () => {
+    renderPhone({ colors: ["black", "navy"] });
+    await slide("black");
+
+    fireEvent.click(within(onSale()).getByRole("button", { name: "Show navy" }));
+
+    expect(await slide("navy")).toBeInTheDocument();
+    expect(within(onSale()).getByRole("button", { name: "Show navy" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("asks before a slide's switch deletes an image with layers", async () => {
+    const layered = {
+      id: "flat-lay-01-black",
+      template: "flat-lay-01",
+      colour: "black",
+      layers: "./layers/flat-lay-01-black.yaml",
+    };
+    const { onUpdate } = renderPhone({ media: [layered] });
+    const black = await slide("black");
+
+    fireEvent.click(within(black).getByRole("switch", { name: "black" }));
+    expect(onUpdate).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Remove an image with layers?" })).getByRole(
+        "button",
+        { name: "Remove image" },
+      ),
+    );
+
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ colors: ["ivory"], media: [] }),
+    );
+  });
+
+  it("keeps the garment, sizes and shade controls below the slideshow", async () => {
+    renderPhone();
+    const show = await slide("black");
+    const garment = screen.getByLabelText("Garment profile");
+    const dark = screen.getByRole("button", { name: "Dark" });
+    for (const control of [garment, dark]) {
+      expect(show.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("fetches only the neighbouring slides' pictures ahead, to spare mobile data", async () => {
+    const server = globalThis.fetch;
+    const preloaded: string[] = [];
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      if (typeof input !== "string") return server(input, init);
+      preloaded.push(input);
+      return Promise.resolve(new Response("webp"));
+    });
+    const moss = profile(
+      { black: "dark", ivory: "light", moss: "dark", navy: "dark" },
+      { preview_template: "flat-lay-01" },
+    );
+    renderPhone({ colors: ["ivory"] }, [moss]);
+    await slide("ivory");
+
+    await waitFor(() => expect(preloaded).toHaveLength(2));
+    expect(preloaded).toEqual([
+      "/api/files/templates/flat-lay-01/black",
+      "/api/files/templates/flat-lay-01/moss",
+    ]);
   });
 });
