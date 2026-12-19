@@ -684,6 +684,23 @@ describe("DetailsTab on a phone", () => {
     ]);
   });
 
+  it("starts each waiting field's link with its own icon in a purple tile", async () => {
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal({
+      resolution: { title: "pending", tags: "pending", lead: "pending" },
+    });
+
+    renderTab(READY);
+
+    const card = await screen.findByRole("region", { name: "AI suggestions waiting" });
+    const icons = within(card)
+      .getAllByRole("button")
+      .map((link) => link.querySelector(".ai-row__icon")?.getAttribute("data-icon"));
+    expect(icons).toEqual(["title", "tags", "lead"]);
+    for (const tile of card.querySelectorAll(".ai-row__icon"))
+      expect(tile.querySelector("svg")).not.toBeNull();
+  });
+
   it("counts the suggested tags already picked", async () => {
     mockSeoReadiness();
     runs.cached.proposal = listingProposal({
