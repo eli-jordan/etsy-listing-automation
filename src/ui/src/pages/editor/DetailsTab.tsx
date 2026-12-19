@@ -152,7 +152,7 @@ export function DetailsTab(props: Props) {
   }
 
   const fields = (
-    <div className="details-tab phone:[&_.field:has(>.field\_\_line)]:relative phone:[&_.field\_\_line]:block phone:[&_.field\_\_count]:absolute phone:[&_.field\_\_count]:top-0 phone:[&_.field\_\_count]:right-0 phone:[&_.field\_\_count]:mt-0 phone:[&_.field\_\_count]:text-sm">
+    <div className="details-tab phone:[&_.field]:scroll-mt-(--editor-under-pins) phone:[&_.field:has(>.field\_\_line)]:relative phone:[&_.field\_\_line]:block phone:[&_.field\_\_count]:absolute phone:[&_.field\_\_count]:top-0 phone:[&_.field\_\_count]:right-0 phone:[&_.field\_\_count]:mt-0 phone:[&_.field\_\_count]:text-sm">
       <fieldset className="seo-details-fieldset">
         <legend className="absolute size-[1px] overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">
           Listing details
