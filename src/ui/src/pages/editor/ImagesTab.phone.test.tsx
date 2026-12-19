@@ -113,6 +113,14 @@ describe("the images list on a phone", () => {
     expect(screen.getByText("Swatches from fence-01")).toBeInTheDocument();
   });
 
+  it("marks the video's row with a dark ▶ over its picture, keeping its Featured chip", () => {
+    mount();
+    expect(row(1).querySelector(".video-mark")).not.toBeNull();
+    expect(row(1)).toHaveTextContent("Featured · shown 2nd");
+    expect(row(0).querySelector(".video-mark")).toBeNull();
+    expect(row(2).querySelector(".video-mark")).toBeNull();
+  });
+
   it("gives the video no handle, since it stays second", () => {
     mount();
     expect(within(row(1)).queryByTitle("Drag to reorder")).toBeNull();

@@ -4,7 +4,6 @@ import { CoinsIcon } from "@phosphor-icons/react/dist/csr/Coins";
 import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { PaletteIcon } from "@phosphor-icons/react/dist/csr/Palette";
-import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { TextAaIcon } from "@phosphor-icons/react/dist/csr/TextAa";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import { type ComponentType, type ReactNode, useEffect } from "react";
@@ -20,6 +19,7 @@ import { colourNamesOf, previewTemplate, useSwatches } from "../swatches";
 import { ListingHero } from "./ListingHero";
 import { useSectionAddress } from "./sectionAddress";
 import type { SlideshowEdit } from "./slideshow";
+import { VideoMark } from "./VideoMark";
 import {
   detailsTitle,
   readiness,
@@ -65,12 +65,7 @@ function Thumbs({ thumbs, fit }: { thumbs: readonly Thumb[]; fit: "contain" | "c
     <span className="mt-1 flex gap-1" aria-hidden="true">
       {thumbs.map(({ url, video }) =>
         video ? (
-          <span
-            key={url}
-            className={`section-row__video ${THUMB} grid place-items-center bg-neutral-800 text-xs text-bg`}
-          >
-            <PlayIcon weight="fill" />
-          </span>
+          <VideoMark key={url} className={`section-row__video ${THUMB} text-xs`} />
         ) : (
           <img key={url} className={`${THUMB} ${look}`} src={url} alt="" />
         ),

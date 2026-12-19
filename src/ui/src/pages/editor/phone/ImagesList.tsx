@@ -21,6 +21,7 @@ import { MAX_IMAGES, MAX_VIDEOS, moved } from "../mediaEdits";
 import { TileBadges } from "../MediaReel";
 import { imageNames } from "./imageNames";
 import type { SampleFace } from "./sampleFaces";
+import { VideoMark } from "./VideoMark";
 
 /**
  * The listing's gallery on a phone (interactions.md, *Listing images*): a row per image with a
@@ -224,9 +225,10 @@ function RowPicture({
 }) {
   const { src } = useLayersShown(picture);
   const label = mediaLabel(entry);
+  const video = mediaKind(entry) === "video";
   return (
     <span className="relative size-[64px] flex-none overflow-hidden rounded-md bg-neutral-100 [&>img]:size-full [&>img]:object-cover [&>video]:size-full [&>video]:object-cover">
-      {mediaKind(entry) === "video" ? (
+      {video ? (
         <MutedClip src={picture} label={label} />
       ) : (
         <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />
@@ -234,6 +236,9 @@ function RowPicture({
       <span className="absolute top-[3px] left-[3px] grid size-[19px] place-items-center rounded-[50%] bg-bg text-2xs font-semibold">
         {index + 1}
       </span>
+      {video && (
+        <VideoMark className="absolute bottom-[3px] left-[3px] size-[20px] rounded-pill text-2xs" />
+      )}
       <TileBadges layerCount={0} hasIssues={hasIssues} />
     </span>
   );

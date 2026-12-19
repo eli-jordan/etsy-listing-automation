@@ -545,6 +545,13 @@ def test_a_handle_drags_image_seven_to_the_front_and_the_video_stays_second(
     # The video has a lock, not a handle.
     _rows(page).nth(1).get_by_title("The video stays second").wait_for(state="visible")
     assert _rows(page).nth(1).get_by_title("Drag to reorder").count() == 0
+    # A dark round ▶ bottom left on the video's picture says it is a video.
+    picture = _rows(page).nth(1).locator(".video-mark").locator("..").bounding_box()
+    mark = _rows(page).nth(1).locator(".video-mark").bounding_box()
+    assert mark["width"] == mark["height"] == 20
+    assert mark["x"] - picture["x"] < 5
+    assert picture["y"] + picture["height"] - (mark["y"] + mark["height"]) < 5
+    assert _rows(page).nth(0).locator(".video-mark").count() == 0
 
     _handle(page, 6).scroll_into_view_if_needed()
     start = _centre(_handle(page, 6))
