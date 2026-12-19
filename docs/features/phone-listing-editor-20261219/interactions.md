@@ -1,0 +1,180 @@
+# Phone listing editor — interactions
+
+The UI interactions companion to the [specification](spec.md). Each heading
+names the prototype frame it follows (`listing-editor-phone/<frame>` on
+branch `prototype/listing-editor-phone`; screenshots in
+[`screenshots/`](screenshots/)). The prototype fixes what is on a screen and
+what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
+
+## The listing page — `listing`
+
+- **Hero.** `GlassDetail`'s hero, full bleed under the pinned buttons. It shows
+  the gallery in order. A sideways swipe moves between pictures through a
+  `src/phone/` module, and dots plus an "n/N" pill show where you are. The
+  video plays muted inline (`MutedClip`). A tap opens the Lightbox at that
+  picture.
+- **Pinned left:** Back (`BackLink pinned`), to the Listings list, or to the
+  batch when opened from one.
+- **Pinned right, round glass buttons, icon only, each with an accessible
+  name:**
+  - **Mark reviewed:** the existing review toggle (`ReviewButton`). When on,
+    it is filled.
+  - **Deploy:** `DeployControl`'s states as icons. Deploy (accent fill),
+    Deploying (spinner), Deployed (check) and Failed (warning) all open the
+    deploy screen. A listing never saved (no name) has no Deploy.
+  - **⋯:** `HeadMore` with the editor's actions.
+- **Sheet:**
+  - the title, edited in place as `EditableName` does today;
+  - a row with the status tag, Custom when the listing is custom, and the save
+    state;
+  - "n of m sections ready" with a thin bar, where a section is ready when it
+    has no blocking issue;
+  - the issues banner, folded, whose Fix opens the section;
+  - the section rows.
+- **Section row:** an icon, the name, a one-line summary, and a strip of small
+  pictures where the prototype has one:
+  - Design: the design thumbnail(s);
+  - Variants: colour dots;
+  - Listing images: the first thumbnails.
+
+  An amber dot or count marks warnings, and the row opens its section. The
+  summaries:
+
+  | Section | Summary line |
+  |---|---|
+  | Design | "One design", "Light & dark designs", or "Designed per order · N samples" |
+  | Variants | "N of M colours · S–3XL" (the size range from the garment) |
+  | Pricing | the price range and currency, plus the plan's profit word when there is one |
+  | Listing images | "N images", plus "· N to look at" when the review counts some unseen |
+  | Listing details | the title's start, or "AI suggestions waiting" while a proposal waits |
+  | Customisation | "N questions · style brief set" or "Set up" |
+  | Buyer messages | "N messages" |
+- **Section screen.** It fills the screen, with a bar showing ‹ Listing (or
+  ‹ Template) and the section's name. It has its own history entry, so the
+  phone's Back gesture closes it. The section's content is the desktop tab's
+  component in its phone layout. Edits save as they do today, and the save
+  state shows in the bar.
+
+## Slideshow and Edit — `slideshow-edit`
+
+- The Lightbox, opened from the hero, swipes with `useCarousel` and dismisses
+  with a pull down, as it already does.
+- On a phone, **Edit** (a pencil labelled Edit) sits where the zoom hint is.
+  It is on every picture but the video.
+- Edit opens the image page *above* the Lightbox, which stays mounted under
+  it. The page's back control reads **‹ Slideshow**. Going back returns to
+  the Lightbox on the same image, found by its identity rather than its old
+  index, and the edit shows straight away.
+- On the desktop, the Lightbox has no Edit unless a caller passes `onEdit`.
+  This feature passes it on phones only.
+
+## Design — `design-one`, `design-light-dark`, `design-per-order`
+
+- At the top, the source is chosen between **One design** (or light & dark)
+  and **Designed per order**, the desktop's `DesignSource`, with its confirm
+  before a listing turns custom and its lock once a custom listing is live.
+- **One design:**
+  - the file on a shirt;
+  - a tap on a colour chip below shows it on that colour;
+  - **Change** opens the picker.
+- **"Different designs on light & dark shirts" switch:** two slots, On light
+  shirts and On dark shirts.
+  - Each slot shows its file on the lightest light colour or the darkest dark
+    one, and lists the colours it prints on.
+  - An empty slot that some colour needs is flagged, saying which colours
+    need it.
+  - Change on a slot opens the picker for that slot.
+- **Picker:**
+  - a phone sheet (`PhoneSheet`) with the recent designs drawn on the slot's
+    shirt colour;
+  - a search;
+  - **Upload PNG**.
+
+  It is the desktop's `ArtworkPicker` laid out for the phone.
+- **Designed per order:** the custom listing summary (style reference,
+  questions, samples). An unset custom listing shows the set-up list, whose
+  items open the Customisation section.
+- **Listing template — `template`:** a note that each PNG in a batch brings its
+  own design, at least `W × H` (the template's design minimum). It also has
+  the preview-design choice the desktop's `DesignSelect` offers.
+
+## Variants — the round-4 colour slideshow (in `listing` › Variants)
+
+- At the top, a slideshow of colour slides, one per colour of the garment.
+  Each slide shows the listing's first variation mockup (or the shirt) in that
+  colour, with the colour's name and an on/off `Switch`. Swiping uses
+  `usePager` or `useCarousel`.
+- **On sale:** chips of the colours switched on, in slide order. Tapping one
+  goes to its slide.
+- Below come the garment, size and shade controls the tab already has.
+- Turning a colour off that has images with layers still asks first, as on
+  the desktop.
+
+## Listing images — `images`
+
+- A list of rows, one per gallery item: thumbnail, name (template · colour, or
+  the file's name), a line (Thumbnail, Video, Size guide, N layers, Sample
+  proof), the ◆ Swatch chip where it applies, and the ⋮⋮ handle on the right.
+- Above the list: "Add image", which opens the existing add-media flow on a
+  phone. Under it is one line, "Swatches from *Template*", when a template is
+  the swatch source.
+- **Drag:** press the handle and drag. The row follows the finger without
+  re-rendering. The other rows slide aside with a short transition, and
+  pressing near the top or bottom edge scrolls the list. On release the row
+  settles into its slot in 160 ms, then the order commits through
+  `mediaEdits.reorder`. A refused drop slides back. A tap on the row (not the
+  handle) opens the image page. Reduced motion moves rows without animating.
+- The list still reports issues on their rows (the amber marker the reel
+  shows).
+
+## Image page — `image-page`
+
+- Full screen, with a bar showing ‹ Images (or ‹ Slideshow) and "Image n of N".
+  The bar's ‹ and › step to the neighbouring image.
+- The picture at full width. When it has layers, a tap selects a layer and a
+  drag moves it, committing x/y on release.
+- **Cards** (the `PANEL` style):
+  1. **Place in the gallery:** earlier and later arrows, the position ("1 ·
+     Etsy thumbnail"), and Make thumbnail. Rules and refusals come from
+     `mediaEdits`. Remove from gallery sits here too.
+  2. **Sample** (custom listings): the made-up orders as cards, each with its
+     proofs, the chosen one marked. This is the desktop's sample choice.
+  3. **Layers:** the image's values, which is the content of today's
+     `ImageValuesSheet` moved into the page.
+  4. **Mockup template** (a mockup image): the template's name; its colours as
+     chips, filled when that colour is in the gallery, a tap adding or
+     removing it; **Design position**, opening the existing Position mode;
+     and the **Use for Etsy colour swatches** switch with one line explaining
+     that it adds the missing colours.
+
+## Listing details — `details-ai`
+
+- Fields as today: title, tags, description and section, laid out for the
+  phone.
+- **AI Mode:** the existing control. While a proposal waits, a summary card at
+  the top lists what is waiting (Title, Tags, Opening paragraph), each a link
+  that scrolls to its field. The choices sit under each field, as the desktop
+  review shows them.
+- **Related listings:** the market snapshot's phrases as `Segmented` tabs or
+  chips. Under each phrase are its listings, each with a thumbnail, title,
+  rank and stats. A tap opens a sheet with that listing's tags; the ones this
+  listing already shares are marked, and each of the others has an Add. The
+  "shared" count updates live.
+
+## Listing templates — `templates`, `template`, `template-from-listing`
+
+- **Templates page:**
+  - one card per template: its fanned gallery, garment, colours, price range,
+    and "Used by N batches" linking to the filtered Batches page;
+  - Start batch on the card;
+  - ⋯ (Clone, Delete) by long press or the card's actions, as `ListCard` does;
+  - a tap opens the editor.
+- **Template editor:**
+  - the same page as a listing, with the name edited in place and a "Listing
+    template" tag;
+  - right pins: Start batch (round, accent) and ⋯ (Clone, Delete);
+  - sections: Design, Variants, Pricing, Listing images and Listing details,
+    with no AI Mode.
+- **From a listing:** ⋯ › Create listing template opens the existing new-template
+  route on the phone. That is the unnamed template editor, saying what was
+  copied and what was left out, as the desktop does today.
