@@ -241,6 +241,15 @@ def _phone_design_section(page: Page) -> None:
         _editor_tab("Design")(page)
 
 
+def _find_a_design(page: Page) -> None:
+    """The full design list: the desktop's Find a design…, or the phone's picker sheet, which
+    Change already opened (plan PR 6)."""
+    if is_phone(page):
+        page.get_by_role("dialog", name="Design for", exact=False).wait_for(state="visible")
+        return
+    _click("button", "Find a design…")(page)
+
+
 @dataclass
 class Seeded:
     staging: str = ""
@@ -366,7 +375,7 @@ def _screens() -> list[Screen]:
                 "artwork-picker": _then(
                     _phone_design_section,
                     _click("button", "Change design for", exact=False),
-                    _click("button", "Find a design…"),
+                    _find_a_design,
                 ),
                 # A phone's Adjust screen: a custom listing's mockups have no position to adjust.
                 "images-adjust": _then(
