@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListingDetail } from "../../types";
 import { PricingTab } from "./PricingTab";
@@ -26,6 +26,7 @@ describe("PricingTab", () => {
         garment_profile: "comfort-colors-1717",
         compatible: true,
         ref: "pricing-plans/tee-basic.yaml",
+        prices: { S: "349 NOK" },
       },
     ]);
     render(
@@ -52,12 +53,14 @@ describe("PricingTab", () => {
         garment_profile: "comfort-colors-1717",
         compatible: true,
         ref: "pricing-plans/tee-basic.yaml",
+        prices: { S: "349 NOK" },
       },
       {
         name: "tee-premium",
         garment_profile: "comfort-colors-1717",
         compatible: true,
         ref: "pricing-plans/tee-premium.yaml",
+        prices: { S: "399 NOK" },
       },
     ]);
     render(
@@ -92,9 +95,79 @@ describe("PricingTab", () => {
     }
   });
 
+  describe("on a phone", () => {
+    const PLANS = [
+      {
+        name: "break-even-comfort-colors-1717",
+        garment_profile: "comfort-colors-1717",
+        compatible: true,
+        ref: "pricing-plans/break-even-comfort-colors-1717.yaml",
+        prices: { S: "282 NOK", "3XL": "336 NOK" },
+      },
+      {
+        name: "medium-profit-comfort-colors-1717",
+        garment_profile: "comfort-colors-1717",
+        compatible: true,
+        ref: "pricing-plans/medium-profit-comfort-colors-1717.yaml",
+        prices: { S: "349 NOK", "3XL": "402 NOK" },
+      },
+    ];
+    const phoneDetail = detail({
+      garment_profile: "comfort-colors-1717",
+      pricing_plan: "pricing-plans/medium-profit-comfort-colors-1717.yaml",
+      pricing_plan_name: "medium-profit-comfort-colors-1717",
+      resolved_prices: [
+        { size: "S", amount: "349 NOK" },
+        { size: "3XL", amount: "402 NOK" },
+      ],
+    });
+
+    it("picks a plan by its readable name and price range", async () => {
+      onPhone();
+      const onUpdate = vi.fn();
+      fakeListings().listPricingPlans.mockResolvedValue(PLANS);
+      try {
+        render(<PricingTab detail={phoneDetail} onUpdate={onUpdate} onFlush={vi.fn()} />);
+        const plan = screen.getByLabelText("Pricing plan");
+        await screen.findByRole("option", { name: "Medium profit · 349–402 NOK" });
+        expect(plan).toHaveValue("pricing-plans/medium-profit-comfort-colors-1717.yaml");
+        expect(screen.getByRole("option", { name: "Break even · 282–336 NOK" })).toBeVisible();
+        fireEvent.change(plan, {
+          target: { value: "pricing-plans/break-even-comfort-colors-1717.yaml" },
+        });
+        expect(onUpdate).toHaveBeenCalledWith({
+          pricing_plan: "pricing-plans/break-even-comfort-colors-1717.yaml",
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("gives each size a row and says a typed price is the listing's own", () => {
+      onPhone();
+      try {
+        render(<PricingTab detail={phoneDetail} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+        expect(screen.queryByRole("group", { name: "Pricing" })).toBeNull();
+        const prices = screen.getByRole("group", { name: "Prices" });
+        expect(within(prices).getByLabelText("Price for size S")).toHaveValue(349);
+        expect(within(prices).getByLabelText("Price for size 3XL")).toHaveValue(402);
+        expect(within(prices).getByText("from Medium profit")).toBeVisible();
+        expect(screen.getByText(/Typing a price makes it this listing’s own/)).toBeVisible();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   it("does not claim every plan is for a different garment when none is chosen", async () => {
     fakeListings().listPricingPlans.mockResolvedValue([
-      { name: "tee-basic", garment_profile: "comfort-colors-1717", compatible: false, ref: "r" },
+      {
+        name: "tee-basic",
+        garment_profile: "comfort-colors-1717",
+        compatible: false,
+        ref: "r",
+        prices: {},
+      },
     ]);
     render(
       <PricingTab detail={detail({ garment_profile: "" })} onUpdate={vi.fn()} onFlush={vi.fn()} />,
