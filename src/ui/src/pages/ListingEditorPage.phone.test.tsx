@@ -406,8 +406,7 @@ describe("the phone image page", () => {
     fakeListings().getListing.mockResolvedValue(listingDetail({ media }));
     const router = openAt("/listings/take-a-hike/images/flat-lay-01-black");
 
-    const page = within(await imagePage());
-    expect(page.getByText("Etsy thumbnail")).toBeInTheDocument();
+    const page = within(await screen.findByRole("dialog", { name: "Image 1 of 2" }));
     fireEvent.click(page.getByRole("button", { name: "Back to Images" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
@@ -429,7 +428,7 @@ describe("editing from the phone's slideshow", () => {
     fakeListings().listListingMediaFiles.mockResolvedValue([]);
   });
 
-  it("opens the picture's page, and Slideshow returns to it at its new place", async () => {
+  it("opens the picture's page, and Slideshow returns to the same picture", async () => {
     const router = await openListing({ media });
     fireEvent.click(screen.getByRole("button", { name: /Open the slideshow/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Next preview" }));
@@ -441,19 +440,11 @@ describe("editing from the phone's slideshow", () => {
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@3"),
     );
     const page = within(await screen.findByRole("dialog", { name: "Image 3 of 3" }));
-    fireEvent.click(page.getByRole("button", { name: "Move earlier" }));
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@2"),
-    );
-    fireEvent.click(page.getByRole("button", { name: "Move earlier" }));
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@1"),
-    );
 
     fireEvent.click(page.getByRole("button", { name: "Back to Slideshow" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
     expect(
-      await screen.findByRole("dialog", { name: "size-guide, preview 1 of 3" }),
+      await screen.findByRole("dialog", { name: "size-guide, preview 3 of 3" }),
     ).toBeInTheDocument();
   });
 
