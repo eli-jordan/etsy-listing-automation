@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { onPhone } from "../../test/touch";
 import { CustomSummary, DesignSource } from "./DesignSource";
 import { keptSetup } from "./perOrder";
 
@@ -48,6 +49,21 @@ describe("DesignSource", () => {
     expect(stock).toBeEnabled();
     fireEvent.click(custom);
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  describe("on a phone", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("keeps the other kind off with no note of why", () => {
+      onPhone();
+      render(
+        <DesignSource kind="stock" lockReason={LOCK} onPick={vi.fn()}>
+          <p>picker</p>
+        </DesignSource>,
+      );
+      expect(screen.getByRole("radio", { name: "Designed per order" })).toBeDisabled();
+      expect(screen.queryByText(LOCK)).toBeNull();
+    });
   });
 });
 

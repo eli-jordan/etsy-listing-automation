@@ -46,6 +46,15 @@ def test_the_summary_and_a_related_listings_tag(phone_page, workspace_root: Path
     summary.wait_for(state="visible")
     assert "3 suggestions waiting" in summary.inner_text()
     assert "12 on Etsy compared" in summary.inner_text()
+    # Each link starts with its own icon in a purple tile: Title, Tags, Opening paragraph, Related.
+    tiles = summary.locator(".ai-row__icon")
+    assert tiles.evaluate_all("ts => ts.map((t) => t.dataset.icon)") == [
+        "title",
+        "tags",
+        "lead",
+        "related",
+    ]
+    assert summary.locator(".ai-row__icon svg").count() == 4
     assert_mobile_page_fits(page)
 
     # The tags field scrolls up to just under the pinned Back and its bar, not beneath them.

@@ -189,7 +189,7 @@ export function ImagesTab({
     onToggleSwatchSource: (template) => apply(edits.toggleSwatchSource(state, template)),
     onFocus: pointAt,
   };
-  const locator = (
+  const locatorFor = (onPickTemplate?: (template: string) => void) => (
     <MediaLocator
       detail={detail}
       templates={templates}
@@ -201,6 +201,7 @@ export function ImagesTab({
       {...canvasAdder(detail, onEdit, () => apply(edits.addCanvas(state)))}
       onFocus={pointAt}
       scope={scope}
+      {...(onPickTemplate === undefined ? {} : { onPickTemplate })}
     />
   );
 
@@ -253,13 +254,14 @@ export function ImagesTab({
         layerCounts={layers}
         items={lightboxItems}
         status={status}
-        locator={locator}
+        locator={locatorFor}
         page={page}
         routed={imagePage !== undefined}
         pageIndex={pageIndex}
         apply={apply}
         templates={templates}
         templateActions={templateActions}
+        onAddEntry={(template, colour) => apply(edits.addEntry(state, template, colour))}
         samples={perOrder}
         onUpdate={onUpdate}
         onFlush={onFlush}
@@ -272,7 +274,7 @@ export function ImagesTab({
 
   return (
     <div className="images-tab">
-      {locator}
+      {locatorFor()}
 
       <div className="images-right">
         {pane}

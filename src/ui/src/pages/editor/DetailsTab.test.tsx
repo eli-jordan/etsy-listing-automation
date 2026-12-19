@@ -310,6 +310,12 @@ describe("DetailsTab", () => {
     expect(onFlush).toHaveBeenCalled();
   });
 
+  it("grows the brief and the description lead with their text on a phone", () => {
+    renderTab();
+    for (const label of ["Brief", "Description Lead"])
+      expect(screen.getByLabelText(label)).toHaveClass("phone:[field-sizing:content]");
+  });
+
   it("keeps the desktop title a one-line input", () => {
     renderTab();
     expect(screen.getByLabelText("Title").tagName).toBe("INPUT");
@@ -676,6 +682,23 @@ describe("DetailsTab on a phone", () => {
       "TitlePick 1 of 3",
       "Opening paragraphPick 1 of 3",
     ]);
+  });
+
+  it("starts each waiting field's link with its own icon in a purple tile", async () => {
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal({
+      resolution: { title: "pending", tags: "pending", lead: "pending" },
+    });
+
+    renderTab(READY);
+
+    const card = await screen.findByRole("region", { name: "AI suggestions waiting" });
+    const icons = within(card)
+      .getAllByRole("button")
+      .map((link) => link.querySelector(".ai-row__icon")?.getAttribute("data-icon"));
+    expect(icons).toEqual(["title", "tags", "lead"]);
+    for (const tile of card.querySelectorAll(".ai-row__icon"))
+      expect(tile.querySelector("svg")).not.toBeNull();
   });
 
   it("counts the suggested tags already picked", async () => {

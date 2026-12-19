@@ -78,48 +78,70 @@ export function ImagePage({
       routed={routed}
       steps={{ noun: "image", at: index, count, onStep }}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <Picture entry={entry} picture={picture} overlay={overlay} />
-        <div className="flex flex-col gap-3 p-3 pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]">
-          <h3 className="m-0 font-body text-lg font-semibold">{name}</h3>
-          <Card title="Place in the gallery">
-            <Place media={media} index={index} onReorder={onReorder} />
+      <PageBody entry={entry} picture={picture} overlay={overlay} name={name}>
+        <Card title="Place in the gallery">
+          <Place media={media} index={index} onReorder={onReorder} />
+        </Card>
+        {sample}
+        {layers}
+        {templateName !== null && (
+          <Card title="Mockup template" aside={templateName}>
+            {template(
+              onPosition === undefined ? null : (
+                <button
+                  type="button"
+                  className="btn btn-secondary min-h-[44px]"
+                  onClick={onPosition}
+                >
+                  <CornersOutIcon aria-hidden="true" />
+                  Design position
+                </button>
+              ),
+            )}
           </Card>
-          {sample}
-          {layers}
-          {templateName !== null && (
-            <Card title="Mockup template" aside={templateName}>
-              {template(
-                onPosition === undefined ? null : (
-                  <button
-                    type="button"
-                    className="btn btn-secondary min-h-[44px]"
-                    onClick={onPosition}
-                  >
-                    <CornersOutIcon aria-hidden="true" />
-                    Design position
-                  </button>
-                ),
-              )}
-            </Card>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" className="btn btn-secondary min-h-[44px]" onClick={onFullScreen}>
-              <EyeIcon aria-hidden="true" />
-              Full screen
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary min-h-[44px] text-danger-700"
-              onClick={() => onRemove(index)}
-            >
-              <TrashIcon aria-hidden="true" />
-              Remove image
-            </button>
-          </div>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className="btn btn-secondary min-h-[44px]" onClick={onFullScreen}>
+            <EyeIcon aria-hidden="true" />
+            Full screen
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary min-h-[44px] text-danger-700"
+            onClick={() => onRemove(index)}
+          >
+            <TrashIcon aria-hidden="true" />
+            Remove image
+          </button>
         </div>
-      </div>
+      </PageBody>
     </PinnedScreen>
+  );
+}
+
+/** An image screen's scrolling body: the large picture on top, its name, then the cards. The add
+ * screen shares it, so it looks like the image page it leads to. */
+export function PageBody({
+  entry,
+  picture,
+  overlay = null,
+  name,
+  children,
+}: {
+  entry: MediaEntry;
+  picture: string;
+  overlay?: ReactNode;
+  name: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <Picture entry={entry} picture={picture} overlay={overlay} />
+      <div className="flex flex-col gap-3 p-3 pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]">
+        <h3 className="m-0 font-body text-lg font-semibold">{name}</h3>
+        {children}
+      </div>
+    </div>
   );
 }
 

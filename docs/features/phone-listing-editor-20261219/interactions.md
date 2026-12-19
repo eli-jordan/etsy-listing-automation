@@ -120,6 +120,15 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
 - Above the list: "Add image", which opens the existing add-media flow on a
   phone. Under it is one line, "Swatches from *Template*", when a template is
   the swatch source.
+- **Adding from a mockup template** (seller review 3): a tap on a template in
+  the add-media sheet closes the sheet and opens the *Add image* screen
+  (`/listings/:name/images/+<template>`). It looks like the image page: the
+  template drawn with the listing's design on the picked colour, a
+  *Mockup template* card holding the image page's colour picker (the first
+  colour the gallery lacks is picked; colours already in the gallery are
+  marked and can't be picked), and **Add to gallery**, which adds that one
+  image and opens its page in place of the add screen. Back from either goes
+  to the list.
 - **Drag:** press the handle and drag. The row follows the finger without
   re-rendering. The other rows slide aside with a short transition, and
   pressing near the top or bottom edge scrolls the list. On release the row
@@ -146,11 +155,14 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
      proofs, the chosen one marked. This is the desktop's sample choice.
   3. **Layers:** the image's values, which is the content of today's
      `ImageValuesSheet` moved into the page.
-  4. **Mockup template** (a mockup image): the template's name; its colours as
-     chips, filled when that colour is in the gallery, a tap adding or
-     removing it; **Design position**, opening the existing Position mode;
-     and the **Use for Etsy colour swatches** switch with one line explaining
-     that it adds the missing colours.
+  4. **Mockup template** (a mockup image): the template's name; **Colour**,
+     one chip per listing colour with this image's colour picked, a tap
+     changing this image to that colour in the same gallery place (seller
+     review 3; a colour the template already has its own image in is marked
+     "in gallery" and can't be picked); **Design position**, opening the
+     existing Position mode; and the **Use for Etsy colour swatches** switch
+     with one line explaining that it adds the missing colours. Position and
+     the switch apply to every colour of the template.
 
 ## Listing details — `details-ai`
 
