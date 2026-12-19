@@ -110,7 +110,7 @@ def _middle(box: dict) -> float:
     return box["y"] + box["height"] / 2
 
 
-def test_the_pins_share_a_line_and_the_shirt_sits_beside_its_colours(
+def test_the_pins_share_a_line_and_the_colour_slide_sits_beside_its_controls(
     phone_landscape_page,
 ) -> None:
     page = phone_landscape_page
@@ -128,20 +128,17 @@ def test_the_pins_share_a_line_and_the_shirt_sits_beside_its_colours(
     assert title.bounding_box()["y"] >= back["y"] + back["height"] - 2
     assert_mobile_page_fits(page)
 
-    # The Variants section puts the shirt beside its colours rather than over them.
+    # The Variants section puts the colour's slide beside the garment, size and shade
+    # controls rather than over them, and the slide fits the screen's height.
     page.goto(f"{origin}/listings/take-a-hike/variants")
     page.get_by_role("heading", name="Variants").wait_for(state="visible")
     viewport = page.viewport_size
-    shirt = page.locator(".layout--variants > .variants-preview")
-    colours = page.locator(".layout--variants > fieldset").bounding_box()
-    assert shirt.bounding_box()["x"] + shirt.bounding_box()["width"] <= colours["x"] + 1
-
-    # The shirt stays in view while the colours scroll.
-    page.mouse.wheel(0, 800)
-    page.wait_for_timeout(300)
-    held = shirt.bounding_box()
-    assert held["y"] >= 0
-    assert held["y"] + held["height"] <= viewport["height"] + 1
+    slide = page.get_by_role("group", name="black, 1 of 4")
+    slide.wait_for(state="visible")
+    controls = page.get_by_role("group", name="Variants").bounding_box()
+    shirt = slide.bounding_box()
+    assert shirt["x"] + shirt["width"] <= controls["x"] + 1
+    assert shirt["height"] <= viewport["height"]
     assert_mobile_page_fits(page)
 
 
