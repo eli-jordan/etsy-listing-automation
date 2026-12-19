@@ -1,32 +1,40 @@
-"""The listing editor on a phone, driven with a finger: the compact head and
-its "⋯" sheet, one sticky row of tabs that also swipes, the gallery alone
-with Add media and Adjust as sheets, tap-to-move reordering, and the
-lightbox's swipes."""
+"""The listing editor on a phone, driven with a finger: the gallery across the
+top with the round pins over it, the list of sections each opening at its own
+address, the gallery alone with Add media and Adjust as sheets, tap-to-move
+reordering, and the lightbox's swipes."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 
-from tests.support.ai_runs import serve_running_ai_run
 from tests.support.mobile import PHONE_CONTEXT, assert_mobile_page_fits, swipe
 from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
 
 
-def _open_editor(page, tab: str | None = None) -> None:
+# The sections a stock listing lists, by the heading each opens on.
+_SECTIONS = {
+    "Design": "design",
+    "Variants": "variants",
+    "Pricing": "pricing",
+    "Listing images": "images",
+    "Listing details": "details",
+}
+
+
+def _open_editor(page, section: str | None = None) -> None:
+    """The listing's page of sections, or ``section``'s own screen at its address."""
     origin = page.url.rstrip("/")
-    page.goto(f"{origin}/listings/take-a-hike")
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    if tab is not None:
-        page.locator(".tabs .line-tab", has_text=tab).tap()
-
-
-def _active_tab(page) -> str:
-    # The first line: a tab may also carry its issue count.
-    return page.locator(".tabs .line-tab[aria-selected=true]").inner_text().strip().splitlines()[0]
+    if section is None:
+        page.goto(f"{origin}/listings/take-a-hike")
+        page.get_by_role("list", name="Sections").wait_for(state="visible")
+        return
+    page.goto(f"{origin}/listings/take-a-hike/{_SECTIONS[section]}")
+    page.get_by_role("heading", name=section).wait_for(state="visible")
 
 
 def _colours(listing: Path) -> list[str]:
@@ -34,34 +42,40 @@ def _colours(listing: Path) -> list[str]:
     return [entry["colour"] for entry in media]
 
 
-def _swipe_content(page, dx: float) -> None:
-    box = page.locator(".editor-pager").bounding_box()
-    # Near the top: the fieldset legend, not a field, which keeps its own drag.
-    y = box["y"] + 14
-    start = 330 if dx < 0 else 60
-    swipe(page, (start, y), (start + dx, y))
-    page.wait_for_timeout(400)
-
-
 def _middle(box: dict) -> float:
     return box["y"] + box["height"] / 2
 
 
-def test_the_head_is_compact_with_the_other_actions_behind_more(phone_page) -> None:
+def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page) -> None:
+    """Plan PR 1's walk: the hero swipes and opens the Lightbox, the pins sit on one line over
+    it, every section opens at its address and comes back, and Deploy opens the deploy screen."""
     page = phone_page
     _open_editor(page)
-    head = page.locator(".page-head--editor").bounding_box()
-    # Back and "⋯" on the bar line, the title under them, then the state
-    # line -- not a screenful of actions.
-    assert head["height"] < 190
+    pill = page.locator(".editor").get_by_text(re.compile(r"^\d+/\d+$"))
+    assert pill.inner_text() == "1/4"
+    hero = page.get_by_role("button", name=re.compile("Open the slideshow")).bounding_box()
+    y = hero["y"] + hero["height"] / 2
+    swipe(page, (330, y), (60, y))
+    page.wait_for_timeout(400)
+    assert pill.inner_text() == "2/4"
+
+    page.get_by_role("button", name=re.compile("2 of 4. Open the slideshow")).click()
+    count = page.locator(".lightbox__count")
+    count.wait_for(state="visible")
+    assert count.inner_text() == "2 / 4"
+    page.keyboard.press("Escape")
+    page.locator(".lightbox").wait_for(state="detached")
+
+    # Back, Deploy and "⋯" on one line over the picture; the title in the sheet under it.
     back = page.locator(".page-head--editor .page-head__crumb").bounding_box()
+    deploy = page.get_by_role("button", name="Deploy changes").bounding_box()
     more = page.get_by_role("button", name="More actions").bounding_box()
+    assert abs(_middle(back) - _middle(more)) < 4
+    assert abs(_middle(deploy) - _middle(more)) < 4
+    assert deploy["x"] + deploy["width"] <= more["x"]
     title = page.get_by_role("heading", name="take-a-hike").bounding_box()
-    deploy = page.get_by_role("button", name="Deploy changes →").bounding_box()
-    assert abs(_middle(back) - _middle(more)) < 12
-    assert title["y"] >= back["y"] + back["height"] - 2
-    assert deploy["y"] >= title["y"] + title["height"] - 2
-    assert not page.get_by_role("button", name="Create listing template").is_visible()
+    assert title["y"] >= hero["y"] + hero["height"] - 40
+    assert_mobile_page_fits(page)
 
     page.get_by_role("button", name="More actions").tap()
     sheet = page.get_by_role("dialog", name="take-a-hike")
@@ -69,34 +83,18 @@ def test_the_head_is_compact_with_the_other_actions_behind_more(phone_page) -> N
     # A glass popover under the "⋯", without a Done: Escape or a tap outside closes it.
     page.keyboard.press("Escape")
     sheet.wait_for(state="hidden")
-    assert_mobile_page_fits(page)
 
+    for name, section in _SECTIONS.items():
+        page.get_by_role("link", name=re.compile(f"^{name}")).tap()
+        page.wait_for_url(f"**/listings/take-a-hike/{section}")
+        page.get_by_role("heading", name=name).wait_for(state="visible")
+        assert_mobile_page_fits(page)
+        page.get_by_role("button", name="Listing", exact=True).tap()
+        page.wait_for_url("**/listings/take-a-hike")
+        page.get_by_role("list", name="Sections").wait_for(state="visible")
 
-def test_the_tabs_are_one_sticky_row_that_the_content_swipes(phone_page) -> None:
-    page = phone_page
-    _open_editor(page)
-    # Measured once the row has its final content: the issue badges, in the webfont that
-    # swaps in after the heading shows (a fallback font lays the row out differently).
-    page.locator(".tabs .tab-badge").first.wait_for()
-    page.wait_for_function("document.fonts.status === 'loaded'")
-    tabs = page.locator(".tabs .line-tab")
-    boxes = [tabs.nth(i).bounding_box() for i in range(tabs.count())]
-    assert len({round(box["y"]) for box in boxes}) == 1
-    assert all(box["height"] >= 40 for box in boxes)
-
-    _swipe_content(page, -240)
-    assert _active_tab(page) == "Pricing"
-    _swipe_content(page, 240)
-    assert _active_tab(page) == "Variants"
-    # Past the first tab there is nowhere to go.
-    _swipe_content(page, 240)
-    assert _active_tab(page) == "Variants"
-
-    page.mouse.wheel(0, 1500)
-    page.wait_for_timeout(300)
-    # Stuck just under the pinned Back and "⋯".
-    assert page.locator(".tabs").bounding_box()["y"] == pytest.approx(60, abs=2)
-    assert_mobile_page_fits(page)
+    page.get_by_role("button", name="Deploy changes").tap()
+    page.wait_for_url("**/listings/take-a-hike/deploy")
 
 
 def _open_full_size(page, tile: int = 0) -> None:
@@ -107,7 +105,7 @@ def _open_full_size(page, tile: int = 0) -> None:
 
 def test_the_gallery_stands_alone_and_a_tap_reorders_it(phone_page, workspace_root: Path) -> None:
     page = phone_page
-    _open_editor(page, "Listing Images")
+    _open_editor(page, "Listing images")
     page.locator(".reel").wait_for(state="visible")
     # No preview pane a scroll below the gallery: Adjust opens it in a sheet.
     assert page.locator(".preview-pane").count() == 0
@@ -139,7 +137,7 @@ def test_the_gallery_stands_alone_and_a_tap_reorders_it(phone_page, workspace_ro
 
 def test_the_lightbox_swipes_between_images_and_down_to_close(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing Images")
+    _open_editor(page, "Listing images")
     _open_full_size(page)
     count = page.locator(".lightbox__count")
     count.wait_for(state="visible")
@@ -158,7 +156,7 @@ def test_the_lightbox_swipes_between_images_and_down_to_close(phone_page) -> Non
 
 def test_a_pinch_zoomed_lightbox_pans_rather_than_paging_or_closing(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing Images")
+    _open_editor(page, "Listing images")
     _open_full_size(page)
     count = page.locator(".lightbox__count")
     count.wait_for(state="visible")
@@ -189,7 +187,7 @@ def test_a_pinch_zoomed_lightbox_pans_rather_than_paging_or_closing(phone_page) 
 
 def test_details_fields_are_full_width_under_their_labels(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing Details")
+    _open_editor(page, "Listing details")
     title = page.locator("#details-title").bounding_box()
     field = page.locator(".field:has(#details-title)").bounding_box()
     assert title["width"] == pytest.approx(field["width"], abs=2)
@@ -228,27 +226,22 @@ def test_a_failed_action_from_the_more_sheet_shows_under_the_head(phone_page) ->
     assert box["y"] + box["height"] <= page.viewport_size["height"]
 
 
-def test_fix_opens_its_tab_right_under_the_tab_strip(phone_page) -> None:
+def test_fix_opens_its_section_at_the_top(phone_page) -> None:
     page = phone_page
     page.goto(f"{page.url.rstrip('/')}/listings/new")
     page.locator(".issues").wait_for(state="visible")
     page.get_by_role("button", name="Show").tap()
     page.locator(".issue__fix", has_text="Fix").last.tap()
-    page.wait_for_timeout(500)
 
-    assert _active_tab(page) == "Details"
-    # The list folded again, and the tab starts right under the strip.
-    assert page.locator(".issue").count() == 0
-    tabs = page.locator(".tabs").bounding_box()
-    content = page.locator(".editor-pager").bounding_box()
-    assert tabs["y"] >= 0
-    assert content["y"] - (tabs["y"] + tabs["height"]) < 24
+    page.wait_for_url("**/listings/new/details")
+    page.get_by_role("heading", name="Listing details").wait_for(state="visible")
+    assert page.evaluate("window.scrollY") == 0
     assert_mobile_page_fits(page)
 
 
 def test_a_selected_tile_opens_full_size_and_can_be_let_go(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing Images")
+    _open_editor(page, "Listing images")
     tile = page.locator(".rtile__face").nth(2)
     tile.tap()
     bar = page.locator(".reel-moves")
@@ -275,7 +268,7 @@ def test_a_selected_tile_opens_full_size_and_can_be_let_go(phone_page) -> None:
     bar.wait_for(state="detached")
 
 
-def test_the_tabs_and_their_issue_counts_fit_a_320px_screen(
+def test_the_sections_and_their_issue_counts_fit_a_320px_screen(
     browser_type, calibrator_server: str
 ) -> None:
     context = browser_type.new_context(
@@ -284,67 +277,22 @@ def test_the_tabs_and_their_issue_counts_fit_a_320px_screen(
     try:
         page = context.new_page()
         page.goto(f"{calibrator_server}/listings/new")
-        page.locator(".tabs .tab-badge").first.wait_for(state="visible")
-        # Figtree comes from Google Fonts and swaps in late; until then Linux
-        # Chromium lays the labels out in DejaVu Sans, wider by a few px a tab.
-        # Measure the face the seller sees (as test_ai_seo_browser.py does).
+        rows = page.get_by_role("list", name="Sections").get_by_role("link")
+        rows.first.wait_for(state="visible")
         page.evaluate("async () => { await document.fonts.ready }")
-        layout = page.evaluate(
-            """() => [...document.querySelectorAll('.tabs .line-tab')].map((tab) => {
-              const range = document.createRange();
-              range.selectNodeContents(tab);
-              const text = range.getBoundingClientRect();
-              const box = tab.getBoundingClientRect();
-              return {left: box.left, right: box.right, textLeft: text.left, textRight: text.right};
-            })"""
-        )
-        assert len(layout) == 4
-        assert layout[-1]["right"] <= 320
-        for tab in layout:
-            # Each label and its count inside its own tab, clear of the
-            # next one's label.
-            assert tab["textLeft"] >= tab["left"] + 1
-            assert tab["textRight"] <= tab["right"] - 1
-        assert page.locator(".tabs .tab-badge").count() >= 2
+        assert page.locator(".section-row .tab-badge").count() >= 2
+        for row in rows.all():
+            box = row.bounding_box()
+            assert box["x"] >= 0
+            assert box["x"] + box["width"] <= 320
         assert_mobile_page_fits(page)
     finally:
         context.close()
 
 
-def test_the_ai_failure_toast_stays_put_while_the_tab_is_swiped(phone_page) -> None:
-    page = phone_page
-    serve_running_ai_run(page, "take-a-hike", stream_fails=True)
-    _open_editor(page, "Listing Details")
-    toast = page.locator(".ai-failure-toast")
-    toast.wait_for(state="visible")
-    page.wait_for_timeout(400)  # its slide in
-    before = toast.bounding_box()
-
-    box = page.locator(".editor-pager").bounding_box()
-    y = box["y"] + 14
-    session = page.context.new_cdp_session(page)
-    try:
-        session.send(
-            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 330, "y": y}]}
-        )
-        for step in range(1, 7):
-            point = {"x": 330 - step * 15, "y": y}
-            session.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [point]})
-            page.wait_for_timeout(16)
-        page.wait_for_timeout(100)
-        # The tab content is mid-drag; the toast is not part of it.
-        assert page.evaluate("document.querySelector('.editor-pager').style.transform") != ""
-        during = toast.bounding_box()
-        session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-    finally:
-        session.detach()
-    assert during["x"] == pytest.approx(before["x"], abs=1)
-    assert during["y"] == pytest.approx(before["y"], abs=1)
-
-
 def test_adjust_opens_the_preview_in_a_sheet_ready_to_position(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing Images")
+    _open_editor(page, "Listing images")
     page.locator(".rtile__face").first.tap()
     page.locator(".reel-moves").get_by_role("button", name="Adjust").tap()
 

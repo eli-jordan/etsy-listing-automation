@@ -4,12 +4,13 @@ shows the new picture."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.support.browser import editor_tab, eventually, listing_yaml, origin, proof_ink
+from tests.support.browser import eventually, listing_yaml, origin, proof_ink
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.layer_doubles import answer
 from tests.support.layer_editor import (
@@ -279,7 +280,7 @@ def test_back_right_after_closing_waits_for_a_save_that_fails(
     # From inside the app, so Back is the router's and not the browser leaving the page.
     page.goto(f"{origin(page)}/listings")
     page.locator(f'a[href="/listings/{FIXTURE_LISTING}"]').first.tap()
-    editor_tab(page, "Images").click()
+    page.get_by_role("link", name=re.compile("^Listing images")).click()
     sheet = _open_values(page)
     sheet.get_by_role("textbox", name="Top line").wait_for()
     waiting = []

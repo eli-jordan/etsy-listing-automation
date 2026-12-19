@@ -197,11 +197,8 @@ def test_the_switch_card_and_samples_fit_a_phone(phone_page, workspace_root: Pat
     _make_custom(workspace_root)
     _seed_samples(workspace_root)
     page = phone_page
-    _open(page)
-
-    assert_mobile_page_fits(page)
-    card = page.locator(".design-source__summary")
-    assert card.get_by_role("button", name="Edit in Customisation").is_visible()
+    # On a phone the switch is the Design section's, and the stage the Variants section's.
+    open_listing(page, tab="Variants")
     page.wait_for_function(
         "(document.querySelector('.variants-preview .preview-stage img')?.src ?? '')"
         ".includes('samples')"
@@ -209,8 +206,17 @@ def test_the_switch_card_and_samples_fit_a_phone(phone_page, workspace_root: Pat
     assert "samples/s1/proofs/v1.png" in unquote(_stage(page).get_attribute("src") or "")
     assert_mobile_page_fits(page)
 
+    page.goto(f"{origin(page)}/listings/{FIXTURE_LISTING}/design")
+    _switch(page).wait_for()
+    assert_mobile_page_fits(page)
+    card = page.locator(".design-source__summary")
+    assert card.get_by_role("button", name="Edit in Customisation").is_visible()
+
     _switch(page).get_by_role("radio", name="One design file").click()
     dialog = page.get_by_role("dialog", name="Print one design file instead?")
     dialog.get_by_role("button", name="Use one design file").click()
     wait_for_listing(page, workspace_root, lambda d: d.get("kind") == "stock")
-    assert editor_tab(page, "Customisation").count() == 0
+    page.get_by_role("button", name="Listing", exact=True).click()
+    sections = page.get_by_role("list", name="Sections")
+    sections.wait_for(state="visible")
+    assert sections.get_by_text("Customisation", exact=True).count() == 0
