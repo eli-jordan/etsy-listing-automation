@@ -17,6 +17,7 @@ import { OnePngPerListing } from "../DesignSelect";
 import { colourNamesOf, previewTemplate, useSwatches } from "../swatches";
 import { ListingHero } from "./ListingHero";
 import { useSectionAddress } from "./sectionAddress";
+import type { SlideshowEdit } from "./slideshow";
 import {
   readiness,
   SECTION_LABEL,
@@ -123,6 +124,7 @@ export function SectionsPage({
   template,
   items,
   designs,
+  edit,
   samples,
   proposalWaiting,
   head,
@@ -133,6 +135,8 @@ export function SectionsPage({
   items: LightboxItem[];
   /** The Design row's pictures (`designPictures`). */
   designs: readonly string[];
+  /** The slideshow's Edit, where the listing has image addresses (plan P8). */
+  edit: SlideshowEdit | undefined;
   samples: number | null;
   proposalWaiting: boolean;
   head: ReactNode;
@@ -165,7 +169,7 @@ export function SectionsPage({
   const ids = sectionsFor(template ? "stock" : detail.kind);
   const { ready, total } = readiness(detail.issues, ids);
   return (
-    <GlassDetail hero={items.length === 0 ? null : <ListingHero items={items} />}>
+    <GlassDetail hero={items.length === 0 ? null : <ListingHero items={items} edit={edit} />}>
       <HeadRow>{head}</HeadRow>
       <div className="flex flex-col gap-[6px]">
         <span className="text-sm text-ink-soft">{`${ready} of ${total} sections ready`}</span>

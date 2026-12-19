@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
 import { MutedClip } from "../../../components/MutedClip";
 import { usePager } from "../../../phone/usePager";
+import { landingIndex, type SlideshowEdit, useSlideshowEntry } from "./slideshow";
 
 const PILL =
   "absolute right-3 bottom-10 flex items-center gap-1 rounded-pill px-[10px] py-[4px] text-sm font-semibold text-bg [background:rgb(32_30_29/55%)]";
@@ -11,10 +12,22 @@ const PILL =
  * The listing's gallery across the top of its phone page (plan P4): one picture at a time, swiped
  * sideways through `usePager`, with dots and an "n/N" pill. A tap opens the app's Lightbox at
  * that picture, and the hero shows wherever the Lightbox was left.
+ *
+ * The Lightbox is a history entry (`useSlideshowEntry`), and with `edit` it has Edit, whose page
+ * comes back to it on the picture it edited (plan P8).
  */
-export function ListingHero({ items }: { items: LightboxItem[] }) {
-  const [current, setCurrent] = useState(0);
-  const [viewing, setViewing] = useState(false);
+export function ListingHero({
+  items,
+  edit,
+}: {
+  items: LightboxItem[];
+  edit: SlideshowEdit | undefined;
+}) {
+  const slideshow = useSlideshowEntry();
+  const landing = slideshow.open ? edit?.landing : undefined;
+  const [current, setCurrent] = useState(() =>
+    landing === undefined ? 0 : landingIndex(items, landing),
+  );
   const [actualSize, setActualSize] = useState(false);
   const zone = useRef<HTMLDivElement>(null);
   const moves = useRef<HTMLButtonElement>(null);
@@ -33,7 +46,7 @@ export function ListingHero({ items }: { items: LightboxItem[] }) {
         type="button"
         className="absolute inset-0 block cursor-pointer p-0 [border:none] [background:none]"
         aria-label={`${item.label}, ${at + 1} of ${count}. Open the slideshow`}
-        onClick={() => setViewing(true)}
+        onClick={slideshow.show}
       >
         {item.kind === "video" ? (
           <MutedClip src={item.url} label={item.label} />
@@ -58,14 +71,15 @@ export function ListingHero({ items }: { items: LightboxItem[] }) {
         <MagnifyingGlassPlusIcon weight="bold" />
         {`${at + 1}/${count}`}
       </span>
-      {viewing && (
+      {slideshow.open && (
         <Lightbox
           items={items}
           index={at}
           actualSize={actualSize}
           onActualSizeChange={setActualSize}
           onIndexChange={setCurrent}
-          onClose={() => setViewing(false)}
+          onClose={slideshow.hide}
+          {...(edit === undefined ? {} : { onEdit: edit.onEdit })}
         />
       )}
     </div>

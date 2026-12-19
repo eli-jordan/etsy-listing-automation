@@ -539,4 +539,47 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     page.get_by_role("list", name="Listing images").wait_for(state="visible")
     page.go_back()
     page.wait_for_url("**/listings/take-a-hike")
+
+
+def test_edit_from_the_slideshow_comes_back_to_the_picture_at_its_new_place(
+    phone_page, workspace_root: Path
+) -> None:
+    """Plan PR 4: the Lightbox's Edit opens the image's page, whose Make thumbnail moves it
+    first; Slideshow comes back to it there, and the phone's Back steps page, slideshow, list."""
+    page = phone_page
+    _open_editor(page)
+    page.get_by_role("button", name=re.compile("Open the slideshow")).tap()
+    count = page.locator(".lightbox__count")
+    count.wait_for(state="visible")
+    page.get_by_role("button", name="Next preview").tap()
+    page.get_by_role("button", name="Next preview").tap()
+    assert count.inner_text() == "3 / 4"
+
+    page.get_by_role("button", name="Edit", exact=True).tap()
+    page.wait_for_url("**/listings/take-a-hike/images/flat-lay-01-ivory")
+    image = page.get_by_role("dialog", name="Image 3 of 4")
+    image.get_by_role("button", name="Make thumbnail").tap()
+    image = page.get_by_role("dialog", name="Image 1 of 4")
+    image.wait_for(state="visible")
+    listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
+    expected = ["ivory", "black", "blue-jean", "moss"]
+    for _ in range(50):
+        if _colours(listing) == expected:
+            break
+        page.wait_for_timeout(200)
+    assert _colours(listing) == expected
+
+    image.get_by_role("button", name="Slideshow").tap()
+    page.wait_for_url("**/listings/take-a-hike")
+    slideshow = page.get_by_role("dialog", name=re.compile(r"ivory, preview 1 of 4"))
+    slideshow.wait_for(state="visible")
+
+    # The phone's Back: from the page to the slideshow, then from the slideshow to the list.
+    page.get_by_role("button", name="Edit", exact=True).tap()
+    page.get_by_role("dialog", name="Image 1 of 4").wait_for(state="visible")
+    page.go_back()
+    slideshow.wait_for(state="visible")
+    page.go_back()
+    page.locator(".lightbox").wait_for(state="detached")
+    assert page.url.endswith("/listings/take-a-hike")
     page.get_by_role("list", name="Sections").wait_for(state="visible")

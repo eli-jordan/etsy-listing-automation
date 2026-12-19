@@ -384,6 +384,25 @@ def _screens() -> list[Screen]:
             },
             init="// a page of its own",
         ),
+        # A phone's slideshow from the hero, and the image page its Edit opens (plan P8). Pages of
+        # their own, as the lightbox's: the open slideshow is an entry in the page's history.
+        Screen(
+            "editor-slideshow",
+            "/listings/take-a-hike",
+            {"open": _click("button", "Open the slideshow", exact=False)},
+            init="// a page of its own",
+        ),
+        Screen(
+            "editor-slideshow-edit",
+            "/listings/take-a-hike",
+            {
+                "open": _then(
+                    _click("button", "Open the slideshow", exact=False),
+                    _press(".lightbox button:text-is('Edit')"),
+                ),
+            },
+            init="// a page of its own",
+        ),
         # A regular listing: the fixture's own is custom here, and the two editors differ.
         Screen(
             "editor-regular",

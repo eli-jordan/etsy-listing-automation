@@ -28,6 +28,8 @@ interface Props {
   picture: string;
   /** Has an address of its own (`/listings/:name/images/:key`), so Back is the router's. */
   routed: boolean;
+  /** What the back control returns to: the images list, or the slideshow (plan P8). */
+  back: "Images" | "Slideshow";
   onStep: (index: number) => void;
   onClose: () => void;
   onReorder: (from: number, to: number) => void;
@@ -50,6 +52,7 @@ export function ImagePage({
   index,
   picture,
   routed,
+  back,
   onStep,
   onClose,
   onReorder,
@@ -70,7 +73,7 @@ export function ImagePage({
       onClose={onClose}
       done={false}
       routed={routed}
-      back={<BackLink crumb={{ label: "Images", onClick: onClose }} />}
+      back={<BackLink crumb={{ label: back, onClick: onClose }} />}
       actions={
         <>
           <IconButton
