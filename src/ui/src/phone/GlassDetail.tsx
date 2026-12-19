@@ -10,9 +10,12 @@ const HERO =
 const SHEET =
   "relative -mt-7 flex flex-col gap-[14px] rounded-t-[28px] bg-bg px-4 pt-[22px] pb-8 [box-shadow:0_-8px_24px_rgb(32_30_29/10%)]";
 
+/** A panel's look alone, for a group that lays itself out: a list of rows with dividers. */
+export const CARD =
+  "rounded-[22px] [background:color-mix(in_srgb,#fff_45%,var(--color-bg))] [box-shadow:0_4px_18px_rgb(32_30_29/6%),inset_0_1px_0_rgb(255_255_255/70%)]";
+
 /** A raised group of the sheet's controls (a batch's progress, an order's parts). */
-export const PANEL =
-  "flex flex-col gap-3 rounded-[22px] p-[14px] [background:color-mix(in_srgb,#fff_45%,var(--color-bg))] [box-shadow:0_4px_18px_rgb(32_30_29/6%),inset_0_1px_0_rgb(255_255_255/70%)]";
+export const PANEL = `flex flex-col gap-3 p-[14px] ${CARD}`;
 
 /** The small caps over a sheet's title or a panel's control. */
 export const KICKER = "text-2xs font-bold tracking-[0.06em] text-ink-faint uppercase";
