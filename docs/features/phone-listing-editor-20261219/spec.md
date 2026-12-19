@@ -82,10 +82,12 @@ custom listing that is live can't switch back. That rule and its wording come
 from the desktop's `DesignSource`.
 
 **R7 — Variants section.** It is a slideshow of the listing's colours, each
-slide showing the design on that colour, with an on/off switch on the slide.
-An at-a-glance list shows the colours on sale, and tapping one jumps to its
-slide. The garment, sizes and shade controls the desktop tab has stay in the
-section.
+slide showing the design on that colour. A rail of colour swatches under the
+slide is the one colour picker: the swatches of colours on sale carry a check,
+tapping a swatch shows its colour, and tapping the swatch of the colour shown
+puts it on or off sale. The filter's All and On counts say how many colours
+are on sale. The garment, sizes and shade controls the desktop tab has stay in
+the section.
 
 **R8 — Listing images section.**
 

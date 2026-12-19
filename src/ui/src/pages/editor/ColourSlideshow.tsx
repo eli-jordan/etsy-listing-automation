@@ -1,10 +1,7 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Chip } from "../../components/ui/Chip";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Segmented, type SegmentedOption } from "../../components/ui/Segmented";
-import { Switch } from "../../components/ui/Switch";
-import { PANEL } from "../../phone/GlassDetail";
 import { prefersReducedMotion } from "../../phone/motion";
 import { usePager } from "../../phone/usePager";
 import type { Tone } from "./artwork";
@@ -12,11 +9,11 @@ import type { Tone } from "./artwork";
 type Filter = "all" | Tone | "on";
 
 /** The phone's Variants colours (spec R7, interactions *Variants*): a filter over a slide per
- * colour, with the design on it and a frosted bar holding the colour's switch, then a rail of
- * every colour, then the colours on sale, each going to its slide. One slide is on screen at a
- * time, so the pager's motion fits (the hero's, plan P4) and only the shown slide's picture
- * loads; the caller preloads its neighbours. `children` sit under the rail: they speak of the
- * shown colour. */
+ * colour, with the design on it and a frosted bar naming the colour, then a rail of every
+ * colour. The rail is the one colour picker: a tap shows a colour, and a tap on the colour shown
+ * puts it on or off sale. One slide is on screen at a time, so the pager's motion fits (the
+ * hero's, plan P4) and only the shown slide's picture loads; the caller preloads its
+ * neighbours. `children` sit under the rail: they speak of the shown colour. */
 export function ColourSlideshow({
   colours,
   enabled,
@@ -44,9 +41,9 @@ export function ColourSlideshow({
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const listed = colours.filter((colour) => matches(filter, colour, enabled, tones));
-  const onSale = colours.filter((colour) => enabled.includes(colour));
+  const onSale = colours.filter((colour) => enabled.includes(colour)).length;
 
-  // A colour the filter hides (a new filter, or a switch turned off under On) gives way to the
+  // A colour the filter hides (a new filter, or a colour taken off sale under On) gives way to the
   // nearest colour it shows.
   const hidden = listed.length > 0 && !listed.includes(shown);
   const nearest = hidden ? nearestListed(listed, colours, shown) : shown;
@@ -54,17 +51,12 @@ export function ColourSlideshow({
     if (nearest !== shown) onShow(nearest);
   }, [nearest, shown, onShow]);
 
-  function showFromChip(colour: string) {
-    if (!listed.includes(colour)) setFilter("all");
-    onShow(colour);
-  }
-
   return (
     <div className="flex flex-col gap-3">
       <Segmented
         label="Show colours"
         value={filter}
-        options={filterOptions(colours, onSale.length, tones)}
+        options={filterOptions(colours, onSale, tones)}
         onChange={setFilter}
         className="w-full [&>.seg-opt]:flex-1"
       />
@@ -84,13 +76,6 @@ export function ColourSlideshow({
         />
       )}
       {children}
-      <OnSale
-        colours={onSale}
-        of={colours.length}
-        shown={shown}
-        swatches={swatches}
-        onShow={showFromChip}
-      />
     </div>
   );
 }
@@ -112,8 +97,8 @@ function nearestListed(listed: readonly string[], colours: readonly string[], sh
   return listed.find((colour) => colours.indexOf(colour) > at) ?? listed.at(-1) ?? shown;
 }
 
-/** All and On carry their counts, as the prototype's tabs do; Dark and Light only when the
- * garment gives its colours a shade. */
+/** All and On carry their counts, as the prototype's tabs do, so they say how many of the
+ * colours are on sale; Dark and Light only when the garment gives its colours a shade. */
 function filterOptions(
   colours: readonly string[],
   onSale: number,
@@ -132,7 +117,8 @@ function filterOptions(
   ];
 }
 
-/** The shown slide, filling its width, with the colour's bar over its foot, and the rail. */
+/** The shown slide, filling its width, with the colour's bar over its foot, and the rail. The
+ * line between them says what a second tap on the shown swatch does. */
 function Slides({
   listed,
   enabled,
@@ -155,7 +141,7 @@ function Slides({
   tag: ReactNode;
 }) {
   const zone = useRef<HTMLDivElement>(null);
-  usePager(zone, { items: listed, current: shown, onPick: onShow });
+  usePager(zone, { items: listed, current: shown, onPick: onShow, waitForPictures: true });
   const position = listed.indexOf(shown) + 1;
 
   return (
@@ -178,35 +164,46 @@ function Slides({
                 {tag}
               </span>
             </span>
-            <Switch checked={on} onChange={(next) => onToggle(shown, next)} label={shown} />
           </div>
         </div>
       </div>
-      <span className="-my-1 text-center text-sm text-ink-soft tabular-nums">{`${position} / ${listed.length} · swipe`}</span>
-      <Rail colours={listed} enabled={enabled} shown={shown} swatches={swatches} onShow={onShow} />
+      <span className="-my-1 text-center text-sm text-ink-soft tabular-nums">
+        {`${position} / ${listed.length} · tap ${shown} again to ${on ? "take it off" : "put it on"} sale`}
+      </span>
+      <Rail
+        colours={listed}
+        enabled={enabled}
+        shown={shown}
+        swatches={swatches}
+        onShow={onShow}
+        onToggle={onToggle}
+      />
     </>
   );
 }
 
-/** Every listed colour as a swatch, the shown one ringed and the ones on sale ticked; a tap
- * goes to its slide. The rail scrolls the shown swatch into its middle. */
+/** Every listed colour as a swatch, the shown one ringed and the ones on sale ticked. A tap
+ * goes to its slide; a tap on the shown one puts it on or off sale. The rail scrolls the shown
+ * swatch into its middle. */
 function Rail({
   colours,
   enabled,
   shown,
   swatches,
   onShow,
+  onToggle,
 }: {
   colours: readonly string[];
   enabled: readonly string[];
   shown: string;
   swatches: Readonly<Record<string, string>>;
   onShow: (colour: string) => void;
+  onToggle: (colour: string, on: boolean) => void;
 }) {
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const strip = rail.current;
-    const swatch = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const swatch = strip?.querySelector<HTMLElement>('[aria-current="true"]');
     if (!strip || !swatch || typeof strip.scrollTo !== "function") return;
     strip.scrollTo({
       left: swatch.offsetLeft - (strip.clientWidth - swatch.offsetWidth) / 2,
@@ -228,9 +225,10 @@ function Rail({
             key={colour}
             type="button"
             aria-label={`${colour}, ${on ? "on sale" : "not on sale"}`}
-            aria-pressed={colour === shown}
-            onClick={() => onShow(colour)}
-            className="relative grid size-11 flex-none place-items-center rounded-[50%] aria-pressed:[box-shadow:inset_0_0_0_2px_var(--color-accent)]"
+            aria-pressed={on}
+            aria-current={colour === shown ? "true" : undefined}
+            onClick={() => (colour === shown ? onToggle(colour, !on) : onShow(colour))}
+            className="relative grid size-11 flex-none place-items-center rounded-[50%] aria-[current=true]:[box-shadow:inset_0_0_0_2px_var(--color-accent)]"
           >
             <Swatch
               colour={swatches[colour] ?? "var(--color-divider)"}
@@ -249,65 +247,20 @@ function Rail({
   );
 }
 
-/** The colours on sale at a glance, each a chip that goes to its slide. */
-function OnSale({
-  colours,
-  of,
-  shown,
-  swatches,
-  onShow,
-}: {
-  colours: readonly string[];
-  of: number;
-  shown: string;
-  swatches: Readonly<Record<string, string>>;
-  onShow: (colour: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div role="group" aria-labelledby={id} className={PANEL}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span id={id} className="text-md font-semibold">
-          {`On sale · ${colours.length} of ${of}`}
-        </span>
-        {colours.length > 0 && <span className="text-sm text-ink-faint">tap one to see it</span>}
-      </div>
-      {colours.length === 0 ? (
-        <EmptyState>No colours on sale yet.</EmptyState>
-      ) : (
-        <div className="chips">
-          {colours.map((colour) => (
-            <Chip
-              key={colour}
-              on={colour === shown}
-              ariaLabel={`Show ${colour}`}
-              onClick={() => onShow(colour)}
-              className="flex-row items-center gap-[6px]"
-            >
-              <Swatch colour={swatches[colour]} />
-              {colour}
-            </Chip>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The colour's sampled shade, as the desktop's colour rows draw it; `size` grows it. */
+/** The colour's sampled shade, as the desktop's colour rows draw it, at `size`. */
 function Swatch({
   colour,
   off = false,
-  size = "",
+  size,
 }: {
   colour: string | undefined;
   off?: boolean;
-  size?: "" | "size-[22px]" | "size-[30px]";
+  size: "size-[22px]" | "size-[30px]";
 }) {
   if (colour === undefined) return null;
   return (
     <span
-      className={`color-row__swatch ${size}${off ? " opacity-45" : ""}`.trimEnd()}
+      className={`color-row__swatch ${size}${off ? " opacity-45" : ""}`}
       style={{ background: colour }}
       aria-hidden="true"
     />

@@ -102,10 +102,14 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
 
 - At the top, a slideshow of colour slides, one per colour of the garment.
   Each slide shows the listing's first variation mockup (or the shirt) in that
-  colour, with the colour's name and an on/off `Switch`. Swiping uses
-  `usePager` or `useCarousel`.
-- **On sale:** chips of the colours switched on, in slide order. Tapping one
-  goes to its slide.
+  colour, with a frosted bar naming the colour and whether it is on sale.
+  Swiping uses `usePager`, and a slide waits for its picture to decode before
+  it slides in.
+- **Swatch rail:** every colour the filter (All, Dark, Light, On) lists, the
+  shown one ringed and the ones on sale checked. Tapping a swatch shows its
+  colour; tapping the shown colour's swatch puts it on or off sale. The line
+  above the rail says so for the colour shown ("tap navy again to put it on
+  sale").
 - Below come the garment, size and shade controls the tab already has.
 - Turning a colour off that has images with layers still asks first, as on
   the desktop.

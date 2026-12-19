@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -180,10 +181,10 @@ def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
     page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
 
 
-def test_variants_turns_a_colour_on_from_its_slide(phone_page, workspace_root: Path) -> None:
-    """Plan PR 5: the Variants section is a slideshow of the colours. A sideways swipe pages
-    the colours, and only them, a slide's switch sells its colour, and an On sale chip goes
-    to its slide."""
+def test_variants_turns_a_colour_on_from_its_swatch(phone_page, workspace_root: Path) -> None:
+    """Plan PR 5 and the seller's third round: the Variants section is a slideshow of the
+    colours. A sideways swipe pages the colours, and only them; one tap on a swatch shows its
+    colour and a second tap puts it on sale."""
     edit_listing(
         workspace_root,
         colors=["black", "ivory", "moss"],
@@ -205,15 +206,24 @@ def test_variants_turns_a_colour_on_from_its_slide(phone_page, workspace_root: P
     assert page.url.endswith("/listings/take-a-hike/variants")
     assert slide.get_by_text("Not on sale").is_visible()
 
-    slide.get_by_role("switch", name="blue-jean").click()
+    rail = page.get_by_role("group", name="Every colour")
+    rail.get_by_role("button", name="moss, on sale").click()
+    page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
     listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
+    assert read_workspace_yaml(listing)["colors"] == ["black", "ivory", "moss"]
+
+    rail.get_by_role("button", name="blue-jean, not on sale").click()
+    slide = page.get_by_role("group", name="blue-jean, 2 of 4")
+    slide.wait_for(state="visible")
+    assert page.get_by_text("2 / 4 · tap blue-jean again to put it on sale").is_visible()
+    rail.get_by_role("button", name="blue-jean, not on sale").click()
     wait_for_listing(page, workspace_root, lambda d: "blue-jean" in d.get("colors", []))
     assert read_workspace_yaml(listing)["colors"] == ["black", "ivory", "moss", "blue-jean"]
-    on_sale = page.get_by_role("group", name="On sale · 4 of 4")
-    on_sale.wait_for(state="visible")
-
-    on_sale.get_by_role("button", name="Show moss").click()
-    page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
+    swatch = rail.get_by_role("button", name="blue-jean, on sale")
+    assert swatch.get_attribute("aria-pressed") == "true"
+    assert swatch.get_attribute("aria-current") == "true"
+    assert slide.get_by_text("On sale").is_visible()
+    assert page.get_by_role("radio", name="On 4").is_visible()
     assert_mobile_page_fits(page)
 
 
@@ -221,8 +231,9 @@ def test_variants_filters_the_slides_and_rails_every_colour(
     phone_page, workspace_root: Path
 ) -> None:
     """The seller's review of the prototype: the slide fills its width under the filter, the
-    colour's bar and switch sit over the photo's foot, a rail of every colour runs under it,
-    and the shirt comes after the colours on sale."""
+    colour's bar sits over the photo's foot, a rail of every colour runs under it, and the shirt
+    comes right after it: the rail is the one colour picker, with no list of the colours on sale
+    beside it."""
     edit_listing(
         workspace_root,
         colors=["black", "ivory"],
@@ -239,9 +250,10 @@ def test_variants_filters_the_slides_and_rails_every_colour(
     photo = picture.bounding_box()
     frame = slide.bounding_box()
     assert abs(photo["width"] - frame["width"]) < 2
-    bar = slide.get_by_role("switch", name="black").bounding_box()
+    bar = slide.get_by_text("On sale").bounding_box()
     assert photo["y"] < bar["y"]
     assert bar["y"] + bar["height"] < photo["y"] + photo["height"]
+    assert slide.get_by_role("switch").count() == 0
 
     rail = page.get_by_role("group", name="Every colour")
     rail.get_by_role("button", name="moss, not on sale").click()
@@ -252,10 +264,90 @@ def test_variants_filters_the_slides_and_rails_every_colour(
     slide.wait_for(state="visible")
     assert rail.get_by_role("button").count() == 2
 
+    assert page.get_by_role("group", name=re.compile("^On sale")).count() == 0
     shirt = page.get_by_label("Shirt").bounding_box()
-    on_sale = page.get_by_role("group", name="On sale · 2 of 4").bounding_box()
-    assert slide.bounding_box()["y"] < on_sale["y"] < shirt["y"]
+    assert slide.bounding_box()["y"] < rail.bounding_box()["y"] < shirt["y"]
     assert_mobile_page_fits(page)
+
+
+# Samples the slide every frame: where it is and whether its picture can paint yet.
+_SAMPLE_SLIDE = """
+() => {
+  window.__slideFrames = [];
+  const tick = () => {
+    const zone = document.querySelector('[aria-roledescription="slide"]');
+    const img = zone && zone.querySelector("img");
+    if (img) {
+      window.__slideFrames.push({
+        label: zone.getAttribute("aria-label"),
+        img,
+        painted: img.complete && img.naturalWidth > 0,
+        x: new DOMMatrix(getComputedStyle(zone).transform).m41,
+      });
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+"""
+
+
+def test_a_variants_slide_slides_in_only_once_its_picture_can_paint(
+    phone_page, workspace_root: Path
+) -> None:
+    """The seller's third round: moving from one colour to the next flickered. The slide's
+    picture is one `<img>` whose `src` changes, and an image keeps painting its old picture until
+    the new one decodes, so the old colour slid in and then turned into the new one. The slide
+    now waits for its picture; the `<img>` stays the same element throughout."""
+    edit_listing(
+        workspace_root,
+        colors=["black", "ivory", "moss"],
+        media=[{"template": "flat-lay-01", "colour": c} for c in ("black", "ivory", "moss")],
+    )
+    page = phone_page
+    _open_editor(page, "Variants")
+    first = page.get_by_role("group", name="black, 1 of 4")
+    first.wait_for(state="visible")
+    page.wait_for_function(
+        "(img) => img.complete && img.naturalWidth > 0",
+        arg=first.get_by_role("img").element_handle(),
+    )
+
+    # A slow phone connection: every colour's picture takes a while to arrive.
+    def slowly(route) -> None:
+        time.sleep(0.3)
+        route.continue_()
+
+    page.route("**/scene-preview**", slowly)
+    page.evaluate(_SAMPLE_SLIDE)
+
+    box = first.bounding_box()
+    y = box["y"] + box["height"] / 3
+    swipe(page, (box["x"] + box["width"] - 30, y), (box["x"] + 30, y))
+    page.get_by_role("group", name="blue-jean, 2 of 4").wait_for(state="visible")
+    page.get_by_role("group", name="Every colour").get_by_role(
+        "button", name="moss, on sale"
+    ).click()
+    page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
+    page.wait_for_function(
+        "() => { const f = window.__slideFrames.at(-1); return f.painted && f.x === 0 }"
+    )
+
+    report = page.evaluate(
+        """() => {
+          const frames = window.__slideFrames;
+          return {
+            elements: new Set(frames.map((f) => f.img)).size,
+            labels: [...new Set(frames.map((f) => f.label))],
+            slidingIn: frames.filter((f) => f.x > 1).length,
+            oldPictureSliding: frames.filter((f) => f.x > 1 && !f.painted).length,
+          };
+        }"""
+    )
+    assert report["labels"] == ["black, 1 of 4", "blue-jean, 2 of 4", "moss, 4 of 4"]
+    assert report["elements"] == 1
+    assert report["slidingIn"] > 0
+    assert report["oldPictureSliding"] == 0, report
 
 
 def _slideshow(page):
