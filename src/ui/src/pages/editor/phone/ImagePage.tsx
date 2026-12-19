@@ -3,6 +3,7 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CornersOutIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useId } from "react";
 import { MutedClip } from "../../../components/MutedClip";
@@ -15,11 +16,12 @@ import { PANEL } from "../../../phone/GlassDetail";
 import { PhoneScreen } from "../../../phone/PhoneScreen";
 import type { MediaEntry } from "../../../types";
 import { canReorder } from "../mediaEdits";
+import { imageNames } from "./imageNames";
 
 /**
  * One gallery image's own page on a phone (interactions.md, *Image page*; plan P6): the
  * picture, then cards: Place in the gallery, then the Sample, Layers and Mockup template cards
- * the Images tab passes.
+ * the Images tab passes, then Full screen (the Lightbox at this image) and Remove image.
  */
 
 interface Props {
@@ -34,14 +36,16 @@ interface Props {
   onClose: () => void;
   onReorder: (from: number, to: number) => void;
   onRemove: (index: number) => void;
+  /** Opens the Lightbox at this image. */
+  onFullScreen: () => void;
   /** Over the picture: the boxes that select and move its layers. */
   overlay: ReactNode;
   /** A custom listing's Sample card. */
   sample: ReactNode;
   /** The Layers card, for an image with layers. */
   layers: ReactNode;
-  /** The Mockup template card's controls, for a mockup. */
-  template: ReactNode;
+  /** The Mockup template card's controls, for a mockup, given its Design position button. */
+  template: (position: ReactNode) => ReactNode;
   templateName: string | null;
   /** Opens Position mode on this image's template. */
   onPosition: (() => void) | undefined;
@@ -57,6 +61,7 @@ export function ImagePage({
   onClose,
   onReorder,
   onRemove,
+  onFullScreen,
   overlay,
   sample,
   layers,
@@ -65,7 +70,7 @@ export function ImagePage({
   onPosition,
 }: Props) {
   const entry = media[index] as MediaEntry;
-  const label = mediaLabel(entry);
+  const name = imageNames(media)[index] ?? mediaLabel(entry);
   const count = media.length;
   return (
     <PhoneScreen
@@ -96,32 +101,42 @@ export function ImagePage({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <Picture entry={entry} picture={picture} overlay={overlay} />
         <div className="flex flex-col gap-3 p-3 pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]">
-          <h3 className="m-0 text-lg">{label}</h3>
+          <h3 className="m-0 font-body text-lg font-semibold">{name}</h3>
           <Card title="Place in the gallery">
-            <Place
-              media={media}
-              index={index}
-              onReorder={onReorder}
-              onRemove={() => onRemove(index)}
-            />
+            <Place media={media} index={index} onReorder={onReorder} />
           </Card>
           {sample}
           {layers}
           {templateName !== null && (
             <Card title="Mockup template" aside={templateName}>
-              {template}
-              {onPosition !== undefined && (
-                <button
-                  type="button"
-                  className="btn btn-secondary min-h-[44px]"
-                  onClick={onPosition}
-                >
-                  <CornersOutIcon aria-hidden="true" />
-                  Design position
-                </button>
+              {template(
+                onPosition === undefined ? null : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary min-h-[44px]"
+                    onClick={onPosition}
+                  >
+                    <CornersOutIcon aria-hidden="true" />
+                    Design position
+                  </button>
+                ),
               )}
             </Card>
           )}
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" className="btn btn-secondary min-h-[44px]" onClick={onFullScreen}>
+              <EyeIcon aria-hidden="true" />
+              Full screen
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary min-h-[44px] text-danger-700"
+              onClick={() => onRemove(index)}
+            >
+              <TrashIcon aria-hidden="true" />
+              Remove image
+            </button>
+          </div>
         </div>
       </div>
     </PhoneScreen>
@@ -193,12 +208,10 @@ function Place({
   media,
   index,
   onReorder,
-  onRemove,
 }: {
   media: readonly MediaEntry[];
   index: number;
   onReorder: (from: number, to: number) => void;
-  onRemove: () => void;
 }) {
   const video = mediaKind(media[index] as MediaEntry) === "video";
   const move = (to: number) =>
@@ -208,39 +221,29 @@ function Place({
   const earlier = move(stepTo(media, index, -1));
   const later = move(stepTo(media, index, 1));
   const first = index === 0 ? undefined : move(0);
-  return (
-    <>
-      {video && index === 1 ? (
-        <p className="hint m-0">
-          Etsy shows a listing&rsquo;s video second, so it stays in that place
-        </p>
-      ) : (
-        <div className="flex items-center gap-2">
-          <IconButton label="Move earlier" disabled={earlier === undefined} onClick={earlier}>
-            <ArrowLeftIcon aria-hidden="true" />
-          </IconButton>
-          <span className="min-w-0 flex-1 text-center text-md font-semibold">
-            {index === 0 ? "1 · Etsy thumbnail" : `${index + 1} of ${media.length}`}
-          </span>
-          <IconButton label="Move later" disabled={later === undefined} onClick={later}>
-            <ArrowRightIcon aria-hidden="true" />
-          </IconButton>
-          {!video && (
-            <button
-              type="button"
-              className="btn btn-secondary min-h-[44px]"
-              disabled={first === undefined}
-              onClick={first}
-            >
-              Make thumbnail
-            </button>
-          )}
-        </div>
+  return video && index === 1 ? (
+    <p className="hint m-0">Etsy shows a listing&rsquo;s video second, so it stays in that place</p>
+  ) : (
+    <div className="flex items-center gap-2">
+      <IconButton label="Move earlier" disabled={earlier === undefined} onClick={earlier}>
+        <ArrowLeftIcon aria-hidden="true" />
+      </IconButton>
+      <span className="min-w-0 flex-1 text-center text-md font-semibold">
+        {index === 0 ? "1 · Etsy thumbnail" : `${index + 1} of ${media.length}`}
+      </span>
+      <IconButton label="Move later" disabled={later === undefined} onClick={later}>
+        <ArrowRightIcon aria-hidden="true" />
+      </IconButton>
+      {!video && (
+        <button
+          type="button"
+          className="btn btn-secondary min-h-[44px]"
+          disabled={first === undefined}
+          onClick={first}
+        >
+          Make thumbnail
+        </button>
       )}
-      <button type="button" className="btn btn-ghost min-h-[44px] self-start" onClick={onRemove}>
-        <TrashIcon aria-hidden="true" />
-        Remove from gallery
-      </button>
-    </>
+    </div>
   );
 }

@@ -139,11 +139,16 @@ describe("the phone listing page", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/pricing"),
     );
-    expect(screen.getByRole("heading", { name: "Pricing" })).toBeInTheDocument();
+    // The section's name sits in the pinned bar, beside the round buttons.
+    const bar = screen.getByRole("heading", { name: "Pricing" }).closest(".section-bar");
+    expect(bar).not.toBeNull();
+    expect(
+      within(bar as HTMLElement).getByRole("group", { name: "Listing actions" }),
+    ).toBeVisible();
     expect(await screen.findByLabelText("Plan")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Sections" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Listing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Listing" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
     expect(await screen.findByRole("list", { name: "Sections" })).toBeInTheDocument();
   });
@@ -154,7 +159,7 @@ describe("the phone listing page", () => {
 
     expect(await screen.findByRole("heading", { name: "Design" })).toBeInTheDocument();
     expect(await screen.findByRole("radio", { name: /One design file/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Listing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Listing" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
   });
 
@@ -282,6 +287,71 @@ describe("the section rows' pictures", () => {
   });
 });
 
+describe("the section rows' summaries", () => {
+  const proof = (id: string) => ({
+    id,
+    model: "gpt-image-2",
+    made_at: "2026-12-03T09:00:00Z",
+    verdict: "ok",
+    warning: null,
+    role: "candidate" as const,
+  });
+  const sample = (id: string, proofs: string[]) => ({
+    id,
+    label: id,
+    answers: {},
+    proofs: proofs.map(proof),
+    run: null,
+    saved_at: "2026-12-03T09:00:00Z",
+  });
+
+  it("counts the title and tags on the Listing details row, over the title's start", async () => {
+    const base = listingDetail();
+    await openListing({ etsy: { ...base.etsy, title: "Take a hike tee", tags: ["hiking"] } });
+
+    const row = screen.getByRole("link", { name: /^Listing details/ });
+    expect(row).toHaveTextContent("15/140 title · 1/13 tags");
+    expect(row).toHaveTextContent("Take a hike tee");
+  });
+
+  it("counts a custom listing's questions, samples and proofs, and shows a proof of each sample", async () => {
+    fakeApi().on("GET", "/api/listings/{name}/samples", () => ({
+      samples: [sample("s1", ["v1", "v2"]), sample("s2", ["v1"]), sample("s3", [])],
+      run: null,
+      thread: null,
+      max_spend: "0.60",
+    }));
+    await openListing({
+      kind: "custom",
+      custom: { brief: "", questions: [{ id: "pet", label: "Pet" }], messages: {} },
+    } as never);
+
+    const row = screen.getByRole("link", { name: /^Customisation/ });
+    await waitFor(() => expect(row).toHaveTextContent("1 question · 3 samples · 3 proofs"));
+    const pictures = [...row.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    expect(pictures).toEqual([
+      expect.stringMatching(/samples%2Fs1%2Fproofs%2Fv1/),
+      expect.stringMatching(/samples%2Fs2%2Fproofs%2Fv1/),
+    ]);
+  });
+
+  it("counts every buyer message on its row", async () => {
+    await openListing({ kind: "custom", custom: { brief: "", questions: [], messages: {} } });
+
+    expect(screen.getByRole("link", { name: /^Buyer messages/ })).toHaveTextContent(
+      "7 messages · all shop default",
+    );
+  });
+
+  it("draws the video as a tile on the Listing images row, not a broken picture", async () => {
+    await openListing({ media: [{ template: "flat-lay-01", colour: "black" }, "./clip.mp4"] });
+
+    const row = screen.getByRole("link", { name: /^Listing images/ });
+    expect(row.querySelectorAll("img")).toHaveLength(1);
+    expect(row.querySelector(".section-row__video")).not.toBeNull();
+  });
+});
+
 /** An image's page (PR 2, plan P6) at an address inside the Listing images section. */
 describe("the phone image page", () => {
   const media = [
@@ -299,7 +369,7 @@ describe("the phone image page", () => {
     fakeListings().getListing.mockResolvedValue(listingDetail({ media }));
     const router = openAt("/listings/take-a-hike/images");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open size-guide" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Size Guide" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@2"),
     );
@@ -323,7 +393,7 @@ describe("the phone image page", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );
-    expect(await screen.findByRole("button", { name: "Open size-guide" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Open Size Guide" })).toBeInTheDocument();
   });
 });
 

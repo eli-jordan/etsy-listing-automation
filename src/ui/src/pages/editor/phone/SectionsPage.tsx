@@ -4,11 +4,13 @@ import { CoinsIcon } from "@phosphor-icons/react/dist/csr/Coins";
 import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { PaletteIcon } from "@phosphor-icons/react/dist/csr/Palette";
+import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { TextAaIcon } from "@phosphor-icons/react/dist/csr/TextAa";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import { type ComponentType, type ReactNode, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { garmentProfilesQuery, templatesQuery } from "../../../api/queries";
+import { preferredProof, proofUrl, type Sample } from "../../../api/samples";
 import type { LightboxItem } from "../../../components/Lightbox";
 import { GlassDetail, PANEL } from "../../../phone/GlassDetail";
 import { useData } from "../../../shell/query";
@@ -19,6 +21,7 @@ import { ListingHero } from "./ListingHero";
 import { useSectionAddress } from "./sectionAddress";
 import type { SlideshowEdit } from "./slideshow";
 import {
+  detailsTitle,
   readiness,
   SECTION_LABEL,
   type SectionId,
@@ -45,17 +48,45 @@ const ROW_THUMBS = 5;
 /** How many colour dots the Variants row shows before "+N". */
 const ROW_DOTS = 10;
 
-/** Small pictures under a row's summary: the design files, or the gallery's first pictures. */
-function Thumbs({ urls, fit }: { urls: readonly string[]; fit: "contain" | "cover" }) {
-  if (urls.length === 0) return null;
+/** A picture on a row's strip; a video is a dark tile with ▶, since a picture can't show it. */
+interface Thumb {
+  url: string;
+  video?: boolean;
+}
+
+const THUMB = "size-[36px] flex-none rounded-sm";
+
+/** Small pictures under a row's summary: the design files, the gallery's first pictures or a
+ * custom listing's proofs. */
+function Thumbs({ thumbs, fit }: { thumbs: readonly Thumb[]; fit: "contain" | "cover" }) {
+  if (thumbs.length === 0) return null;
   const look = fit === "contain" ? "bg-neutral-100 object-contain p-[2px]" : "object-cover";
   return (
     <span className="mt-1 flex gap-1" aria-hidden="true">
-      {urls.map((url) => (
-        <img key={url} className={`size-[36px] rounded-sm ${look}`} src={url} alt="" />
-      ))}
+      {thumbs.map(({ url, video }) =>
+        video ? (
+          <span
+            key={url}
+            className={`section-row__video ${THUMB} grid place-items-center bg-neutral-800 text-xs text-bg`}
+          >
+            <PlayIcon weight="fill" />
+          </span>
+        ) : (
+          <img key={url} className={`${THUMB} ${look}`} src={url} alt="" />
+        ),
+      )}
     </span>
   );
+}
+
+const pictures = (urls: readonly string[]): Thumb[] => urls.map((url) => ({ url }));
+
+/** The preferred proof of each sample that has one. */
+function proofThumbs(listing: string, samples: readonly Sample[]): Thumb[] {
+  return samples.flatMap((sample) => {
+    const proof = preferredProof(sample);
+    return proof === null ? [] : [{ url: proofUrl(listing, sample, proof, "thumbnail") }];
+  });
 }
 
 /** The colours on sale as swatch dots, once their swatches have loaded. */
@@ -137,7 +168,8 @@ export function SectionsPage({
   designs: readonly string[];
   /** The slideshow's Edit, where the listing has image addresses (plan P8). */
   edit: SlideshowEdit | undefined;
-  samples: number | null;
+  /** A custom listing's samples, once loaded (`usePerOrder`). */
+  samples: readonly Sample[] | null;
   proposalWaiting: boolean;
   head: ReactNode;
   /** What sits between the readiness line and the rows: the gallery conflict and the issues. */
@@ -151,18 +183,26 @@ export function SectionsPage({
     colourNamesOf(profile, detail.colors),
   );
   const strips: Partial<Record<SectionId, ReactNode>> = {
-    design: template ? <OnePngPerListing /> : <Thumbs urls={designs} fit="contain" />,
+    design: template ? <OnePngPerListing /> : <Thumbs thumbs={pictures(designs)} fit="contain" />,
     variants: <Dots hexes={detail.colors.flatMap((colour) => swatches[colour] ?? [])} />,
     images: (
       <Thumbs
-        urls={items.slice(0, ROW_THUMBS).map((item) => item.placeholderUrl ?? item.url)}
+        thumbs={items.slice(0, ROW_THUMBS).map((item) => ({
+          url: item.placeholderUrl ?? item.url,
+          video: item.kind === "video",
+        }))}
         fit="cover"
       />
+    ),
+    details: <span className="truncate text-sm text-ink-soft">{detailsTitle(detail)}</span>,
+    customisation: (
+      <Thumbs thumbs={proofThumbs(detail.name, samples ?? []).slice(0, ROW_THUMBS)} fit="contain" />
     ),
   };
   const facts: SummaryFacts = {
     profile: profile ?? null,
-    samples,
+    samples: samples?.length ?? null,
+    proofs: samples?.reduce((sum, sample) => sum + sample.proofs.length, 0) ?? null,
     proposalWaiting,
     template,
   };

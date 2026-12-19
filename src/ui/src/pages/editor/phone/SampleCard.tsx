@@ -1,4 +1,5 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { PawPrintIcon } from "@phosphor-icons/react/dist/csr/PawPrint";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { useState } from "react";
 import { modelInfo } from "../../../api/customListings";
@@ -10,13 +11,15 @@ import type { ListingDetail, TemplateMediaEntry } from "../../../types";
 import { missingChoice, preferredChoice, withSample } from "../gallerySamples";
 import { SaveMeta } from "../saveMeta";
 import { Card } from "./ImagePage";
+import { sampleFace } from "./sampleFaces";
 
 /**
  * The image page's Sample card on a custom listing (interactions.md, *Image page*, card 2): the
  * made-up orders with their proofs, the one this image prints marked. It is the desktop's sample
  * choice (`SampleSelect`): an image prints its sample's preferred proof, so tapping another proof
  * makes that one preferred, which the server applies to every image of the sample, as the
- * Customisation section's Preferred does.
+ * Customisation section's Preferred does. The samples are a sideways row of cards, each with its
+ * photo (else its first proof), name, the breed its label gives, and its proofs.
  */
 export function SampleCard({
   detail,
@@ -80,57 +83,83 @@ export function SampleCard({
         </p>
       )}
       {missing !== null && <ErrorText>{missing}</ErrorText>}
-      <div role="radiogroup" aria-label="Sample this image prints" className="flex flex-col gap-2">
+      <div
+        role="radiogroup"
+        aria-label="Sample this image prints"
+        className="-mx-[14px] flex snap-x snap-mandatory scroll-px-[14px] gap-2 overflow-x-auto px-[14px] pb-1"
+      >
         {made.map((sample) => {
           const on = sample.id === chosen?.id;
           const preferred = preferredProof(sample)?.id;
+          const face = sampleFace(detail, sample);
+          const first = sample.proofs[0];
+          const photo =
+            face.photo ??
+            (first === undefined ? null : proofUrl(detail.name, sample, first, "thumbnail"));
           return (
             <div
               key={sample.id}
               className={[
-                "flex items-center gap-2 rounded-md border-2 p-2",
-                on ? "border-accent" : "border-divider",
+                "flex flex-none snap-start flex-col gap-2 rounded-[18px] border-2 p-2",
+                on ? "border-accent bg-accent-100" : "border-divider",
               ].join(" ")}
             >
               <button
                 type="button"
                 role="radio"
                 aria-checked={on}
+                aria-label={sample.label}
                 disabled={busy}
-                className="btn btn-ghost min-h-[44px] min-w-0 flex-1 justify-start"
+                className="flex min-h-[44px] items-center gap-2 p-0 text-left [border:none] [background:none]"
                 onClick={() => choose(sample)}
               >
-                <span className="truncate">{sample.label}</span>
-                {on && <CheckIcon aria-hidden="true" className="flex-none text-accent" />}
-              </button>
-              {sample.proofs.map((proof, index) => (
-                <button
-                  key={proof.id}
-                  type="button"
-                  aria-label={`${sample.label}, proof ${index + 1} · ${modelInfo(proof.model).label}${proof.id === preferred ? " (preferred)" : ""}`}
-                  aria-pressed={on && chosen?.proof === proof.id}
-                  disabled={busy}
-                  className={[
-                    "relative size-[52px] flex-none overflow-hidden rounded-sm border-2 bg-neutral-100 p-0",
-                    on && chosen?.proof === proof.id ? "border-accent" : "border-transparent",
-                  ].join(" ")}
-                  onClick={() => void pick(sample, proof)}
-                >
-                  <img
-                    src={proofUrl(detail.name, sample, proof, "thumbnail")}
-                    alt=""
-                    loading="lazy"
-                    className="size-full object-contain"
-                  />
-                  {proof.id === preferred && (
-                    <StarIcon
-                      aria-hidden="true"
-                      weight="fill"
-                      className="absolute top-[2px] right-[2px] size-[12px] text-accent"
-                    />
+                <span className="grid size-[40px] flex-none place-items-center overflow-hidden rounded-pill bg-neutral-100 text-ink-faint">
+                  {photo === null ? (
+                    <PawPrintIcon aria-hidden="true" />
+                  ) : (
+                    <img src={photo} alt="" loading="lazy" className="size-full object-cover" />
                   )}
-                </button>
-              ))}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col font-body">
+                  <span className="truncate font-semibold text-text">{face.name}</span>
+                  {face.subtitle !== null && (
+                    <span className="truncate text-sm text-ink-soft">{face.subtitle}</span>
+                  )}
+                </span>
+                {on && (
+                  <CheckIcon aria-hidden="true" className="flex-none self-start text-accent" />
+                )}
+              </button>
+              <div className="flex gap-2">
+                {sample.proofs.map((proof, index) => (
+                  <button
+                    key={proof.id}
+                    type="button"
+                    aria-label={`${sample.label}, proof ${index + 1} · ${modelInfo(proof.model).label}${proof.id === preferred ? " (preferred)" : ""}`}
+                    aria-pressed={on && chosen?.proof === proof.id}
+                    disabled={busy}
+                    className={[
+                      "relative size-[64px] flex-none overflow-hidden rounded-[12px] border-2 bg-bg p-0",
+                      on && chosen?.proof === proof.id ? "border-accent" : "border-divider",
+                    ].join(" ")}
+                    onClick={() => void pick(sample, proof)}
+                  >
+                    <img
+                      src={proofUrl(detail.name, sample, proof, "thumbnail")}
+                      alt=""
+                      loading="lazy"
+                      className="size-full object-contain"
+                    />
+                    {proof.id === preferred && (
+                      <StarIcon
+                        aria-hidden="true"
+                        weight="fill"
+                        className="absolute top-[3px] right-[3px] size-[12px] text-accent"
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
           );
         })}

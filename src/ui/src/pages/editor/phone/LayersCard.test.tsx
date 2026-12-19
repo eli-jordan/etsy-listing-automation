@@ -7,6 +7,7 @@ import { fakeApi, refusal } from "../../../test/api";
 import { fakeCalibrator } from "../../../test/calibrator";
 import { fakeListings, listingDetail } from "../../../test/listings";
 import { renderAt } from "../../../test/router";
+import { must } from "../../../test/helpers";
 import { fakeSamples } from "../../../test/samples";
 import { drag, onPhone } from "../../../test/touch";
 import type { ListingDetail, TemplateMediaEntry } from "../../../types";
@@ -53,9 +54,9 @@ const FIELDS = [
 const proof = (id: string) => ({ id, model: "gpt-image-2", made_at: "2026-12-01T10:00:00Z" });
 const SAMPLES = [
   { id: "s1", label: "Frenchie", proofs: [proof("v1"), proof("v2")], preferred: "v1" },
-  { id: "s2", label: "Golden", proofs: [proof("v1")] },
+  { id: "s2", label: "Golden (retriever)", proofs: [proof("v1")], answers: { q2: "pet.png" } },
 ].map((sample) => ({ answers: {}, saved_at: "2026-12-01T10:00:00Z", ...sample })) as Sample[];
-const LABEL = "flat-lay-01 · black";
+const LABEL = "Flat Lay 01 · Black";
 
 function Gallery({ initial }: { initial: ListingDetail }) {
   const autosave = useAutosave(initial.name, initial);
@@ -150,10 +151,23 @@ async function openCard() {
   fireEvent.click(await screen.findByRole("button", { name: `Open ${LABEL}` }));
   return card();
 }
-async function card() {
-  const region = await within(page()).findByRole("region", { name: "Layers" });
-  await within(region).findByRole("textbox", { name: "Top line" });
-  return within(region);
+/** The Layers card with `row` open (the copy's, unless named). */
+async function card(row = "Round badge") {
+  const region = within(await within(page()).findByRole("region", { name: "Layers" }));
+  const head = await region.findByRole("button", { name: row });
+  if (head.getAttribute("aria-expanded") !== "true") fireEvent.click(head);
+  if (row === "Round badge") await region.findByRole("textbox", { name: "Top line" });
+  return region;
+}
+/** The copy's box over the picture, which the card's row head shares a name with. */
+function boxOnPhoto() {
+  return waitFor(() =>
+    must(
+      within(page())
+        .getAllByRole("button", { name: "Round badge" })
+        .find((button) => !button.hasAttribute("aria-expanded")),
+    ),
+  );
 }
 type Card = Awaited<ReturnType<typeof card>>;
 const type = (values: Card, text: string) =>
@@ -170,14 +184,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("offers each copy's variables and the fields the image uses, references read-only", async () => {
+it("lists one closed row per layer, top first", async () => {
   openGallery();
+  fireEvent.click(await screen.findByRole("button", { name: `Open ${LABEL}` }));
+  const region = within(await within(page()).findByRole("region", { name: "Layers" }));
+  const heads = await region.findAllByRole("button", { expanded: false });
+  expect(heads.map((head) => head.textContent)).toEqual(["Tagline", "Round badge"]);
+  expect(region.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+it("opens a copy's row to its variables, Size and Tilt, references read-only", async () => {
+  const disk = openGallery();
   const values = await openCard();
 
-  expect(values.getByRole("heading", { name: "Round badge" })).toBeVisible();
-  expect(values.getByRole("textbox", { name: "Hero" })).toHaveValue("Rocky");
+  expect(values.getByRole("region", { name: "Round badge" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   expect(values.queryByText("Unused")).not.toBeInTheDocument();
   expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("For {dogs}");
+  expect(values.getByRole("slider", { name: "Size" })).toHaveValue("100");
+  expect(values.getByRole("slider", { name: "Tilt" })).toHaveValue("0");
 
   const pet = values.getByRole("group", { name: "Pet" });
   expect(pet).toHaveTextContent("Hi Pet name");
@@ -191,11 +218,29 @@ it("offers each copy's variables and the fields the image uses, references read-
     "src",
     "/api/layer-picture?src=pug.png&listing=take-a-hike&thumbnail=true",
   );
-  expect(values.getByRole("group", { name: "Tagline" })).toHaveTextContent("Long live Hero");
   expect(
     screen.getByRole("region", { name: "Layers" }).textContent?.match(/\{(listing|var)\./),
   ).toBeNull();
   expect(values.queryByRole("button", { name: /Use a reference/ })).not.toBeInTheDocument();
+
+  fireEvent.change(values.getByRole("slider", { name: "Size" }), { target: { value: "150" } });
+  fireEvent.change(values.getByRole("slider", { name: "Tilt" }), { target: { value: "-12" } });
+  back();
+  await waitFor(() =>
+    expect(disk.layers[0]).toMatchObject({ scale: 1.5, rotation: -12 } satisfies Partial<Copy>),
+  );
+});
+
+it("opens a free layer's row to the listing fields it uses", async () => {
+  openGallery();
+  fireEvent.click(await screen.findByRole("button", { name: `Open ${LABEL}` }));
+  const values = await card("Tagline");
+
+  expect(values.getByRole("group", { name: "Tagline" })).toHaveTextContent("Long live Hero");
+  expect(values.getByRole("textbox", { name: "Hero" })).toHaveValue("Rocky");
+  expect(values.getAllByText("listing field · every image")).toHaveLength(2);
+  expect(values.getByRole("slider", { name: "Tilt" })).toBeInTheDocument();
+  expect(values.queryByRole("textbox", { name: "Top line" })).not.toBeInTheDocument();
 });
 
 it("has no Values sheet on a phone: an image's edit opens its page", async () => {
@@ -263,10 +308,11 @@ it("starts from the file as it is now, not as the gallery first read it", async 
   expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("From the desktop");
 });
 
-it("selects a copy tapped on the photo, and marks it in the card", async () => {
+it("opens the row of a copy tapped on the photo", async () => {
   openGallery();
-  const values = await openCard();
-  const box = await within(page()).findByRole("button", { name: "Round badge" });
+  fireEvent.click(await screen.findByRole("button", { name: `Open ${LABEL}` }));
+  const values = within(await within(page()).findByRole("region", { name: "Layers" }));
+  const box = await boxOnPhoto();
   expect(box.style.left).toBe("45%");
   expect(box.style.width).toBe("10%");
 
@@ -277,12 +323,13 @@ it("selects a copy tapped on the photo, and marks it in the card", async () => {
     "aria-current",
     "true",
   );
+  expect(values.getByRole("textbox", { name: "Top line" })).toBeVisible();
 });
 
 it("moves a copy dragged on the photo, saving its new place", async () => {
   const disk = openGallery();
   await openCard();
-  const box = await within(page()).findByRole("button", { name: "Round badge" });
+  const box = await boxOnPhoto();
   // The photo fills a 390px square: a 39px move is a tenth of its 1000px.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     left: 0,
@@ -300,16 +347,42 @@ it("moves a copy dragged on the photo, saving its new place", async () => {
   );
 });
 
+it("shows the sample an image prints on its row, and each sample as a card with its photo", async () => {
+  openGallery({
+    kind: "custom",
+    design: {},
+    custom: { questions: [{ id: "q2", type: "photo", label: "Pet photo", fills: "photo" }] },
+  } as Partial<ListingDetail>);
+  const row = await screen.findByRole("button", { name: `Open ${LABEL}` });
+  expect(within(row).getByTitle("Prints Frenchie's sample")).toBeInTheDocument();
+
+  fireEvent.click(row);
+  const sample = within(await within(page()).findByRole("region", { name: "Sample" }));
+  const golden = sample.getByRole("radio", { name: "Golden (retriever)" });
+  expect(golden).toHaveTextContent("Golden");
+  expect(golden).toHaveTextContent("retriever");
+  expect(golden.querySelector("img")).toHaveAttribute(
+    "src",
+    expect.stringContaining("samples%2Fs2%2Fpet.png"),
+  );
+  // No photo: the sample's first proof stands in.
+  const frenchie = sample.getByRole("radio", { name: "Frenchie" });
+  expect(frenchie.querySelector("img")).toHaveAttribute(
+    "src",
+    expect.stringContaining("samples%2Fs1%2Fproofs%2Fv1.png"),
+  );
+});
+
 it("chooses a sample for the image by its card", async () => {
   const disk = openGallery({ kind: "custom", design: {} });
   fireEvent.click(await screen.findByRole("button", { name: `Open ${LABEL}` }));
   const sample = within(await within(page()).findByRole("region", { name: "Sample" }));
   expect(sample.getByRole("radio", { name: "Frenchie" })).toBeChecked();
 
-  fireEvent.click(sample.getByRole("radio", { name: "Golden" }));
+  fireEvent.click(sample.getByRole("radio", { name: "Golden (retriever)" }));
 
   await waitFor(() => expect(sampleOf(disk.detail)).toEqual({ id: "s2", proof: "v1" }));
-  expect(sample.getByRole("radio", { name: "Golden" })).toBeChecked();
+  expect(sample.getByRole("radio", { name: "Golden (retriever)" })).toBeChecked();
 });
 
 it("makes a tapped proof the preferred one, after the listing saves", async () => {
@@ -327,7 +400,7 @@ it("makes a tapped proof the preferred one, after the listing saves", async () =
   fireEvent.click(await screen.findByRole("button", { name: `Open ${LABEL}` }));
   const sample = within(await within(page()).findByRole("region", { name: "Sample" }));
 
-  fireEvent.click(sample.getByRole("button", { name: /^Golden, proof 1/ }));
+  fireEvent.click(sample.getByRole("button", { name: /^Golden \(retriever\), proof 1/ }));
   fireEvent.click(sample.getByRole("button", { name: /^Frenchie, proof 2/ }));
 
   await waitFor(() => expect(order).toContain("prefer s1 v2"));
@@ -341,7 +414,7 @@ it("says on the card when a chosen sample could not be saved", async () => {
   const sample = within(await within(page()).findByRole("region", { name: "Sample" }));
   disk.refuse = refusal(500, "no");
 
-  fireEvent.click(sample.getByRole("radio", { name: "Golden" }));
+  fireEvent.click(sample.getByRole("radio", { name: "Golden (retriever)" }));
 
   expect(await sample.findByRole("alert")).toHaveTextContent("Couldn't save");
 });

@@ -38,7 +38,9 @@ export function HeadMore({ title, children }: { title: string; children: ReactNo
   );
 }
 
-/** Every ⋯'s menu: a glass popover of actions (`ActionLink`s) that closes once one is picked.
+/** Every ⋯'s menu: a glass popover of actions (`ActionLink`s, or links and buttons that are
+ * `btn-quiet`) that closes once one is picked. Every row reads left to right, its icon in a
+ * column of its own and a destructive one in red.
  * With no `anchor` it hangs under the page's pinned ⋯ (`HeadMore`); with one, as a phone list
  * card's ⋯ or long press gives, it opens by that button or finger. `onClose` should be stable. */
 export function MoreSheet({
@@ -84,7 +86,7 @@ export function MoreSheet({
     <PhoneSheet open={open} title={title} onClose={onClose} className="head-more-sheet">
       <div
         ref={list}
-        className="head-more__list flex flex-col [&_.action-link]:flex [&_.action-link]:w-full [&_.action-link]:min-h-[48px] [&_.action-link]:justify-start [&_.action-link]:gap-3 [&_.action-link]:rounded-[20px] [&_.action-link]:px-3 [&_.action-link]:py-0 [&_.action-link]:text-base [&_.action-link]:no-underline [&_.action-link]:active:bg-(--glass-fill-strong) [&_.action-link_svg]:size-[22px]"
+        className="head-more__list flex flex-col [&_.btn-quiet]:m-0 [&_.btn-quiet]:flex [&_.btn-quiet]:w-full [&_.btn-quiet]:min-h-[48px] [&_.btn-quiet]:items-center [&_.btn-quiet]:justify-start [&_.btn-quiet]:gap-4 [&_.btn-quiet]:rounded-[20px] [&_.btn-quiet]:px-4 [&_.btn-quiet]:py-0 [&_.btn-quiet]:text-left [&_.btn-quiet]:text-base [&_.btn-quiet]:font-normal [&_.btn-quiet]:text-text [&_.btn-quiet]:no-underline [&_.btn-quiet]:active:bg-(--glass-fill-strong) [&_.btn-quiet.btn-quiet--danger]:text-danger-700 [&_.btn-quiet>svg]:size-[22px] [&_.btn-quiet>svg]:flex-none"
         role="group"
         aria-label="Actions"
         onClick={picked}

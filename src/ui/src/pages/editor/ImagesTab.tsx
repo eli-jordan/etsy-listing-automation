@@ -251,6 +251,7 @@ export function ImagesTab({
         scene={scene}
         listing={listing}
         layerCounts={layers}
+        items={lightboxItems}
         status={status}
         locator={locator}
         page={page}
