@@ -731,7 +731,7 @@ export function ListingEditorShell(props: ShellProps) {
           items={gallery.items}
           designs={designPictures(detail, template, perOrder.styleUrl)}
           edit={slideshowEdit}
-          samples={perOrder.counts.samples}
+          samples={perOrder.samples}
           proposalWaiting={(aiSeo?.proposal ?? null) !== null}
           head={head}
           conflict={galleryConflict}
@@ -787,7 +787,7 @@ function PhoneEditor({
   items: ComponentProps<typeof SectionsPage>["items"];
   designs: readonly string[];
   edit: ComponentProps<typeof SectionsPage>["edit"];
-  samples: number | null;
+  samples: ComponentProps<typeof SectionsPage>["samples"];
   proposalWaiting: boolean;
   head: ReactNode;
   conflict: ReactNode;

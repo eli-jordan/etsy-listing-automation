@@ -2,7 +2,10 @@ import { listingDesignThumbnailUrl } from "../../../api/listings";
 import { mediaKind, refName } from "../../../media";
 import { plural } from "../../../plural";
 import type { Issue, IssueTab, ListingDetail } from "../../../types";
+import { MAX_TAGS } from "../aiSeo/aiSeoTags";
 import { isLinked } from "../artwork";
+import { WHEN } from "../buyerMessages/model";
+import { MAX_TITLE_LENGTH } from "../DetailsTab";
 import { imagesWithIssues } from "../entryLayers";
 
 /** The editor's tabs: the issue tabs, and Buyer messages, which no issue points at. */
@@ -50,6 +53,8 @@ export interface SummaryFacts {
   profile: { colors: Record<string, unknown>; sizes: readonly string[] } | null | undefined;
   /** A custom listing's sample count, once loaded. */
   samples: number | null;
+  /** How many proofs those samples have, once loaded. */
+  proofs: number | null;
   /** AI Mode has suggestions waiting for the seller's choice. */
   proposalWaiting: boolean;
   template: boolean;
@@ -94,13 +99,34 @@ function imagesSummary(detail: ListingDetail): string {
     : plural(images, "image");
 }
 
-function customisationSummary(detail: ListingDetail): string {
+function customisationSummary(detail: ListingDetail, facts: SummaryFacts): string {
   const questions = detail.custom?.questions.length ?? 0;
   const brief = (detail.custom?.brief ?? "").trim() !== "";
-  if (questions === 0 && !brief) return "Set up";
-  return brief
-    ? `${plural(questions, "question")} · style brief set`
-    : plural(questions, "question");
+  const { samples, proofs } = facts;
+  if (questions === 0 && !brief && !samples) return "Set up";
+  const parts = [plural(questions, "question")];
+  if (samples !== null) parts.push(plural(samples, "sample"));
+  if (samples && proofs !== null) parts.push(plural(proofs, "proof"));
+  return parts.join(" · ");
+}
+
+/** Every buyer message a custom listing sends, and how many it words itself rather than
+ * following the shop default (a listing names only the messages it changes). */
+function messagesSummary(detail: ListingDetail): string {
+  const all = plural(Object.keys(WHEN).length, "message");
+  const own = Object.keys(detail.custom?.messages ?? {}).length;
+  return own === 0 ? `${all} · all shop default` : `${all} · ${own} customised`;
+}
+
+function detailsSummary(detail: ListingDetail, facts: SummaryFacts): string {
+  if (facts.proposalWaiting) return "AI suggestions waiting";
+  const { title, tags } = detail.etsy;
+  return `${title.length}/${MAX_TITLE_LENGTH} title · ${tags.length}/${MAX_TAGS} tags`;
+}
+
+/** The Listing details row's second line: the start of the title. */
+export function detailsTitle(detail: ListingDetail): string {
+  return detail.etsy.title.trim() || "No title yet";
 }
 
 /** The Design row's pictures: the listing's design file, both of a light and dark pair, or a
@@ -129,11 +155,10 @@ export function sectionSummary(id: SectionId, detail: ListingDetail, facts: Summ
     case "images":
       return imagesSummary(detail);
     case "details":
-      if (facts.proposalWaiting) return "AI suggestions waiting";
-      return detail.etsy.title.trim() || "No title yet";
+      return detailsSummary(detail, facts);
     case "customisation":
-      return customisationSummary(detail);
+      return customisationSummary(detail, facts);
     case "messages":
-      return plural(Object.keys(detail.custom?.messages ?? {}).length, "message");
+      return messagesSummary(detail);
   }
 }

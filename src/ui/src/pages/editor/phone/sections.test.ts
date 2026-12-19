@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { listingDetail } from "../../../test/listings";
 import type { Issue } from "../../../types";
-import { readiness, sectionsFor, sectionSummary, type SummaryFacts } from "./sections";
+import {
+  detailsTitle,
+  readiness,
+  sectionsFor,
+  sectionSummary,
+  type SummaryFacts,
+} from "./sections";
 
 /** The phone listing page's section rows (interactions, *The listing page*). */
 
 const FACTS: SummaryFacts = {
   profile: { colors: { black: "dark", ivory: "light", sage: "light" }, sizes: ["S", "M", "3XL"] },
   samples: null,
+  proofs: null,
   proposalWaiting: false,
   template: false,
 };
@@ -83,35 +90,67 @@ describe("a section's summary line", () => {
     expect(sectionSummary("images", listingDetail(), FACTS)).toBe("0 images");
   });
 
-  it("starts the title, or says AI suggestions are waiting", () => {
+  it("counts the title's characters and the tags against Etsy's limits", () => {
     const base = listingDetail();
-    const detail = listingDetail({ etsy: { ...base.etsy, title: "Take a hike tee" } });
-    expect(sectionSummary("details", detail, FACTS)).toBe("Take a hike tee");
+    const detail = listingDetail({
+      etsy: { ...base.etsy, title: "Take a hike tee", tags: ["hiking", "outdoors"] },
+    });
+    expect(sectionSummary("details", detail, FACTS)).toBe("15/140 title · 2/13 tags");
     expect(sectionSummary("details", detail, { ...FACTS, proposalWaiting: true })).toBe(
       "AI suggestions waiting",
     );
-    expect(
-      sectionSummary("details", listingDetail({ etsy: { ...base.etsy, title: "" } }), FACTS),
-    ).toBe("No title yet");
   });
 
-  it("counts a custom listing's questions and messages", () => {
+  it("starts the title under the counts", () => {
+    const base = listingDetail();
+    const detail = listingDetail({ etsy: { ...base.etsy, title: "Take a hike tee" } });
+    expect(detailsTitle(detail)).toBe("Take a hike tee");
+    expect(detailsTitle(listingDetail({ etsy: { ...base.etsy, title: " " } }))).toBe(
+      "No title yet",
+    );
+  });
+
+  it("counts a custom listing's questions, samples and proofs", () => {
     const unset = listingDetail({
       kind: "custom",
       custom: { brief: "", questions: [], messages: {} },
     });
     expect(sectionSummary("customisation", unset, FACTS)).toBe("Set up");
-    expect(sectionSummary("messages", unset, FACTS)).toBe("0 messages");
     const set = listingDetail({
       kind: "custom",
       custom: {
         brief: "Bold ink lines",
-        questions: [{ id: "pet", label: "Your pet's name" }],
-        messages: { thanks: { text: "Thanks!" } },
+        questions: [
+          { id: "pet", label: "Your pet's name" },
+          { id: "photo", label: "Your pet's photo" },
+        ],
+        messages: {},
       },
     } as never);
-    expect(sectionSummary("customisation", set, FACTS)).toBe("1 question · style brief set");
-    expect(sectionSummary("messages", set, FACTS)).toBe("1 message");
+    expect(sectionSummary("customisation", set, FACTS)).toBe("2 questions");
+    expect(sectionSummary("customisation", set, { ...FACTS, samples: 2, proofs: 4 })).toBe(
+      "2 questions · 2 samples · 4 proofs",
+    );
+    expect(sectionSummary("customisation", set, { ...FACTS, samples: 0, proofs: 0 })).toBe(
+      "2 questions · 0 samples",
+    );
+  });
+
+  it("counts every buyer message, and those this listing writes itself", () => {
+    const shop = listingDetail({
+      kind: "custom",
+      custom: { brief: "", questions: [], messages: {} },
+    });
+    expect(sectionSummary("messages", shop, FACTS)).toBe("7 messages · all shop default");
+    const own = listingDetail({
+      kind: "custom",
+      custom: {
+        brief: "",
+        questions: [],
+        messages: { proof: { text: "Here it is" }, reminder: { ref: "common/nudge.md" } },
+      },
+    } as never);
+    expect(sectionSummary("messages", own, FACTS)).toBe("7 messages · 2 customised");
   });
 
   it("says a template's design comes from each batch's PNGs", () => {
