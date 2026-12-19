@@ -384,7 +384,7 @@ describe("ListingTemplateEditorPage on a phone", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listing-templates/heavyweight-tee/variants"),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Template" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Template" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listing-templates/heavyweight-tee"),
     );
