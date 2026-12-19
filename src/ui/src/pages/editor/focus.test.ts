@@ -198,6 +198,16 @@ describe("a template whose photos share a filename prefix", () => {
     expect(restoreFocus(white, [PREFIXED], [])).toEqual(white);
     expect(restoreFocus(teal, [PREFIXED], [])).toBeNull();
   });
+
+  // A template renamed after its photos (cc1717-folded-with-hat-and-leaf's files are still
+  // cc1717-folded-hat-and-leaf-<colour>.png): the server finds a photo by its colour's
+  // trailing segments, so the editor must too, or its Design position goes missing.
+  it("restores a colour whose photos carry another prefix than the template's name", () => {
+    const renamed = { ...PREFIXED, name: "folded-with-hat", colours: ["folded-hat-blue-jean"] };
+    const jean = { kind: "template", template: "folded-with-hat", colour: "blue-jean" } as const;
+    expect(restoreFocus(jean, [renamed], [])).toEqual(jean);
+    expect(restoreFocus({ ...jean, colour: "teal" }, [renamed], [])).toBeNull();
+  });
 });
 
 describe("a canvas focus", () => {
