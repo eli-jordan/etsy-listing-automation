@@ -211,7 +211,7 @@ def test_the_switch_card_and_samples_fit_a_phone(phone_page, workspace_root: Pat
     card = page.locator(".design-source__summary")
     assert card.get_by_role("button", name="Edit in Customisation").is_visible()
 
-    _switch(page).get_by_role("radio", name="One design file").click()
+    _switch(page).get_by_role("radio", name="Design file").click()
     dialog = page.get_by_role("dialog", name="Print one design file instead?")
     dialog.get_by_role("button", name="Use one design file").click()
     wait_for_listing(page, workspace_root, lambda d: d.get("kind") == "stock")

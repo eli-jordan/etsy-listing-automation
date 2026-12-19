@@ -499,6 +499,29 @@ table.listings thead th,
 .seg-opt--on:focus-visible {
   outline-color: var(--color-bg);
 }
+/* Quieter: the chosen option a raised pill on a tinted track, no rules between. */
+.seg--soft {
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.seg--soft .seg-opt {
+  border-radius: calc(var(--radius-md) - 3px);
+  color: var(--ink-soft);
+}
+.seg--soft .seg-opt + .seg-opt {
+  border-left: 0;
+}
+.seg--soft .seg-opt--on {
+  background: color-mix(in srgb, #fff 55%, var(--color-bg));
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}
+.seg--soft .seg-opt--on:focus-visible {
+  outline-color: var(--color-accent);
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Calibrator layer -- the app's own structure, expressed in the tokens above.
