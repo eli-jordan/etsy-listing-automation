@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../test/api";
@@ -324,5 +324,59 @@ describe("the phone image page", () => {
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );
     expect(await screen.findByRole("button", { name: "Open size-guide" })).toBeInTheDocument();
+  });
+});
+
+/** Edit from the slideshow (PR 4, plan P8): the image page over the Lightbox, and back. */
+describe("editing from the phone's slideshow", () => {
+  const media = [
+    { id: "flat-lay-01-black", template: "flat-lay-01", colour: "black" },
+    { id: "flat-lay-01-ivory", template: "flat-lay-01", colour: "ivory" },
+    "./size-guide.png",
+  ];
+
+  beforeEach(() => {
+    fakeListings().listCommonMedia.mockResolvedValue([]);
+    fakeListings().listListingMediaFiles.mockResolvedValue([]);
+  });
+
+  it("opens the picture's page, and Slideshow returns to it at its new place", async () => {
+    const router = await openListing({ media });
+    fireEvent.click(screen.getByRole("button", { name: /Open the slideshow/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Next preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next preview" }));
+    expect(screen.getByRole("dialog", { name: "size-guide, preview 3 of 3" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@3"),
+    );
+    const page = within(await screen.findByRole("dialog", { name: "Image 3 of 3" }));
+    fireEvent.click(page.getByRole("button", { name: "Make thumbnail" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@1"),
+    );
+
+    fireEvent.click(page.getByRole("button", { name: "Slideshow" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
+    expect(
+      await screen.findByRole("dialog", { name: "size-guide, preview 1 of 3" }),
+    ).toBeInTheDocument();
+  });
+
+  it("closes the slideshow with the phone's Back, back on the list of sections", async () => {
+    const router = await openListing({ media });
+    fireEvent.click(screen.getByRole("button", { name: /Open the slideshow/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await screen.findByRole("dialog", { name: "Image 1 of 3" });
+
+    await act(() => router.navigate(-1));
+    expect(
+      await screen.findByRole("dialog", { name: /flat-lay-01 · black, preview 1 of 3/ }),
+    ).toBeInTheDocument();
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.state.location.pathname).toBe("/listings/take-a-hike");
+    expect(screen.getByRole("list", { name: "Sections" })).toBeInTheDocument();
   });
 });

@@ -109,6 +109,7 @@ export function PhoneImages({
           index={pageIndex}
           picture={pictureFor(entry, scene, "editor", listing)}
           routed={routed}
+          back={page.fromSlideshow === true ? "Slideshow" : "Images"}
           onStep={(index) => page.open(imageKey(detail.media, index), true)}
           onClose={page.close}
           onReorder={(from, to) => {

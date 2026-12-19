@@ -63,6 +63,7 @@ import { StartBatchPin } from "./editor/phone/StartBatchPin";
 import { useSectionAddress } from "./editor/phone/sectionAddress";
 import { designPictures, SECTION_LABEL, type SectionId, type Tab } from "./editor/phone/sections";
 import { SectionScreen, SectionsPage } from "./editor/phone/SectionsPage";
+import { useSlideshowEdit } from "./editor/phone/slideshow";
 import { waitUntilQuiet } from "../telemetry/waits";
 
 const TABS: { id: Tab; desktopPrefix?: string; label: string }[] = [
@@ -609,6 +610,12 @@ export function ListingEditorShell(props: ShellProps) {
     showImages,
   });
   const shown = unlessCovered(tab, imageEditor.covering);
+  const slideshowEdit = useSlideshowEdit({
+    media: detail.media,
+    items: gallery.items,
+    page: imageEditor.edit.imagePage,
+    edit: imageEditor.editFromSlideshow,
+  });
 
   const issues = (
     <ShellIssues
@@ -723,6 +730,7 @@ export function ListingEditorShell(props: ShellProps) {
           section={section}
           items={gallery.items}
           designs={designPictures(detail, template, perOrder.styleUrl)}
+          edit={slideshowEdit}
           samples={perOrder.counts.samples}
           proposalWaiting={(aiSeo?.proposal ?? null) !== null}
           head={head}
@@ -778,6 +786,7 @@ function PhoneEditor({
   section: SectionId | null;
   items: ComponentProps<typeof SectionsPage>["items"];
   designs: readonly string[];
+  edit: ComponentProps<typeof SectionsPage>["edit"];
   samples: number | null;
   proposalWaiting: boolean;
   head: ReactNode;

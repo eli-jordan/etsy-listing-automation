@@ -23,6 +23,8 @@ export interface ImagePageRoute {
   /** Shows the page for `key`; `replace` for a step or a move that keeps the history as it is. */
   open: (key: string, replace?: boolean) => void;
   close: () => void;
+  /** Opened by the slideshow's Edit (plan P8), so its back control reads "Slideshow". */
+  fromSlideshow?: boolean;
 }
 
 /** What a phone's image page edits beyond the gallery: its layers and its sample (plan P6). */
@@ -40,6 +42,15 @@ export interface ImagePageEdits {
 
 /** Marks a history entry the images list pushed, which the page's back pops. */
 const FROM_IMAGES = { fromImages: true };
+/** Marks one the slideshow's Edit pushed over the slideshow's own entry (plan P8). */
+const FROM_SLIDESHOW = { fromSlideshow: true };
+type PageOrigin = Partial<typeof FROM_IMAGES & typeof FROM_SLIDESHOW>;
+
+/** The marker a step or a move keeps: the page's back still goes where it went. */
+function originOf(state: PageOrigin | null): PageOrigin | null {
+  if (state?.fromImages === true) return FROM_IMAGES;
+  return state?.fromSlideshow === true ? FROM_SLIDESHOW : null;
+}
 
 /**
  * The image editor's route (technical design, *Editor UI*): `listings/:name/images/:entryId`
@@ -77,9 +88,11 @@ export function useImageEditorRoute({
   };
   dialog: ReactNode;
   covering: boolean;
+  /** A phone's: opens the page for `key` over the slideshow, whose entry its back returns to. */
+  editFromSlideshow?: (key: string) => void;
 } {
   const navigate = useNavigate();
-  const fromImages = (useLocation().state as typeof FROM_IMAGES | null)?.fromImages === true;
+  const origin = originOf(useLocation().state as PageOrigin | null);
   const routed = useMatch(IMAGE_EDITOR_ROUTE)?.params.entryId;
   const phone = useIsPhone();
   const entryId = routed;
@@ -111,6 +124,14 @@ export function useImageEditorRoute({
   };
   return {
     covering: open,
+    ...(editable && phone
+      ? {
+          editFromSlideshow: (key: string) => {
+            flush();
+            navigate(`${base}/images/${key}`, { state: FROM_SLIDESHOW });
+          },
+        }
+      : {}),
     edit: editable
       ? {
           // A phone's address opens the image's page, which holds what the dialog edits.
@@ -136,15 +157,19 @@ export function useImageEditorRoute({
                 },
                 imagePage: {
                   key: routed,
+                  fromSlideshow: origin === FROM_SLIDESHOW,
                   // A key is path-safe as it is (`imageKey`), `@` included.
                   open: (key: string, replace = false) =>
                     navigate(`${base}/images/${key}`, {
                       replace,
-                      state: replace && !fromImages ? null : FROM_IMAGES,
+                      state: replace ? origin : FROM_IMAGES,
                     }),
-                  // Back to the list it came from, or, for an address opened directly, to it.
+                  // Back to the list or the slideshow it came from, or, for an address opened
+                  // directly, to the list.
                   close: () =>
-                    fromImages ? navigate(-1) : navigate(imagesSection(listing), { replace: true }),
+                    origin === null
+                      ? navigate(imagesSection(listing), { replace: true })
+                      : navigate(-1),
                 },
               }
             : {}),
