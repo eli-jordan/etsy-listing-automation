@@ -1,21 +1,27 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { Sample } from "../../../api/samples";
+import type { LayerEditor } from "../../../layers/editor/store";
 import {
   type Artwork,
+  isCanvas,
   isMockup,
   type MediaOwner,
-  mediaLabel,
   pictureFor,
   templateEntries,
 } from "../../../media";
 import { PhoneSheet } from "../../../phone/PhoneSheet";
 import type { ListingDetail, MediaEntry, TemplateSummary } from "../../../types";
 import { imagesWithIssues } from "../entryLayers";
+import { type EditableImage, isEditable } from "../imageLayers";
 import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
 import * as edits from "../mediaEdits";
-import type { ImagePageRoute } from "../useImageEditorRoute";
-import { Card, ImagePage } from "./ImagePage";
+import type { ImagePageEdits, ImagePageRoute } from "../useImageEditorRoute";
+import { ImagePage } from "./ImagePage";
 import { ImagesList } from "./ImagesList";
 import { imageKey, movedKey } from "./imageAddress";
+import { LayerBoxes } from "./LayerBoxes";
+import { LayersCard } from "./LayersCard";
+import { SampleCard } from "./SampleCard";
 
 /**
  * The Listing images tab on a phone (spec R8): the list, the add-media sheet, and the open
@@ -36,8 +42,12 @@ interface Props {
   apply: (patch: Record<string, unknown> | null) => void;
   templates: readonly TemplateSummary[];
   templateActions: TemplateActions;
-  /** Opens the Values sheet of an image that has values to change. */
-  valuesOf: (entry: MediaEntry) => (() => void) | undefined;
+  /** A custom listing's samples, `null` until they load. */
+  samples: readonly Sample[] | null | undefined;
+  onUpdate: (patch: Record<string, unknown>) => void;
+  onFlush: (() => void) | undefined;
+  /** A saved listing's: what the page edits besides the gallery. */
+  pageEdits: ImagePageEdits | undefined;
   onPosition: (() => void) | undefined;
   /** Position mode's screen, over the page. */
   adjust: ReactNode;
@@ -56,12 +66,18 @@ export function PhoneImages({
   apply,
   templates,
   templateActions,
-  valuesOf,
+  samples,
+  onUpdate,
+  onFlush,
+  pageEdits,
   onPosition,
   adjust,
 }: Props) {
   const [adding, setAdding] = useState(false);
+  // The open image's layer editor, which the Layers card opens and the picture's boxes move.
+  const [editor, setEditor] = useState<LayerEditor | null>(null);
   const entry = pageIndex === null ? undefined : detail.media[pageIndex];
+  const layered = pageEdits !== undefined && entry !== undefined ? layeredImage(entry) : null;
   const close = useClosePage(page, page.key !== undefined && pageIndex === null);
   const swatchTemplate = detail.etsy.variation_images ?? null;
   return (
@@ -107,7 +123,38 @@ export function PhoneImages({
             apply(edits.removeAt(detail, index));
             close();
           }}
-          layers={<ValuesCard entry={entry} onValues={valuesOf(entry)} />}
+          overlay={
+            layered !== null &&
+            editor !== null && <LayerBoxes detail={detail} entry={layered} editor={editor} />
+          }
+          sample={
+            pageEdits !== undefined &&
+            detail.kind === "custom" &&
+            isMockup(entry) && (
+              <SampleCard
+                detail={detail}
+                entry={entry}
+                samples={samples ?? null}
+                save={pageEdits.save}
+                onUpdate={onUpdate}
+                onFlush={() => onFlush?.()}
+                onPrefer={pageEdits.prefer}
+              />
+            )
+          }
+          layers={
+            layered !== null &&
+            pageEdits !== undefined && (
+              <LayersCard
+                key={layered.id}
+                detail={detail}
+                entry={layered}
+                onSaved={pageEdits.onSaved}
+                onEditor={setEditor}
+                galleryConflict={pageEdits.galleryConflict}
+              />
+            )
+          }
           templateName={isMockup(entry) ? entry.template : null}
           template={
             <TemplateCard
@@ -147,27 +194,10 @@ function useClosePage(page: ImagePageRoute, gone: boolean): () => void {
   return close;
 }
 
-/** Until PR 3 moves the Values sheet's content onto the page, a card that opens the sheet. */
-function ValuesCard({
-  entry,
-  onValues,
-}: {
-  entry: MediaEntry;
-  onValues: (() => void) | undefined;
-}) {
-  if (onValues === undefined) return null;
-  return (
-    <Card title="Layers">
-      <button
-        type="button"
-        className="btn btn-secondary min-h-[44px] self-start"
-        aria-label={`Values for ${mediaLabel(entry)}`}
-        onClick={onValues}
-      >
-        Values
-      </button>
-    </Card>
-  );
+/** A saved image with layers, whose values the Layers card edits: a canvas always has them. */
+function layeredImage(entry: MediaEntry): EditableImage | null {
+  if (!isEditable(entry)) return null;
+  return isCanvas(entry) || typeof entry.layers === "string" ? entry : null;
 }
 
 /** A colour-matrix template's colours and swatch switch, the locator's own (plan P9). */

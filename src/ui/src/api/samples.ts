@@ -77,3 +77,16 @@ export function sampleFileUrl(
     version,
   });
 }
+
+/** Where a sample's proof is among its files. */
+export const proofFile = (proof: string) => `proofs/${proof}.png`;
+
+/** A sample's proof design. */
+export function proofUrl(
+  listing: string,
+  sample: Sample,
+  proof: SampleProof,
+  size: "file" | "thumbnail" | "editor" = "editor",
+): string {
+  return sampleFileUrl(listing, sample.id, proofFile(proof.id), proof.made_at, size);
+}
