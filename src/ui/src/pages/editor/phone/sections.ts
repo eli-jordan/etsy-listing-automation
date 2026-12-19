@@ -7,6 +7,7 @@ import { isLinked } from "../artwork";
 import { WHEN } from "../buyerMessages/model";
 import { MAX_TITLE_LENGTH } from "../DetailsTab";
 import { imagesWithIssues } from "../entryLayers";
+import { planLabel, priceRange } from "../pricing";
 
 /** The editor's tabs: the issue tabs, and Buyer messages, which no issue points at. */
 export type Tab = IssueTab | "messages";
@@ -80,15 +81,10 @@ function variantsSummary(detail: ListingDetail, facts: SummaryFacts): string {
 }
 
 function pricingSummary(detail: ListingDetail): string {
-  const prices = detail.resolved_prices.map((price) => price.amount.split(" "));
-  const amounts = prices.map(([amount]) => Number(amount)).filter((n) => !Number.isNaN(n));
-  if (amounts.length === 0) return "No prices yet";
-  const low = Math.min(...amounts);
-  const high = Math.max(...amounts);
-  const currency = prices[0]?.[1] ?? "";
-  const span = low === high ? String(low) : `${low}–${high}`;
-  const range = `${span} ${currency}`.trim();
-  return detail.pricing_plan_name ? `${range} · ${detail.pricing_plan_name}` : range;
+  const range = priceRange(detail.resolved_prices.map((price) => price.amount));
+  if (range === null) return "No prices yet";
+  const plan = detail.pricing_plan_name;
+  return plan ? `${range} · ${planLabel(plan, detail.garment_profile)}` : range;
 }
 
 function imagesSummary(detail: ListingDetail): string {

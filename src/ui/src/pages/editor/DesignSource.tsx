@@ -5,7 +5,7 @@ import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import { type ReactNode, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ZoomImage } from "../../components/ZoomImage";
-import { StateIcon } from "../../components/ui/StateIcon";
+import { Segmented } from "../../components/ui/Segmented";
 import { KICKER, PANEL } from "../../phone/GlassDetail";
 import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
@@ -13,7 +13,7 @@ import { questionCount, sampleCount, type SetupCounts } from "./perOrder";
 import { CARD, ROW_NAME, ROW_TITLE } from "./designRow";
 
 const OPT =
-  "inline-flex items-center gap-[6px] px-[14px] py-[7px] [border:0] [font:500_14px_var(--font-body)] [&+&]:[border-left:1px_solid_var(--color-divider)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-[-2px] phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center phone:px-2 phone:py-0 phone-landscape:min-h-[40px] phone-landscape:flex-none";
+  "inline-flex items-center gap-[6px] px-[14px] py-[7px] [border:0] [font:500_14px_var(--font-body)] [&+&]:[border-left:1px_solid_var(--color-divider)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-[-2px]";
 const OPT_ON = `${OPT} cursor-default text-[#fff] [background:var(--color-accent)]`;
 const OPT_OFF = `${OPT} cursor-pointer text-text [background:transparent] hover:not-disabled:[background:var(--color-accent-100)] disabled:cursor-not-allowed disabled:text-ink-faint`;
 const THUMB =
@@ -43,6 +43,11 @@ export function DesignSource({
   // On a phone, designing per order asks first (spec R6, plan PR 6); the desktop switches at
   // once (P1).
   const [asking, setAsking] = useState(false);
+  const pick = (value: ListingDetail["kind"]) => {
+    if (value === kind) return;
+    if (phone && value === "custom") setAsking(true);
+    else onPick(value);
+  };
   const option = (value: ListingDetail["kind"], icon: ReactNode, label: string) => {
     const on = kind === value;
     return (
@@ -53,36 +58,48 @@ export function DesignSource({
         disabled={locked && !on}
         title={locked && !on ? lockReason : undefined}
         className={on ? OPT_ON : OPT_OFF}
-        onClick={() => {
-          if (on) return;
-          if (phone && value === "custom") setAsking(true);
-          else onPick(value);
-        }}
+        onClick={() => pick(value)}
       >
         {icon}
         {label}
       </button>
     );
   };
+  const off = (value: ListingDetail["kind"]) => locked && kind !== value;
   return (
     <section
       className="design-source mb-4 flex flex-col gap-2 pb-3 [border-bottom:1px_solid_var(--color-divider)] [&_.design-select]:mb-0 [&_.design-select]:pb-0 [&_.design-select]:[border-bottom:0]"
       aria-label="Design"
     >
-      <div className="flex items-center gap-3 phone:flex-col phone:items-stretch phone:gap-1 phone-landscape:flex-row phone-landscape:items-center phone-landscape:gap-2">
-        <div
-          className="inline-flex flex-none overflow-hidden rounded-[4px] border border-divider bg-neutral-100 phone:flex phone-landscape:inline-flex"
-          role="radiogroup"
-          aria-label="Where the design comes from"
-        >
-          {option("stock", <ImageIcon weight="bold" aria-hidden="true" />, "One design file")}
-          {option(
-            "custom",
-            <UserFocusIcon weight="bold" aria-hidden="true" />,
-            "Designed per order",
-          )}
+      {phone ? (
+        // The prototype's quiet tabs (spec C1: the app's own control, drawn soft).
+        <Segmented
+          soft
+          label="Where the design comes from"
+          value={kind}
+          options={[
+            { value: "stock", label: "Design file", disabled: off("stock") },
+            { value: "custom", label: "Designed per order", disabled: off("custom") },
+          ]}
+          onChange={pick}
+          className="flex [&_.seg-opt]:flex-1"
+        />
+      ) : (
+        <div className="flex items-center gap-3">
+          <div
+            className="inline-flex flex-none overflow-hidden rounded-[4px] border border-divider bg-neutral-100"
+            role="radiogroup"
+            aria-label="Where the design comes from"
+          >
+            {option("stock", <ImageIcon weight="bold" aria-hidden="true" />, "One design file")}
+            {option(
+              "custom",
+              <UserFocusIcon weight="bold" aria-hidden="true" />,
+              "Designed per order",
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {/* A phone has no tooltip to say why the other option is off. */}
       {phone && locked && <p className="hint m-0">{lockReason}</p>}
       {children}
@@ -197,21 +214,7 @@ export function CustomSummary({
     </button>
   );
   if (phone) {
-    const steps = [
-      {
-        label: "Style reference",
-        done: styled,
-        note: styled ? (styleReference.split("/").pop() ?? "") : "Style not set",
-      },
-      {
-        label: "Buyer questions",
-        done: counts.questions > 0,
-        note: questionCount(counts.questions),
-      },
-      ...(counts.samples === null
-        ? []
-        : [{ label: "Samples", done: counts.samples > 0, note: sampleCount(counts.samples) }]),
-    ];
+    // Style, questions and samples are all set up in Customisation, which the one button opens.
     return (
       <div className="design-source__summary flex flex-col gap-3">
         <div className={PANEL}>
@@ -226,28 +229,6 @@ export function CustomSummary({
             </div>
           </div>
         </div>
-        {/* Each step is set up on the Customisation section (interactions, *Design*). */}
-        <ul aria-label="Set up" className="m-0 flex list-none flex-col gap-2 p-0">
-          {steps.map((step) => (
-            <li key={step.label} data-done={step.done}>
-              <button
-                type="button"
-                className={`${PANEL} w-full text-left [border:none] font-body text-ink`}
-                onClick={onOpen}
-              >
-                <span className="flex w-full items-center gap-3">
-                  <StateIcon state={step.done ? "done" : "idle"} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <b>{step.label}</b>
-                    <span className={`text-sm ${step.done ? "text-ink-muted" : TODO}`}>
-                      {step.note}
-                    </span>
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
         {open}
       </div>
     );

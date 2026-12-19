@@ -153,14 +153,16 @@ export function DetailsTab(props: Props) {
 
   const fields = (
     <div className="details-tab phone:[&_.field]:scroll-mt-(--editor-under-pins) phone:[&_.field:has(>.field\_\_line)]:relative phone:[&_.field\_\_line]:block phone:[&_.field\_\_count]:absolute phone:[&_.field\_\_count]:top-0 phone:[&_.field\_\_count]:right-0 phone:[&_.field\_\_count]:mt-0 phone:[&_.field\_\_count]:text-sm">
-      <fieldset className="seo-details-fieldset">
+      {/* A phone draws no box round the fields: the brief has its own card, the AI summary
+          is its own block, and the fields follow on the page. */}
+      <fieldset className="seo-details-fieldset phone:[border:none] phone:[background:transparent] phone:p-0">
         <legend className="absolute size-[1px] overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">
           Listing details
         </legend>
 
         {aiSeo !== null && (
           <>
-            <div className="seo-brief-row phone:grid-cols-[minmax(0,1fr)] phone:gap-y-2 phone:[&>.seo-ai-mode-progress]:row-[4]">
+            <div className="seo-brief-row phone:mt-0 phone:grid-cols-[minmax(0,1fr)] phone:gap-y-2 phone:rounded-lg phone:border phone:border-divider phone:p-3 phone:[background:var(--color-surface)] phone:[&>.seo-ai-mode-progress]:row-[4]">
               <div className="field">
                 <label htmlFor="details-brief">Brief</label>
                 <textarea
@@ -182,14 +184,11 @@ export function DetailsTab(props: Props) {
               <label htmlFor="details-title">Title</label>
               <div className="field__line">
                 <div className="field__stack">
-                  <input
-                    id="details-title"
-                    className="input"
-                    type="text"
-                    placeholder="The title shoppers see on Etsy"
-                    value={detail.etsy.title}
-                    onChange={(event) => onUpdate({ etsy: { title: event.target.value } })}
-                    onBlur={onFlush}
+                  <TitleField
+                    phone={phone}
+                    title={title}
+                    onChange={(value) => onUpdate({ etsy: { title: value } })}
+                    onFlush={onFlush}
                   />
                   {titleError && (
                     <ErrorText inline className="block mt-[3px]">
@@ -475,5 +474,47 @@ export function DetailsTab(props: Props) {
         />
       )}
     </div>
+  );
+}
+
+/** The title: one line on a desktop; on a phone a field that wraps to show all of it, which still
+ * takes one line of text. */
+function TitleField({
+  phone,
+  title,
+  onChange,
+  onFlush,
+}: {
+  phone: boolean;
+  title: string;
+  onChange: (title: string) => void;
+  onFlush: () => void;
+}) {
+  const shared = {
+    id: "details-title",
+    placeholder: "The title shoppers see on Etsy",
+    value: title,
+    onBlur: onFlush,
+  };
+  if (!phone) {
+    return (
+      <input
+        {...shared}
+        className="input"
+        type="text"
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
+  return (
+    <textarea
+      {...shared}
+      rows={1}
+      className="min-h-0 resize-none [field-sizing:content]"
+      onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, " "))}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
+    />
   );
 }

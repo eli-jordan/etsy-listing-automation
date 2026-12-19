@@ -12,6 +12,8 @@ import pytest
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.ai_runs import save_proposal, seed_snapshot
+from tests.support.browser import origin
+from tests.support.builders import set_copy
 from tests.support.mobile import assert_mobile_page_fits
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -72,3 +74,32 @@ def test_the_summary_and_a_related_listings_tag(phone_page, workspace_root: Path
             break
         page.wait_for_timeout(100)
     assert read_workspace_yaml(listing)["etsy"]["tags"] == ["hiking shirt"]
+
+
+LONG_TITLE = (
+    "Take A Hike Shirt, Retro Sunset Mountain Tee, National Park Hiking Gift, Outdoorsy "
+    "Camping T-Shirt, Comfort Colors"
+)
+
+
+def test_details_wraps_the_title_under_the_brief_in_its_own_card(
+    phone_page, workspace_root: Path
+) -> None:
+    page = phone_page
+    set_copy(workspace_root, title=LONG_TITLE, description="")
+    page.goto(f"{origin(page)}/listings/{LISTING}/details")
+    page.get_by_role("heading", name="Listing details").wait_for(state="visible")
+
+    title = page.locator("#details-title")
+    assert title.input_value() == LONG_TITLE
+    # The whole title shows: the field grew to fit it rather than scrolling it.
+    assert title.evaluate("el => el.scrollHeight <= el.clientHeight + 1")
+    assert title.bounding_box()["height"] > 60
+
+    # The brief and AI Mode sit in a card of their own; the fields after it have no box.
+    card = page.locator(".seo-brief-row")
+    assert card.evaluate("el => getComputedStyle(el).borderTopStyle") == "solid"
+    fieldset = page.locator(".seo-details-fieldset")
+    assert fieldset.evaluate("el => getComputedStyle(el).borderTopStyle") == "none"
+    assert title.bounding_box()["y"] > card.bounding_box()["y"] + card.bounding_box()["height"]
+    assert_mobile_page_fits(page)

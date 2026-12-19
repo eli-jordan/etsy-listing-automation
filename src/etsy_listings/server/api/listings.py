@@ -689,6 +689,7 @@ def list_pricing_plans(request: Request, garment_profile: str = "") -> list[Pric
             garment_profile=option.plan.garment_profile,
             compatible=option.compatible,
             ref=pricing_plan_ref(option.path, root=workspace.root),
+            prices={size: str(price) for size, price in option.plan.prices.items()},
         )
         for option in options
     ]

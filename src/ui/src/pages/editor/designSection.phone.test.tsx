@@ -244,6 +244,18 @@ describe("the design source on a phone", () => {
     return onPick;
   }
 
+  it("offers the two sources as quiet tabs, named as the prototype names them", () => {
+    renderSource("stock");
+    const group = screen.getByRole("radiogroup", { name: "Where the design comes from" });
+    expect(group).toHaveClass("seg--soft");
+    const options = within(group).getAllByRole("radio");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Design file",
+      "Designed per order",
+    ]);
+    expect(options[0]).toHaveAttribute("aria-checked", "true");
+  });
+
   it("asks before a listing designs per order", () => {
     const onPick = renderSource("stock");
     fireEvent.click(screen.getByRole("radio", { name: "Designed per order" }));
@@ -266,53 +278,46 @@ describe("the design source on a phone", () => {
 
   it("goes back to one design file without asking here", () => {
     const onPick = renderSource("custom");
-    fireEvent.click(screen.getByRole("radio", { name: "One design file" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Design file" }));
     expect(onPick).toHaveBeenCalledWith("stock");
   });
 
   it("says why a live custom listing can't switch back", () => {
     const reason = "Deployed as a custom listing, so it stays one.";
     renderSource("custom", reason);
-    expect(screen.getByRole("radio", { name: "One design file" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Design file" })).toBeDisabled();
     expect(screen.getByText(reason)).toBeVisible();
   });
 });
 
 describe("the per-order summary on a phone", () => {
-  it("lists what to set up, each opening Customisation", () => {
+  it("has one way to Customisation, not a link per step", () => {
     const onOpen = vi.fn();
+    render(
+      <CustomSummary
+        styleReference="style/jasper.png"
+        styleUrl="/style.png"
+        counts={{ questions: 2, samples: 3 }}
+        onOpen={onOpen}
+      />,
+    );
+    expect(screen.getByText("A design made from the buyer’s photo")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Set up" })).toBeNull();
+    expect(screen.queryByText("2 buyer questions")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Edit in Customisation/ }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks a fresh setup to start in Customisation", () => {
     render(
       <CustomSummary
         styleReference={null}
         styleUrl={null}
         counts={{ questions: 0, samples: 0 }}
-        onOpen={onOpen}
-      />,
-    );
-    const steps = screen.getByRole("list", { name: "Set up" });
-    const rows = within(steps).getAllByRole("button");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "Style referenceStyle not set",
-      "Buyer questionsNo buyer questions",
-      "SamplesNo samples yet",
-    ]);
-    fireEvent.click(rows[1] as HTMLElement);
-    expect(onOpen).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: /Set up in Customisation/ })).toBeInTheDocument();
-  });
-
-  it("ticks the steps a setup has done", () => {
-    render(
-      <CustomSummary
-        styleReference="style/jasper.png"
-        styleUrl="/style.png"
-        counts={{ questions: 2, samples: null }}
         onOpen={vi.fn()}
       />,
     );
-    const steps = within(screen.getByRole("list", { name: "Set up" })).getAllByRole("listitem");
-    expect(steps.map((step) => step.dataset.done)).toEqual(["true", "true"]);
-    expect(steps[1]).toHaveTextContent("2 buyer questions");
+    expect(screen.getByRole("button", { name: /Set up in Customisation/ })).toBeInTheDocument();
   });
 });
 

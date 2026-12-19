@@ -73,8 +73,10 @@ describe("a section's summary line", () => {
         { size: "S", amount: "349 NOK" },
         { size: "3XL", amount: "402 NOK" },
       ],
-      pricing_plan_name: "Medium profit",
+      garment_profile: "comfort-colors-1717",
+      pricing_plan_name: "medium-profit-comfort-colors-1717",
     });
+    // The plan by the name its picker shows, not its file name.
     expect(sectionSummary("pricing", detail, FACTS)).toBe("349–402 NOK · Medium profit");
     const flat = listingDetail({ resolved_prices: [{ size: "S", amount: "349 NOK" }] });
     expect(sectionSummary("pricing", flat, FACTS)).toBe("349 NOK");

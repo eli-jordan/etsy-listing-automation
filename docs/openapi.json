@@ -13520,6 +13520,14 @@
             "title": "Name",
             "type": "string"
           },
+          "prices": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Size to price, formatted as `Money` prints itself, e.g. ``{\"S\": \"349 NOK\"}``.",
+            "title": "Prices",
+            "type": "object"
+          },
           "ref": {
             "description": "Workspace-rooted, ready to PATCH into ``pricing_plan:`` unchanged.",
             "title": "Ref",
@@ -13530,7 +13538,8 @@
           "name",
           "garment_profile",
           "compatible",
-          "ref"
+          "ref",
+          "prices"
         ],
         "title": "PricingPlanSummary",
         "type": "object"

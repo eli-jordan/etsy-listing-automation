@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from tests.support.browser import listing_yaml, origin, wait_for_listing
+from tests.support.builders import edit_listing
 from tests.support.mobile import assert_mobile_page_fits
 
 pytestmark = pytest.mark.browser
@@ -91,8 +92,38 @@ def test_designed_per_order_asks_first_and_cancel_changes_nothing(
     ask.get_by_role("button", name="Cancel").click()
     ask.wait_for(state="detached")
 
-    assert source.get_by_role("radio", name="One design file").get_attribute("aria-checked") == (
-        "true"
-    )
+    assert source.get_by_role("radio", name="Design file").get_attribute("aria-checked") == "true"
     page.wait_for_timeout(500)
     assert listing_yaml(workspace_root).get("kind", "stock") == "stock"
+
+
+def test_the_source_tabs_are_quiet_and_per_order_has_one_way_to_customisation(
+    phone_page: Any, workspace_root: Path
+) -> None:
+    page = phone_page
+    _open_design(page)
+    source = page.get_by_role("radiogroup", name="Where the design comes from")
+    on = source.get_by_role("radio", name="Design file")
+    # The chosen tab is a light pill in the text's ink, not the accent fill.
+    assert on.get_attribute("aria-checked") == "true"
+    ink = page.evaluate("getComputedStyle(document.body).color")
+    assert on.evaluate("el => getComputedStyle(el).color") == ink
+    accent = page.evaluate(
+        """() => {
+            const probe = document.createElement("i");
+            probe.style.color = "var(--color-accent)";
+            document.body.append(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+            return colour;
+        }"""
+    )
+    assert on.evaluate("el => getComputedStyle(el).backgroundColor") != accent
+
+    edit_listing(workspace_root, kind="custom", custom={"questions": []})
+    _open_design(page)
+    page.get_by_text("A design made from the buyer’s photo").wait_for(state="visible")
+    assert page.get_by_role("list", name="Set up").count() == 0
+    assert page.get_by_role("button", name="Style reference").count() == 0
+    page.get_by_role("button", name="Set up in Customisation").wait_for(state="visible")
+    assert_mobile_page_fits(page)
