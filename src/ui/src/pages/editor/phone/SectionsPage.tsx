@@ -1,0 +1,170 @@
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { ChatCircleTextIcon } from "@phosphor-icons/react/dist/csr/ChatCircleText";
+import { CoinsIcon } from "@phosphor-icons/react/dist/csr/Coins";
+import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
+import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
+import { PaletteIcon } from "@phosphor-icons/react/dist/csr/Palette";
+import { TextAaIcon } from "@phosphor-icons/react/dist/csr/TextAa";
+import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
+import { type ComponentType, type ReactNode, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { garmentProfilesQuery } from "../../../api/queries";
+import type { LightboxItem } from "../../../components/Lightbox";
+import { GlassDetail, PANEL } from "../../../phone/GlassDetail";
+import { useData } from "../../../shell/query";
+import type { ListingDetail } from "../../../types";
+import { ListingHero } from "./ListingHero";
+import { useSectionAddress } from "./sectionAddress";
+import {
+  readiness,
+  SECTION_LABEL,
+  type SectionId,
+  sectionIssues,
+  sectionsFor,
+  sectionSummary,
+  type SummaryFacts,
+} from "./sections";
+
+const ICON: Record<SectionId, ComponentType<{ weight?: "bold"; "aria-hidden"?: boolean }>> = {
+  design: PaintBrushIcon,
+  variants: PaletteIcon,
+  pricing: CoinsIcon,
+  images: ImagesIcon,
+  details: TextAaIcon,
+  customisation: UserFocusIcon,
+  messages: ChatCircleTextIcon,
+};
+
+/** How many of the gallery's pictures the Listing images row shows. */
+const ROW_THUMBS = 5;
+
+function SectionRow({
+  id,
+  summary,
+  issues,
+  thumbs,
+}: {
+  id: SectionId;
+  summary: string;
+  issues: number;
+  thumbs?: LightboxItem[];
+}) {
+  const { to } = useSectionAddress();
+  const Icon = ICON[id];
+  return (
+    <li className="border-b border-b-divider last:border-b-0">
+      <Link
+        className="section-row flex min-h-[64px] items-center gap-3 py-3 text-text no-underline"
+        to={to(id)}
+        state={{ fromList: true }}
+      >
+        <span className="grid size-[40px] flex-none place-items-center rounded-[14px] bg-accent-100 text-lg text-accent-800">
+          <Icon weight="bold" aria-hidden />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+          <span className="flex items-center gap-2">
+            <span className="section-row__name text-md font-semibold">{SECTION_LABEL[id]}</span>
+            {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
+            {issues > 0 && <span className="tab-badge tab-badge--warn">{issues}</span>}
+          </span>
+          <span className="truncate text-sm text-ink-soft">{summary}</span>
+          {thumbs !== undefined && thumbs.length > 0 && (
+            <span className="mt-1 flex gap-1" aria-hidden="true">
+              {thumbs.map((item) => (
+                <img
+                  key={item.id}
+                  className="size-[36px] rounded-sm object-cover"
+                  src={item.placeholderUrl ?? item.url}
+                  alt=""
+                />
+              ))}
+            </span>
+          )}
+        </span>
+        <CaretRightIcon className="flex-none text-ink-faint" aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * A listing (or listing template) on a phone (spec R1): its gallery as `GlassDetail`'s hero,
+ * then a sheet with the editor's head, how many sections are ready, the folded issues banner and
+ * a row per section, each opening at its own address.
+ */
+export function SectionsPage({
+  detail,
+  template,
+  items,
+  samples,
+  proposalWaiting,
+  head,
+  children,
+}: {
+  detail: ListingDetail;
+  template: boolean;
+  items: LightboxItem[];
+  samples: number | null;
+  proposalWaiting: boolean;
+  head: ReactNode;
+  /** What sits between the readiness line and the rows: the gallery conflict and the issues. */
+  children: ReactNode;
+}) {
+  const profiles = useData(garmentProfilesQuery).data;
+  const facts: SummaryFacts = {
+    profile: profiles?.find((profile) => profile.name === detail.garment_profile) ?? null,
+    samples,
+    proposalWaiting,
+    template,
+  };
+  const ids = sectionsFor(template ? "stock" : detail.kind);
+  const { ready, total } = readiness(detail.issues, ids);
+  return (
+    <GlassDetail hero={items.length === 0 ? null : <ListingHero items={items} />}>
+      <HeadRow>{head}</HeadRow>
+      <div className="flex flex-col gap-[6px]">
+        <span className="text-sm text-ink-soft">{`${ready} of ${total} sections ready`}</span>
+        <div className="h-1 overflow-hidden rounded-pill bg-neutral-200">
+          <div
+            className="h-full rounded-pill bg-accent-2-500"
+            style={{ width: `${(ready / total) * 100}%` }}
+          />
+        </div>
+      </div>
+      {children}
+      <ul className={`${PANEL} m-0 list-none gap-0 py-0`} aria-label="Sections">
+        {ids.map((id) => (
+          <SectionRow
+            key={id}
+            id={id}
+            summary={sectionSummary(id, detail, facts)}
+            issues={sectionIssues(detail.issues, id)}
+            {...(id === "images" ? { thumbs: items.slice(0, ROW_THUMBS) } : {})}
+          />
+        ))}
+      </ul>
+    </GlassDetail>
+  );
+}
+
+/** A section on a screen of its own: the editor's head, which reads the section's name with a
+ * way back to the list, over the section's desktop component. */
+export function SectionScreen({ head, children }: { head: ReactNode; children: ReactNode }) {
+  const { section } = useSectionAddress();
+  // A section opens at its top, wherever the list was scrolled to.
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, [section]);
+  return (
+    <>
+      <HeadRow>{head}</HeadRow>
+      {children}
+    </>
+  );
+}
+
+/** A sideways phone keeps the head on one line: it gives way rather than widening the sheet,
+ * and the AI steps' hover cards at its end don't widen the page. */
+function HeadRow({ children }: { children: ReactNode }) {
+  return <div className="min-w-0 overflow-x-clip">{children}</div>;
+}

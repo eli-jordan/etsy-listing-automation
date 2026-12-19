@@ -1,0 +1,124 @@
+import { mediaKind } from "../../../media";
+import { plural } from "../../../plural";
+import type { Issue, IssueTab, ListingDetail } from "../../../types";
+import { isLinked } from "../artwork";
+import { imagesWithIssues } from "../entryLayers";
+
+/** The editor's tabs: the issue tabs, and Buyer messages, which no issue points at. */
+export type Tab = IssueTab | "messages";
+
+/** A part of the listing a phone opens on a screen of its own (spec R2): the desktop's tabs, and
+ * Design, which the desktop keeps in the strip above them. */
+export type SectionId = "design" | Tab;
+
+export const SECTION_LABEL: Record<SectionId, string> = {
+  design: "Design",
+  variants: "Variants",
+  pricing: "Pricing",
+  images: "Listing images",
+  details: "Listing details",
+  customisation: "Customisation",
+  messages: "Buyer messages",
+};
+
+const STOCK: readonly SectionId[] = ["design", "variants", "pricing", "images", "details"];
+const CUSTOM: readonly SectionId[] = [...STOCK, "customisation", "messages"];
+
+export function sectionsFor(kind: ListingDetail["kind"]): readonly SectionId[] {
+  return kind === "custom" ? CUSTOM : STOCK;
+}
+
+export function isSection(value: unknown): value is SectionId {
+  return typeof value === "string" && value in SECTION_LABEL;
+}
+
+/** The issues a section shows its badge for: warnings and blocks, never notes. */
+export function sectionIssues(issues: readonly Issue[], id: SectionId): number {
+  return issues.filter((issue) => issue.tab === id && issue.severity !== "info").length;
+}
+
+/** "n of m sections ready": a section is ready while no issue blocks it. */
+export function readiness(issues: readonly Issue[], ids: readonly SectionId[]) {
+  const blocked = new Set(issues.filter((i) => i.severity === "block").map((i) => i.tab));
+  return { ready: ids.filter((id) => !blocked.has(id as IssueTab)).length, total: ids.length };
+}
+
+/** What a summary reads beside the listing itself. */
+export interface SummaryFacts {
+  /** The listing's garment profile, once loaded. */
+  profile: { colors: Record<string, unknown>; sizes: readonly string[] } | null | undefined;
+  /** A custom listing's sample count, once loaded. */
+  samples: number | null;
+  /** AI Mode has suggestions waiting for the seller's choice. */
+  proposalWaiting: boolean;
+  template: boolean;
+}
+
+function designSummary(detail: ListingDetail, facts: SummaryFacts): string {
+  if (facts.template) return "Each PNG brings its own design";
+  if (detail.kind === "custom") {
+    return facts.samples === null
+      ? "Designed per order"
+      : `Designed per order · ${plural(facts.samples, "sample")}`;
+  }
+  return isLinked(detail.design) ? "One design" : "Light & dark designs";
+}
+
+function variantsSummary(detail: ListingDetail, facts: SummaryFacts): string {
+  const on = detail.colors.length;
+  const profile = facts.profile;
+  if (!profile) return plural(on, "colour");
+  const all = Object.keys(profile.colors).length;
+  const sizes = profile.sizes.length > 0 ? ` · ${profile.sizes[0]}–${profile.sizes.at(-1)}` : "";
+  return `${on} of ${all} colours${sizes}`;
+}
+
+function pricingSummary(detail: ListingDetail): string {
+  const prices = detail.resolved_prices.map((price) => price.amount.split(" "));
+  const amounts = prices.map(([amount]) => Number(amount)).filter((n) => !Number.isNaN(n));
+  if (amounts.length === 0) return "No prices yet";
+  const low = Math.min(...amounts);
+  const high = Math.max(...amounts);
+  const currency = prices[0]?.[1] ?? "";
+  const span = low === high ? String(low) : `${low}–${high}`;
+  const range = `${span} ${currency}`.trim();
+  return detail.pricing_plan_name ? `${range} · ${detail.pricing_plan_name}` : range;
+}
+
+function imagesSummary(detail: ListingDetail): string {
+  const images = detail.media.filter((entry) => mediaKind(entry) === "image").length;
+  const flagged = imagesWithIssues(detail.issues).size;
+  return flagged > 0
+    ? `${plural(images, "image")} · ${flagged} to look at`
+    : plural(images, "image");
+}
+
+function customisationSummary(detail: ListingDetail): string {
+  const questions = detail.custom?.questions.length ?? 0;
+  const brief = (detail.custom?.brief ?? "").trim() !== "";
+  if (questions === 0 && !brief) return "Set up";
+  return brief
+    ? `${plural(questions, "question")} · style brief set`
+    : plural(questions, "question");
+}
+
+/** A section row's one line (interactions, *The listing page*). */
+export function sectionSummary(id: SectionId, detail: ListingDetail, facts: SummaryFacts): string {
+  switch (id) {
+    case "design":
+      return designSummary(detail, facts);
+    case "variants":
+      return variantsSummary(detail, facts);
+    case "pricing":
+      return pricingSummary(detail);
+    case "images":
+      return imagesSummary(detail);
+    case "details":
+      if (facts.proposalWaiting) return "AI suggestions waiting";
+      return detail.etsy.title.trim() || "No title yet";
+    case "customisation":
+      return customisationSummary(detail);
+    case "messages":
+      return plural(Object.keys(detail.custom?.messages ?? {}).length, "message");
+  }
+}

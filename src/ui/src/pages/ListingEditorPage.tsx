@@ -1,7 +1,6 @@
 import {
   type ComponentProps,
   type ReactNode,
-  type RefObject,
   useEffect,
   useRef,
   useState,
@@ -16,11 +15,10 @@ import { queryClient, useEditorDoc } from "../shell/query";
 import { EditableName } from "../components/EditableName";
 import { StatusTag } from "../components/StatusTag";
 import { type UseAutosave, useAutosave } from "../hooks/useAutosave";
-import { usePager } from "../phone/usePager";
 import { useIsPhone } from "../phone/usePhone";
 import type { Settled } from "../hooks/writeLoop";
 import { type MediaOwner, refName } from "../media";
-import type { DesignMap, Issue, IssueTab, ListingDetail } from "../types";
+import type { DesignMap, Issue, ListingDetail } from "../types";
 import type { AiSeoMode } from "./editor/aiSeo/useAiSeoMode";
 import { AiWorkflowIndicator } from "./editor/aiSeo/AiWorkflowIndicator";
 import { useAiSeoMode } from "./editor/aiSeo/useAiSeoMode";
@@ -59,18 +57,20 @@ import {
 import { LoadingLine } from "../components/ui/EmptyState";
 import { Tabs } from "../components/ui/Tabs";
 import { usePageUsable } from "../telemetry/usable";
+import { useGallery } from "./editor/gallery";
+import { PinnedActions } from "./editor/phone/PinnedActions";
+import { useSectionAddress } from "./editor/phone/sectionAddress";
+import { SECTION_LABEL, type SectionId, type Tab } from "./editor/phone/sections";
+import { SectionScreen, SectionsPage } from "./editor/phone/SectionsPage";
 import { waitUntilQuiet } from "../telemetry/waits";
 
-/** The issue tabs, and Buyer messages, which no issue points at. */
-type Tab = IssueTab | "messages";
-
-const TABS: { id: Tab; desktopPrefix?: string; label: string; phoneLabel?: string }[] = [
+const TABS: { id: Tab; desktopPrefix?: string; label: string }[] = [
   { id: "variants", label: "Variants" },
   { id: "pricing", label: "Pricing" },
   { id: "images", desktopPrefix: "Listing ", label: "Images" },
   { id: "details", desktopPrefix: "Listing ", label: "Details" },
   { id: "customisation", label: "Customisation" },
-  { id: "messages", label: "Buyer messages", phoneLabel: "Messages" },
+  { id: "messages", label: "Buyer messages" },
 ];
 
 const CUSTOM_ONLY: ReadonlySet<Tab> = new Set(["customisation", "messages"]);
@@ -118,7 +118,11 @@ function useEditorReadsBeside(name: string | null, tabsShown: boolean) {
 }
 
 export function ListingEditorPage() {
-  const { name, entryId } = useParams<{ name?: string; entryId?: string }>();
+  const { name, entryId, section } = useParams<{
+    name?: string;
+    entryId?: string;
+    section?: string;
+  }>();
   const navigate = useNavigate();
   const routeName = name ?? null;
   // `?kind=custom` opens the draft with `kind: custom`; the design switch does the same.
@@ -151,7 +155,8 @@ export function ListingEditorPage() {
       onBack={() => navigate("/listings")}
       onNamed={(next, fresh) => {
         queryClient.setQueryData(listingKey(next, draftKind), fresh);
-        navigate(`/listings/${encodeURIComponent(next)}`, { replace: true });
+        const at = section === undefined ? "" : `/${section}`;
+        navigate(`/listings/${encodeURIComponent(next)}${at}`, { replace: true });
       }}
     />
   );
@@ -276,6 +281,23 @@ function newTemplateFromListingUrl(listing: string): string {
   return `/listing-templates/new?from_listing=${encodeURIComponent(listing)}`;
 }
 
+function headCrumb({
+  section,
+  listing,
+  back,
+  onBack,
+  close,
+}: {
+  section: SectionId | null;
+  listing: boolean;
+  back: Crumb | null;
+  onBack: () => void;
+  close: () => void;
+}): Crumb {
+  if (section !== null) return { label: listing ? "Listing" : "Template", onClick: close };
+  return back ?? { label: listing ? "Listings" : "Listing templates", onClick: onBack };
+}
+
 export function EditorHead({
   detail,
   onBack,
@@ -303,6 +325,16 @@ export function EditorHead({
   const isPhone = useIsPhone();
   const inlineActions = isPhone ? null : actions;
   const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
+  const address = useSectionAddress();
+  // A phone's section screen: the way back is to the listing, and the head names the section.
+  const section = isPhone ? address.section : null;
+  const crumb = headCrumb({ section, listing, back, onBack, close: address.close });
+  const deploy = listing && detail.name !== "" && (
+    <>
+      {phoneReview}
+      <DeployControl name={detail.name} flush={flush} />
+    </>
+  );
 
   return (
     <HeadAlertSlot value={isPhone ? alertSlot : null}>
@@ -313,32 +345,34 @@ export function EditorHead({
             the meta is the save chip, whose card must not be clipped. With inline actions the
             rule under the head moves to the action row. */}
         <PageHead
-          className="page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_title]:shrink-[0.001] [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone:[&>.page-head\_\_actions]:order-2 phone:[&>.page-head\_\_actions]:w-auto phone:[&>.page-head\_\_actions]:ml-auto phone:[&>.page-head\_\_actions]:flex-nowrap phone:[&>.page-head\_\_actions_.btn]:min-h-[38px] phone:[&>.page-head\_\_actions_.btn]:py-[6px] phone:[&>.page-head\_\_actions_.btn]:px-[14px] phone:[&>.page-head\_\_actions_.btn]:text-md phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:[&>.page-head\_\_actions]:ml-0 phone-landscape:[&>.page-head\_\_actions_.review-btn]:px-[10px] phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap"
-          crumbs={[back ?? { label: listing ? "Listings" : "Listing templates", onClick: onBack }]}
-          title={title}
+          className="page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_title]:shrink-[0.001] [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap"
+          crumbs={[crumb]}
+          title={
+            section === null ? (
+              title
+            ) : (
+              <h1 className="page-head__title">{SECTION_LABEL[section]}</h1>
+            )
+          }
           badges={
-            <>
-              {listing && detail.kind === "custom" && (
-                <span className="tag tag-accent">Custom</span>
-              )}
-              {listing && <StatusTag status={detail.status} />}
-            </>
+            section === null && (
+              <>
+                {listing && detail.kind === "custom" && (
+                  <span className="tag tag-accent">Custom</span>
+                )}
+                {listing && <StatusTag status={detail.status} />}
+              </>
+            )
           }
           more={actions}
           moreTitle={detail.name || "Actions"}
           meta={meta}
           after={activity}
-          actions={
-            listing &&
-            detail.name !== "" && (
-              <>
-                {phoneReview}
-                <DeployControl name={detail.name} flush={flush} />
-              </>
-            )
-          }
+          actions={isPhone ? null : deploy}
           actionsClassName="self-center"
         />
+        {/* Plan P5: Mark reviewed and Deploy as round pins beside ⋯. */}
+        {isPhone && deploy && <PinnedActions>{deploy}</PinnedActions>}
         {isPhone && (
           <div
             className="head-alerts -mt-1 mb-3 empty:hidden [&_.action-row\_\_error]:block [&_.action-row\_\_error]:text-md"
@@ -387,15 +421,17 @@ function ShellIssues({
 }: {
   template: boolean;
   issues: ListingDetail["issues"];
-  tab: Tab;
+  tab: Tab | null;
   onJumpTo: (tab: Tab) => void;
   onRemovePosition?: (template: string, placement: string | null) => void;
 }) {
+  // The list of sections is no tab, so every issue there reads Fix.
+  const activeTab = tab ?? "";
   if (!template) {
     return (
       <IssuesBanner
         issues={issues}
-        activeTab={tab}
+        activeTab={activeTab}
         onJumpTo={onJumpTo}
         {...(onRemovePosition === undefined ? {} : { onRemovePosition })}
       />
@@ -405,7 +441,7 @@ function ShellIssues({
   return (
     <IssuesBanner
       issues={issues}
-      activeTab={tab}
+      activeTab={activeTab}
       onJumpTo={onJumpTo}
       subject="listing-template"
       when={
@@ -419,7 +455,11 @@ function ShellIssues({
 
 /** A custom listing's AI Mode looks at its samples, which the Customisation tab makes without
  * changing the listing, so opening Details asks the server again. */
-function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => void) | undefined) {
+function useCustomAiRecheck(
+  detail: ListingDetail,
+  tab: Tab | null,
+  recheck: (() => void) | undefined,
+) {
   const custom = detail.kind === "custom";
   useEffect(() => {
     if (custom && tab === "details") recheck?.();
@@ -456,8 +496,38 @@ function galleryConflictOf(autosave: UseAutosave | undefined): ReactNode {
 }
 
 /** No tab while the image editor covers the page, so its pictures don't queue behind the tab's. */
-function unlessCovered(tab: Tab, covered: boolean): Tab | null {
+function unlessCovered(tab: Tab | null, covered: boolean): Tab | null {
   return covered ? null : tab;
+}
+
+/** The section a phone shows, when this listing has it; `null` for the list of sections. */
+function phoneSection(
+  isPhone: boolean,
+  section: SectionId | null,
+  tabs: readonly { id: Tab }[],
+): SectionId | null {
+  if (!isPhone || section === null) return null;
+  return section === "design" || tabs.some((t) => t.id === section) ? section : null;
+}
+
+/** A phone shows no tab but the open section's (plan P2). */
+function shownTab(isPhone: boolean, section: SectionId | null, desktop: Tab): Tab | null {
+  if (!isPhone) return desktop;
+  return section === "design" ? null : section;
+}
+
+/** On a desktop a section's address (plan P3) shows the listing on that tab. */
+function useAddressedTab(
+  isPhone: boolean,
+  section: SectionId | null,
+  tabs: readonly { id: Tab }[],
+  setTab: (tab: Tab) => void,
+) {
+  const [seen, setSeen] = useState<SectionId | null>(null);
+  if (isPhone || section === seen) return;
+  setSeen(section);
+  const tab = tabs.find((t) => t.id === section);
+  if (tab !== undefined) setTab(tab.id);
 }
 
 export function ListingEditorShell(props: ShellProps) {
@@ -466,7 +536,12 @@ export function ListingEditorShell(props: ShellProps) {
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const scope = viewScope(template ? "listing-template" : "listing", detail.name);
   const tabs = tabsFor(detail);
-  const [tab, setTab] = useShownTab(scope, tabs);
+  const [desktopTab, setTab] = useShownTab(scope, tabs);
+  const isPhone = useIsPhone();
+  const address = useSectionAddress();
+  useAddressedTab(isPhone, address.section, tabs, setTab);
+  const section = phoneSection(isPhone, address.section, tabs);
+  const tab = shownTab(isPhone, section, desktopTab);
   useViewScroll(scope);
   useCustomAiRecheck(detail, tab, aiSeo?.recheck);
   const [openSlot, setOpenSlot] = useState<SlotTarget | null>(null);
@@ -490,26 +565,13 @@ export function ListingEditorShell(props: ShellProps) {
   const [preview, setPreview] = useState<PreviewDesign>(DEFAULT_PREVIEW);
   const artwork = template ? previewArtwork(preview) : undefined;
   const owner = props.kind === "listing-template" ? props.owner : undefined;
-
-  const isPhone = useIsPhone();
-  const tabStrip = useRef<HTMLDivElement>(null);
-  const pager = useRef<HTMLDivElement>(null);
+  const gallery = useGallery(detail, artwork, owner);
 
   function pickTab(next: Tab) {
     flush();
     if (next !== tab) waitUntilQuiet("switch tab");
-    if (isPhone && next !== tab) scrollUnderStrip(tabStrip.current, pager.current, "up");
-    setTab(next);
-  }
-
-  function jumpToIssue(next: Tab) {
-    pickTab(next);
-    // The banner sits above the tabs, so a Fix would leave the phone's tab
-    // starting near the bottom of the screen. Once the banner has folded and
-    // the tab has rendered, start it under the strip.
-    if (isPhone) {
-      requestAnimationFrame(() => scrollUnderStrip(tabStrip.current, pager.current, "either"));
-    }
+    if (isPhone) address.open(next);
+    else setTab(next);
   }
 
   function commit(patch: Record<string, unknown>) {
@@ -517,10 +579,9 @@ export function ListingEditorShell(props: ShellProps) {
     flush();
   }
 
-  usePager(pager, { items: tabs.map((t) => t.id), current: tab, onPick: pickTab });
   const perOrder = usePerOrder({
     detail,
-    tab,
+    tab: tab ?? section ?? "sections",
     commit,
     openCustomisation: () => pickTab("customisation"),
   });
@@ -539,81 +600,42 @@ export function ListingEditorShell(props: ShellProps) {
   });
   const shown = unlessCovered(tab, imageEditor.covering);
 
-  return (
-    <div className="editor phone:overflow-x-clip">
-      {aiSeo !== null &&
-        aiSeo.run.autoNotice &&
-        aiSeo.run.busy &&
-        createPortal(
-          <div
-            className="ai-auto-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
-            role="status"
-          >
-            <p>AI Mode is writing a title, tags and a description from this design.</p>
-            <button type="button" aria-label="Dismiss" onClick={aiSeo.run.dismissAutoNotice}>
-              ×
-            </button>
-          </div>,
-          document.body,
-        )}
-      {head}
-      {galleryConflict}
+  const issues = (
+    <ShellIssues
+      template={template}
+      issues={detail.issues}
+      tab={tab}
+      onJumpTo={pickTab}
+      onRemovePosition={(name, placement) =>
+        commit({
+          template_positions: withoutPosition(detail.template_positions, name, placement),
+        })
+      }
+    />
+  );
 
-      <ShellIssues
-        template={template}
-        issues={detail.issues}
-        tab={tab}
-        onJumpTo={jumpToIssue}
-        onRemovePosition={(name, placement) =>
-          commit({
-            template_positions: withoutPosition(detail.template_positions, name, placement),
-          })
-        }
+  const design =
+    props.kind === "listing-template" ? (
+      <DesignSelect preview={preview} onPreview={setPreview} />
+    ) : (
+      <ListingArtwork
+        kind={detail.kind}
+        perOrder={perOrder}
+        design={detail.design}
+        colours={detail.colors}
+        garmentProfile={detail.garment_profile}
+        open={openSlot}
+        onOpen={setOpenSlot}
+        onChange={props.onDesignChange}
+        onPreview={previewColour}
       />
+    );
 
-      {props.kind === "listing-template" ? (
-        <DesignSelect preview={preview} onPreview={setPreview} />
-      ) : (
-        <ListingArtwork
-          kind={detail.kind}
-          perOrder={perOrder}
-          design={detail.design}
-          colours={detail.colors}
-          garmentProfile={detail.garment_profile}
-          open={openSlot}
-          onOpen={setOpenSlot}
-          onChange={props.onDesignChange}
-          onPreview={previewColour}
-        />
-      )}
-
-      <Tabs
-        label="Listing sections"
-        className="tabs phone:sticky phone:top-(--editor-tabs-top) phone:z-30 phone:flex phone:gap-0 phone:w-full phone:h-(--editor-tabs-h) phone:mt-3 phone:bg-surface phone:[box-shadow:0_0_0_var(--space-3)_var(--color-bg)] phone-landscape:mt-2 phone:[&_.line-tab]:flex-[1_1_auto] phone:[&_.line-tab]:justify-center phone:[&_.line-tab]:min-w-0 phone:[&_.line-tab]:gap-[2px] phone:[&_.line-tab]:px-[clamp(2px,calc((100vw-320px)/10+2px),6px)] phone:[&_.line-tab]:text-[length:clamp(13px,3.6vw,14px)] phone:[&_.line-tab]:whitespace-nowrap"
-        listRef={tabStrip}
-        value={tab}
-        onChange={pickTab}
-        tabs={tabs.map((t) => {
-          const count = issueCount(detail.issues, t.id);
-          return {
-            id: t.id,
-            label: (
-              <>
-                <TabLabel tab={t} phone={isPhone} />
-                {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
-                {count > 0 && (
-                  <span className="tab-badge tab-badge--warn phone:flex-none phone:ml-[3px]">
-                    {count}
-                  </span>
-                )}
-              </>
-            ),
-          };
-        })}
-      />
-
-      <TabPanel phone={isPhone} pager={pager}>
-        {shown === "variants" && (
+  /** The desktop tab's component, which a phone's section mounts unchanged (spec C3). */
+  function tabBody(id: Tab | null) {
+    return (
+      <>
+        {id === "variants" && (
           <VariantsTab
             detail={detail}
             onUpdate={update}
@@ -624,8 +646,8 @@ export function ListingEditorShell(props: ShellProps) {
             {...perOrder.variants}
           />
         )}
-        {shown === "pricing" && <PricingTab detail={detail} onUpdate={update} onFlush={flush} />}
-        {shown === "images" && (
+        {id === "pricing" && <PricingTab detail={detail} onUpdate={update} onFlush={flush} />}
+        {id === "images" && (
           <ImagesTab
             detail={detail}
             onUpdate={update}
@@ -636,13 +658,13 @@ export function ListingEditorShell(props: ShellProps) {
             {...(owner === undefined ? {} : { owner })}
           />
         )}
-        {shown === "details" &&
+        {id === "details" &&
           (aiSeo === null ? (
             <DetailsTab kind="listing-template" detail={detail} onUpdate={update} onFlush={flush} />
           ) : (
             <DetailsTab detail={detail} onUpdate={update} onFlush={flush} aiSeo={aiSeo} />
           ))}
-        {shown === "customisation" && (
+        {id === "customisation" && (
           <CustomisationTab
             detail={detail}
             onUpdate={update}
@@ -660,13 +682,110 @@ export function ListingEditorShell(props: ShellProps) {
             )}
           />
         )}
-        {shown === "messages" && (
+        {id === "messages" && (
           <BuyerMessagesTab detail={detail} onUpdate={update} onFlush={flush} />
         )}
-      </TabPanel>
+      </>
+    );
+  }
+
+  return (
+    <div className="editor">
+      {aiSeo !== null &&
+        aiSeo.run.autoNotice &&
+        aiSeo.run.busy &&
+        createPortal(
+          <div
+            className="ai-auto-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
+            role="status"
+          >
+            <p>AI Mode is writing a title, tags and a description from this design.</p>
+            <button type="button" aria-label="Dismiss" onClick={aiSeo.run.dismissAutoNotice}>
+              ×
+            </button>
+          </div>,
+          document.body,
+        )}
+      {isPhone ? (
+        <PhoneEditor
+          detail={detail}
+          template={template}
+          section={section}
+          items={gallery.items}
+          samples={perOrder.counts.samples}
+          proposalWaiting={(aiSeo?.proposal ?? null) !== null}
+          head={head}
+          conflict={galleryConflict}
+          issues={issues}
+          body={section === "design" ? design : tabBody(shown)}
+        />
+      ) : (
+        <>
+          {head}
+          {galleryConflict}
+          {issues}
+          {design}
+          <Tabs
+            label="Listing sections"
+            className="tabs"
+            value={desktopTab}
+            onChange={pickTab}
+            tabs={tabs.map((t) => {
+              const count = issueCount(detail.issues, t.id);
+              return {
+                id: t.id,
+                label: (
+                  <>
+                    {tabLabel(t)}
+                    {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
+                    {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
+                  </>
+                ),
+              };
+            })}
+          />
+          {tabBody(shown)}
+        </>
+      )}
       {perOrder.dialog}
       {imageEditor.dialog}
     </div>
+  );
+}
+
+/** A phone's editor: the list of sections, or the open section on a screen of its own. */
+function PhoneEditor({
+  section,
+  head,
+  conflict,
+  issues,
+  body,
+  ...page
+}: {
+  detail: ListingDetail;
+  template: boolean;
+  section: SectionId | null;
+  items: ComponentProps<typeof SectionsPage>["items"];
+  samples: number | null;
+  proposalWaiting: boolean;
+  head: ReactNode;
+  conflict: ReactNode;
+  issues: ReactNode;
+  body: ReactNode;
+}) {
+  if (section !== null) {
+    return (
+      <SectionScreen head={head}>
+        {conflict}
+        {body}
+      </SectionScreen>
+    );
+  }
+  return (
+    <SectionsPage {...page} head={head}>
+      {conflict}
+      {issues}
+    </SectionsPage>
   );
 }
 
@@ -695,50 +814,6 @@ function ListingArtwork({
   );
 }
 
-/** A stuck strip's rect says where it is pinned, not where the content starts: work from its CSS `top`. */
-function scrollUnderStrip(
-  strip: HTMLElement | null,
-  content: HTMLElement | null,
-  direction: "up" | "either",
-) {
-  if (strip === null || content === null) return;
-  const style = window.getComputedStyle(strip);
-  const gap = Number.parseFloat(style.marginBottom) || 0;
-  const stuck = Number.parseFloat(style.top) || 0;
-  const top =
-    window.scrollY + content.getBoundingClientRect().top - stuck - strip.offsetHeight - gap;
-  if (direction === "up" && top >= window.scrollY) return;
-  window.scrollTo({ top: Math.max(0, top) });
-}
-
-function TabPanel({
-  phone,
-  pager,
-  children,
-}: {
-  phone: boolean;
-  pager: RefObject<HTMLDivElement | null>;
-  children: ReactNode;
-}) {
-  if (!phone) return children;
-  return (
-    <div
-      ref={pager}
-      className="editor-pager min-h-[calc(100dvh-var(--phone-tabbar-h)-var(--editor-under-tabs))]"
-    >
-      {children}
-    </div>
-  );
-}
-
-function TabLabel({ tab, phone }: { tab: (typeof TABS)[number]; phone: boolean }) {
-  if (phone && tab.phoneLabel !== undefined) return tab.phoneLabel;
-  if (tab.desktopPrefix === undefined) return tab.label;
-  if (!phone) return `${tab.desktopPrefix}${tab.label}`;
-  return (
-    <>
-      <span className="phone:hidden">{tab.desktopPrefix}</span>
-      {tab.label}
-    </>
-  );
+function tabLabel(tab: (typeof TABS)[number]): string {
+  return tab.desktopPrefix === undefined ? tab.label : `${tab.desktopPrefix}${tab.label}`;
 }

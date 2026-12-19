@@ -328,8 +328,8 @@ export function VariantsTab({
         </div>
       </fieldset>
 
-      <div className="variants-preview phone:contents phone-landscape:flex phone-landscape:row-[1] phone-landscape:col-[1] phone-landscape:sticky phone-landscape:top-(--editor-under-tabs) phone-landscape:max-h-[calc(100dvh-var(--editor-under-tabs)-var(--space-2))] phone-landscape:overflow-y-auto phone-landscape:overscroll-contain">
-        <div className="preview-stage preview-stage--large phone:sticky phone:top-(--editor-under-tabs) phone:z-5 phone:-order-1 phone:h-[190px] phone:min-h-0 phone:p-[4px] phone:[&_img]:max-w-full phone:[&_img]:max-h-full! phone:[&_img]:object-contain phone-landscape:static phone-landscape:flex-[0_1_auto] phone-landscape:h-[320px] phone-landscape:min-h-[140px]">
+      <div className="variants-preview phone:contents phone-landscape:flex phone-landscape:row-[1] phone-landscape:col-[1] phone-landscape:sticky phone-landscape:top-(--editor-under-pins) phone-landscape:max-h-[calc(100dvh-var(--editor-under-pins)-var(--space-2))] phone-landscape:overflow-y-auto phone-landscape:overscroll-contain">
+        <div className="preview-stage preview-stage--large phone:sticky phone:top-(--editor-under-pins) phone:z-5 phone:-order-1 phone:h-[190px] phone:min-h-0 phone:p-[4px] phone:[&_img]:max-w-full phone:[&_img]:max-h-full! phone:[&_img]:object-contain phone-landscape:static phone-landscape:flex-[0_1_auto] phone-landscape:h-[320px] phone-landscape:min-h-[140px]">
           <Stage
             listing={detail.name}
             template={template}

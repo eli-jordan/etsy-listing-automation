@@ -150,10 +150,6 @@
     padding-top: calc(64px + env(safe-area-inset-top, 0px));
   }
 
-  .shell--detail {
-    --editor-tabs-top: calc(60px + env(safe-area-inset-top, 0px));
-  }
-
   /* — The ⋯ menu (components/ui/HeadMore.tsx): a glass popover hanging under
      its pinned button, not a sheet — */
   .modal-root:has(.head-more-sheet) {
