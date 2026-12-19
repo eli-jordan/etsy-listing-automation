@@ -23,24 +23,27 @@ export function HeadMore({ title, children }: { title: string; children: ReactNo
       >
         <DotsThreeIcon weight="bold" aria-hidden="true" />
       </button>
-      <MoreSheet open={open} title={title} onClose={close}>
+      <MoreSheet open={open} title={title} onClose={close} pinned>
         {children}
       </MoreSheet>
     </>
   );
 }
 
-/** ⋯'s sheet of actions (`ActionLink`s), which closes once one is picked: `HeadMore`'s, or a
- * phone list card's. `onClose` should be stable. */
+/** ⋯'s sheet of actions (`ActionLink`s), which closes once one is picked. `pinned`, it is
+ * `HeadMore`'s glass popover under the pinned ⋯; otherwise, as for a phone list card's ⋯, a
+ * sheet up from the bottom under its title. `onClose` should be stable. */
 export function MoreSheet({
   open,
   title,
   onClose,
+  pinned = false,
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  pinned?: boolean;
   children: ReactNode;
 }) {
   function picked(event: MouseEvent<HTMLDivElement>) {
@@ -50,7 +53,12 @@ export function MoreSheet({
   }
 
   return (
-    <PhoneSheet open={open} title={title} onClose={onClose} className="head-more-sheet">
+    <PhoneSheet
+      open={open}
+      title={title}
+      onClose={onClose}
+      {...(pinned ? { className: "head-more-sheet" } : {})}
+    >
       <div
         className="head-more__list flex flex-col [&_.action-link]:flex [&_.action-link]:w-full [&_.action-link]:min-h-[48px] [&_.action-link]:justify-start [&_.action-link]:gap-3 [&_.action-link]:rounded-[20px] [&_.action-link]:px-3 [&_.action-link]:py-0 [&_.action-link]:text-base [&_.action-link]:no-underline [&_.action-link]:active:bg-(--glass-fill-strong) [&_.action-link_svg]:size-[22px]"
         role="group"
