@@ -1,7 +1,7 @@
 """The listing editor on a phone, driven with a finger: the gallery across the
 top with the round pins over it, the list of sections each opening at its own
-address, the gallery alone with Add media and Adjust as sheets, tap-to-move
-reordering, and the lightbox's swipes."""
+address, the images list with its handle drag and each image's page, and the lightbox's
+swipes."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.browser import eventually
 from tests.support.mobile import PHONE_CONTEXT, assert_mobile_page_fits, swipe
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -133,50 +134,66 @@ def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
     page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
 
 
-def _open_full_size(page, tile: int = 0) -> None:
-    """A tile's full-size view, from its bar's View."""
-    page.locator(".rtile__face").nth(tile).tap()
-    page.locator(".reel-moves").get_by_role("button", name="View").tap()
+def _slideshow(page):
+    """The listing's Lightbox, from the hero on its page of sections (PR 1)."""
+    _open_editor(page)
+    page.get_by_role("button", name=re.compile("1 of 4. Open the slideshow")).click()
+    count = page.locator(".lightbox__count")
+    count.wait_for(state="visible")
+    return count
 
 
-def test_the_gallery_stands_alone_and_a_tap_reorders_it(phone_page, workspace_root: Path) -> None:
+def _image_page(page):
+    return page.get_by_role("dialog", name=re.compile(r"^Image \d+ of \d+$"))
+
+
+def _open_image(page, label: str):
+    """An image's page, from its row in the images list (plan P6)."""
+    page.get_by_role("button", name=f"Open {label}", exact=True).tap()
+    screen = _image_page(page)
+    screen.wait_for(state="visible")
+    return screen
+
+
+def _ids(listing: Path) -> list[str]:
+    media = read_workspace_yaml(listing)["media"]
+    return [entry if isinstance(entry, str) else entry["id"] for entry in media]
+
+
+def _saved(page, listing: Path, expected: list[str]) -> None:
+    eventually(page, lambda: _ids(listing) == expected, f"the gallery saved as {expected}")
+
+
+def test_the_images_list_stands_alone_and_an_image_page_reorders_it(
+    phone_page, workspace_root: Path
+) -> None:
+    """The list has no preview pane and keeps Add media in a sheet; an image's page moves it."""
     page = phone_page
     _open_editor(page, "Listing images")
-    page.locator(".reel").wait_for(state="visible")
-    # No preview pane a scroll below the gallery: Adjust opens it in a sheet.
+    page.get_by_role("list", name="Listing images").wait_for(state="visible")
+    # No preview pane a scroll below the gallery: Design position opens it full screen.
     assert page.locator(".preview-pane").count() == 0
     assert not page.get_by_role("tab", name="Files", exact=True).is_visible()
 
-    page.get_by_role("button", name="Add media").tap()
+    page.get_by_role("button", name="Add image").tap()
     sheet = page.get_by_role("dialog", name="Add media")
     sheet.get_by_role("tab", name="Files", exact=True).wait_for(state="visible")
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="hidden")
 
-    page.locator(".rtile__face").nth(1).tap()
-    bar = page.get_by_role("group", name="Move flat-lay-01 · blue-jean")
-    bar.get_by_role("button", name="Move later").tap()
-    page.wait_for_timeout(300)
-    page.get_by_role("group", name="Move flat-lay-01 · blue-jean").get_by_text("Image 3").wait_for(
-        state="visible"
-    )
+    screen = _open_image(page, "flat-lay-01 · blue-jean")
+    screen.get_by_role("button", name="Move later").tap()
+    screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
+    assert page.url.endswith("/images/flat-lay-01-blue-jean")
 
     listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
-    expected = ["black", "ivory", "blue-jean", "moss"]
-    for _ in range(50):
-        if _colours(listing) == expected:
-            break
-        page.wait_for_timeout(200)
-    assert _colours(listing) == expected
+    eventually(page, lambda: _colours(listing) == ["black", "ivory", "blue-jean", "moss"], "moved")
     assert_mobile_page_fits(page)
 
 
 def test_the_lightbox_swipes_between_images_and_down_to_close(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing images")
-    _open_full_size(page)
-    count = page.locator(".lightbox__count")
-    count.wait_for(state="visible")
+    count = _slideshow(page)
     assert count.inner_text() == "1 / 4"
 
     swipe(page, (330, 450), (60, 450))
@@ -192,10 +209,7 @@ def test_the_lightbox_swipes_between_images_and_down_to_close(phone_page) -> Non
 
 def test_a_pinch_zoomed_lightbox_pans_rather_than_paging_or_closing(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing images")
-    _open_full_size(page)
-    count = page.locator(".lightbox__count")
-    count.wait_for(state="visible")
+    count = _slideshow(page)
 
     session = page.context.new_cdp_session(page)
     try:
@@ -275,35 +289,6 @@ def test_fix_opens_its_section_at_the_top(phone_page) -> None:
     assert_mobile_page_fits(page)
 
 
-def test_a_selected_tile_opens_full_size_and_can_be_let_go(phone_page) -> None:
-    page = phone_page
-    _open_editor(page, "Listing images")
-    tile = page.locator(".rtile__face").nth(2)
-    tile.tap()
-    bar = page.locator(".reel-moves")
-    bar.wait_for(state="visible")
-
-    bar.get_by_role("button", name="View").tap()
-    count = page.locator(".lightbox__count")
-    count.wait_for(state="visible")
-    assert count.inner_text() == "3 / 4"
-    page.keyboard.press("Escape")
-    page.locator(".lightbox").wait_for(state="detached")
-    # Escape closed the full-size view, not the selection under it.
-    assert bar.is_visible()
-
-    bar.get_by_role("button", name="Done").tap()
-    bar.wait_for(state="detached")
-    tile.tap()
-    bar.wait_for(state="visible")
-    tile.tap()
-    bar.wait_for(state="detached")
-    tile.tap()
-    bar.wait_for(state="visible")
-    page.keyboard.press("Escape")
-    bar.wait_for(state="detached")
-
-
 def test_the_sections_and_their_issue_counts_fit_a_320px_screen(
     browser_type, calibrator_server: str
 ) -> None:
@@ -326,11 +311,11 @@ def test_the_sections_and_their_issue_counts_fit_a_320px_screen(
         context.close()
 
 
-def test_adjust_opens_the_preview_in_a_sheet_ready_to_position(phone_page) -> None:
+def test_design_position_opens_the_preview_full_screen_ready_to_position(phone_page) -> None:
     page = phone_page
     _open_editor(page, "Listing images")
-    page.locator(".rtile__face").first.tap()
-    page.locator(".reel-moves").get_by_role("button", name="Adjust").tap()
+    screen = _open_image(page, "flat-lay-01 · black")
+    screen.get_by_role("button", name="Design position").tap()
 
     sheet = page.get_by_role("dialog", name="flat-lay-01 · black")
     switch = sheet.get_by_role("switch", name="Adjust position")
@@ -343,4 +328,4 @@ def test_adjust_opens_the_preview_in_a_sheet_ready_to_position(phone_page) -> No
 
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="detached")
-    assert page.locator(".reel-moves").is_visible()
+    assert screen.is_visible()

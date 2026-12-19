@@ -58,9 +58,9 @@ def test_mobile_shell_keeps_listing_workflows_usable_without_page_overflow(
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     # The phone editor is a list of sections, each opening at its own address.
     page.get_by_role("link", name=re.compile("^Listing images")).click()
-    page.locator(".rtile video").wait_for(state="visible")
-    # On a phone the locator is a sheet behind Add media.
-    page.get_by_role("button", name="Add media").click()
+    page.get_by_role("list", name="Listing images").locator("video").first.wait_for(state="visible")
+    # On a phone the locator is a sheet behind Add image.
+    page.get_by_role("button", name="Add image").click()
     page.get_by_role("tab", name="Files", exact=True).wait_for(state="visible")
     assert_mobile_page_fits(page)
     page.get_by_role("button", name="Done").click()
