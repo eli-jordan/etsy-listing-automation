@@ -42,7 +42,7 @@ function ColourChip({
       {...(phone
         ? {
             className:
-              "aria-pressed:border-accent aria-pressed:bg-accent-100 aria-pressed:font-semibold aria-pressed:text-text",
+              "aria-pressed:border-accent! aria-pressed:bg-accent-100! aria-pressed:font-semibold aria-pressed:text-text!",
           }
         : {})}
     >
@@ -137,7 +137,7 @@ function phoneSwatchSubtitle(on: boolean, missing: number, swatchTemplate: strin
   if (missing > 0) {
     return `Off · turning it on adds the ${missing} missing colour${missing === 1 ? "" : "s"}`;
   }
-  return swatchTemplate ? `Off · currently using ${swatchTemplate}` : "Off";
+  return swatchTemplate ? `Off · currently using ${swatchTemplate}` : "Off · no swatch images sent";
 }
 
 function ColourMatrixBody({
