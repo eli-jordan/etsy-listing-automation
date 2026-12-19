@@ -14,7 +14,7 @@ export interface TemplateActions {
   onFocus: (focus: Focus) => void;
 }
 
-/** A phone image page's rendering (seller review): the image's own colour picker, its Design
+/** A phone image page's rendering (seller review): the image's own colour picker, its Adjust
  * position button, and the swatch switch as a card of its own that says what turning it on adds. */
 interface PhoneBody {
   picker: ReactNode;
@@ -152,7 +152,7 @@ function ColourMatrixBody({
       <>
         {phone.picker}
         <p className="hint m-0">
-          Design position and swatches apply to every colour of this template.
+          Adjust position and swatches apply to every colour of this template.
         </p>
         {phone.position}
         <SwatchSource

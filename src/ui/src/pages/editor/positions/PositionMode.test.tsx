@@ -675,7 +675,7 @@ describe("the gallery", () => {
   });
 });
 
-/** A phone opens Position mode from an image page's Design position (plan P6). */
+/** A phone opens Position mode from an image page's Adjust position (plan P6). */
 describe.each([
   ["upright", {}],
   ["sideways", { sideways: true }],
@@ -690,11 +690,11 @@ describe.each([
     return within(imagePage());
   }
 
-  /** The full-screen preview, opened from the image page's Design position. */
+  /** The full-screen preview, opened from the image page's Adjust position. */
   async function openSheet(listing?: ListingDetail) {
     const { onUpdate } = mount(listing);
     const page = await openPage("Folded · Black");
-    fireEvent.click(await page.findByRole("button", { name: "Design position" }));
+    fireEvent.click(await page.findByRole("button", { name: "Adjust position" }));
     return { sheet: await screen.findByRole("dialog", { name: "folded · black" }), onUpdate };
   }
 
@@ -704,7 +704,7 @@ describe.each([
     expect(document.querySelector(".preview-pane")).toBeNull();
   });
 
-  it("opens the preview full screen from Design position, already adjusting", async () => {
+  it("opens the preview full screen from Adjust position, already adjusting", async () => {
     const { sheet } = await openSheet();
     expect(within(sheet).getByRole("switch", { name: "Adjust position" })).toHaveAttribute(
       "aria-checked",
@@ -760,7 +760,7 @@ describe.each([
     expect(onUpdate).toHaveBeenCalledWith({ template_positions: null });
   });
 
-  it("closes with the image page, and opens again only on Design position", async () => {
+  it("closes with the image page, and opens again only on Adjust position", async () => {
     await openSheet();
 
     fireEvent.keyDown(document, { key: "Escape" });
@@ -770,10 +770,10 @@ describe.each([
     expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
   });
 
-  it("offers no Design position for a file, which has no design to position", async () => {
+  it("offers no Adjust position for a file, which has no design to position", async () => {
     fakeListings().listCommonMedia.mockResolvedValue([SIZE_CHART]);
     mount();
     const page = await openPage("Size Chart");
-    expect(page.queryByRole("button", { name: "Design position" })).toBeNull();
+    expect(page.queryByRole("button", { name: "Adjust position" })).toBeNull();
   });
 });

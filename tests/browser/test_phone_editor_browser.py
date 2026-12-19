@@ -399,16 +399,18 @@ def _saved(page, listing: Path, expected: list[str]) -> None:
     eventually(page, lambda: _ids(listing) == expected, f"the gallery saved as {expected}")
 
 
-def test_the_images_list_stands_alone_and_an_image_page_reorders_it(
-    phone_page, workspace_root: Path
+def test_the_images_list_stands_alone_and_its_image_page_leaves_reordering_to_it(
+    phone_page,
 ) -> None:
-    """The list has no preview pane and keeps Add media in a sheet; an image's page moves it."""
+    """The list has no preview pane and keeps Add media in a sheet; an image's page has no Place
+    in the gallery card, since the list's handles reorder (seller review 4)."""
     page = phone_page
     _open_editor(page, "Listing images")
     page.get_by_role("list", name="Listing images").wait_for(state="visible")
-    # No preview pane a scroll below the gallery: Design position opens it full screen.
+    # No preview pane a scroll below the gallery: Adjust position opens it full screen.
     assert page.locator(".preview-pane").count() == 0
     assert not page.get_by_role("tab", name="Files", exact=True).is_visible()
+    assert page.get_by_text("Drag ⋮⋮ to reorder", exact=False).count() == 0
 
     page.get_by_role("button", name="Add image").tap()
     sheet = page.get_by_role("dialog", name="Add media")
@@ -417,13 +419,85 @@ def test_the_images_list_stands_alone_and_an_image_page_reorders_it(
     sheet.wait_for(state="hidden")
 
     screen = _open_image(page, "Flat Lay 01 · Blue Jean")
-    screen.get_by_role("button", name="Move later").tap()
-    screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
-    assert page.url.endswith("/images/flat-lay-01-blue-jean")
-
-    listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
-    eventually(page, lambda: _colours(listing) == ["black", "ivory", "blue-jean", "moss"], "moved")
+    screen.get_by_role("region", name="Mockup template").wait_for(state="visible")
+    assert screen.get_by_role("region", name="Place in the gallery").count() == 0
+    assert screen.get_by_role("button", name="Move later").count() == 0
     assert_mobile_page_fits(page)
+
+
+def _remove_button(row):
+    return row.get_by_role("button", name=re.compile("^Remove "))
+
+
+def _shown(remove) -> bool:
+    """Whether a row's Remove is uncovered: its round actions drawn rather than see-through."""
+    opacity: str = remove.evaluate("b => getComputedStyle(b.parentElement).opacity")
+    return opacity == "1"
+
+
+def _swipe_row_open(page, row) -> None:
+    box = row.bounding_box()
+    y = _middle(box)
+    swipe(page, (box["x"] + box["width"] - 30, y), (box["x"] + 60, y))
+
+
+def _assert_red(colour: str) -> None:
+    red, green, blue = (int(n) for n in re.findall(r"\d+", colour)[:3])
+    assert red > 120, colour
+    assert max(green, blue) < 100, colour
+
+
+def test_a_row_swiped_left_shows_its_remove_which_removes_it(
+    phone_page, workspace_root: Path
+) -> None:
+    """Seller review 4: swipe a row left for a red Remove; one row is open at a time, and a
+    tap elsewhere closes it."""
+    page = phone_page
+    _open_editor(page, "Listing images")
+    second, third = _rows(page).nth(1), _rows(page).nth(2)
+    third.get_by_role("button", name="Open Flat Lay 01 · Ivory").wait_for()
+    remove = _remove_button(third)
+    assert not _shown(remove)
+
+    row = third.bounding_box()
+    _swipe_row_open(page, third)
+    eventually(page, lambda: _shown(remove), "the Remove showing")
+    # Red, at the row's right, uncovered by the slid row.
+    page.wait_for_timeout(400)
+    drawn = remove.bounding_box()
+    slid = third.get_by_role("button", name="Open Flat Lay 01 · Ivory").bounding_box()
+    assert drawn["x"] + drawn["width"] <= row["x"] + row["width"] + 1
+    assert slid["x"] + slid["width"] <= drawn["x"] + 2
+    _assert_red(remove.locator("span").first.evaluate("s => getComputedStyle(s).backgroundColor"))
+
+    # Swiping another row open closes this one, and a tap elsewhere closes that.
+    _swipe_row_open(page, second)
+    eventually(page, lambda: not _shown(remove), "the first row closing")
+    eventually(page, lambda: _shown(_remove_button(second)), "the second row opening")
+    page.get_by_role("heading", name="Listing images").click()
+    eventually(page, lambda: not _shown(_remove_button(second)), "the second row closing")
+
+    _swipe_row_open(page, third)
+    eventually(page, lambda: _shown(remove), "the Remove showing again")
+    remove.click()
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _colours(listing) == ["black", "blue-jean", "moss"], "removed")
+    assert _rows(page).count() == 3
+    assert_mobile_page_fits(page)
+
+
+def test_a_rows_handle_still_drags_rather_than_opening_its_remove(
+    phone_page, workspace_root: Path
+) -> None:
+    page = phone_page
+    _open_editor(page, "Listing images")
+    start = _centre(_handle(page, 2))
+    first = _rows(page).nth(0).bounding_box()
+    _drag(page, start, (start[0] + 120, _middle(first) - first["height"] / 2), hold_ms=100)
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _colours(listing)[0] == "ivory", "the drag")
+    for row in range(4):
+        assert not _shown(_remove_button(_rows(page).nth(row)))
 
 
 def test_image_rows_read_as_words_with_their_chips_on_one_short_line(phone_page) -> None:
@@ -441,11 +515,13 @@ def test_image_rows_read_as_words_with_their_chips_on_one_short_line(phone_page)
     assert_mobile_page_fits(page)
 
 
-def test_full_screen_opens_the_lightbox_at_the_image(phone_page) -> None:
+def test_a_tap_on_the_picture_opens_the_lightbox_at_the_image(phone_page) -> None:
+    """Seller review 4: no Full screen button; the picture itself opens the slideshow."""
     page = phone_page
     _open_editor(page, "Listing images")
     screen = _open_image(page, "Flat Lay 01 · Ivory")
-    screen.get_by_role("button", name="Full screen").tap()
+    assert screen.get_by_role("button", name="Full screen").count() == 0
+    screen.get_by_role("img", name="Flat Lay 01 · Ivory").tap()
     count = page.locator(".lightbox__count")
     count.wait_for(state="visible")
     assert count.inner_text() == "3 / 4"
@@ -610,7 +686,7 @@ def test_design_position_opens_the_preview_full_screen_ready_to_position(phone_p
     page = phone_page
     _open_editor(page, "Listing images")
     screen = _open_image(page, "Flat Lay 01 · Black")
-    screen.get_by_role("button", name="Design position").tap()
+    screen.get_by_role("button", name="Adjust position").tap()
 
     sheet = page.get_by_role("dialog", name="flat-lay-01 · black")
     switch = sheet.get_by_role("switch", name="Adjust position")
@@ -624,6 +700,36 @@ def test_design_position_opens_the_preview_full_screen_ready_to_position(phone_p
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="detached")
     assert screen.is_visible()
+
+
+def test_adjust_position_shows_on_a_template_whose_photos_kept_an_older_name(
+    phone_page, workspace_root: Path
+) -> None:
+    """Seller review 4: cc1717-folded-with-hat-and-leaf's photos are still named
+    cc1717-folded-hat-and-leaf-<colour>.png, which the server finds by the colour's trailing
+    segments; the image page must too, or it drops Adjust position. Shared files and the video
+    come first, as on the seller's listing."""
+    folded = workspace_root / "mockup-templates" / "folded-with-hat"
+    shutil.copytree(workspace_root / "mockup-templates" / "flat-lay-01", folded)
+    for photo in folded.glob("*.png"):
+        photo.rename(folded / f"folded-hat-{photo.name}")
+    (workspace_root / "common-media").mkdir()
+    shutil.copy(_VIDEO, workspace_root / "common-media" / "size-guide.mp4")
+    shutil.copy(folded / "folded-hat-black.png", workspace_root / "common-media" / "info.png")
+    mockup = {"id": "folded-with-hat-black", "template": "folded-with-hat", "colour": "black"}
+    edit_listing(
+        workspace_root,
+        media=["common-media/info.png", "common-media/size-guide.mp4", mockup],
+    )
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "Folded With Hat · Black")
+    card = screen.get_by_role("region", name="Mockup template")
+    card.get_by_role("button", name="Adjust position").tap()
+    sheet = page.get_by_role("dialog", name="folded-with-hat · black")
+    switch = sheet.get_by_role("switch", name="Adjust position")
+    switch.wait_for(state="visible")
+    assert switch.get_attribute("aria-checked") == "true"
 
 
 _LISTING = Path("listings") / "take-a-hike"
@@ -730,31 +836,6 @@ def test_a_drag_at_the_screens_edge_scrolls_the_list(phone_page, workspace_root:
     assert moved[1] == ids[1]
 
 
-def test_moving_the_open_image_first_makes_it_the_thumbnail_at_the_same_address(
-    phone_page, workspace_root: Path
-) -> None:
-    page = phone_page
-    _open_editor(page, "Listing images")
-    screen = _open_image(page, "Flat Lay 01 · Ivory")
-    screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
-    # No Make thumbnail: the first place is the thumbnail, reached by moving or dragging there.
-    assert screen.get_by_role("button", name="Make thumbnail").count() == 0
-    screen.get_by_role("button", name="Move earlier").tap()
-    page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
-    screen.get_by_role("button", name="Move earlier").tap()
-
-    screen.get_by_text("Etsy thumbnail", exact=True).wait_for(state="visible")
-    page.get_by_role("dialog", name="Image 1 of 4").wait_for(state="visible")
-    # The address names the image, not its place, so it still opens this one.
-    assert page.url.endswith("/images/flat-lay-01-ivory")
-    assert screen.get_by_role("button", name="Move earlier").is_disabled()
-    _saved(
-        page,
-        workspace_root / _LISTING / "listing.yaml",
-        [f"flat-lay-01-{c}" for c in ("ivory", "black", "blue-jean", "moss")],
-    )
-
-
 def test_a_mockups_template_card_makes_it_the_swatch_source(
     phone_page, workspace_root: Path
 ) -> None:
@@ -847,7 +928,16 @@ def test_a_mockup_template_opens_a_preview_whose_add_puts_one_image_in_the_galle
     assert _rows(page).count() == 4
 
 
-def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone_page) -> None:
+def _swipe_picture(page, screen, *, leftwards: bool = True) -> None:
+    """A sideways swipe across the middle of the image page's picture."""
+    box = screen.locator("img").first.bounding_box()
+    y = box["y"] + box["height"] / 2
+    left, right = box["x"] + 40, box["x"] + box["width"] - 40
+    swipe(page, (right, y) if leftwards else (left, y), (left, y) if leftwards else (right, y))
+
+
+def test_an_image_page_swipes_through_the_gallery_and_goes_back_with_images(phone_page) -> None:
+    """Seller review 4: no ‹ › in the head; the picture swipes, and ⋯ sits top right."""
     page = phone_page
     _open_editor(page)
     page.get_by_role("link", name=re.compile("^Listing images")).tap()
@@ -855,32 +945,45 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     _open_image(page, "Flat Lay 01 · Black")
     assert page.url.endswith("/images/flat-lay-01-black")
     screen = _image_page(page)
-    assert screen.get_by_role("button", name="Previous image").is_disabled()
+    assert screen.get_by_role("button", name="Next image").count() == 0
+    assert screen.get_by_role("button", name="Previous image").count() == 0
 
-    # The head is a section's: round 40px Back, the title, then round ‹ ›, all on one line.
-    back, title, earlier, later = (
+    # The head is a section's: round 40px Back, the title, then the round ⋯, all on one line.
+    back, title, more = (
         screen.get_by_role("button", name="Back to Images").bounding_box(),
         screen.get_by_role("heading", name="Image 1 of 4").bounding_box(),
-        screen.get_by_role("button", name="Previous image").bounding_box(),
-        screen.get_by_role("button", name="Next image").bounding_box(),
+        screen.get_by_role("button", name="More actions").bounding_box(),
     )
-    for button in (back, earlier, later):
+    for button in (back, more):
         assert button["width"] == button["height"] == 40
         assert abs(_middle(button) - _middle(back)) < 2
     assert abs(_middle(title) - _middle(back)) < 4
-    assert back["x"] + 40 <= title["x"] < earlier["x"] < later["x"]
+    assert back["x"] + 40 <= title["x"]
+    assert title["x"] + title["width"] <= more["x"]
+    assert more["x"] + more["width"] > page.viewport_size["width"] - 20
 
-    screen.get_by_role("button", name="Next image").tap()
+    # Past the first image the picture resists and stays.
+    _swipe_picture(page, screen, leftwards=False)
+    page.wait_for_timeout(400)
+    page.get_by_role("dialog", name="Image 1 of 4").wait_for(state="visible")
+    _swipe_picture(page, screen)
     page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
     page.wait_for_url("**/images/flat-lay-01-blue-jean")
     screen.get_by_role("heading", name="Flat Lay 01 · Blue Jean").wait_for(state="visible")
-    screen.get_by_role("button", name="Next image").tap()
+    page.wait_for_timeout(300)
+    _swipe_picture(page, screen)
     page.get_by_role("dialog", name="Image 3 of 4").wait_for(state="visible")
-    screen.get_by_role("button", name="Previous image").tap()
+    page.wait_for_timeout(300)
+    _swipe_picture(page, screen, leftwards=False)
     page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
+    # A vertical drag scrolls the page and stays on the image.
+    swipe(page, (195, 600), (195, 300))
+    page.wait_for_timeout(300)
+    page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
+    swipe(page, (195, 300), (195, 600))
 
-    # Steps replace the address, so Images is one step back to the list, and the next leaves.
-    screen.get_by_role("button", name="Back to Images").tap()
+    # Swipes replace the address, so Images is one step back to the list, and the next leaves.
+    screen.get_by_role("button", name="Back to Images").click()
     screen.wait_for(state="hidden")
     page.wait_for_url("**/listings/take-a-hike/images")
     page.get_by_role("list", name="Listing images").wait_for(state="visible")
@@ -888,44 +991,59 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     page.wait_for_url("**/listings/take-a-hike")
 
 
-def test_edit_from_the_slideshow_comes_back_to_the_picture_at_its_new_place(
-    phone_page, workspace_root: Path
+def test_an_image_pages_more_removes_the_image(phone_page, workspace_root: Path) -> None:
+    """Seller review 4: ⋯ → Remove image, red like a section's Delete; the page closes."""
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "Flat Lay 01 · Ivory")
+    assert screen.get_by_role("button", name="Remove image").count() == 0
+    screen.get_by_role("button", name="More actions").tap()
+    menu = page.get_by_role("dialog", name="Flat Lay 01 · Ivory")
+    remove = menu.get_by_role("button", name="Remove image")
+    remove.wait_for(state="visible")
+    _assert_red(remove.evaluate("b => getComputedStyle(b).color"))
+    remove.tap()
+
+    screen.wait_for(state="hidden")
+    page.wait_for_url("**/listings/take-a-hike/images")
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _colours(listing) == ["black", "blue-jean", "moss"], "removed")
+    assert _rows(page).count() == 3
+    # Neither the page nor its ⋯ left an entry behind: Back leaves the list.
+    page.go_back()
+    page.wait_for_url(lambda url: "/listings/" not in url)
+
+
+def test_edit_from_the_slideshow_comes_back_to_the_picture_it_was_swiped_to(
+    phone_page,
 ) -> None:
-    """Plan PR 4: the Lightbox's Edit opens the image's page, whose Move earlier moves it
-    first; Slideshow comes back to it there, and the phone's Back steps page, slideshow, list."""
+    """Plan PR 4: the Lightbox's Edit opens the image's page, whose picture swipes to the next
+    image; Slideshow comes back to that one, and the phone's Back steps page, slideshow, list."""
     page = phone_page
     _open_editor(page)
     page.get_by_role("button", name=re.compile("Open the slideshow")).tap()
     count = page.locator(".lightbox__count")
     count.wait_for(state="visible")
     page.get_by_role("button", name="Next preview").tap()
-    page.get_by_role("button", name="Next preview").tap()
-    assert count.inner_text() == "3 / 4"
+    assert count.inner_text() == "2 / 4"
 
     page.get_by_role("button", name="Edit", exact=True).tap()
-    page.wait_for_url("**/listings/take-a-hike/images/flat-lay-01-ivory")
-    image = page.get_by_role("dialog", name="Image 3 of 4")
-    image.get_by_role("button", name="Move earlier").tap()
+    page.wait_for_url("**/listings/take-a-hike/images/flat-lay-01-blue-jean")
     image = page.get_by_role("dialog", name="Image 2 of 4")
-    image.get_by_role("button", name="Move earlier").tap()
-    image = page.get_by_role("dialog", name="Image 1 of 4")
     image.wait_for(state="visible")
-    listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
-    expected = ["ivory", "black", "blue-jean", "moss"]
-    for _ in range(50):
-        if _colours(listing) == expected:
-            break
-        page.wait_for_timeout(200)
-    assert _colours(listing) == expected
+    _swipe_picture(page, image)
+    image = page.get_by_role("dialog", name="Image 3 of 4")
+    image.wait_for(state="visible")
+    page.wait_for_url("**/listings/take-a-hike/images/flat-lay-01-ivory")
 
-    image.get_by_role("button", name="Back to Slideshow").tap()
+    image.get_by_role("button", name="Back to Slideshow").click()
     page.wait_for_url("**/listings/take-a-hike")
-    slideshow = page.get_by_role("dialog", name=re.compile(r"ivory, preview 1 of 4"))
+    slideshow = page.get_by_role("dialog", name=re.compile(r"ivory, preview 3 of 4"))
     slideshow.wait_for(state="visible")
 
     # The phone's Back: from the page to the slideshow, then from the slideshow to the list.
-    page.get_by_role("button", name="Edit", exact=True).tap()
-    page.get_by_role("dialog", name="Image 1 of 4").wait_for(state="visible")
+    page.get_by_role("button", name="Edit", exact=True).click()
+    page.get_by_role("dialog", name="Image 3 of 4").wait_for(state="visible")
     page.go_back()
     slideshow.wait_for(state="visible")
     page.go_back()

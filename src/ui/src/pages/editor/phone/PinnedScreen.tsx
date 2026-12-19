@@ -1,30 +1,22 @@
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import type { ReactNode } from "react";
+import { HeadMore } from "../../../components/ui/HeadMore";
 import { BackLink } from "../../../components/ui/PageHead";
 import { PhoneScreen } from "../../../phone/PhoneScreen";
-import { BAR_TITLE, PIN_GLASS, ROUND_PIN } from "./PinnedActions";
-
-/** Previous and next through a run of things, such as the gallery's images. */
-export interface Steps {
-  /** What one of them is called: "image" names the buttons "Previous image" and "Next image". */
-  noun: string;
-  at: number;
-  count: number;
-  onStep: (index: number) => void;
-}
+import { BAR_TITLE } from "./PinnedActions";
 
 /**
  * A whole-screen page headed like a section's screen: the round glass Back pinned top left,
- * named "Back to" `back`, then the title in the section bar's type, then, given `steps`, round
- * glass ‹ › the size of the ⋯. Back closes the screen.
+ * named "Back to" `back`, then the title in the section bar's type, then, given `more`, the ⋯
+ * pinned top right, its actions in the section screens' popover (`HeadMore`, titled
+ * `moreTitle`). Back closes the screen.
  */
 export function PinnedScreen({
   title,
   back,
   onClose,
   routed = false,
-  steps,
+  more,
+  moreTitle = title,
   children,
 }: {
   title: string;
@@ -32,47 +24,26 @@ export function PinnedScreen({
   onClose: () => void;
   /** Has an address of its own, so Back is the router's (`PhoneScreen`). */
   routed?: boolean;
-  steps?: Steps;
+  more?: ReactNode;
+  moreTitle?: string;
   children: ReactNode;
 }) {
+  const right =
+    more === undefined ? "pr-(--phone-pin-right)" : "pr-[calc(var(--phone-pin-right)+48px)]";
   return (
     <PhoneScreen
       title={title}
       onClose={onClose}
       done={false}
       routed={routed}
-      barClassName="gap-2 pt-(--phone-pin-top) pr-(--phone-pin-right) pb-2 pl-[calc(var(--phone-pin-left)+48px)]"
+      // The pins are fixed, out of the bar's flow, so the bar is their height itself and its
+      // title sits on their middle line.
+      barClassName={`min-h-[calc(var(--phone-pin-top)+48px)] gap-2 pt-(--phone-pin-top) ${right} pb-2 pl-[calc(var(--phone-pin-left)+48px)]`}
       titleClassName={BAR_TITLE}
       back={<BackLink pinned crumb={{ label: back, onClick: onClose }} />}
-      actions={steps && <StepButtons {...steps} />}
+      actions={more !== undefined && <HeadMore title={moreTitle}>{more}</HeadMore>}
     >
       {children}
     </PhoneScreen>
-  );
-}
-
-function StepButtons({ noun, at, count, onStep }: Steps) {
-  const round = `${ROUND_PIN} ${PIN_GLASS}`;
-  return (
-    <div className="flex flex-none gap-2">
-      <button
-        type="button"
-        className={round}
-        aria-label={`Previous ${noun}`}
-        disabled={at === 0}
-        onClick={() => onStep(at - 1)}
-      >
-        <CaretLeftIcon weight="bold" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        className={round}
-        aria-label={`Next ${noun}`}
-        disabled={at === count - 1}
-        onClick={() => onStep(at + 1)}
-      >
-        <CaretRightIcon weight="bold" aria-hidden="true" />
-      </button>
-    </div>
   );
 }

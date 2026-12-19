@@ -141,6 +141,14 @@ what a tap does. Its looks give way to the app's phone UI (spec, _Consistency_).
   settles into its slot in 160 ms, then the order commits through
   `mediaEdits.reorder`. A refused drop slides back. A tap on the row (not the
   handle) opens the image page. Reduced motion moves rows without animating.
+- Swiping a row left (not from the handle; the first movement locks the
+  direction, so a vertical drag scrolls) reveals a red round **Remove** at its
+  right (`SwipeReveal`, as Orders' cards). A tap on it removes the image; a
+  swipe back, a tap on the row or a press anywhere else covers it again, so one
+  row is open at a time. Tab and a screen reader reach each row's Remove, and
+  focusing it slides the row open. No confirm, as the desktop reel's remove.
+- Under the counts the list says only what to do at Etsy's 20-image limit; no
+  "drag to reorder" hint (seller review 4).
 - The list still reports issues on their rows (the amber marker the reel
   shows).
 
@@ -148,25 +156,24 @@ what a tap does. Its looks give way to the app's phone UI (spec, _Consistency_).
 
 - Full screen, headed like a section's screen (`PinnedScreen`): the round glass
   Back pinned top left ("Back to Images", or "Back to Slideshow"), "Image n of N"
-  in the section bar's type, and round glass ‹ › the size of the ⋯, which step
-  to the neighbouring image.
-- The picture at full width. When it has layers, a tap selects a layer and a
-  drag moves it, committing x/y on release.
+  in the section bar's type, and the ⋯ pinned top right (`HeadMore`), whose
+  one action is a red **Remove image** (seller review 4).
+- The picture at full width. A sideways swipe on it steps to the neighbouring
+  image (`usePager`); a tap opens the slideshow (the Lightbox) at it. When it
+  has layers, a tap on a layer's box selects it and a drag moves it,
+  committing x/y on release; neither pages nor opens the slideshow.
+- No Place in the gallery card: the list reorders (seller review 4).
 - **Cards** (the `PANEL` style):
-  1. **Place in the gallery:** earlier and later arrows and the position ("n of
-     N"; the first also has the accent "Etsy thumbnail" chip). There is no Make
-     thumbnail: dragging an image first in the list does that. Rules and refusals come from
-     `mediaEdits`. Remove from gallery sits here too.
-  2. **Sample** (custom listings): the made-up orders as cards, each with its
+  1. **Sample** (custom listings): the made-up orders as cards, each with its
      proofs, the chosen one marked. This is the desktop's sample choice.
-  3. **Layers:** the image's values, which is the content of today's
+  2. **Layers:** the image's values, which is the content of today's
      `ImageValuesSheet` moved into the page.
-  4. **Mockup template** (a mockup image): the template's name; **Colour**,
+  3. **Mockup template** (a mockup image): the template's name; **Colour**,
      one chip per listing colour with this image's colour picked, a tap
      changing this image to that colour in the same gallery place (seller
      review 3; a colour the template already has its own image in is marked
-     "in gallery" and can't be picked); **Design position**, opening the
-     existing Position mode; and the **Use for Etsy colour swatches** switch
+     "in gallery" and can't be picked); **Adjust position** (the desktop
+     switch's words), opening the existing Position mode; and the **Use for Etsy colour swatches** switch
      with one line explaining that it adds the missing colours. Position and
      the switch apply to every colour of the template.
 

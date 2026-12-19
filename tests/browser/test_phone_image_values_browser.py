@@ -129,7 +129,7 @@ def _back(screen) -> None:
 
 def _picture(screen, label: str = LABEL) -> str:
     """The page's decoded picture, or nothing while it loads."""
-    drawn: str = screen.get_by_role("img", name=label, exact=True).evaluate(
+    drawn: str = screen.get_by_role("img", name=_named(label), exact=True).evaluate(
         """img => {
             if (!img.complete || img.naturalWidth === 0) return "";
             const canvas = document.createElement("canvas");
@@ -187,7 +187,7 @@ def test_only_an_image_with_layers_has_a_layers_card_on_a_stock_listing(phone_pa
     assert page.get_by_role("button", name=re.compile("^Values for")).count() == 0
 
     screen = _open_page(page, BARE)
-    screen.get_by_role("region", name="Place in the gallery").wait_for()
+    screen.get_by_role("region", name="Mockup template").wait_for()
     assert screen.get_by_role("region", name="Layers").count() == 0
     assert screen.get_by_role("region", name="Sample").count() == 0
     _back(screen)
@@ -208,12 +208,28 @@ def test_a_tapped_copy_opens_its_row_and_a_dragged_one_saves_its_new_place(
     card.get_by_role("textbox", name="Top line").wait_for(state="detached")
     box.click()
     assert box.get_attribute("aria-pressed") == "true"
+    # The box's tap selects it; it does not open the slideshow (seller review 4).
+    page.wait_for_timeout(300)
+    assert page.locator(".lightbox").count() == 0
     assert card.get_by_role("region", name="Round badge").get_attribute("aria-current") == "true"
     card.get_by_role("textbox", name="Top line").wait_for()
 
+    # The opened row scrolls itself into view, smoothly: drag once the box is back on screen.
+    page.wait_for_timeout(500)
+    box.scroll_into_view_if_needed()
     at = box.bounding_box()
     centre = (at["x"] + at["width"] / 2, at["y"] + at["height"] / 2)
     swipe(page, centre, (centre[0] + 40, centre[1]))
+    # The box's drag moves it; it neither pages to another image nor opens the slideshow.
+    page.wait_for_timeout(400)
+    assert page.get_by_role("dialog", name="Image 3 of 4").is_visible()
+    assert page.locator(".lightbox").count() == 0
+    # A tap beside the box, on the bare picture, opens the slideshow at this image.
+    screen.get_by_role("img", name=_named(LABEL), exact=True).click(position={"x": 12, "y": 12})
+    page.locator(".lightbox__count").wait_for(state="visible")
+    assert page.locator(".lightbox__count").inner_text() == "3 / 4"
+    swipe(page, (195, 300), (195, 700))
+    page.locator(".lightbox").wait_for(state="detached")
     _back(screen)
     screen.wait_for(state="hidden")
 
@@ -235,7 +251,7 @@ def test_a_custom_listings_image_chooses_its_sample_and_a_proof_to_prefer(
     _make_custom(workspace_root)
     _open_images(page)
     screen = _open_page(page, BARE)
-    picture = screen.get_by_role("img", name=BARE, exact=True)
+    picture = screen.get_by_role("img", name=_named(BARE), exact=True)
     eventually(page, lambda: proof_ink(picture) == "red", "Frenchie's red proof")
     sample = screen.get_by_role("region", name="Sample")
     assert sample.get_by_role("radio", name="Frenchie").is_checked()

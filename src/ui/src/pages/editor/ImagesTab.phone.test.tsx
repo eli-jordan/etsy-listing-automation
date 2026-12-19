@@ -6,7 +6,7 @@ import { fakeCalibrator } from "../../test/calibrator";
 import { must } from "../../test/helpers";
 import { fakeListings, listingDetail } from "../../test/listings";
 import { renderAt } from "../../test/router";
-import { drag, onPhone } from "../../test/touch";
+import { drag, onPhone, swipeCardOpen } from "../../test/touch";
 import type { ListingDetail, MediaEntry, TemplateSummary } from "../../types";
 import { ImagesTab } from "./ImagesTab";
 import * as edits from "./mediaEdits";
@@ -102,7 +102,8 @@ describe("the images list on a phone", () => {
       etsy: { ...listingDetail().etsy, variation_images: "fence-01" },
       issues: [{ severity: "block", message: "Image 3: a layer has no value", where: "" }],
     } as Partial<ListingDetail>);
-    expect(rows().map((r) => within(r).getByRole("button").getAttribute("aria-label"))).toEqual([
+    const opens = rows().map((r) => within(r).getByRole("button", { name: /^Open / }));
+    expect(opens.map((open) => open.getAttribute("aria-label"))).toEqual([
       "Open Flat Lay 01 · Black",
       "Open Spin",
       "Open Fence 01 · Ivory",
@@ -164,6 +165,61 @@ describe("the images list on a phone", () => {
     expect(onUpdate).toHaveBeenCalledWith({ media: [SIZES, SPIN, BLACK, IVORY] });
   });
 
+  it("says nothing under its counts while the gallery has room", () => {
+    mount();
+    expect(screen.queryByText(/Drag ⋮⋮ to reorder/)).toBeNull();
+    expect(screen.getByText(/^3 of 20 images · 1 of \d+ videos$/)).toBeInTheDocument();
+  });
+
+  it("removes a row swiped left from its red Remove, one row open at a time", () => {
+    const { onUpdate, detail } = mount();
+    expect(
+      within(row(2)).getByRole("button", { name: "Remove Fence 01 · Ivory" }).parentElement,
+    ).toHaveClass("opacity-0");
+    swipeCardOpen(row(0));
+    const remove = within(row(0)).getByRole("button", { name: "Remove Flat Lay 01 · Black" });
+    expect(remove.parentElement).not.toHaveClass("opacity-0");
+    expect(remove.firstElementChild).toHaveClass("bg-danger");
+    // Swiping another row closes the first.
+    swipeCardOpen(row(2));
+    expect(remove.parentElement).toHaveClass("opacity-0");
+    fireEvent.click(within(row(2)).getByRole("button", { name: "Remove Fence 01 · Ivory" }));
+    expect(onUpdate).toHaveBeenCalledWith(edits.removeAt(detail, 2));
+  });
+
+  it("closes an open row on a press elsewhere, or a tap on it, without opening the image", () => {
+    mount();
+    swipeCardOpen(row(3));
+    const remove = within(row(3)).getByRole("button", { name: "Remove Sizes" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Add image" }));
+    expect(remove.parentElement).toHaveClass("opacity-0");
+    swipeCardOpen(row(3));
+    const open = within(row(3)).getByRole("button", { name: "Open Sizes" });
+    fireEvent.pointerDown(open);
+    fireEvent.click(open);
+    expect(remove.parentElement).toHaveClass("opacity-0");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("slides a row open when its Remove takes the keyboard's focus", () => {
+    mount();
+    const remove = within(row(2)).getByRole("button", { name: "Remove Fence 01 · Ivory" });
+    act(() => remove.focus());
+    expect(remove.parentElement).not.toHaveClass("opacity-0");
+    act(() => remove.blur());
+    expect(remove.parentElement).toHaveClass("opacity-0");
+  });
+
+  it("leaves the swipe to the handle's own drag", () => {
+    vi.useFakeTimers();
+    layRowsOut();
+    mount();
+    act(() => drag(handleOf(2), [20, 220], [300, 220]));
+    act(() => vi.advanceTimersByTime(500));
+    const remove = within(row(2)).getByRole("button", { name: "Remove Fence 01 · Ivory" });
+    expect(remove.parentElement).toHaveClass("opacity-0");
+  });
+
   it("leaves the order alone after a drop the gallery refuses", () => {
     vi.useFakeTimers();
     layRowsOut();
@@ -182,7 +238,7 @@ describe("the image page on a phone", () => {
     expect(page()).toHaveAccessibleName("Image 3 of 4");
   });
 
-  it("heads the page like a section: the pinned round Back, the bar's title, round arrows", async () => {
+  it("heads the page like a section: the pinned round Back, the bar's title, then ⋯", async () => {
     mount();
     const opened = await openPage("Fence 01 · Ivory");
     expect(opened.getByRole("button", { name: "Back to Images" })).toHaveClass(
@@ -193,60 +249,58 @@ describe("the image page on a phone", () => {
       "text-base",
       "font-semibold",
     );
-    for (const name of ["Previous image", "Next image"]) {
-      expect(opened.getByRole("button", { name })).toHaveClass("glass-clear", "size-[40px]");
+    expect(opened.getByRole("button", { name: "More actions" })).toHaveClass(
+      "glass-clear",
+      "size-[40px]",
+    );
+    for (const name of ["Previous image", "Next image", "Full screen", "Remove image"]) {
+      expect(opened.queryByRole("button", { name })).toBeNull();
     }
+    // The list reorders, so the page has no Place in the gallery.
+    expect(opened.queryByRole("region", { name: "Place in the gallery" })).toBeNull();
+    expect(opened.queryByRole("button", { name: "Move earlier" })).toBeNull();
   });
 
-  it("steps to the neighbouring image, and goes back to the list", async () => {
+  it("swipes the picture to the neighbouring image, and goes back to the list", async () => {
+    onPhone({ reducedMotion: true });
     mount();
     const opened = await openPage("Fence 01 · Ivory");
-    fireEvent.click(opened.getByRole("button", { name: "Next image" }));
+    const picture = must(opened.getByRole("img", { name: "Fence 01 · Ivory" }).parentElement);
+    act(() => drag(picture, [300, 200], [60, 200]));
     expect(page()).toHaveAccessibleName("Image 4 of 4");
-    expect(within(page()).getByRole("button", { name: "Next image" })).toBeDisabled();
+    // Past the last image the picture resists, and the page stays.
+    act(() => drag(must(within(page()).getByRole("img").parentElement), [300, 200], [60, 200]));
+    expect(page()).toHaveAccessibleName("Image 4 of 4");
+    act(() => drag(must(within(page()).getByRole("img").parentElement), [60, 200], [300, 200]));
+    expect(page()).toHaveAccessibleName("Image 3 of 4");
     fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("moves the image earlier and later by the gallery's rules, with no Make thumbnail", async () => {
+  it("removes the image from its ⋯ and closes", async () => {
     const { onUpdate, detail } = mount();
     const opened = await openPage("Fence 01 · Ivory");
-    const place = within(opened.getByRole("region", { name: "Place in the gallery" }));
-    fireEvent.click(place.getByRole("button", { name: "Move later" }));
-    expect(onUpdate).toHaveBeenLastCalledWith(edits.reorder(detail, 2, 3));
-    // Earlier steps over the video, which keeps its place.
-    fireEvent.click(place.getByRole("button", { name: "Move earlier" }));
-    expect(onUpdate).toHaveBeenLastCalledWith(edits.reorder(detail, 2, 0));
-    expect(place.queryByRole("button", { name: "Make thumbnail" })).toBeNull();
-    expect(place.getByText("3 of 4")).toBeInTheDocument();
-    expect(place.queryByText("Etsy thumbnail")).toBeNull();
-  });
-
-  it("removes the image from the gallery and closes", async () => {
-    const { onUpdate, detail } = mount();
-    const opened = await openPage("Fence 01 · Ivory");
-    fireEvent.click(opened.getByRole("button", { name: "Remove image" }));
+    fireEvent.click(opened.getByRole("button", { name: "More actions" }));
+    const menu = within(await screen.findByRole("dialog", { name: "Fence 01 · Ivory" }));
+    const remove = menu.getByRole("button", { name: "Remove image" });
+    expect(remove).toHaveClass("btn-quiet--danger");
+    fireEvent.click(remove);
     expect(onUpdate).toHaveBeenCalledWith(edits.removeAt(detail, 2));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("names the thumbnail, which can move no earlier", async () => {
+  it("opens the Lightbox at the image from a tap on its picture", async () => {
     mount();
-    const opened = await openPage("Flat Lay 01 · Black");
-    const place = within(opened.getByRole("region", { name: "Place in the gallery" }));
-    expect(place.getByText("1 of 4")).toBeInTheDocument();
-    expect(place.getByText("Etsy thumbnail")).toHaveClass("chip--on");
-    expect(place.getByRole("button", { name: "Move earlier" })).toBeDisabled();
-    expect(place.queryByRole("button", { name: "Make thumbnail" })).toBeNull();
+    const opened = await openPage("Fence 01 · Ivory");
+    fireEvent.click(opened.getByRole("img", { name: "Fence 01 · Ivory" }));
+    expect(await screen.findByText("3 / 4")).toBeInTheDocument();
   });
 
-  it("says the video stays second", async () => {
+  it("opens the Lightbox from a button a keyboard and a screen reader reach", async () => {
     mount();
     const opened = await openPage("Spin");
-    expect(
-      opened.getByText("Etsy shows a listing’s video second, so it stays in that place"),
-    ).toBeInTheDocument();
-    expect(opened.queryByRole("button", { name: "Make thumbnail" })).toBeNull();
+    fireEvent.click(opened.getByRole("button", { name: "Open Spin in the slideshow" }));
+    expect(await screen.findByText("2 / 4")).toBeInTheDocument();
   });
 
   it("changes the image's colour from its picker, in its place", async () => {
@@ -280,7 +334,7 @@ describe("the image page on a phone", () => {
     );
   });
 
-  it("draws the template card as the phone's: the image's colour, then Design position, then the swatch card", async () => {
+  it("draws the template card as the phone's: the image's colour, then Adjust position, then the swatch card", async () => {
     mount();
     const opened = await openPage("Fence 01 · Ivory");
     const card = within(await opened.findByRole("region", { name: "Mockup template" }));
@@ -288,17 +342,10 @@ describe("the image page on a phone", () => {
     expect(within(colour).getByRole("radio", { name: "ivory" })).toBeChecked();
     expect(within(colour).getByRole("radio", { name: "black" })).not.toBeChecked();
     expect(
-      card.getByText("Design position and swatches apply to every colour of this template."),
+      card.getByText("Adjust position and swatches apply to every colour of this template."),
     ).toBeInTheDocument();
     expect(card.queryByRole("button", { name: /remaining colours/ })).toBeNull();
     expect(card.getByText("Off · turning it on adds the 1 missing colour")).toBeInTheDocument();
-  });
-
-  it("opens the Lightbox at the image from Full screen", async () => {
-    mount();
-    const opened = await openPage("Fence 01 · Ivory");
-    fireEvent.click(opened.getByRole("button", { name: "Full screen" }));
-    expect(await screen.findByText("3 / 4")).toBeInTheDocument();
   });
 
   it("has no template card for a plain file", async () => {
@@ -349,10 +396,14 @@ describe("the image page's address", () => {
   });
 
   it("is the gallery position for an image with no id, and steps in place", async () => {
+    onPhone({ reducedMotion: true });
     const router = at("/listings/take-a-hike");
     await openPage("Spin");
     expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@2");
-    fireEvent.click(within(page()).getByRole("button", { name: "Next image" }));
+    const picture = must(
+      within(page()).getByLabelText("Spin", { selector: "video" }).parentElement,
+    );
+    act(() => drag(picture, [300, 200], [60, 200]));
     await vi.waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/fence-01-ivory"),
     );

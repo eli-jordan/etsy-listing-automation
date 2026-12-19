@@ -14,7 +14,8 @@ import { componentsOf, copiesOf, type EditableImage, useLayerContext } from "../
  * layer model knows (their component's, scaled), so a free text or picture layer has no box
  * here: the phone moves copies only (plan, PR 3).
  *
- * The boxes sit in the picture's square stage, over the part of it the photo fills.
+ * The boxes sit in the picture's square stage, over the part of it the photo fills. A tap or a
+ * swipe beside them is the picture's: it opens the slideshow or pages the gallery.
  */
 export function LayerBoxes({
   detail,
@@ -61,6 +62,8 @@ export function LayerBoxes({
             aria-label={title}
             aria-pressed={selected}
             {...handle}
+            // The box's own drag, not the picture's swipe to the next image.
+            data-swipe-ignore
             className={[
               "absolute cursor-grab rounded-sm border-0 bg-transparent p-0",
               selected

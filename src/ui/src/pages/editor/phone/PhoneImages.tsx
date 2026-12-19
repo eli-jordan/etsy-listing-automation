@@ -21,7 +21,7 @@ import { ImagePage } from "./ImagePage";
 import { ImagesList } from "./ImagesList";
 import { AddTemplatePage } from "./AddTemplatePage";
 import { ColourPicker } from "./ColourPicker";
-import { addedTemplate, addKey, imageKey, movedKey } from "./imageAddress";
+import { addedTemplate, addKey, imageKey } from "./imageAddress";
 import { LayerBoxes } from "./LayerBoxes";
 import { LayersCard } from "./LayersCard";
 import { SampleCard } from "./SampleCard";
@@ -86,7 +86,7 @@ export function PhoneImages({
   const [adding, setAdding] = useState(false);
   // The open image's layer editor, which the Layers card opens and the picture's boxes move.
   const [editor, setEditor] = useState<LayerEditor | null>(null);
-  // The image page's Full screen: the Lightbox at its image.
+  // The image page's picture tapped: the Lightbox at its image.
   const [shown, setShown] = useState<number | null>(null);
   const [actualSize, setActualSize] = useState(false);
   const entry = pageIndex === null ? undefined : detail.media[pageIndex];
@@ -119,6 +119,7 @@ export function PhoneImages({
         withIssues={imagesWithIssues(detail.issues)}
         onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
         onOpen={(index) => page.open(imageKey(detail.media, index))}
+        onRemove={(index) => apply(edits.removeAt(detail, index))}
         onAdd={() => setAdding(true)}
       />
       <p role="status" className="app__status">
@@ -150,18 +151,11 @@ export function PhoneImages({
           back={page.fromSlideshow === true ? "Slideshow" : "Images"}
           onStep={(index) => page.open(imageKey(detail.media, index), true)}
           onClose={close}
-          onReorder={(from, to) => {
-            const patch = edits.reorder(detail, from, to);
-            apply(patch);
-            // A key by position follows the image to its new place.
-            const key = patch === null ? undefined : movedKey(patch, entry);
-            if (key !== undefined && key !== page.key) page.open(key, true);
-          }}
           onRemove={(index) => {
             apply(edits.removeAt(detail, index));
             close();
           }}
-          onFullScreen={() => setShown(pageIndex)}
+          onSlideshow={() => setShown(pageIndex)}
           overlay={
             layered !== null &&
             editor !== null && <LayerBoxes detail={detail} entry={layered} editor={editor} />

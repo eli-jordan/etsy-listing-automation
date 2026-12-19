@@ -99,14 +99,15 @@ the section.
 - A row for a mockup template that supplies Etsy's colour swatches shows a
   ◆ Swatch chip, and the list carries one line saying which template that is.
 - Tapping a row opens the image's own full-screen **image page**. It has:
-  - **Place in the gallery:** move earlier or later; the first place is the
-    Etsy thumbnail, reached by moving or dragging an image there.
+  - A sideways swipe on the picture pages through the gallery, a tap opens the
+    slideshow, and the head's ⋯ removes the image. The list reorders, and its
+    rows swipe left to a Remove.
   - **Sample:** on a custom listing, which made-up order and proof this image
     shows (the desktop's sample choice).
   - **Layers:** the values in its layers (the phone's Values sheet today).
     Tapping a layer on the photo selects it, and dragging moves it.
   - **Mockup template:** which of that template's colours are in the gallery
-    (add or remove each), Design position (the existing Position mode), and the
+    (add or remove each), Adjust position (the existing Position mode), and the
     **Use for Etsy colour swatches** switch. Turning the switch on makes this
     template the only swatch source and adds its photo in every missing colour
     (`mediaEdits.toggleSwatchSource`, as the desktop does).

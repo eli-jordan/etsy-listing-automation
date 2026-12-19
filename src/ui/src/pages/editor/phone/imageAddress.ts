@@ -36,13 +36,6 @@ export function imageIndex(media: readonly MediaEntry[], key: string | undefined
   return index === -1 ? null : index;
 }
 
-/** The key of `entry` in the gallery a move patched: a key by position changes with it. */
-export function movedKey(patch: Record<string, unknown>, entry: MediaEntry): string | undefined {
-  const media = patch.media as MediaEntry[] | undefined;
-  const at = media?.indexOf(entry) ?? -1;
-  return media === undefined || at === -1 ? undefined : imageKey(media, at);
-}
-
 /** `route`, or for an editor with no image addresses (a listing template, a listing not saved
  * yet) the page held as state. */
 export function useImagePage(route: ImagePageRoute | undefined): ImagePageRoute {

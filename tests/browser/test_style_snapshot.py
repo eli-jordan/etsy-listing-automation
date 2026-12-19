@@ -419,9 +419,9 @@ def _screens() -> list[Screen]:
                     _click("button", "Change design for", exact=False),
                     _find_a_design,
                 ),
-                # A phone's Design position screen: a custom listing's mockups have no position.
+                # A phone's Adjust position screen: a custom listing's mockups have no position.
                 "images-adjust": _phone_or(
-                    _then(_editor_tab("Images"), _OPEN_IMAGE, _click("button", "Design position")),
+                    _then(_editor_tab("Images"), _OPEN_IMAGE, _click("button", "Adjust position")),
                     _then(
                         _editor_tab("Images"), _press(".rtile__face"), _click("button", "Adjust")
                     ),

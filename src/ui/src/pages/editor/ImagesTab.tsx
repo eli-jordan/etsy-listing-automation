@@ -374,7 +374,7 @@ function adjustHandler(
   return target === null ? undefined : () => start(target);
 }
 
-/** What a phone's open image page points the preview at, for its Design position. */
+/** What a phone's open image page points the preview at, for its Adjust position. */
 function pageFocus(
   media: readonly MediaEntry[],
   index: number | null,
@@ -385,7 +385,7 @@ function pageFocus(
   return entry === undefined ? null : restoreFocus(entryFocus(entry), templates, files);
 }
 
-/** Position mode opens on its own screen on a phone, from the image page's Design position. */
+/** Position mode opens on its own screen on a phone, from the image page's Adjust position. */
 function adjustTarget(
   phone: boolean,
   selectedIndex: number | null,
