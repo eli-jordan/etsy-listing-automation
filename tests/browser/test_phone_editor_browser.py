@@ -836,29 +836,133 @@ def test_a_drag_at_the_screens_edge_scrolls_the_list(phone_page, workspace_root:
     assert moved[1] == ids[1]
 
 
-def test_a_mockups_template_card_makes_it_the_swatch_source(
+_FLAT_LAY = [f"flat-lay-01-{c}" for c in ("black", "blue-jean", "ivory", "moss")]
+
+
+def _second_colour_template(root: Path) -> None:
+    """fence-02, a colour template with flat-lay-01's photos."""
+    templates = root / "mockup-templates"
+    shutil.copytree(templates / "flat-lay-01", templates / "fence-02")
+
+
+def _swatches_from(root: Path, template: str) -> None:
+    listing = root / _LISTING / "listing.yaml"
+    edit_listing(root, etsy={**read_workspace_yaml(listing)["etsy"], "variation_images": template})
+
+
+def _swatch_template(listing: Path) -> str | None:
+    return read_workspace_yaml(listing)["etsy"].get("variation_images")
+
+
+def _swatch_rows(page) -> list[bool]:
+    rows = _rows(page)
+    return ["Swatch" in (rows.nth(i).text_content() or "") for i in range(rows.count())]
+
+
+def _swatch_picker(page):
+    return page.get_by_role("dialog", name="Choose a swatch template")
+
+
+def test_enabling_colour_swatches_picks_a_template_and_lists_its_new_photos(
     phone_page, workspace_root: Path
 ) -> None:
-    """Plan P9: the template's own controls on the image page, as the desktop locator has."""
+    """Seller review: tap a colour template and it's done, back on the list with a ◆ row for
+    each colour it adds."""
+    _second_colour_template(workspace_root)
+    page = phone_page
+    _open_editor(page, "Listing images")
+    page.get_by_role("button", name=re.compile("Enable colour swatches")).tap()
+    picker = _swatch_picker(page)
+    picker.get_by_text("fence-02", exact=True).tap()
+    picker.wait_for(state="hidden")
+
+    page.get_by_text("Colour swatches · Fence 02").wait_for(state="visible")
+    page.get_by_text("4 photos", exact=True).wait_for(state="visible")
+    assert _swatch_rows(page) == [False] * 4 + [True] * 4
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _swatch_template(listing) == "fence-02", "the swatch template")
+    eventually(page, lambda: len(_ids(listing)) == 8, "the four swatch photos")
+    assert_mobile_page_fits(page)
+
+
+def test_the_swatch_picker_lists_colour_templates_and_dims_one_that_wont_fit(
+    phone_page, workspace_root: Path
+) -> None:
+    """Colour (matrix) templates only; one that needs more places than the gallery has left is
+    dimmed with the count, and a tap on it does nothing."""
+    _second_colour_template(workspace_root)
+    _long_gallery(workspace_root, 15)
+    page = phone_page
+    _open_editor(page, "Listing images")
+    page.get_by_role("button", name=re.compile("Enable colour swatches")).tap()
+    picker = _swatch_picker(page)
+    picker.get_by_text("flat-lay-01", exact=True).wait_for(state="visible")
+    assert picker.get_by_text("colour-chart-01").count() == 0
+    picker.get_by_text("needs 4 places, 1 left").wait_for(state="visible")
+    picker.get_by_text("fence-02", exact=True).tap()
+    assert picker.is_visible()
+
+    picker.get_by_text("flat-lay-01", exact=True).tap()
+    picker.wait_for(state="hidden")
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _swatch_template(listing) == "flat-lay-01", "the swatch template")
+
+
+def test_a_swatch_photos_page_locks_its_colour(phone_page, workspace_root: Path) -> None:
+    """Seller review: a swatch photo stays its colour, and no image page shows the swatch
+    switch."""
+    _swatches_from(workspace_root, "flat-lay-01")
     page = phone_page
     _open_editor(page, "Listing images")
     screen = _open_image(page, "Flat Lay 01 · Black")
     card = screen.get_by_role("region", name="Mockup template")
-    switch = card.get_by_role("switch", name=re.compile("Use for Etsy colour swatches"))
-    assert switch.get_attribute("aria-checked") == "false"
-    switch.tap()
+    card.get_by_text("A colour swatch stays black").wait_for(state="visible")
+    assert card.get_by_role("radio", name="black").is_disabled()
+    assert card.get_by_role("radio", name="moss").count() == 0
+    assert card.get_by_role("switch").count() == 0
+    assert_mobile_page_fits(page)
 
+
+def test_change_template_replaces_the_swatch_photos(phone_page, workspace_root: Path) -> None:
+    """The ⋯'s Change template opens the same picker; the old template's photos go and the new
+    one's come in."""
+    _second_colour_template(workspace_root)
+    _swatches_from(workspace_root, "flat-lay-01")
+    page = phone_page
+    _open_editor(page, "Listing images")
+    page.get_by_role("button", name="Colour swatch actions").tap()
+    page.get_by_role("button", name="Change template").tap()
+    picker = _swatch_picker(page)
+    picker.get_by_text("In use").wait_for(state="visible")
+    picker.get_by_text("fence-02", exact=True).tap()
+    picker.wait_for(state="hidden")
+
+    page.get_by_text("Colour swatches · Fence 02").wait_for(state="visible")
     listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _swatch_template(listing) == "fence-02", "the new swatch template")
     eventually(
         page,
-        lambda: read_workspace_yaml(listing)["etsy"].get("variation_images") == "flat-lay-01",
-        "the swatch source",
+        lambda: (
+            {entry["template"] for entry in read_workspace_yaml(listing)["media"]} == {"fence-02"}
+        ),
+        "flat-lay-01's photos replaced",
     )
-    screen.get_by_role("button", name="Back to Images").tap()
-    screen.wait_for(state="hidden")
-    page.get_by_text("Swatches from flat-lay-01").wait_for(state="visible")
-    for row in range(4):
-        assert "Swatch" in (_rows(page).nth(row).text_content() or "")
+    assert _swatch_rows(page) == [True] * 4
+
+
+def test_turning_colour_swatches_off_keeps_the_photos(phone_page, workspace_root: Path) -> None:
+    _swatches_from(workspace_root, "flat-lay-01")
+    page = phone_page
+    _open_editor(page, "Listing images")
+    assert _swatch_rows(page) == [True] * 4
+    page.get_by_role("button", name="Colour swatch actions").tap()
+    page.get_by_role("button", name="Turn off colour swatches").tap()
+
+    page.get_by_role("button", name=re.compile("Enable colour swatches")).wait_for(state="visible")
+    assert _swatch_rows(page) == [False] * 4
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _swatch_template(listing) is None, "swatches off")
+    assert _ids(listing) == _FLAT_LAY
 
 
 _THREE = [
