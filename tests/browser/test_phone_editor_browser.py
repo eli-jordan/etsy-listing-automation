@@ -626,6 +626,73 @@ def test_a_mockups_template_card_makes_it_the_swatch_source(
         assert "Swatch" in (_rows(page).nth(row).text_content() or "")
 
 
+_THREE = [
+    {"id": f"flat-lay-01-{colour}", "template": "flat-lay-01", "colour": colour}
+    for colour in ("black", "blue-jean", "ivory")
+]
+
+
+def test_an_image_pages_colour_changes_that_image_in_its_place(
+    phone_page, workspace_root: Path
+) -> None:
+    """Seller review 3: one colour picked, a tap recolours the image, adding and removing none."""
+    edit_listing(workspace_root, media=_THREE)
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "Flat Lay 01 · Ivory")
+    colour = screen.get_by_role("radiogroup", name="Colour")
+    assert colour.get_by_role("radio", name="ivory").get_attribute("aria-checked") == "true"
+    assert colour.get_by_role("radio", name="black, already in the gallery").is_disabled()
+
+    colour.get_by_role("radio", name="moss").tap()
+    screen.get_by_role("heading", name="Flat Lay 01 · Moss").wait_for(state="visible")
+    assert colour.get_by_role("radio", name="moss").get_attribute("aria-checked") == "true"
+    page.get_by_role("dialog", name="Image 3 of 3").wait_for(state="visible")
+    assert page.url.endswith("/images/flat-lay-01-ivory")
+    eventually(
+        page,
+        lambda: "colour=moss" in (screen.locator("img").first.get_attribute("src") or ""),
+        "the hero on moss",
+    )
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _colours(listing) == ["black", "blue-jean", "moss"], "recoloured")
+    assert _ids(listing) == [entry["id"] for entry in _THREE]
+    assert_mobile_page_fits(page)
+
+
+def test_a_mockup_template_opens_a_preview_whose_add_puts_one_image_in_the_gallery(
+    phone_page, workspace_root: Path
+) -> None:
+    """Seller review 3: pick a template, see it on a colour, then add that one image."""
+    edit_listing(workspace_root, media=_THREE)
+    page = phone_page
+    _open_editor(page, "Listing images")
+    page.get_by_role("button", name="Add image").tap()
+    sheet = page.get_by_role("dialog", name="Add media")
+    sheet.get_by_text("flat-lay-01", exact=True).tap()
+
+    add = page.get_by_role("dialog", name="Add image")
+    add.wait_for(state="visible")
+    page.wait_for_url("**/images/+flat-lay-01")
+    assert not sheet.is_visible()
+    add.get_by_role("heading", name="Flat Lay 01 · Moss").wait_for(state="visible")
+    assert add.get_by_role("radio", name="moss").get_attribute("aria-checked") == "true"
+    assert add.get_by_role("radio", name="ivory, already in the gallery").is_disabled()
+    assert "colour=moss" in (add.locator("img").first.get_attribute("src") or "")
+    assert_mobile_page_fits(page)
+
+    add.get_by_role("button", name="Add to gallery").tap()
+    page.get_by_role("dialog", name="Image 4 of 4").wait_for(state="visible")
+    page.wait_for_url("**/images/@4")
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(page, lambda: _colours(listing) == ["black", "blue-jean", "ivory", "moss"], "added")
+    screen = _image_page(page)
+    screen.get_by_role("button", name="Images").tap()
+    screen.wait_for(state="hidden")
+    page.wait_for_url("**/listings/take-a-hike/images")
+    assert _rows(page).count() == 4
+
+
 def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone_page) -> None:
     page = phone_page
     _open_editor(page)

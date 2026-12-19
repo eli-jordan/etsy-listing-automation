@@ -12,6 +12,19 @@ export function imageKey(media: readonly MediaEntry[], index: number): string {
   return typeof entry === "object" && entry.id !== undefined ? entry.id : `@${index + 1}`;
 }
 
+/**
+ * The key of the screen that adds an image from `template` (an image page's address, so Back
+ * works): `+` and the template's name. No image key starts with `+`.
+ */
+export function addKey(template: string): string {
+  return `+${template}`;
+}
+
+/** The template an add screen's key adds from, or `null` for an image's key. */
+export function addedTemplate(key: string | undefined): string | null {
+  return key?.startsWith("+") === true ? key.slice(1) : null;
+}
+
 /** The gallery index an image page's key names, or `null` for an image no longer there. */
 export function imageIndex(media: readonly MediaEntry[], key: string | undefined): number | null {
   if (key === undefined) return null;

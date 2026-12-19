@@ -43,6 +43,40 @@ export function toggleEntry(
   return { media: [...detail.media, newEntry(detail, template, colour)] };
 }
 
+/** One image of `template` in `colour` at the end of the gallery, which a phone's add screen
+ * adds; unlike `toggleEntry` it never removes the one already there. */
+export function addEntry(
+  detail: MediaState,
+  template: string,
+  colour: string | null,
+): Patch | null {
+  if (isInMedia(detail.media, template, colour) || roomLeft(detail.media) === 0) return null;
+  return { media: [...detail.media, newEntry(detail, template, colour)] };
+}
+
+/** The mockup at `index` in another colour of its template, in the same place and keeping its id,
+ * so its layers and its page stay its own. `null` for a colour the template already has an image
+ * in: the gallery holds one image per template and colour. */
+export function recolour(detail: MediaState, index: number, colour: string): Patch | null {
+  const entry = detail.media[index];
+  if (!isMockup(entry) || (entry.colour ?? null) === colour) return null;
+  if (isInMedia(detail.media, entry.template, colour)) return null;
+  return { media: detail.media.map((m, i) => (i === index ? { ...entry, colour } : m)) };
+}
+
+/** The colours `template` already has an image in, besides `except`. */
+export function takenColours(
+  media: readonly MediaEntry[],
+  template: string,
+  except: string | null,
+): string[] {
+  return media.flatMap((entry) =>
+    isMockup(entry) && entry.template === template && entry.colour && entry.colour !== except
+      ? [entry.colour]
+      : [],
+  );
+}
+
 function newEntry(detail: MediaState, template: string, colour: string | null): TemplateMediaEntry {
   const sample = detail.newSample ?? null;
   return sample === null ? { template, colour } : { template, colour, sample };

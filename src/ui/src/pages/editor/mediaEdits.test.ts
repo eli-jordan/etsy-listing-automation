@@ -4,8 +4,10 @@ import {
   MAX_IMAGES,
   MAX_VIDEOS,
   type MediaState,
+  addEntry,
   addEveryMissingColour,
   canReorder,
+  recolour,
   removeAt,
   reorder,
   roomLeft,
@@ -347,5 +349,49 @@ describe("reorder, within the gallery rules", () => {
   it("allows nothing for a move that is no move", () => {
     expect(canReorder(["a.png", "b.png"], 1, 1)).toBe(false);
     expect(canReorder(["a.png", "b.png"], 5, 0)).toBe(false);
+  });
+});
+
+describe("recolour", () => {
+  const gallery: MediaEntry[] = [
+    "a.png",
+    { id: "tee-black", template: "tee", colour: "black", layers: "./layers/tee-black.yaml" },
+    { template: "tee", colour: "ivory" },
+  ];
+
+  it("changes the image's colour in its place, keeping its id and layers", () => {
+    expect(entries(recolour(state({ media: gallery }), 1, "navy"))).toEqual([
+      "a.png",
+      { id: "tee-black", template: "tee", colour: "navy", layers: "./layers/tee-black.yaml" },
+      { template: "tee", colour: "ivory" },
+    ]);
+  });
+
+  it("declines a colour the template already has its own image in", () => {
+    expect(recolour(state({ media: gallery }), 1, "ivory")).toBeNull();
+  });
+
+  it("declines the colour it already is, and an image that is no mockup", () => {
+    expect(recolour(state({ media: gallery }), 1, "black")).toBeNull();
+    expect(recolour(state({ media: gallery }), 0, "navy")).toBeNull();
+  });
+});
+
+describe("addEntry", () => {
+  it("adds one image of the template in the colour, at the end", () => {
+    expect(entries(addEntry(state({ media: ["a.png"] }), "tee", "navy"))).toEqual([
+      "a.png",
+      { template: "tee", colour: "navy" },
+    ]);
+  });
+
+  it("never removes one already there, unlike a toggle", () => {
+    const media: MediaEntry[] = [{ template: "tee", colour: "navy" }];
+    expect(addEntry(state({ media }), "tee", "navy")).toBeNull();
+  });
+
+  it("declines at the ceiling", () => {
+    const media: MediaEntry[] = Array.from({ length: MAX_IMAGES }, (_, i) => `${i}.png`);
+    expect(addEntry(state({ media }), "tee", "navy")).toBeNull();
   });
 });
