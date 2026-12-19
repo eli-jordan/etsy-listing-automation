@@ -235,7 +235,7 @@ export function CustomSummary({
                 className={`${PANEL} w-full text-left [border:none] font-body text-ink`}
                 onClick={onOpen}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex w-full items-center gap-3">
                   <StateIcon state={step.done ? "done" : "idle"} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <b>{step.label}</b>
