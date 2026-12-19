@@ -1,9 +1,13 @@
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { ImageIcon } from "@phosphor-icons/react/dist/csr/Image";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ZoomImage } from "../../components/ZoomImage";
+import { StateIcon } from "../../components/ui/StateIcon";
+import { KICKER, PANEL } from "../../phone/GlassDetail";
+import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
 import { questionCount, sampleCount, type SetupCounts } from "./perOrder";
 import { CARD, ROW_NAME, ROW_TITLE } from "./designRow";
@@ -35,6 +39,10 @@ export function DesignSource({
   children: ReactNode;
 }) {
   const locked = lockReason !== null;
+  const phone = useIsPhone();
+  // On a phone, designing per order asks first (spec R6, plan PR 6); the desktop switches at
+  // once (P1).
+  const [asking, setAsking] = useState(false);
   const option = (value: ListingDetail["kind"], icon: ReactNode, label: string) => {
     const on = kind === value;
     return (
@@ -46,7 +54,9 @@ export function DesignSource({
         title={locked && !on ? lockReason : undefined}
         className={on ? OPT_ON : OPT_OFF}
         onClick={() => {
-          if (!on) onPick(value);
+          if (on) return;
+          if (phone && value === "custom") setAsking(true);
+          else onPick(value);
         }}
       >
         {icon}
@@ -73,10 +83,42 @@ export function DesignSource({
           )}
         </div>
       </div>
+      {/* A phone has no tooltip to say why the other option is off. */}
+      {phone && locked && <p className="hint m-0">{lockReason}</p>}
       {children}
+      {asking && (
+        <ConfirmDialog
+          title="Design each order?"
+          confirmLabel="Design each order"
+          onConfirm={() => {
+            setAsking(false);
+            onPick("custom");
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          <p className="m-0">
+            Each order gets its own design, drawn from the buyer&rsquo;s answers (a photo, a name)
+            and approved by you before it prints. This listing becomes a custom listing.
+          </p>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm text-ink-muted">
+            {CUSTOM_CHANGES.map((change) => (
+              <li key={change} className="flex gap-2">
+                <CheckIcon weight="bold" className="mt-[3px] flex-none" aria-hidden="true" />
+                {change}
+              </li>
+            ))}
+          </ul>
+        </ConfirmDialog>
+      )}
     </section>
   );
 }
+
+const CUSTOM_CHANGES = [
+  "The current design becomes the style reference.",
+  "Customisation and Buyer messages join the sections: buyer questions, samples, the messages sent per order.",
+  "Mockups print a sample until you deploy; each order then gets its own proof.",
+];
 
 function StyleThumb({
   styleUrl,
@@ -136,15 +178,85 @@ export function CustomSummary({
 }) {
   const styled = styleReference !== null;
   const started = styled || counts.questions > 0;
+  const phone = useIsPhone();
+  const thumb = (
+    <StyleThumb
+      styleUrl={styleUrl}
+      stylePreviewUrl={stylePreviewUrl ?? null}
+      styleFullUrl={styleFullUrl ?? null}
+    />
+  );
+  const open = (
+    <button
+      type="button"
+      className={`${SUMMARY_BUTTON} ${started ? "btn-secondary" : "btn-primary"}`}
+      onClick={onOpen}
+    >
+      {started ? "Edit in Customisation" : "Set up in Customisation"}{" "}
+      <ArrowRightIcon weight="bold" aria-hidden="true" />
+    </button>
+  );
+  if (phone) {
+    const steps = [
+      {
+        label: "Style reference",
+        done: styled,
+        note: styled ? (styleReference.split("/").pop() ?? "") : "Style not set",
+      },
+      {
+        label: "Buyer questions",
+        done: counts.questions > 0,
+        note: questionCount(counts.questions),
+      },
+      ...(counts.samples === null
+        ? []
+        : [{ label: "Samples", done: counts.samples > 0, note: sampleCount(counts.samples) }]),
+    ];
+    return (
+      <div className="design-source__summary flex flex-col gap-3">
+        <div className={PANEL}>
+          <div className="flex items-center gap-3">
+            {thumb}
+            <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+              <span className={KICKER}>For every order</span>
+              <b>A design made from the buyer&rsquo;s photo</b>
+              <span className="text-sm text-ink-muted">
+                Every order gets its own proof, drawn in this style.
+              </span>
+            </div>
+          </div>
+        </div>
+        {/* Each step is set up on the Customisation section (interactions, *Design*). */}
+        <ul aria-label="Set up" className="m-0 flex list-none flex-col gap-2 p-0">
+          {steps.map((step) => (
+            <li key={step.label} data-done={step.done}>
+              <button
+                type="button"
+                className={`${PANEL} w-full text-left [border:none] font-body text-ink`}
+                onClick={onOpen}
+              >
+                <span className="flex w-full items-center gap-3">
+                  <StateIcon state={step.done ? "done" : "idle"} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <b>{step.label}</b>
+                    <span className={`text-sm ${step.done ? "text-ink-muted" : TODO}`}>
+                      {step.note}
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {open}
+      </div>
+    );
+  }
   return (
     <div
       className={`${CARD} design-source__summary border-divider flex-row items-center gap-3 py-2 pr-3 pl-2 phone:flex-wrap`}
     >
-      <StyleThumb
-        styleUrl={styleUrl}
-        stylePreviewUrl={stylePreviewUrl ?? null}
-        styleFullUrl={styleFullUrl ?? null}
-      />
+      {thumb}
       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
         <div className={ROW_TITLE}>For every order</div>
         <div className={ROW_NAME}>A design made from the buyer&rsquo;s photo</div>
@@ -156,14 +268,7 @@ export function CustomSummary({
           {counts.samples !== null && <li>{sampleCount(counts.samples)}</li>}
         </ul>
       </div>
-      <button
-        type="button"
-        className={`${SUMMARY_BUTTON} ${started ? "btn-secondary" : "btn-primary"}`}
-        onClick={onOpen}
-      >
-        {started ? "Edit in Customisation" : "Set up in Customisation"}{" "}
-        <ArrowRightIcon weight="bold" aria-hidden="true" />
-      </button>
+      {open}
     </div>
   );
 }

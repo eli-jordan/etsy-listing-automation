@@ -618,7 +618,7 @@ export function ListingEditorShell(props: ShellProps) {
 
   const design =
     props.kind === "listing-template" ? (
-      <DesignSelect preview={preview} onPreview={setPreview} />
+      <DesignSelect preview={preview} onPreview={setPreview} template={owner?.name ?? null} />
     ) : (
       <ListingArtwork
         kind={detail.kind}
