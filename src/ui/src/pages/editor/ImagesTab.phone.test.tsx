@@ -162,13 +162,29 @@ describe("the image page on a phone", () => {
     expect(page()).toHaveAccessibleName("Image 3 of 4");
   });
 
+  it("heads the page like a section: the pinned round Back, the bar's title, round arrows", async () => {
+    mount();
+    const opened = await openPage("Fence 01 · Ivory");
+    expect(opened.getByRole("button", { name: "Back to Images" })).toHaveClass(
+      "phone:phone-pin-left",
+    );
+    expect(opened.getByRole("heading", { name: "Image 3 of 4" })).toHaveClass(
+      "font-body",
+      "text-base",
+      "font-semibold",
+    );
+    for (const name of ["Previous image", "Next image"]) {
+      expect(opened.getByRole("button", { name })).toHaveClass("glass-clear", "size-[40px]");
+    }
+  });
+
   it("steps to the neighbouring image, and goes back to the list", async () => {
     mount();
     const opened = await openPage("Fence 01 · Ivory");
     fireEvent.click(opened.getByRole("button", { name: "Next image" }));
     expect(page()).toHaveAccessibleName("Image 4 of 4");
     expect(within(page()).getByRole("button", { name: "Next image" })).toBeDisabled();
-    fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
+    fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -285,7 +301,7 @@ describe("the image page's address", () => {
     const router = at("/listings/take-a-hike");
     await openPage("Fence 01 · Ivory");
     expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/fence-01-ivory");
-    fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
+    fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -314,7 +330,7 @@ describe("the image page's address", () => {
   it("opens from a link, and goes back to the listing's images section", async () => {
     const router = at("/listings/take-a-hike/images/@4");
     expect(await screen.findByRole("dialog", { name: "Image 4 of 4" })).toBeInTheDocument();
-    fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
+    fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
     await vi.waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );

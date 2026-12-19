@@ -630,7 +630,7 @@ def test_a_mockups_template_card_makes_it_the_swatch_source(
         lambda: read_workspace_yaml(listing)["etsy"].get("variation_images") == "flat-lay-01",
         "the swatch source",
     )
-    screen.get_by_role("button", name="Images").tap()
+    screen.get_by_role("button", name="Back to Images").tap()
     screen.wait_for(state="hidden")
     page.get_by_text("Swatches from flat-lay-01").wait_for(state="visible")
     for row in range(4):
@@ -647,6 +647,19 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     screen = _image_page(page)
     assert screen.get_by_role("button", name="Previous image").is_disabled()
 
+    # The head is a section's: round 40px Back, the title, then round ‹ ›, all on one line.
+    back, title, earlier, later = (
+        screen.get_by_role("button", name="Back to Images").bounding_box(),
+        screen.get_by_role("heading", name="Image 1 of 4").bounding_box(),
+        screen.get_by_role("button", name="Previous image").bounding_box(),
+        screen.get_by_role("button", name="Next image").bounding_box(),
+    )
+    for button in (back, earlier, later):
+        assert button["width"] == button["height"] == 40
+        assert abs(_middle(button) - _middle(back)) < 2
+    assert abs(_middle(title) - _middle(back)) < 4
+    assert back["x"] + 40 <= title["x"] < earlier["x"] < later["x"]
+
     screen.get_by_role("button", name="Next image").tap()
     page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
     page.wait_for_url("**/images/flat-lay-01-blue-jean")
@@ -657,7 +670,7 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
 
     # Steps replace the address, so Images is one step back to the list, and the next leaves.
-    screen.get_by_role("button", name="Images").tap()
+    screen.get_by_role("button", name="Back to Images").tap()
     screen.wait_for(state="hidden")
     page.wait_for_url("**/listings/take-a-hike/images")
     page.get_by_role("list", name="Listing images").wait_for(state="visible")
@@ -695,7 +708,7 @@ def test_edit_from_the_slideshow_comes_back_to_the_picture_at_its_new_place(
         page.wait_for_timeout(200)
     assert _colours(listing) == expected
 
-    image.get_by_role("button", name="Slideshow").tap()
+    image.get_by_role("button", name="Back to Slideshow").tap()
     page.wait_for_url("**/listings/take-a-hike")
     slideshow = page.get_by_role("dialog", name=re.compile(r"ivory, preview 1 of 4"))
     slideshow.wait_for(state="visible")

@@ -1,7 +1,5 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CornersOutIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -10,14 +8,13 @@ import { MutedClip } from "../../../components/MutedClip";
 import { Chip } from "../../../components/ui/Chip";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { IconButton } from "../../../components/ui/IconButton";
-import { BackLink } from "../../../components/ui/PageHead";
 import { useLayersShown } from "../../../hooks/useLayersShown";
 import { mediaKind, mediaLabel } from "../../../media";
 import { PANEL } from "../../../phone/GlassDetail";
-import { PhoneScreen } from "../../../phone/PhoneScreen";
 import type { MediaEntry } from "../../../types";
 import { canReorder } from "../mediaEdits";
 import { imageNames } from "./imageNames";
+import { PinnedScreen } from "./PinnedScreen";
 
 /**
  * One gallery image's own page on a phone (interactions.md, *Image page*; plan P6): the
@@ -74,30 +71,12 @@ export function ImagePage({
   const name = imageNames(media)[index] ?? mediaLabel(entry);
   const count = media.length;
   return (
-    <PhoneScreen
+    <PinnedScreen
       title={`Image ${index + 1} of ${count}`}
+      back={back}
       onClose={onClose}
-      done={false}
       routed={routed}
-      back={<BackLink crumb={{ label: back, onClick: onClose }} />}
-      actions={
-        <>
-          <IconButton
-            label="Previous image"
-            disabled={index === 0}
-            onClick={() => onStep(index - 1)}
-          >
-            <CaretLeftIcon aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            label="Next image"
-            disabled={index === count - 1}
-            onClick={() => onStep(index + 1)}
-          >
-            <CaretRightIcon aria-hidden="true" />
-          </IconButton>
-        </>
-      }
+      steps={{ noun: "image", at: index, count, onStep }}
     >
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <Picture entry={entry} picture={picture} overlay={overlay} />
@@ -140,7 +119,7 @@ export function ImagePage({
           </div>
         </div>
       </div>
-    </PhoneScreen>
+    </PinnedScreen>
   );
 }
 

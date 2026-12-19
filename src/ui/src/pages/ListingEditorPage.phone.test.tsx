@@ -376,7 +376,7 @@ describe("the phone image page", () => {
     const page = within(await imagePage());
     // The section stays mounted under the page.
     expect(screen.getByRole("heading", { name: "Listing images" })).toBeInTheDocument();
-    fireEvent.click(page.getByRole("button", { name: "Images" }));
+    fireEvent.click(page.getByRole("button", { name: "Back to Images" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );
@@ -389,7 +389,7 @@ describe("the phone image page", () => {
 
     const page = within(await imagePage());
     expect(page.getByText("Etsy thumbnail")).toBeInTheDocument();
-    fireEvent.click(page.getByRole("button", { name: "Images" }));
+    fireEvent.click(page.getByRole("button", { name: "Back to Images" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );
@@ -431,7 +431,7 @@ describe("editing from the phone's slideshow", () => {
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@1"),
     );
 
-    fireEvent.click(page.getByRole("button", { name: "Slideshow" }));
+    fireEvent.click(page.getByRole("button", { name: "Back to Slideshow" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
     expect(
       await screen.findByRole("dialog", { name: "size-guide, preview 1 of 3" }),

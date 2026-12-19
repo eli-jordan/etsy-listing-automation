@@ -173,7 +173,7 @@ type Card = Awaited<ReturnType<typeof card>>;
 const type = (values: Card, text: string) =>
   fireEvent.change(values.getByRole("textbox", { name: "Top line" }), { target: { value: text } });
 /** Back to the list, which waits for the card's edits to save. */
-const back = () => fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
+const back = () => fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
 const topOf = (layers: Layer[]) =>
   layers[0]?.type === "component" ? layers[0].values?.top : undefined;
 const sampleOf = (detail: ListingDetail) => (detail.media[0] as TemplateMediaEntry).sample;
