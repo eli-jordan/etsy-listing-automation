@@ -12,7 +12,7 @@ import type { ListingDetail } from "../../types";
 import { ImagesTab } from "./ImagesTab";
 import { useImageEditorRoute } from "./useImageEditorRoute";
 
-/** The phone's Values sheet over the gallery, saving through the listing's autosave and the
+/** The phone's Values sheet over an image's page, saving through the listing's autosave and the
  * layer-file routes of a fake server that checks versions. */
 
 const BADGE: Component = {
@@ -136,11 +136,13 @@ function openGallery(over: Partial<ListingDetail> = {}) {
       },
     }));
   renderAt("/listings/take-a-hike", {
-    "/listings/:name": <Gallery initial={disk.detail} />,
+    // The image page has an address under the listing's, which stays mounted.
+    "/listings/:name/*": <Gallery initial={disk.detail} />,
   });
   return disk;
 }
 async function openValues() {
+  fireEvent.click(await screen.findByRole("button", { name: `Open ${LABEL}` }));
   fireEvent.click(await screen.findByRole("button", { name: `Values for ${LABEL}` }));
   return sheet();
 }
@@ -181,7 +183,9 @@ it("offers each copy's variables and the fields the image uses, references read-
     "/api/layer-picture?src=pug.png&listing=take-a-hike&thumbnail=true",
   );
   expect(values.getByRole("group", { name: "Tagline" })).toHaveTextContent("Long live Hero");
-  expect(screen.getByRole("dialog").textContent).not.toMatch(/\{(listing|var)\./);
+  expect(screen.getByRole("dialog", { name: `Values for ${LABEL}` }).textContent).not.toMatch(
+    /\{(listing|var)\./,
+  );
   expect(values.queryByRole("button", { name: /Use a reference/ })).not.toBeInTheDocument();
 });
 
@@ -192,7 +196,7 @@ it("saves an edit still waiting when the sheet closes, a typed brace staying a b
   done(values);
 
   await waitFor(() => expect(topOf(disk.layers)).toBe("Say {{hi}"));
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: /^Values for/ })).not.toBeInTheDocument();
 });
 
 it("comes back with a save that failed, keeps the edit, and retries", async () => {
@@ -216,7 +220,9 @@ it("comes back with a save that failed, keeps the edit, and retries", async () =
   done(values);
   expect(await screen.findByRole("alert")).toHaveTextContent("Still full");
   done(await sheet());
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: /^Values for/ })).not.toBeInTheDocument(),
+  );
 });
 
 it("shows a conflict, and Use theirs loads what is on disk", async () => {
@@ -238,7 +244,7 @@ it("shows a conflict, and Use theirs loads what is on disk", async () => {
 
 it("starts from the file as it is now, not as the gallery first read it", async () => {
   const disk = openGallery();
-  await screen.findByTitle("2 layers");
+  await screen.findByText("2 layers");
   disk.layers = [{ ...LAYERS[0], values: { top: "From the desktop" } } as Layer];
   disk.version = 2;
 

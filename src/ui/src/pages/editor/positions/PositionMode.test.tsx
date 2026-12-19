@@ -675,28 +675,36 @@ describe("the gallery", () => {
   });
 });
 
-describe("on a phone held upright", () => {
-  beforeEach(() => onPhone());
+/** A phone opens Position mode from an image page's Design position (plan P6). */
+describe.each([
+  ["upright", {}],
+  ["sideways", { sideways: true }],
+])("on a phone held %s", (_held, how) => {
+  beforeEach(() => onPhone(how));
   afterEach(() => vi.unstubAllGlobals());
 
-  const bar = () => must(document.querySelector<HTMLElement>(".reel-moves"));
+  const imagePage = () => screen.getByRole("dialog", { name: /^Image \d+ of \d+$/ });
 
-  /** The full-screen preview, opened from the selected tile's Adjust. */
+  async function openPage(label: string) {
+    fireEvent.click(await screen.findByRole("button", { name: `Open ${label}` }));
+    return within(imagePage());
+  }
+
+  /** The full-screen preview, opened from the image page's Design position. */
   async function openSheet(listing?: ListingDetail) {
     const { onUpdate } = mount(listing);
-    await selectTile("folded · black");
-    fireEvent.click(await within(bar()).findByRole("button", { name: "Adjust" }));
+    const page = await openPage("folded · black");
+    fireEvent.click(await page.findByRole("button", { name: "Design position" }));
     return { sheet: await screen.findByRole("dialog", { name: "folded · black" }), onUpdate };
   }
 
-  it("shows the gallery alone, with no preview pane under it", async () => {
+  it("shows the gallery as a list, with no preview pane", async () => {
     mount();
-    await selectTile("folded · black");
-    expect(within(bar()).getByRole("button", { name: "View" })).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Open folded · black" });
     expect(document.querySelector(".preview-pane")).toBeNull();
   });
 
-  it("opens the preview full screen from Adjust, already adjusting", async () => {
+  it("opens the preview full screen from Design position, already adjusting", async () => {
     const { sheet } = await openSheet();
     expect(within(sheet).getByRole("switch", { name: "Adjust position" })).toHaveAttribute(
       "aria-checked",
@@ -709,9 +717,7 @@ describe("on a phone held upright", () => {
     expect(sheet).toHaveClass("phone-screen");
 
     fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    // Back to the gallery as it was, the tile still selected.
-    expect(within(bar()).getByRole("button", { name: "Adjust" })).toBeInTheDocument();
+    expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
   });
 
   it("keeps the tab swipe off the stage, whose drags move the design", async () => {
@@ -720,12 +726,11 @@ describe("on a phone held upright", () => {
     expect(must(sheet.querySelector(".tp-stage"))).toHaveAttribute("data-swipe-ignore");
   });
 
-  it("closes on Escape too, keeping the tile selected", async () => {
+  it("closes on Escape too, back on the image page", async () => {
     await openSheet();
 
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.querySelector(".reel-moves")).not.toBeNull();
+    expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
   });
 
   it("keeps the same foot with the switch off: the note, and Reset, but no Remove", async () => {
@@ -755,34 +760,20 @@ describe("on a phone held upright", () => {
     expect(onUpdate).toHaveBeenCalledWith({ template_positions: null });
   });
 
-  it("closes when the tile is let go, and opens again only on Adjust", async () => {
+  it("closes with the image page, and opens again only on Design position", async () => {
     await openSheet();
 
-    fireEvent.click(within(bar()).getByRole("button", { name: "Done" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(within(imagePage()).getByRole("button", { name: "Images" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    await selectTile("folded · white");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await openPage("folded · white");
+    expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
   });
 
-  it("offers no Adjust for a file, which has no design to position", async () => {
+  it("offers no Design position for a file, which has no design to position", async () => {
     fakeListings().listCommonMedia.mockResolvedValue([SIZE_CHART]);
     mount();
-    await selectTile("size-chart");
-    await within(bar()).findByRole("button", { name: "View" });
-    expect(within(bar()).queryByRole("button", { name: "Adjust" })).toBeNull();
-  });
-});
-
-describe("on a phone held sideways", () => {
-  beforeEach(() => onPhone({ sideways: true }));
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("keeps the preview pane beside the gallery, and no Adjust", async () => {
-    mount();
-    await selectTile("folded · black");
-    expect(await adjustSwitch()).toBeInTheDocument();
-    expect(document.querySelector(".preview-pane")).not.toBeNull();
-    const moves = must(document.querySelector<HTMLElement>(".reel-moves"));
-    expect(within(moves).queryByRole("button", { name: "Adjust" })).toBeNull();
+    const page = await openPage("size-chart");
+    expect(page.queryByRole("button", { name: "Design position" })).toBeNull();
   });
 });

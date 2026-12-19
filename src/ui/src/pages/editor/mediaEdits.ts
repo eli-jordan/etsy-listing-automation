@@ -105,7 +105,8 @@ export function canReorder(media: readonly MediaEntry[], from: number, to: numbe
   return moved(media, from, to) !== null;
 }
 
-function moved(media: readonly MediaEntry[], from: number, to: number): MediaEntry[] | null {
+/** The gallery after moving `from` to `to`, or `null` when the move is refused. */
+export function moved(media: readonly MediaEntry[], from: number, to: number): MediaEntry[] | null {
   const entry = media[from];
   if (from === to || entry === undefined) return null;
   const featured = media[1];

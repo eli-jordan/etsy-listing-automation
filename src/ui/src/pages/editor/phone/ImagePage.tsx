@@ -1,0 +1,223 @@
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { CornersOutIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
+import { type ReactNode, useId } from "react";
+import { MutedClip } from "../../../components/MutedClip";
+import { ErrorText } from "../../../components/ui/ErrorText";
+import { IconButton } from "../../../components/ui/IconButton";
+import { BackLink } from "../../../components/ui/PageHead";
+import { useLayersShown } from "../../../hooks/useLayersShown";
+import { mediaKind, mediaLabel } from "../../../media";
+import { PANEL } from "../../../phone/GlassDetail";
+import { PhoneScreen } from "../../../phone/PhoneScreen";
+import type { MediaEntry } from "../../../types";
+import { canReorder } from "../mediaEdits";
+
+/**
+ * One gallery image's own page on a phone (interactions.md, *Image page*; plan P6): the
+ * picture, then cards. Place in the gallery is here; the Sample and Layers cards (PR 3) go
+ * between it and the Mockup template card, which the Images tab passes as `template`.
+ */
+
+interface Props {
+  media: readonly MediaEntry[];
+  index: number;
+  picture: string;
+  /** Has an address of its own (`/listings/:name/images/:key`), so Back is the router's. */
+  routed: boolean;
+  onStep: (index: number) => void;
+  onClose: () => void;
+  onReorder: (from: number, to: number) => void;
+  onRemove: (index: number) => void;
+  /** The values in the image's layers, until PR 3 brings them onto the page. */
+  layers: ReactNode;
+  /** The Mockup template card's controls, for a mockup. */
+  template: ReactNode;
+  templateName: string | null;
+  /** Opens Position mode on this image's template. */
+  onPosition: (() => void) | undefined;
+}
+
+export function ImagePage({
+  media,
+  index,
+  picture,
+  routed,
+  onStep,
+  onClose,
+  onReorder,
+  onRemove,
+  layers,
+  template,
+  templateName,
+  onPosition,
+}: Props) {
+  const entry = media[index] as MediaEntry;
+  const label = mediaLabel(entry);
+  const count = media.length;
+  return (
+    <PhoneScreen
+      title={`Image ${index + 1} of ${count}`}
+      onClose={onClose}
+      done={false}
+      routed={routed}
+      back={<BackLink crumb={{ label: "Images", onClick: onClose }} />}
+      actions={
+        <>
+          <IconButton
+            label="Previous image"
+            disabled={index === 0}
+            onClick={() => onStep(index - 1)}
+          >
+            <CaretLeftIcon aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            label="Next image"
+            disabled={index === count - 1}
+            onClick={() => onStep(index + 1)}
+          >
+            <CaretRightIcon aria-hidden="true" />
+          </IconButton>
+        </>
+      }
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <Picture entry={entry} picture={picture} />
+        <div className="flex flex-col gap-3 p-3 pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]">
+          <h3 className="m-0 text-lg">{label}</h3>
+          <Card title="Place in the gallery">
+            <Place
+              media={media}
+              index={index}
+              onReorder={onReorder}
+              onRemove={() => onRemove(index)}
+            />
+          </Card>
+          {layers}
+          {templateName !== null && (
+            <Card title="Mockup template" aside={templateName}>
+              {template}
+              {onPosition !== undefined && (
+                <button
+                  type="button"
+                  className="btn btn-secondary min-h-[44px]"
+                  onClick={onPosition}
+                >
+                  <CornersOutIcon aria-hidden="true" />
+                  Design position
+                </button>
+              )}
+            </Card>
+          )}
+        </div>
+      </div>
+    </PhoneScreen>
+  );
+}
+
+/** A raised card of the page, a region named by its title. */
+export function Card({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section className={PANEL} aria-labelledby={id}>
+      <h4 className="m-0 flex items-baseline gap-2 font-heading text-md">
+        <span id={id}>{title}</span>
+        {aside !== undefined && (
+          <span className="min-w-0 truncate font-body text-sm font-normal text-ink-soft">
+            {aside}
+          </span>
+        )}
+      </h4>
+      {children}
+    </section>
+  );
+}
+
+function Picture({ entry, picture }: { entry: MediaEntry; picture: string }) {
+  const { src, failed } = useLayersShown(picture);
+  const label = mediaLabel(entry);
+  return (
+    <div className="bg-neutral-100 [&>img]:block [&>img]:aspect-square [&>img]:w-full [&>img]:object-contain [&>video]:block [&>video]:w-full">
+      {mediaKind(entry) === "video" ? (
+        <MutedClip src={picture} label={label} />
+      ) : (
+        <img src={src} alt={label} decoding="async" />
+      )}
+      {failed && <ErrorText className="p-2">Layers failed to render</ErrorText>}
+    </div>
+  );
+}
+
+/** The place one step away, stepping over the featured video, which keeps second place. */
+function stepTo(media: readonly MediaEntry[], index: number, step: -1 | 1): number {
+  const to = index + step;
+  const over = media[to];
+  return to === 1 && over !== undefined && mediaKind(over) === "video" ? to + step : to;
+}
+
+function Place({
+  media,
+  index,
+  onReorder,
+  onRemove,
+}: {
+  media: readonly MediaEntry[];
+  index: number;
+  onReorder: (from: number, to: number) => void;
+  onRemove: () => void;
+}) {
+  const video = mediaKind(media[index] as MediaEntry) === "video";
+  const move = (to: number) =>
+    to >= 0 && to < media.length && canReorder(media, index, to)
+      ? () => onReorder(index, to)
+      : undefined;
+  const earlier = move(stepTo(media, index, -1));
+  const later = move(stepTo(media, index, 1));
+  const first = index === 0 ? undefined : move(0);
+  return (
+    <>
+      {video && index === 1 ? (
+        <p className="hint m-0">
+          Etsy shows a listing&rsquo;s video second, so it stays in that place
+        </p>
+      ) : (
+        <div className="flex items-center gap-2">
+          <IconButton label="Move earlier" disabled={earlier === undefined} onClick={earlier}>
+            <ArrowLeftIcon aria-hidden="true" />
+          </IconButton>
+          <span className="min-w-0 flex-1 text-center text-md font-semibold">
+            {index === 0 ? "1 · Etsy thumbnail" : `${index + 1} of ${media.length}`}
+          </span>
+          <IconButton label="Move later" disabled={later === undefined} onClick={later}>
+            <ArrowRightIcon aria-hidden="true" />
+          </IconButton>
+          {!video && (
+            <button
+              type="button"
+              className="btn btn-secondary min-h-[44px]"
+              disabled={first === undefined}
+              onClick={first}
+            >
+              Make thumbnail
+            </button>
+          )}
+        </div>
+      )}
+      <button type="button" className="btn btn-ghost min-h-[44px] self-start" onClick={onRemove}>
+        <TrashIcon aria-hidden="true" />
+        Remove from gallery
+      </button>
+    </>
+  );
+}

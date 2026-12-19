@@ -1,19 +1,15 @@
-import { isInMedia, isMockup, missingColours } from "../../media";
+import { isInMedia, missingColours, templateEntries } from "../../media";
 import { TemplateRow } from "../../mockups/TemplateLocator";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import type { Focus } from "./focus";
 import { Switch } from "../../components/ui/Switch";
 import { Chip } from "../../components/ui/Chip";
 
-interface TemplateActions {
+export interface TemplateActions {
   onToggleTemplate: (template: string, colour: string | null) => void;
   onAddMissingColours: (template: string) => void;
   onToggleSwatchSource: (template: string) => void;
   onFocus: (focus: Focus) => void;
-}
-
-function entriesFor(detail: ListingDetail, template: string): number {
-  return detail.media.filter((m) => isMockup(m) && m.template === template).length;
 }
 
 function ColourChip({
@@ -179,7 +175,9 @@ function FixedTemplateBody({
   );
 }
 
-function TemplateBody({
+/** A template's colours, its add-all and its swatch switch: in the locator's row on a desktop, and
+ * on a phone's image page (plan P9). */
+export function TemplateBody({
   template,
   detail,
   inCount,
@@ -230,7 +228,7 @@ export function LocatorTemplate({
   swatchTemplate: string | null;
   actions: TemplateActions;
 }) {
-  const inCount = entriesFor(detail, template.name);
+  const inCount = templateEntries(detail.media, template.name);
   const focusColour = template.kind === "colour-matrix" ? (detail.colors[0] ?? null) : null;
   return (
     <TemplateRow

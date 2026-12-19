@@ -1,0 +1,216 @@
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { DiamondIcon } from "@phosphor-icons/react/dist/csr/Diamond";
+import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
+import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { MutedClip } from "../../../components/MutedClip";
+import { Chip } from "../../../components/ui/Chip";
+import { EmptyState } from "../../../components/ui/EmptyState";
+import { useLayersShown } from "../../../hooks/useLayersShown";
+import {
+  type Artwork,
+  type MediaOwner,
+  mediaKind,
+  mediaLabel,
+  pictureFor,
+  suppliesSwatch,
+} from "../../../media";
+import { useReorder } from "../../../phone/useReorder";
+import type { MediaEntry } from "../../../types";
+import { MAX_IMAGES, MAX_VIDEOS, moved } from "../mediaEdits";
+import { TileBadges } from "../MediaReel";
+
+/**
+ * The listing's gallery on a phone (interactions.md, *Listing images*): a row per image with a
+ * handle that drags it (`useReorder`, plan P7) and a tap that opens the image's page. The
+ * gallery's own rules (`mediaEdits`) say where the others land and which drops are refused.
+ */
+
+interface Props {
+  media: readonly MediaEntry[];
+  scene: Artwork | null;
+  listing: MediaOwner | null;
+  swatchTemplate: string | null;
+  layerCounts: Readonly<Record<string, number>>;
+  withIssues: ReadonlySet<number>;
+  onReorder: (from: number, to: number) => void;
+  onOpen: (index: number) => void;
+  onAdd: () => void;
+}
+
+export function ImagesList({
+  media,
+  scene,
+  listing,
+  swatchTemplate,
+  layerCounts,
+  withIssues,
+  onReorder,
+  onOpen,
+  onAdd,
+}: Props) {
+  const reorder = useReorder({
+    count: media.length,
+    onCommit: onReorder,
+    arrange: (from, to) => {
+      const next = moved(media, from, to);
+      return next === null ? null : next.map((entry) => media.indexOf(entry));
+    },
+  });
+  const images = media.filter((entry) => mediaKind(entry) === "image").length;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-md font-semibold">
+            {`${images} of ${MAX_IMAGES} images · ${media.length - images} of ${MAX_VIDEOS} videos`}
+          </span>
+          <span className="hint">{listHint(images)}</span>
+        </div>
+        <button type="button" className="btn btn-primary min-h-[44px]" onClick={onAdd}>
+          <PlusIcon weight="bold" aria-hidden="true" />
+          Add image
+        </button>
+      </div>
+      {swatchTemplate !== null && (
+        <p className="m-0 flex items-center gap-1 text-sm text-ink-soft">
+          <DiamondIcon weight="fill" aria-hidden="true" />
+          {`Swatches from ${swatchTemplate}`}
+        </p>
+      )}
+      {media.length === 0 ? (
+        <EmptyState>Nothing here yet — tap Add image to add a mockup template.</EmptyState>
+      ) : (
+        <ol className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Listing images">
+          {media.map((entry, index) => (
+            <ImageRow
+              key={`${mediaLabel(entry)}-${index}`}
+              {...reorder.row(index)}
+              entry={entry}
+              index={index}
+              picture={pictureFor(entry, scene, "tile", listing)}
+              swatch={suppliesSwatch(entry, swatchTemplate)}
+              layers={typeof entry === "object" && entry.id ? (layerCounts[entry.id] ?? 0) : 0}
+              hasIssues={withIssues.has(index + 1)}
+              handle={pinned(media, index) ? null : reorder.handle(index)}
+              onOpen={() => onOpen(index)}
+            />
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function listHint(images: number): string {
+  if (images >= MAX_IMAGES) {
+    return `At Etsy's ${MAX_IMAGES}-image limit — remove one before adding another`;
+  }
+  return "Drag ⋮⋮ to reorder · tap an image to edit it";
+}
+
+/** The featured video keeps the second place Etsy gives it, so it has no handle. */
+function pinned(media: readonly MediaEntry[], index: number): boolean {
+  const entry = media[index];
+  return index === 1 && entry !== undefined && mediaKind(entry) === "video";
+}
+
+function ImageRow({
+  ref,
+  entry,
+  index,
+  picture,
+  swatch,
+  layers,
+  hasIssues,
+  handle,
+  onOpen,
+}: {
+  ref: (element: HTMLElement | null) => (() => void) | undefined;
+  entry: MediaEntry;
+  index: number;
+  picture: string;
+  swatch: boolean;
+  layers: number;
+  hasIssues: boolean;
+  handle: ReturnType<ReturnType<typeof useReorder>["handle"]> | null;
+  onOpen: () => void;
+}) {
+  const label = mediaLabel(entry);
+  const video = mediaKind(entry) === "video";
+  return (
+    <li
+      ref={ref}
+      className="relative flex items-center rounded-[12px] border border-divider bg-surface data-lifted:[box-shadow:var(--shadow-md)]"
+    >
+      {handle === null ? (
+        <span
+          className="grid min-h-[44px] w-[44px] flex-none place-items-center text-ink-faint"
+          title="The video stays second"
+        >
+          <LockIcon size={18} aria-hidden="true" />
+        </span>
+      ) : (
+        <span
+          {...handle}
+          className="grid min-h-[64px] w-[44px] flex-none cursor-grab place-items-center text-ink-faint select-none"
+          title="Drag to reorder"
+          aria-hidden="true"
+        >
+          <DotsSixVerticalIcon size={22} weight="bold" />
+        </span>
+      )}
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 items-center gap-3 py-2 pr-2 text-left [border:none] [background:none]"
+        aria-label={`Open ${label}`}
+        onClick={onOpen}
+      >
+        <RowPicture entry={entry} index={index} picture={picture} hasIssues={hasIssues} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate text-md font-semibold text-text">{label}</span>
+          <span className="chips">
+            {index === 0 && <Chip on>Etsy thumbnail</Chip>}
+            {index === 1 && video && <Chip>Featured · shown 2nd</Chip>}
+            {swatch && (
+              <Chip>
+                <DiamondIcon weight="fill" aria-hidden="true" />
+                Swatch
+              </Chip>
+            )}
+            {layers > 0 && <Chip>{`${layers} ${layers === 1 ? "layer" : "layers"}`}</Chip>}
+          </span>
+        </span>
+        <CaretRightIcon className="flex-none text-ink-faint" aria-hidden="true" />
+      </button>
+    </li>
+  );
+}
+
+function RowPicture({
+  entry,
+  index,
+  picture,
+  hasIssues,
+}: {
+  entry: MediaEntry;
+  index: number;
+  picture: string;
+  hasIssues: boolean;
+}) {
+  const { src } = useLayersShown(picture);
+  const label = mediaLabel(entry);
+  return (
+    <span className="relative size-[64px] flex-none overflow-hidden rounded-md bg-neutral-100 [&>img]:size-full [&>img]:object-cover [&>video]:size-full [&>video]:object-cover">
+      {mediaKind(entry) === "video" ? (
+        <MutedClip src={picture} label={label} />
+      ) : (
+        <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />
+      )}
+      <span className="absolute top-[3px] left-[3px] grid size-[19px] place-items-center rounded-[50%] bg-bg text-2xs font-semibold">
+        {index + 1}
+      </span>
+      <TileBadges layerCount={0} hasIssues={hasIssues} />
+    </span>
+  );
+}

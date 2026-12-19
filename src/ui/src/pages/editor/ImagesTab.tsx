@@ -9,7 +9,7 @@ import { Lightbox } from "../../components/Lightbox";
 import { useCheckedPicture } from "../../hooks/useCheckedPicture";
 import { LAYERS_FAILED, useLayersShown } from "../../hooks/useLayersShown";
 import type { Sample } from "../../api/samples";
-import { type Artwork, isMockup, type MediaOwner, mediaKind, pictureFor } from "../../media";
+import { type Artwork, type MediaOwner, mediaKind, pictureFor, templateEntries } from "../../media";
 import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { imagesWithIssues, useLayerCounts } from "./entryLayers";
 import { defaultSample } from "./gallerySamples";
@@ -18,14 +18,14 @@ import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
 import { PhoneScreen } from "../../phone/PhoneScreen";
-import { PhoneSheet } from "../../phone/PhoneSheet";
-import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
+import { useIsPhone } from "../../phone/usePhone";
 import { useData } from "../../shell/query";
 import { isBoolean, isNullableNumber, useViewState, viewScope } from "./editorView";
 import {
   type Focus,
   type FocusRef,
   type FocusView,
+  entryFocus,
   firstFocus,
   focusRef,
   isFocusRef,
@@ -33,9 +33,13 @@ import {
   stillThere,
   viewFocus,
 } from "./focus";
+import type { TemplateActions } from "./LocatorTemplate";
 import * as edits from "./mediaEdits";
+import { imageIndex, useImagePage } from "./phone/imageAddress";
+import { PhoneImages } from "./phone/PhoneImages";
 import type { LiveSource } from "./positions/useLiveScene";
 import { type Positioning, positionTarget, usePositioning } from "./positions/usePositioning";
+import type { ImagePageRoute } from "./useImageEditorRoute";
 
 interface Props {
   detail: ListingDetail;
@@ -48,6 +52,8 @@ interface Props {
   /** Opens the image editor (a phone's Values sheet) on a gallery mockup, by entry id; only a
    * saved listing's. */
   onEdit?: (entry: string) => void;
+  /** A phone's image page by address; without it the page is this tab's own state. */
+  imagePage?: ImagePageRoute;
 }
 
 /** A draft and an unsaved listing template (one with `copies`) have no
@@ -64,13 +70,22 @@ function failedLoad(loads: [{ error: Error | null }, string][]): string {
 }
 const NO_FILES: MediaFileSummary[] = [];
 
-export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, onEdit }: Props) {
+export function ImagesTab({
+  detail,
+  onUpdate,
+  artwork,
+  owner,
+  onFlush,
+  samples,
+  onEdit,
+  imagePage,
+}: Props) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
     queryKey: ["common-media"],
     queryFn: () => dataOf(client.GET("/api/common-media")),
   });
-  const landscape = useIsPhoneLandscape();
+  const phone = useIsPhone();
   const templates = templatesRead.data ?? NO_TEMPLATES;
   const shared = sharedRead.data ?? NO_FILES;
 
@@ -102,12 +117,6 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
     setRemembered(focusRef(next));
     stopAdjusting();
   }
-
-  const letGo = useCallback(() => {
-    setPointed(null);
-    setRemembered(null);
-    stopAdjusting();
-  }, [setRemembered, stopAdjusting]);
 
   const localRead = useData({
     queryKey: ["media-files", directoryKind, directoryName],
@@ -141,11 +150,12 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
   }
 
   const files = directory === null ? shared : [...local, ...shared];
-  const phone = useIsPhone();
-  const upright = isUpright(phone, landscape);
+  const page = useImagePage(imagePage);
+  const pageIndex = phone ? imageIndex(detail.media, page.key) : null;
+  // A phone points at the image whose page is open, and at nothing else (plan P6).
   const focus =
-    stillThere(pointed ?? restoreFocus(remembered, templates, files), detail.media) ??
-    initialFocus(upright, detail, templates, files);
+    pageFocus(detail.media, pageIndex, templates, files) ??
+    pointedFocus(phone, pointed, remembered, detail.media, templates, files);
   const view = useCheckedView(
     focus === null ? null : viewFocus(focus, detail, templates, scene, listing),
   );
@@ -159,19 +169,23 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
   const positioning = usePositioning({
     positions: detail.template_positions,
     appliesTo: (template) =>
-      `Applies to all ${templateEntries(detail, template)} ${template} colours in this listing`,
+      `Applies to all ${templateEntries(detail.media, template)} ${template} colours in this listing`,
     ...target,
     summary: templates.find((t) => t.name === target.template),
     savedComposite: view?.picture ?? "",
     saved,
     onPositions: (positions) => onUpdate({ template_positions: positions }),
     onFlush,
-    adjustScreen: upright,
+    adjustScreen: phone,
   });
 
-  const adjustable = adjustTarget(upright, selectedIndex, positioning);
-  const [adding, setAdding] = useState(false);
-  const closeAdding = useCallback(() => setAdding(false), []);
+  const adjustable = adjustTarget(phone, selectedIndex, positioning);
+  const templateActions: TemplateActions = {
+    onToggleTemplate: (template, colour) => apply(edits.toggleEntry(state, template, colour)),
+    onAddMissingColours: (template) => apply(edits.addEveryMissingColour(state, template)),
+    onToggleSwatchSource: (template) => apply(edits.toggleSwatchSource(state, template)),
+    onFocus: pointAt,
+  };
   const locator = (
     <MediaLocator
       detail={detail}
@@ -179,10 +193,8 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
       local={directory === null ? null : local}
       owner={listing}
       shared={shared}
-      onToggleTemplate={(template, colour) => apply(edits.toggleEntry(state, template, colour))}
+      {...templateActions}
       onToggleFile={(ref) => apply(edits.toggleFile(detail, ref))}
-      onAddMissingColours={(template) => apply(edits.addEveryMissingColour(state, template))}
-      onToggleSwatchSource={(template) => apply(edits.toggleSwatchSource(state, template))}
       {...canvasAdder(detail, onEdit, () => apply(edits.addCanvas(state)))}
       onFocus={pointAt}
       scope={scope}
@@ -198,7 +210,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
       opener={reelOpener(view, setLightboxIndex)}
       emptyText={emptyStageText(phone)}
       phone={phone}
-      adjustScreen={upright}
+      adjustScreen={phone}
       actions={
         view === null ? null : (
           <>
@@ -223,23 +235,40 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
     );
   }
 
-  return (
-    <div className="images-tab phone:grid-cols-[minmax(0,1fr)]">
-      {phone ? (
-        <PhoneSheet
-          open={adding}
-          title="Add media"
-          onClose={closeAdding}
-          className="[&_.locator]:p-0 [&_.locator]:[border:none] [&_.locator]:[background:transparent] [&_.locator\_\_title]:hidden [&_.locator\_\_list]:min-h-0 [&_.locator\_\_list]:overflow-visible [&_.loc-tmpl\_\_head]:min-h-[52px] [&_.loc-tmpl_.btn-like]:min-h-[40px] [&_.locator\_\_modes_.seg-opt]:min-h-[44px]"
-        >
-          {locator}
-        </PhoneSheet>
-      ) : (
-        locator
-      )}
+  const adjust = (
+    <AdjustScreen open={adjusting} target={adjustable} view={view} onClose={stopAdjusting}>
+      {pane}
+    </AdjustScreen>
+  );
 
-      <div className="images-right phone:[&>.reel]:-order-1 phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start] phone-landscape:[&>.preview-pane]:row-[1/span_2] phone-landscape:[&>.preview-pane]:col-[1] phone-landscape:[&>.preview-pane]:sticky phone-landscape:[&>.preview-pane]:top-(--editor-under-pins) phone-landscape:[&>.preview-pane]:max-h-[calc(100dvh-var(--editor-under-pins)-var(--space-2))] phone-landscape:[&>.preview-pane]:overflow-y-auto phone-landscape:[&>.preview-pane]:overscroll-contain phone-landscape:[&>.reel]:row-[1] phone-landscape:[&>.reel]:col-[2] phone-landscape:[&>.app\_\_status]:row-[2] phone-landscape:[&>.app\_\_status]:col-[2]">
-        {upright ? null : pane}
+  if (phone) {
+    return (
+      <PhoneImages
+        detail={detail}
+        scene={scene}
+        listing={listing}
+        layerCounts={layers}
+        status={status}
+        locator={locator}
+        page={page}
+        routed={imagePage !== undefined}
+        pageIndex={pageIndex}
+        apply={apply}
+        templates={templates}
+        templateActions={templateActions}
+        valuesOf={valuesButton(detail.kind, onEdit)}
+        onPosition={adjustHandler(adjustable, startAdjusting)}
+        adjust={adjust}
+      />
+    );
+  }
+
+  return (
+    <div className="images-tab">
+      {locator}
+
+      <div className="images-right">
+        {pane}
 
         <MediaReel
           media={detail.media}
@@ -255,23 +284,12 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
           layerCounts={layers}
           withIssues={imagesWithIssues(detail.issues)}
           {...editing(onEdit)}
-          {...phoneReel(phone, {
-            onAdd: () => setAdding(true),
-            onView: setLightboxIndex,
-            onDeselect: letGo,
-            onAdjust: adjustHandler(adjustable, startAdjusting),
-            valuesOf: valuesButton(detail.kind, onEdit),
-          })}
         />
 
         <p role="status" className="app__status">
           {status}
         </p>
       </div>
-
-      <AdjustScreen open={adjusting} target={adjustable} view={view} onClose={stopAdjusting}>
-        {pane}
-      </AdjustScreen>
 
       {lightboxIndex !== null && lightboxItems[lightboxIndex] !== undefined && (
         <Lightbox
@@ -311,7 +329,7 @@ function useCheckedView(view: FocusView | null): FocusView | null {
   return { ...view, picture: src, notes };
 }
 
-/** Adjust, on an upright phone, opens straight into Position mode, since
+/** Adjust, on a phone, opens straight into Position mode, since
  * adjusting is what it is for. */
 function useAdjustScreen() {
   const [adjusting, setAdjusting] = useState(false);
@@ -323,53 +341,21 @@ function useAdjustScreen() {
   return { adjusting, startAdjusting, stopAdjusting };
 }
 
-/** None on an upright phone, where there is no pane and a selection is only a
- * moves bar. */
-function initialFocus(
-  upright: boolean,
-  detail: ListingDetail,
+/** What the desktop's preview points at: the last thing pointed at, or the first image. A phone
+ * has no preview beside its list. */
+function pointedFocus(
+  phone: boolean,
+  pointed: Focus | null,
+  remembered: FocusRef | null,
+  media: readonly MediaEntry[],
   templates: readonly TemplateSummary[],
   files: readonly MediaFileSummary[],
 ): Focus | null {
-  return upright ? null : firstFocus(detail.media, templates, files);
-}
-
-function isUpright(phone: boolean, landscape: boolean): boolean {
-  return phone && !landscape;
-}
-
-function adjustTarget(
-  upright: boolean,
-  selectedIndex: number | null,
-  positioning: Positioning | null,
-): Positioning | null {
-  return upright && selectedIndex !== null ? positioning : null;
-}
-
-function phoneReel(
-  phone: boolean,
-  handlers: {
-    onAdd: () => void;
-    onView: (index: number) => void;
-    onDeselect: () => void;
-    onAdjust: (() => void) | undefined;
-    valuesOf: (entry: MediaEntry) => (() => void) | undefined;
-  },
-) {
-  if (!phone) return {};
-  const { onAdjust, ...rest } = handlers;
-  return onAdjust === undefined ? rest : { ...rest, onAdjust };
-}
-
-/** What a phone's image offers to change: the values in its layers, and on a custom listing its
- * sample, whether it has layers or not. */
-function valuesButton(kind: ListingDetail["kind"], onEdit: ((entry: string) => void) | undefined) {
-  return (entry: MediaEntry) => {
-    if (onEdit === undefined || typeof entry === "string") return undefined;
-    const { id, layers } = entry;
-    if (id === undefined || (kind !== "custom" && !layers)) return undefined;
-    return () => onEdit(id);
-  };
+  if (phone) return null;
+  return (
+    stillThere(pointed ?? restoreFocus(remembered, templates, files), media) ??
+    firstFocus(media, templates, files)
+  );
 }
 
 function adjustHandler(
@@ -377,6 +363,37 @@ function adjustHandler(
   start: (positioning: Positioning) => void,
 ): (() => void) | undefined {
   return target === null ? undefined : () => start(target);
+}
+
+/** What a phone's open image page points the preview at, for its Design position. */
+function pageFocus(
+  media: readonly MediaEntry[],
+  index: number | null,
+  templates: readonly TemplateSummary[],
+  files: readonly MediaFileSummary[],
+): Focus | null {
+  const entry = index === null ? undefined : media[index];
+  return entry === undefined ? null : restoreFocus(entryFocus(entry), templates, files);
+}
+
+/** Position mode opens on its own screen on a phone, from the image page's Design position. */
+function adjustTarget(
+  phone: boolean,
+  selectedIndex: number | null,
+  positioning: Positioning | null,
+): Positioning | null {
+  return phone && selectedIndex !== null ? positioning : null;
+}
+
+/** What a phone's image page offers to change, until PR 3 brings the values onto the page: the
+ * values in its layers, and on a custom listing its sample, whether it has layers or not. */
+function valuesButton(kind: ListingDetail["kind"], onEdit: ((entry: string) => void) | undefined) {
+  return (entry: MediaEntry) => {
+    if (onEdit === undefined || typeof entry === "string") return undefined;
+    const { id, layers } = entry;
+    if (id === undefined || (kind !== "custom" && !layers)) return undefined;
+    return () => onEdit(id);
+  };
 }
 
 function AdjustScreen({
@@ -493,8 +510,4 @@ function EditImage({
       Edit image
     </button>
   );
-}
-
-function templateEntries(detail: ListingDetail, template: string): number {
-  return detail.media.filter((e) => isMockup(e) && e.template === template).length;
 }
