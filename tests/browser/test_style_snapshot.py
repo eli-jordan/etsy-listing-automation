@@ -322,6 +322,8 @@ def _screens() -> list[Screen]:
             "editor",
             "/listings/take-a-hike",
             {
+                # A phone's colour slideshow (plan PR 5); the desktop's default tab.
+                "variants": _editor_tab("Variants"),
                 "pricing": _editor_tab("Pricing"),
                 "images": _editor_tab("Images"),
                 "images-position": _then(
@@ -378,6 +380,7 @@ def _screens() -> list[Screen]:
             "editor-regular",
             f"/listings/{REGULAR}",
             {
+                "variants": _editor_tab("Variants"),
                 "images": _editor_tab("Images"),
                 "artwork-picker": _then(
                     _phone_design_section,
@@ -404,7 +407,11 @@ def _screens() -> list[Screen]:
                 "hover-clone": _hover("a[title='Clone listing template']"),
             },
         ),
-        Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
+        Screen(
+            "listing-template",
+            f"/listing-templates/{LISTING_TEMPLATE}",
+            {"variants": _editor_tab("Variants")},
+        ),
         Screen("listing-template-new", "/listing-templates/new"),
         Screen(
             "orders",
