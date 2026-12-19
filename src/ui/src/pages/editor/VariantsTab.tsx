@@ -37,6 +37,7 @@ import { printAreaUrl } from "../../api/mockupPreviews";
 import type { Sample } from "../../api/samples";
 import { newestProof, sampleMockupUrl } from "./perOrder";
 import { Switch } from "../../components/ui/Switch";
+import { ColourSlideshow } from "./ColourSlideshow";
 
 /** A listing that designs per order: the stage prints its newest sample proof, or a
  * placeholder until the Customisation tab has made one. */
@@ -71,11 +72,7 @@ export function VariantsTab({
   const library = useData(designLibraryQuery).data ?? NO_DESIGNS;
   // An edit's own note replaces a failed load's.
   const [edited, setStatus] = useState<string | null>(null);
-  const status =
-    edited ??
-    ((profilesRead.error && "failed to load garment profiles") ||
-      (templatesRead.error && "failed to load templates") ||
-      "");
+  const status = edited ?? loadFailure(profilesRead.error, templatesRead.error);
   const [picking, setPicking] = useState<string | null>(null);
   const [losing, setLosing] = useState<{ images: string[]; apply: () => void } | null>(null);
   const phone = useIsPhone();
@@ -86,10 +83,7 @@ export function VariantsTab({
     [profile, detail.colors],
   );
 
-  const shown =
-    previewed !== null && colourNames.includes(previewed)
-      ? previewed
-      : (detail.colors[0] ?? colourNames[0] ?? null);
+  const shown = shownColour(previewed, colourNames, detail.colors);
 
   const template = previewTemplate(profile, templates);
   const ownArtwork = artwork === undefined;
@@ -154,74 +148,153 @@ export function VariantsTab({
   const printsOwnArtwork = ownArtwork && perOrder === undefined;
   const ownable = printsOwnArtwork && canHaveOwnDesign(detail.design);
 
+  const garmentField = (
+    <div className="field">
+      <label htmlFor="variants-garment">Garment profile</label>
+      <select
+        id="variants-garment"
+        value={detail.garment_profile}
+        onChange={(event) => pickProfile(event.target.value)}
+      >
+        {!profile && (
+          <option value={detail.garment_profile}>
+            {detail.garment_profile || "Select a garment profile…"}
+          </option>
+        )}
+        {profiles.map((p) => (
+          <option key={p.name} value={p.name}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  const sizesField = profile && (
+    <div className="field">
+      <label>Sizes</label>
+      <div className="flex flex-wrap gap-[5px]">
+        {profile.sizes.map((size) => (
+          <span
+            key={size}
+            className="text-2xs py-[2px] px-[9px] rounded-pill border border-divider text-ink-muted"
+          >
+            {size}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+  const coloursHead = (
+    <div className="flex items-baseline justify-between mb-[4px]">
+      <label style={{ margin: 0 }}>Colours</label>
+      <span className="text-xs text-ink-soft">
+        {detail.colors.length} of {colourNames.length} included
+      </span>
+    </div>
+  );
+  const shadePicker = hasShades && (
+    <div className="shade-picker phone:[&_.btn]:min-h-[36px]">
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onlyShade("dark")}>
+        Dark
+      </button>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onlyShade("light")}>
+        Light
+      </button>
+      <span className="text-xs text-ink-faint">only these shades</span>
+    </div>
+  );
+  const stage = (
+    <Stage
+      listing={detail.name}
+      template={template}
+      colour={shown}
+      scene={scene}
+      perOrder={perOrder}
+    />
+  );
+  const printsCard = printsOwnArtwork && shown !== null && profile !== undefined && (
+    <PrintsCard
+      colour={shown}
+      enabled={detail.colors.includes(shown)}
+      design={detail.design}
+      profile={detail.garment_profile}
+      tones={tones}
+      swatch={swatches[shown]}
+      onChooseSlot={onChooseSlot}
+      onPickColour={() => setPicking(shown)}
+      onUseAutomatic={() => onUpdate({ design: automatic(detail.design, shown) })}
+    />
+  );
+  const statusLine = (
+    <p role="status" className="app__status">
+      {status}
+    </p>
+  );
+  const dialogs = (
+    <>
+      {picking !== null && (
+        <ArtworkPicker
+          title={`Design for ${cap(picking)}`}
+          hint={ownDesignHint(detail.design, picking, detail.colors, tones)}
+          cloth={clothFor(picking, swatches[picking], detail.design, tones)}
+          current={resolvedFile(detail.design, picking, tones)}
+          library={library}
+          onPick={(ref) => pickOwn(picking, ref)}
+          onClose={() => setPicking(null)}
+        />
+      )}
+      {losing !== null && <LosingLayersDialog losing={losing} onDone={() => setLosing(null)} />}
+    </>
+  );
+
+  if (phone) {
+    // Spec R7: the colour slideshow replaces the colour rows and the sticky stage; the
+    // garment, sizes and shades stay below it (interactions, *Variants*).
+    return (
+      <div className="flex flex-col gap-3 phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start]">
+        {shown !== null && (
+          <ColourSlideshow
+            colours={colourNames}
+            enabled={detail.colors}
+            shown={shown}
+            swatches={swatches}
+            onShow={onPreview}
+            onToggle={toggleColour}
+            picture={stage}
+            tag={<SlideTags detail={detail} colour={shown} profile={profile} />}
+          />
+        )}
+        <div className="flex flex-col gap-3">
+          {printsCard}
+          <fieldset>
+            <legend>Variants</legend>
+            {garmentField}
+            {sizesField}
+            <div className="field">
+              {coloursHead}
+              {shadePicker}
+            </div>
+          </fieldset>
+          {statusLine}
+        </div>
+        {dialogs}
+      </div>
+    );
+  }
+
   return (
-    <div className="layout--variants phone:grid-cols-[minmax(0,1fr)] phone:gap-3 phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start]">
-      <fieldset className="phone-landscape:row-[1] phone-landscape:col-[2]">
+    <div className="layout--variants">
+      <fieldset>
         <legend>Variants</legend>
 
-        <div className="field">
-          <label htmlFor="variants-garment">Garment profile</label>
-          <select
-            id="variants-garment"
-            value={detail.garment_profile}
-            onChange={(event) => pickProfile(event.target.value)}
-          >
-            {!profile && (
-              <option value={detail.garment_profile}>
-                {detail.garment_profile || "Select a garment profile…"}
-              </option>
-            )}
-            {profiles.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {garmentField}
 
-        {profile && (
-          <div className="field">
-            <label>Sizes</label>
-            <div className="flex flex-wrap gap-[5px]">
-              {profile.sizes.map((size) => (
-                <span
-                  key={size}
-                  className="text-2xs py-[2px] px-[9px] rounded-pill border border-divider text-ink-muted"
-                >
-                  {size}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+        {sizesField}
 
         <div className="field">
-          <div className="flex items-baseline justify-between mb-[4px]">
-            <label style={{ margin: 0 }}>Colours</label>
-            <span className="text-xs text-ink-soft">
-              {detail.colors.length} of {colourNames.length} included
-            </span>
-          </div>
+          {coloursHead}
 
-          {hasShades && (
-            <div className="shade-picker phone:[&_.btn]:min-h-[36px]">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => onlyShade("dark")}
-              >
-                Dark
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => onlyShade("light")}
-              >
-                Light
-              </button>
-              <span className="text-xs text-ink-faint">only these shades</span>
-            </div>
-          )}
+          {shadePicker}
 
           {colourNames.map((colour) => {
             const enabled = detail.colors.includes(colour);
@@ -229,7 +302,7 @@ export function VariantsTab({
             const file = resolvedFile(detail.design, colour, tones);
             const own = (detail.design[colour] ?? null) !== null;
             const rowClass = [
-              "color-row phone:min-h-[46px] phone:py-[4px]",
+              "color-row",
               colour === shown ? "color-row--selected" : "",
               enabled ? "" : "color-row--off",
             ]
@@ -239,7 +312,7 @@ export function VariantsTab({
               <div key={colour} className={rowClass}>
                 <button
                   type="button"
-                  className="flex-1 min-w-0 flex items-center justify-start gap-[6px] p-0 [border:none] bg-transparent [font:inherit] text-inherit text-left cursor-pointer phone:self-stretch"
+                  className="flex-1 min-w-0 flex items-center justify-start gap-[6px] p-0 [border:none] bg-transparent [font:inherit] text-inherit text-left cursor-pointer"
                   aria-label={`Preview ${colour}`}
                   onClick={() => onPreview(colour)}
                 >
@@ -259,7 +332,7 @@ export function VariantsTab({
                   <button
                     type="button"
                     className={[
-                      "color-row__chip phone:size-[34px]",
+                      "color-row__chip",
                       own ? "color-row__chip--own" : "",
                       file === null ? "color-row__chip--empty" : "",
                     ]
@@ -280,15 +353,7 @@ export function VariantsTab({
                     {file !== null && <img src={listingDesignThumbnailUrl(refName(file))} alt="" />}
                   </button>
                 )}
-                {classification ? (
-                  <span
-                    className={classification === "dark" ? "tag tag-neutral" : "tag tag-accent"}
-                  >
-                    {classification}
-                  </span>
-                ) : (
-                  profile !== undefined && <span className="tag tag-dirty">no tone</span>
-                )}
+                <ToneTag tone={classification} profiled={profile !== undefined} />
                 <Switch
                   checked={enabled}
                   onChange={(next) => toggleColour(colour, next)}
@@ -300,53 +365,61 @@ export function VariantsTab({
         </div>
       </fieldset>
 
-      <div className="variants-preview phone:contents phone-landscape:flex phone-landscape:row-[1] phone-landscape:col-[1] phone-landscape:sticky phone-landscape:top-(--editor-under-pins) phone-landscape:max-h-[calc(100dvh-var(--editor-under-pins)-var(--space-2))] phone-landscape:overflow-y-auto phone-landscape:overscroll-contain">
-        <div className="preview-stage preview-stage--large phone:sticky phone:top-(--editor-under-pins) phone:z-5 phone:-order-1 phone:h-[190px] phone:min-h-0 phone:p-[4px] phone:[&_img]:max-w-full phone:[&_img]:max-h-full! phone:[&_img]:object-contain phone-landscape:static phone-landscape:flex-[0_1_auto] phone-landscape:h-[320px] phone-landscape:min-h-[140px]">
-          <Stage
-            listing={detail.name}
-            template={template}
-            colour={shown}
-            scene={scene}
-            perOrder={perOrder}
-          />
-        </div>
-        {printsOwnArtwork && shown !== null && profile !== undefined && (
-          <PrintsCard
-            colour={shown}
-            enabled={detail.colors.includes(shown)}
-            design={detail.design}
-            profile={detail.garment_profile}
-            tones={tones}
-            swatch={swatches[shown]}
-            onChooseSlot={onChooseSlot}
-            onPickColour={() => setPicking(shown)}
-            onUseAutomatic={() => onUpdate({ design: automatic(detail.design, shown) })}
-          />
-        )}
-        <p className="variants-preview__hint phone:-order-1 phone:-mt-2 phone-landscape:hidden">
-          {phone
-            ? "Tap a colour to preview it — helps judge whether it suits the design."
-            : "Click a colour to preview it — helps judge whether it suits the design."}
+      <div className="variants-preview">
+        <div className="preview-stage preview-stage--large">{stage}</div>
+        {printsCard}
+        <p className="variants-preview__hint">
+          Click a colour to preview it — helps judge whether it suits the design.
         </p>
-        <p role="status" className="app__status phone-landscape:empty:hidden">
-          {status}
-        </p>
+        {statusLine}
       </div>
 
-      {picking !== null && (
-        <ArtworkPicker
-          title={`Design for ${cap(picking)}`}
-          hint={ownDesignHint(detail.design, picking, detail.colors, tones)}
-          cloth={clothFor(picking, swatches[picking], detail.design, tones)}
-          current={resolvedFile(detail.design, picking, tones)}
-          library={library}
-          onPick={(ref) => pickOwn(picking, ref)}
-          onClose={() => setPicking(null)}
-        />
-      )}
-      {losing !== null && <LosingLayersDialog losing={losing} onDone={() => setLosing(null)} />}
+      {dialogs}
     </div>
   );
+}
+
+function loadFailure(profiles: unknown, templates: unknown): string {
+  if (profiles) return "failed to load garment profiles";
+  if (templates) return "failed to load templates";
+  return "";
+}
+
+/** The previewed colour while the garment has it, else the listing's first. */
+function shownColour(
+  previewed: string | null,
+  colourNames: readonly string[],
+  enabled: readonly string[],
+): string | null {
+  if (previewed !== null && colourNames.includes(previewed)) return previewed;
+  return enabled[0] ?? colourNames[0] ?? null;
+}
+
+/** The shown slide's tags: its own design, as a desktop row tags it, and its tone. */
+function SlideTags({
+  detail,
+  colour,
+  profile,
+}: {
+  detail: ListingDetail;
+  colour: string;
+  profile: GarmentProfileSummary | undefined;
+}) {
+  const own = (detail.design[colour] ?? null) !== null && detail.colors.includes(colour);
+  return (
+    <>
+      {own && <span className="tag tag-accent-2">own design</span>}
+      <ToneTag tone={profile?.colors[colour]} profiled={profile !== undefined} />
+    </>
+  );
+}
+
+/** A colour's light or dark tag, or a warning that its garment profile gives it no tone. */
+function ToneTag({ tone, profiled }: { tone: Tone | undefined; profiled: boolean }) {
+  if (tone) {
+    return <span className={tone === "dark" ? "tag tag-neutral" : "tag tag-accent"}>{tone}</span>;
+  }
+  return profiled ? <span className="tag tag-dirty">no tone</span> : null;
 }
 
 function Stage({
@@ -383,8 +456,9 @@ function Stage({
   );
 }
 
-/** Preloads enabled colours first (omitting the active colour, which `<img>` fetches itself),
- * and skips disabled colours on phones to avoid saturating mobile bandwidth. */
+/** Preloads enabled colours first (omitting the active colour, which `<img>` fetches itself).
+ * A phone shows one slide at a time, so it fetches only the slides either side of the shown
+ * one, sparing mobile data. */
 function variantPreloadUrls(
   template: string | null,
   isPerOrder: boolean,
@@ -396,8 +470,9 @@ function variantPreloadUrls(
 ): string[] {
   if (template === null || isPerOrder) return [];
   const enabled = new Set(enabledColours);
+  const at = shown === null ? -1 : colourNames.indexOf(shown);
   const ordered = phone
-    ? colourNames.filter((colour) => enabled.has(colour))
+    ? [colourNames[at - 1], colourNames[at + 1]].filter((colour) => colour !== undefined)
     : [
         ...colourNames.filter((colour) => enabled.has(colour)),
         ...colourNames.filter((colour) => !enabled.has(colour)),
