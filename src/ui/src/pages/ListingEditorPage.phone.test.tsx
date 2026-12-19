@@ -269,3 +269,48 @@ describe("the section rows' pictures", () => {
     expect(picture?.getAttribute("src")).toMatch(/style-references.*take-a-hike.*thumbnail/);
   });
 });
+
+/** An image's page (PR 2, plan P6) at an address inside the Listing images section. */
+describe("the phone image page", () => {
+  const media = [
+    { id: "flat-lay-01-black", template: "flat-lay-01", colour: "black" },
+    "./size-guide.png",
+  ];
+  const imagePage = () => screen.findByRole("dialog", { name: /^Image \d+ of 2$/ });
+
+  beforeEach(() => {
+    fakeListings().listCommonMedia.mockResolvedValue([]);
+    fakeListings().listListingMediaFiles.mockResolvedValue([]);
+  });
+
+  it("opens from a row of the images section, and Images goes back to the list", async () => {
+    fakeListings().getListing.mockResolvedValue(listingDetail({ media }));
+    const router = openAt("/listings/take-a-hike/images");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open size-guide" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@2"),
+    );
+    const page = within(await imagePage());
+    // The section stays mounted under the page.
+    expect(screen.getByRole("heading", { name: "Listing images" })).toBeInTheDocument();
+    fireEvent.click(page.getByRole("button", { name: "Images" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens from a link by entry id, and goes back to the images section", async () => {
+    fakeListings().getListing.mockResolvedValue(listingDetail({ media }));
+    const router = openAt("/listings/take-a-hike/images/flat-lay-01-black");
+
+    const page = within(await imagePage());
+    expect(page.getByText("1 · Etsy thumbnail")).toBeInTheDocument();
+    fireEvent.click(page.getByRole("button", { name: "Images" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
+    );
+    expect(await screen.findByRole("button", { name: "Open size-guide" })).toBeInTheDocument();
+  });
+});

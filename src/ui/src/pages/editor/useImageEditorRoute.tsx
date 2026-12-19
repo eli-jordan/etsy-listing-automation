@@ -1,5 +1,5 @@
 import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useMatch, useNavigate } from "react-router-dom";
+import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import type { Sample } from "../../api/samples";
 import type { UseAutosave } from "../../hooks/useAutosave";
 import { useIsPhone } from "../../phone/usePhone";
@@ -10,13 +10,30 @@ import { ImageEditorDialog, ImageValuesSheet } from "./lazyEditors";
 
 export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
 
+/** Where a phone's image page goes back to: the listing's Listing images section (plan P3). */
+export function imagesSection(listing: string): string {
+  return `/listings/${encodeURIComponent(listing)}/images`;
+}
+
+/** A phone's image page by address (plan P6): the key it shows, if any (`imageKey`). */
+export interface ImagePageRoute {
+  key: string | undefined;
+  /** Shows the page for `key`; `replace` for a step or a move that keeps the history as it is. */
+  open: (key: string, replace?: boolean) => void;
+  close: () => void;
+}
+
+/** Marks a history entry the images list pushed, which the page's back pops. */
+const FROM_IMAGES = { fromImages: true };
+
 /**
  * The image editor's route (technical design, *Editor UI*): `listings/:name/images/:entryId`
  * opens it over the listing's Images tab; closing goes back to the listing. Only a saved
  * listing has it (`autosave`), never a listing template.
  *
- * A phone has no canvas: the same `onEdit` opens the image's Values sheet, which leaves the
- * address alone, since the sheet keeps a history entry of its own for Back.
+ * A phone has no canvas: the address opens the image's page instead (`imagePage`), and `onEdit`
+ * opens its Values sheet, which leaves the address alone, since the sheet keeps a history entry
+ * of its own for Back.
  *
  * `covering` is true while the desktop dialog fills the screen, so the page can leave its tab
  * unmounted rather than load pictures nobody sees alongside the editor's own.
@@ -38,21 +55,23 @@ export function useImageEditorRoute({
   /** Shown over the editor too, whose Sample changes the gallery. */
   galleryConflict?: ReactNode;
   showImages: () => void;
-}): { edit: { onEdit?: (entry: string) => void }; dialog: ReactNode; covering: boolean } {
+}): {
+  edit: { onEdit?: (entry: string) => void; imagePage?: ImagePageRoute };
+  dialog: ReactNode;
+  covering: boolean;
+} {
   const navigate = useNavigate();
+  const fromImages = (useLocation().state as typeof FROM_IMAGES | null)?.fromImages === true;
   const routed = useMatch(IMAGE_EDITOR_ROUTE)?.params.entryId;
   const phone = useIsPhone();
   const [valuesOf, setValuesOf] = useState<string>();
-  const entryId = phone ? (valuesOf ?? routed) : routed;
+  const entryId = phone ? valuesOf : routed;
   const listing = detail.name;
   const base = `/listings/${encodeURIComponent(listing)}`;
   const editable = autosave !== undefined && listing !== "";
   const open = editable && entryId !== undefined;
   const close = useCallback(() => navigate(base), [navigate, base]);
-  const closeValues = useCallback(() => {
-    setValuesOf(undefined);
-    if (routed !== undefined) navigate(base, { replace: true });
-  }, [navigate, base, routed]);
+  const closeValues = useCallback(() => setValuesOf(undefined), []);
 
   useEffect(() => {
     if (open) showImages();
@@ -83,6 +102,22 @@ export function useImageEditorRoute({
             if (phone) setValuesOf(entry);
             else navigate(`${base}/images/${encodeURIComponent(entry)}`);
           },
+          ...(phone
+            ? {
+                imagePage: {
+                  key: routed,
+                  // A key is path-safe as it is (`imageKey`), `@` included.
+                  open: (key: string, replace = false) =>
+                    navigate(`${base}/images/${key}`, {
+                      replace,
+                      state: replace && !fromImages ? null : FROM_IMAGES,
+                    }),
+                  // Back to the list it came from, or, for an address opened directly, to it.
+                  close: () =>
+                    fromImages ? navigate(-1) : navigate(imagesSection(listing), { replace: true }),
+                },
+              }
+            : {}),
         }
       : {},
     dialog: open && (

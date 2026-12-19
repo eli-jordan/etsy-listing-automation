@@ -1,6 +1,6 @@
-"""An image's values on a phone, through the built SPA: the Values sheet changes a copy's
-variables, the listing fields the image uses and a custom listing's sample, and the gallery
-shows the new picture."""
+"""An image's values on a phone, through the built SPA: the Values sheet, from the image's
+page, changes a copy's variables, the listing fields the image uses and a custom listing's
+sample, and the gallery shows the new picture."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tests.support.browser import eventually, listing_yaml, origin, proof_ink
+from tests.support.browser import eventually, listing_yaml, open_listing, origin, proof_ink
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.layer_doubles import answer
 from tests.support.layer_editor import (
@@ -94,8 +94,8 @@ def _picture(page, label: str = LABEL) -> str:
     """The tile's decoded picture, or nothing while it loads."""
     drawn: str = (
         image_tile(page, label)
-        .get_by_role("img", name=label)
-        .evaluate(
+        .locator("img")
+        .first.evaluate(
             """img => {
             if (!img.complete || img.naturalWidth === 0) return "";
             const canvas = document.createElement("canvas");
@@ -115,8 +115,25 @@ def _risen(sheet) -> None:
     )
 
 
+def _image_page(page):
+    return page.get_by_role("dialog", name=re.compile(r"^Image \d+ of \d+$"))
+
+
+def _open_page(page, label: str = LABEL):
+    """The image's page, from its row, after closing another image's page if one is open."""
+    screen = _image_page(page)
+    if screen.count() and screen.get_by_role("heading", name=label, exact=True).count() == 0:
+        screen.get_by_role("button", name="Images").tap()
+        screen.wait_for(state="hidden")
+    if screen.count() == 0:
+        page.get_by_role("button", name=f"Open {label}", exact=True).tap()
+    screen.get_by_role("heading", name=label, exact=True).wait_for(state="visible")
+    return screen
+
+
 def _open_values(page, label: str = LABEL):
-    page.get_by_role("button", name=f"Values for {label}").tap()
+    """The Values sheet, from the Layers card on the image's page (plan P6)."""
+    _open_page(page, label).get_by_role("button", name=f"Values for {label}").tap()
     sheet = page.get_by_role("dialog", name=f"Values for {label}")
     sheet.wait_for(state="visible")
     _risen(sheet)
@@ -160,18 +177,20 @@ def test_a_captions_and_a_fields_new_values_reach_the_tile(
         "the field edited just before closing",
     )
     eventually(page, lambda: _picture(page) not in ("", captioned, before), "the field's picture")
-    assert "/images/" not in page.url
+    # The sheet left the address alone: still the image's page.
+    assert page.url.endswith(f"/images/{ENTRY}")
     assert_mobile_page_fits(page)
 
 
 def test_only_an_image_with_layers_has_values_on_a_stock_listing(phone_page) -> None:
     page = phone_page
     open_images(page, "Images")
+    _open_page(page).get_by_role("button", name=f"Values for {LABEL}").wait_for(state="visible")
 
-    page.get_by_role("button", name=f"Values for {LABEL}").wait_for(state="visible")
-
-    assert image_tile(page, BARE).count() == 1
-    assert page.get_by_role("button", name="Values for").count() == 1
+    screen = _open_page(page, BARE)
+    screen.get_by_role("region", name="Place in the gallery").wait_for(state="visible")
+    assert screen.get_by_role("region", name="Layers").count() == 0
+    assert page.get_by_role("button", name="Values for").count() == 0
 
 
 def test_a_custom_listings_images_choose_their_sample_layers_or_not(
@@ -182,8 +201,7 @@ def test_a_custom_listings_images_choose_their_sample_layers_or_not(
     bound = {**COPY, "values": {"top": "For {listing.field.tagline}"}}
     write_layers(workspace_root, [bound, TAGLINE])
     open_images(page, "Images")
-    assert page.get_by_role("button", name="Values for").count() == page.locator(".rtile").count()
-    picture = image_tile(page, BARE).get_by_role("img", name=BARE)
+    picture = image_tile(page, BARE).locator("img").first
     eventually(page, lambda: proof_ink(picture) == "red", "Frenchie's red proof")
 
     sheet = _open_values(page, BARE)
@@ -209,7 +227,7 @@ def test_pickers_open_as_sheets_that_fit_a_narrow_phone(phone_page, workspace_ro
     page = phone_page
     page.set_viewport_size({"width": 320, "height": 640})
     open_images(page, "Images")
-    values = page.get_by_role("button", name=f"Values for {LABEL}").bounding_box()
+    values = _open_page(page).get_by_role("button", name=f"Values for {LABEL}").bounding_box()
     assert values["height"] >= 44
     assert_mobile_page_fits(page)
     sheet = _open_values(page)
@@ -313,12 +331,20 @@ def test_layers_that_cannot_be_drawn_are_named_on_the_tile_and_its_large_view(
     else:
         (workspace_root / "listings" / FIXTURE_LISTING / "layers" / f"{ENTRY}.yaml").unlink()
     open_images(page, "Images")
-    image_tile(page).get_by_text("Layers failed to render").wait_for()
     eventually(page, lambda: _picture(page), "the plain mockup")
+    _open_page(page).get_by_text("Layers failed to render").wait_for()
     assert_mobile_page_fits(page)
 
-    image_tile(page).tap()
-    page.locator(".reel-moves").get_by_role("button", name="View").tap()
+    # The Lightbox opens from the listing's hero (PR 1); the ivory mockup is third.
+    open_listing(page)
+    page.get_by_role("button", name=re.compile("1 of 4. Open the slideshow")).click()
+    count = page.locator(".lightbox__count")
+    count.wait_for(state="visible")
+    for shown in ("2 / 4", "3 / 4"):
+        swipe(page, (330, 450), (60, 450))
+        page.wait_for_function(
+            f"document.querySelector('.lightbox__count')?.textContent === '{shown}'"
+        )
 
     message = "The layers failed to render. This is the plain mockup."
     page.locator(".lightbox").get_by_text(message).wait_for()

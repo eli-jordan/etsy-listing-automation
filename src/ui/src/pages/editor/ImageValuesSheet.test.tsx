@@ -12,7 +12,7 @@ import type { ListingDetail } from "../../types";
 import { ImagesTab } from "./ImagesTab";
 import { useImageEditorRoute } from "./useImageEditorRoute";
 
-/** The phone's Values sheet over the gallery, saving through the listing's autosave and the
+/** The phone's Values sheet over an image's page, saving through the listing's autosave and the
  * layer-file routes of a fake server that checks versions. */
 
 const BADGE: Component = {
@@ -136,17 +136,24 @@ function openGallery(over: Partial<ListingDetail> = {}) {
       },
     }));
   renderAt("/listings/take-a-hike", {
-    "/listings/:name": <Gallery initial={disk.detail} />,
+    // The image page has an address under the listing's, which stays mounted.
+    "/listings/:name/*": <Gallery initial={disk.detail} />,
   });
   return disk;
 }
 async function openValues() {
+  fireEvent.click(await screen.findByRole("button", { name: `Open ${LABEL}` }));
   fireEvent.click(await screen.findByRole("button", { name: `Values for ${LABEL}` }));
   return sheet();
 }
+/** The sheet loads lazily, behind the image page's tap, so the first one in a run can take a
+ * while: past findBy's 1s, so each test also gets longer than vitest's 5s. */
+const LAZY = { timeout: 5000 };
+const SLOW_TEST = 15_000;
+
 async function sheet() {
-  const dialog = await screen.findByRole("dialog", { name: `Values for ${LABEL}` });
-  await within(dialog).findByRole("textbox", { name: "Top line" });
+  const dialog = await screen.findByRole("dialog", { name: `Values for ${LABEL}` }, LAZY);
+  await within(dialog).findByRole("textbox", { name: "Top line" }, LAZY);
   return within(dialog);
 }
 type Sheet = Awaited<ReturnType<typeof sheet>>;
@@ -159,101 +166,129 @@ const topOf = (layers: Layer[]) =>
 beforeEach(() => onPhone());
 afterEach(() => vi.unstubAllGlobals());
 
-it("offers each copy's variables and the fields the image uses, references read-only", async () => {
-  openGallery();
-  const values = await openValues();
+it(
+  "offers each copy's variables and the fields the image uses, references read-only",
+  async () => {
+    openGallery();
+    const values = await openValues();
 
-  expect(values.getByRole("heading", { name: "Round badge" })).toBeVisible();
-  expect(values.getByRole("textbox", { name: "Hero" })).toHaveValue("Rocky");
-  expect(values.queryByText("Unused")).not.toBeInTheDocument();
-  expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("For {dogs}");
+    expect(values.getByRole("heading", { name: "Round badge" })).toBeVisible();
+    expect(values.getByRole("textbox", { name: "Hero" })).toHaveValue("Rocky");
+    expect(values.queryByText("Unused")).not.toBeInTheDocument();
+    expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("For {dogs}");
 
-  const pet = values.getByRole("group", { name: "Pet" });
-  expect(pet).toHaveTextContent("Hi Pet name");
-  expect(pet).toHaveTextContent("Shows Hi Rocky");
-  expect(pet).toHaveTextContent("Change on desktop");
-  expect(within(pet).queryByRole("button")).not.toBeInTheDocument();
-  // A binding reset here could not be made again on the phone.
-  expect(values.queryByRole("button", { name: "Reset Pet to default" })).not.toBeInTheDocument();
-  expect(values.getByRole("group", { name: "Photo" })).toHaveTextContent("First photo");
-  expect(values.getByRole("img", { name: "Photo on this image" })).toHaveAttribute(
-    "src",
-    "/api/layer-picture?src=pug.png&listing=take-a-hike&thumbnail=true",
-  );
-  expect(values.getByRole("group", { name: "Tagline" })).toHaveTextContent("Long live Hero");
-  expect(screen.getByRole("dialog").textContent).not.toMatch(/\{(listing|var)\./);
-  expect(values.queryByRole("button", { name: /Use a reference/ })).not.toBeInTheDocument();
-});
+    const pet = values.getByRole("group", { name: "Pet" });
+    expect(pet).toHaveTextContent("Hi Pet name");
+    expect(pet).toHaveTextContent("Shows Hi Rocky");
+    expect(pet).toHaveTextContent("Change on desktop");
+    expect(within(pet).queryByRole("button")).not.toBeInTheDocument();
+    // A binding reset here could not be made again on the phone.
+    expect(values.queryByRole("button", { name: "Reset Pet to default" })).not.toBeInTheDocument();
+    expect(values.getByRole("group", { name: "Photo" })).toHaveTextContent("First photo");
+    expect(values.getByRole("img", { name: "Photo on this image" })).toHaveAttribute(
+      "src",
+      "/api/layer-picture?src=pug.png&listing=take-a-hike&thumbnail=true",
+    );
+    expect(values.getByRole("group", { name: "Tagline" })).toHaveTextContent("Long live Hero");
+    expect(screen.getByRole("dialog", { name: `Values for ${LABEL}` }).textContent).not.toMatch(
+      /\{(listing|var)\./,
+    );
+    expect(values.queryByRole("button", { name: /Use a reference/ })).not.toBeInTheDocument();
+  },
+  SLOW_TEST,
+);
 
-it("saves an edit still waiting when the sheet closes, a typed brace staying a brace", async () => {
-  const disk = openGallery();
-  const values = await openValues();
-  type(values, "Say {hi}");
-  done(values);
+it(
+  "saves an edit still waiting when the sheet closes, a typed brace staying a brace",
+  async () => {
+    const disk = openGallery();
+    const values = await openValues();
+    type(values, "Say {hi}");
+    done(values);
 
-  await waitFor(() => expect(topOf(disk.layers)).toBe("Say {{hi}"));
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-});
+    await waitFor(() => expect(topOf(disk.layers)).toBe("Say {{hi}"));
+    expect(screen.queryByRole("dialog", { name: /^Values for/ })).not.toBeInTheDocument();
+  },
+  SLOW_TEST,
+);
 
-it("comes back with a save that failed, keeps the edit, and retries", async () => {
-  const disk = openGallery();
-  let values = await openValues();
-  disk.refuse = refusal(500, "The disk is full");
-  type(values, "Royal pet");
-  done(values);
+it(
+  "comes back with a save that failed, keeps the edit, and retries",
+  async () => {
+    const disk = openGallery();
+    let values = await openValues();
+    disk.refuse = refusal(500, "The disk is full");
+    type(values, "Royal pet");
+    done(values);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full");
-  values = await sheet();
-  expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("Royal pet");
-  disk.refuse = null;
-  fireEvent.click(values.getByRole("button", { name: "Retry save" }));
-  await waitFor(() => expect(topOf(disk.layers)).toBe("Royal pet"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full");
+    values = await sheet();
+    expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("Royal pet");
+    disk.refuse = null;
+    fireEvent.click(values.getByRole("button", { name: "Retry save" }));
+    await waitFor(() => expect(topOf(disk.layers)).toBe("Royal pet"));
 
-  // A later failure is as new as the first: closing holds again before it gives up.
-  await values.findByText("Saved");
-  disk.refuse = refusal(500, "Still full");
-  type(values, "Royal dog");
-  done(values);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Still full");
-  done(await sheet());
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-});
+    // A later failure is as new as the first: closing holds again before it gives up.
+    await values.findByText("Saved");
+    disk.refuse = refusal(500, "Still full");
+    type(values, "Royal dog");
+    done(values);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Still full");
+    done(await sheet());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /^Values for/ })).not.toBeInTheDocument(),
+    );
+  },
+  SLOW_TEST,
+);
 
-it("shows a conflict, and Use theirs loads what is on disk", async () => {
-  const disk = openGallery();
-  const values = await openValues();
-  disk.layers = [{ ...LAYERS[0], values: { top: "Theirs" } } as Layer];
-  disk.version = 7;
-  type(values, "Mine");
-  done(values);
+it(
+  "shows a conflict, and Use theirs loads what is on disk",
+  async () => {
+    const disk = openGallery();
+    const values = await openValues();
+    disk.layers = [{ ...LAYERS[0], values: { top: "Theirs" } } as Layer];
+    disk.version = 7;
+    type(values, "Mine");
+    done(values);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("changed somewhere else");
-  expect((await sheet()).getByRole("textbox", { name: "Top line" })).toHaveValue("Mine");
-  fireEvent.click(values.getByRole("button", { name: "Use theirs" }));
-  await waitFor(() =>
-    expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("Theirs"),
-  );
-  expect(topOf(disk.layers)).toBe("Theirs");
-});
+    expect(await screen.findByRole("alert")).toHaveTextContent("changed somewhere else");
+    expect((await sheet()).getByRole("textbox", { name: "Top line" })).toHaveValue("Mine");
+    fireEvent.click(values.getByRole("button", { name: "Use theirs" }));
+    await waitFor(() =>
+      expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("Theirs"),
+    );
+    expect(topOf(disk.layers)).toBe("Theirs");
+  },
+  SLOW_TEST,
+);
 
-it("starts from the file as it is now, not as the gallery first read it", async () => {
-  const disk = openGallery();
-  await screen.findByTitle("2 layers");
-  disk.layers = [{ ...LAYERS[0], values: { top: "From the desktop" } } as Layer];
-  disk.version = 2;
+it(
+  "starts from the file as it is now, not as the gallery first read it",
+  async () => {
+    const disk = openGallery();
+    await screen.findByText("2 layers");
+    disk.layers = [{ ...LAYERS[0], values: { top: "From the desktop" } } as Layer];
+    disk.version = 2;
 
-  const values = await openValues();
+    const values = await openValues();
 
-  expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("From the desktop");
-});
+    expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("From the desktop");
+  },
+  SLOW_TEST,
+);
 
-it("says in the sheet when a chosen sample could not be saved", async () => {
-  const disk = openGallery({ kind: "custom", design: {} });
-  const values = await openValues();
-  disk.refuse = refusal(500, "no");
-  fireEvent.change(values.getByRole("combobox", { name: "Sample" }), {
-    target: { value: "s2/v1" },
-  });
+it(
+  "says in the sheet when a chosen sample could not be saved",
+  async () => {
+    const disk = openGallery({ kind: "custom", design: {} });
+    const values = await openValues();
+    disk.refuse = refusal(500, "no");
+    fireEvent.change(values.getByRole("combobox", { name: "Sample" }), {
+      target: { value: "s2/v1" },
+    });
 
-  expect(await values.findByRole("alert")).toHaveTextContent("Couldn't save");
-});
+    expect(await values.findByRole("alert")).toHaveTextContent("Couldn't save");
+  },
+  SLOW_TEST,
+);
