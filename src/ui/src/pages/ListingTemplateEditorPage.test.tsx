@@ -381,6 +381,14 @@ describe("ListingTemplateEditorPage on a phone", () => {
     );
   });
 
+  it("says on the Design row that each listing brings its own PNG", async () => {
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    renderAt("/listing-templates/heavyweight-tee");
+
+    const design = await screen.findByRole("link", { name: /^Design/ });
+    expect(design).toHaveTextContent("One PNG per listing");
+  });
+
   it("opens the Design section on the preview design choice", async () => {
     fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
     renderAt("/listing-templates/heavyweight-tee/design");
