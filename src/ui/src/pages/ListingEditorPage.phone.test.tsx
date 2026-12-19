@@ -1,0 +1,271 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeApi } from "../test/api";
+import { fakeBatches } from "../test/batches";
+import { fakeCalibrator } from "../test/calibrator";
+import { mockSeoReadiness } from "../test/editor";
+import { fakeListings, listingDetail } from "../test/listings";
+import { onPhone } from "../test/touch";
+import type { Issue, ListingDetail } from "../types";
+import { ListingEditorPage } from "./ListingEditorPage";
+
+/**
+ * The listing editor on a phone (docs/features/phone-listing-editor-20261219, PR 1): the gallery
+ * across the top, the round pins, and the list of sections, each opening at its own address.
+ */
+
+/** The app's listing routes (routes.tsx): the editor stays mounted across its sections. */
+function openAt(path: string) {
+  const router = createMemoryRouter(
+    [
+      { path: "/listings", element: <p>listings page</p> },
+      {
+        path: "/listings/:name",
+        element: <ListingEditorPage />,
+        children: [
+          { path: "images/:entryId", element: null },
+          { path: ":section", element: null },
+        ],
+      },
+      { path: "/listings/:name/deploy", element: <p>deploy view</p> },
+    ],
+    { initialEntries: [path] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+async function openListing(over: Partial<ListingDetail> = {}, path = "/listings/take-a-hike") {
+  fakeListings().getListing.mockResolvedValue(listingDetail(over));
+  const router = openAt(path);
+  await screen.findByRole("list", { name: "Sections" });
+  return router;
+}
+
+const sectionNames = () =>
+  within(screen.getByRole("list", { name: "Sections" }))
+    .getAllByRole("listitem")
+    .map((row) => row.querySelector(".section-row__name")?.textContent);
+
+let batches: ReturnType<typeof fakeBatches>;
+
+beforeEach(() => {
+  onPhone();
+  batches = fakeBatches();
+  batches.getListingBatch.mockResolvedValue(null);
+  fakeCalibrator().listTemplates.mockResolvedValue([]);
+  fakeListings().listGarmentProfiles.mockResolvedValue([]);
+  fakeListings().listListingDesigns.mockResolvedValue([]);
+  fakeListings().getWorkspace.mockResolvedValue({ shop_name: "Pine", storage_id: "w1" });
+  mockSeoReadiness({ ready: false, has_design: true, batch_pending: false, deploying: false });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("the phone listing page", () => {
+  it("shows the gallery as its hero, counting the pictures, and opens the slideshow on a tap", async () => {
+    await openListing({
+      media: [
+        { template: "flat-lay-01", colour: "black" },
+        { template: "flat-lay-01", colour: "ivory" },
+        "./size-guide.png",
+      ],
+    });
+
+    expect(screen.getByText("1/3")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Open the slideshow/ }));
+    expect(await screen.findByRole("dialog", { name: /preview 1 of 3/ })).toBeInTheDocument();
+  });
+
+  it("has no hero picture or count without images", async () => {
+    await openListing({ media: [] });
+
+    expect(screen.queryByRole("button", { name: /Open the slideshow/ })).toBeNull();
+    expect(screen.queryByText(/^\d+\/\d+$/)).toBeNull();
+  });
+
+  it("lists a stock listing's sections, Design first", async () => {
+    await openListing();
+
+    expect(sectionNames()).toEqual([
+      "Design",
+      "Variants",
+      "Pricing",
+      "Listing images",
+      "Listing details",
+    ]);
+    expect(screen.getByText("5 of 5 sections ready")).toBeInTheDocument();
+    // The desktop's tab strip is gone.
+    expect(screen.queryByRole("tablist", { name: "Listing sections" })).toBeNull();
+  });
+
+  it("adds Customisation and Buyer messages for a custom listing", async () => {
+    await openListing({ kind: "custom", custom: { brief: "", questions: [], messages: {} } });
+
+    expect(sectionNames()).toEqual([
+      "Design",
+      "Variants",
+      "Pricing",
+      "Listing images",
+      "Listing details",
+      "Customisation",
+      "Buyer messages",
+    ]);
+  });
+
+  it("gives each row its summary and its issue count", async () => {
+    const issues = [
+      { severity: "block", tab: "pricing", where: "Pricing", message: "No pricing plan" },
+    ] as Issue[];
+    await openListing({ colors: ["black", "ivory"], issues });
+
+    const pricing = screen.getByRole("link", { name: /^Pricing/ });
+    expect(pricing).toHaveTextContent("No prices yet");
+    expect(within(pricing).getByText("1")).toHaveClass("tab-badge");
+    expect(screen.getByRole("link", { name: /^Variants/ })).toHaveTextContent("2 colours");
+    expect(screen.getByText("4 of 5 sections ready")).toBeInTheDocument();
+  });
+
+  it("opens a section at its own address, and Back returns to the list", async () => {
+    const router = await openListing();
+
+    fireEvent.click(screen.getByRole("link", { name: /^Pricing/ }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/pricing"),
+    );
+    expect(screen.getByRole("heading", { name: "Pricing" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Plan")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Sections" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Listing" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
+    expect(await screen.findByRole("list", { name: "Sections" })).toBeInTheDocument();
+  });
+
+  it("opens the Design section on the artwork strip, and a section from a shared link", async () => {
+    fakeListings().getListing.mockResolvedValue(listingDetail());
+    const router = openAt("/listings/take-a-hike/design");
+
+    expect(await screen.findByRole("heading", { name: "Design" })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /One design file/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Listing" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
+  });
+
+  it("opens the section an issue's Fix names", async () => {
+    const issues = [
+      { severity: "block", tab: "pricing", where: "Pricing", message: "No pricing plan" },
+    ] as Issue[];
+    const router = await openListing({ issues });
+
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fix: No pricing plan" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/pricing"),
+    );
+  });
+
+  it("pins Mark reviewed, Deploy and ⋯, with the editor's actions behind ⋯", async () => {
+    batches.getListingBatch.mockResolvedValue({
+      batch_id: "b1",
+      label: "heavyweight-tee · 27 Sep 11:42",
+      row_id: "r1",
+      reviewed: false,
+      reviewable: true,
+    });
+    const mark = batches.setReviewed.mockResolvedValue({
+      rows: [{ id: "r1", reviewed: true }],
+    } as never);
+    await openListing();
+
+    const pins = screen.getByRole("group", { name: "Listing actions" });
+    fireEvent.click(await within(pins).findByRole("button", { name: "Mark reviewed" }));
+    expect(await within(pins).findByRole("button", { name: "Reviewed" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(mark).toHaveBeenCalledWith("b1", "r1", true);
+    expect(within(pins).getByRole("button", { name: "Deploy changes" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const sheet = within(screen.getByRole("dialog", { name: "take-a-hike" }));
+    expect(sheet.getByRole("button", { name: "Create listing template" })).toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+  });
+
+  it("has no Deploy before the listing is saved", async () => {
+    fakeListings().getListingDraft.mockResolvedValue(listingDetail({ name: "" }));
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/listings/new",
+          element: <ListingEditorPage />,
+          children: [{ path: ":section", element: null }],
+        },
+      ],
+      { initialEntries: ["/listings/new"] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByRole("list", { name: "Sections" });
+
+    expect(screen.queryByRole("button", { name: "Deploy changes" })).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: /^Pricing/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/listings/new/pricing"));
+  });
+});
+
+describe("the section rows' pictures", () => {
+  const COLOURS = Array.from({ length: 12 }, (_, at) => `colour-${String(at).padStart(2, "0")}`);
+
+  function garment() {
+    fakeListings().listGarmentProfiles.mockResolvedValue([
+      {
+        name: "comfort-colors-1717",
+        sizes: ["S", "3XL"],
+        colors: Object.fromEntries(COLOURS.map((colour) => [colour, "light"])),
+        preview_template: "flat-lay-01",
+      },
+    ] as never);
+    fakeApi().on("GET", "/api/templates/{name}/swatches", () =>
+      Object.fromEntries(COLOURS.map((colour, at) => [colour, `#0000${at + 10}`])),
+    );
+  }
+
+  it("dots the Variants row with the colours on sale, ten at most", async () => {
+    garment();
+    await openListing({ colors: COLOURS });
+
+    const row = screen.getByRole("link", { name: /^Variants/ });
+    await waitFor(() => expect(row.querySelectorAll(".section-row__dot")).toHaveLength(10));
+    expect(row.querySelector(".section-row__dot")).toHaveStyle({ background: "#000010" });
+    expect(row).toHaveTextContent("+2");
+  });
+
+  it("shows the design's thumbnail on the Design row, both of a light and dark pair", async () => {
+    await openListing({
+      design: { "on-light": "designs/sunrise.png", "on-dark": "designs/dusk.png" },
+    });
+
+    const pictures = [...screen.getByRole("link", { name: /^Design/ }).querySelectorAll("img")];
+    expect(pictures.map((img) => img.getAttribute("src"))).toEqual([
+      expect.stringMatching(/sunrise.*thumbnail/),
+      expect.stringMatching(/dusk.*thumbnail/),
+    ]);
+  });
+
+  it("shows a custom listing's style reference on the Design row", async () => {
+    await openListing({
+      kind: "custom",
+      custom: { brief: "", questions: [], messages: {}, style_reference: "style.png" },
+    });
+
+    const picture = screen.getByRole("link", { name: /^Design/ }).querySelector("img");
+    expect(picture?.getAttribute("src")).toMatch(/style-references.*take-a-hike.*thumbnail/);
+  });
+});

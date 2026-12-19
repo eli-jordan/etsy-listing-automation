@@ -43,6 +43,7 @@ from tests.support import backup_responses as backups
 from tests.support import orders
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png, uploads
+from tests.support.browser import is_phone
 from tests.support.builders import edit_listing, listing_file, write_sample
 from tests.support.clients import FakeClients
 from tests.support.deploy_runs import RUNS, run_answer
@@ -220,8 +221,24 @@ def _focus_by_tab(presses: int) -> Action:
 
 
 def _editor_tab(label: str) -> Action:
-    """``label`` is matched loosely: a phone shortens "Buyer messages" to "Messages"."""
-    return lambda page: page.locator(".tabs .line-tab", has_text=label).first.click()
+    """The editor's tab, or on a phone its section's row (plan P3). ``label`` is matched
+    loosely, case aside: "Images" names the "Listing images" row."""
+
+    def act(page: Page) -> None:
+        if is_phone(page):
+            loose = re.compile(re.escape(label), re.IGNORECASE)
+            page.locator(".section-row", has_text=loose).first.click()
+            page.locator(".page-head--editor").wait_for(state="visible")
+            return
+        page.locator(".tabs .line-tab", has_text=label).first.click()
+
+    return act
+
+
+def _phone_design_section(page: Page) -> None:
+    """A phone keeps the design in its Design section; the desktop shows it over the tabs."""
+    if is_phone(page):
+        _editor_tab("Design")(page)
 
 
 @dataclass
@@ -347,6 +364,7 @@ def _screens() -> list[Screen]:
             {
                 "images": _editor_tab("Images"),
                 "artwork-picker": _then(
+                    _phone_design_section,
                     _click("button", "Change design for", exact=False),
                     _click("button", "Find a design…"),
                 ),

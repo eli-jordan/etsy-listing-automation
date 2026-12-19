@@ -1,19 +1,17 @@
 /* — Phone: the listing editor and the listing-template editor —
    All rules inside the phone query (phone/usePhone.ts).
 
-   The phone editor is the desktop one re-stacked for a thumb: a two-line
-   head with the other actions behind "⋯", the artwork as one tappable card,
-   one sticky row of tabs whose content also swipes sideways, and sheets in
-   place of side panels and popovers. Its layout is phone: and
+   The phone editor is a detail page: the gallery across the top, the
+   round pins, and a list of sections, each the desktop tab's component on
+   a screen of its own (pages/editor/phone/), with sheets in place of side
+   panels and popovers. Its layout is phone: and
    phone-landscape: utilities on the elements; what stays here is what
    utilities express badly. */
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   :root {
-    /* Where the stuck tab strip sits, and where what sticks under it starts. */
-    --editor-tabs-top: 6px;
-    --editor-tabs-h: 42px;
-    --editor-under-tabs: calc(var(--editor-tabs-top) + var(--editor-tabs-h) + var(--space-2));
+    /* Where what sticks in a section starts: under the pinned Back and ⋯. */
+    --editor-under-pins: calc(var(--phone-pin-top) + 48px);
   }
 
   /* A tap leaves focus in the anchor, so the hover card would stay over the
@@ -35,24 +33,12 @@
     min-width: 0;
     min-width: calc-size(max-content, min(size, 5em));
   }
-}
 
-/* — Portrait phone: Mark reviewed and Deploy as a pair —
-   With Mark reviewed beside it, Deploy has no room left on the state line, so
-   the two get a line of their own and share it, the next steps under the
-   listing's state. */
-@media (max-width: 700px) and (orientation: portrait) {
-  .page-head--editor > .page-head__actions:has(.review-btn) {
-    flex-basis: 100%;
-    margin-left: 0;
-  }
-
-  .page-head--editor > .page-head__actions:has(.review-btn) > * {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .page-head--editor > .page-head__actions:has(.review-btn) .btn {
-    width: 100%;
+  /* The head clips sideways so it never widens the sheet, and the AI steps
+     sit at its right end: a step's hover card opens leftwards from its node,
+     inside the head, rather than running off the screen. */
+  .aiflow .aiflow__tip {
+    left: auto;
+    right: -6px;
   }
 }

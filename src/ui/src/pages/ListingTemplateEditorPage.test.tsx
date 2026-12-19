@@ -7,6 +7,7 @@ import * as templatesApi from "../api/listingTemplates";
 import { refusal } from "../test/api";
 import { fakeListingTemplates } from "../test/listingTemplates";
 import type { ListingTemplateDetail, ListingTemplateSaveResult } from "../types";
+import { onPhone } from "../test/touch";
 import { ListingTemplateEditorPage } from "./ListingTemplateEditorPage";
 
 /**
@@ -67,8 +68,17 @@ function renderAt(path: string) {
   const router = createMemoryRouter(
     [
       { path: "/listing-templates", element: <p>listing templates page</p> },
-      { path: "/listing-templates/new", element: <ListingTemplateEditorPage /> },
-      { path: "/listing-templates/:name", element: <ListingTemplateEditorPage /> },
+      // As in routes.tsx: a section's address keeps the editor mounted.
+      {
+        path: "/listing-templates/new",
+        element: <ListingTemplateEditorPage />,
+        children: [{ path: ":section", element: null }],
+      },
+      {
+        path: "/listing-templates/:name",
+        element: <ListingTemplateEditorPage />,
+        children: [{ path: ":section", element: null }],
+      },
     ],
     { initialEntries: [path] },
   );
@@ -338,5 +348,53 @@ describe("ListingTemplateEditorPage, saved", () => {
       expect(router.state.location.pathname).toBe("/listing-templates/everyday-tee"),
     );
     expect(rename).toHaveBeenCalledWith("heavyweight-tee", "everyday-tee");
+  });
+});
+
+/** On a phone the template opens on the listing's page of sections (phone listing editor). */
+describe("ListingTemplateEditorPage on a phone", () => {
+  beforeEach(() => onPhone());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("lists the template's sections, with ⋯ but no Mark reviewed or Deploy", async () => {
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    const { router } = renderAt("/listing-templates/heavyweight-tee");
+
+    const list = await screen.findByRole("list", { name: "Sections" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((row) => row.querySelector(".section-row__name")?.textContent),
+    ).toEqual(["Design", "Variants", "Pricing", "Listing images", "Listing details"]);
+    expect(screen.queryByRole("button", { name: /Deploy/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark reviewed/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("button", { name: "Clone" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: /^Variants/ }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listing-templates/heavyweight-tee/variants"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Template" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listing-templates/heavyweight-tee"),
+    );
+  });
+
+  it("says on the Design row that each listing brings its own PNG", async () => {
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    renderAt("/listing-templates/heavyweight-tee");
+
+    const design = await screen.findByRole("link", { name: /^Design/ });
+    expect(design).toHaveTextContent("One PNG per listing");
+  });
+
+  it("opens the Design section on the preview design choice", async () => {
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    renderAt("/listing-templates/heavyweight-tee/design");
+
+    expect(await screen.findByRole("heading", { name: "Design" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change preview design" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Sections" })).toBeNull();
   });
 });

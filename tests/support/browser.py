@@ -23,8 +23,35 @@ def editor_tab(page: Any, label: str) -> Any:
     return page.locator(".tabs .line-tab", has_text=label)
 
 
+# The editor's tab labels, and the address of the section a phone opens for each.
+_SECTIONS = {
+    "Variants": "variants",
+    "Pricing": "pricing",
+    "Images": "images",
+    "Listing Images": "images",
+    "Details": "details",
+    "Listing Details": "details",
+    "Customisation": "customisation",
+    "Buyer messages": "messages",
+}
+
+_PHONE_QUERY = (
+    "(max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)"
+)
+
+
+def is_phone(page: Any) -> bool:
+    """Whether the page has the phone layout (``PHONE_QUERY`` in src/phone/usePhone.ts)."""
+    return bool(page.evaluate("query => matchMedia(query).matches", _PHONE_QUERY))
+
+
 def open_listing(page: Any, name: str = FIXTURE_LISTING, *, tab: str | None = None) -> None:
-    """Opens the listing's editor once its heading shows, then ``tab`` if given."""
+    """Opens the listing's editor once its heading shows, then ``tab`` if given: on a phone,
+    the section's own screen at its address."""
+    if tab is not None and is_phone(page):
+        page.goto(f"{origin(page)}/listings/{name}/{_SECTIONS[tab]}")
+        page.locator(".page-head--editor").wait_for(state="visible")
+        return
     page.goto(f"{origin(page)}/listings/{name}")
     page.get_by_role("heading", name=name).wait_for(state="visible")
     if tab is not None:

@@ -5,23 +5,15 @@ import { listingSceneArtworkUrl } from "../../api/listings";
 import { client, dataOf } from "../../api/client";
 import { maskUrl } from "../../api/preparation";
 import { templatesQuery } from "../../api/queries";
-import { Lightbox, type LightboxItem } from "../../components/Lightbox";
+import { Lightbox } from "../../components/Lightbox";
 import { useCheckedPicture } from "../../hooks/useCheckedPicture";
 import { LAYERS_FAILED, useLayersShown } from "../../hooks/useLayersShown";
 import type { Sample } from "../../api/samples";
-import {
-  type Artwork,
-  isMockup,
-  type MediaOwner,
-  type SceneSource,
-  mediaKind,
-  mediaLabel,
-  pictureFor,
-  sceneSource,
-} from "../../media";
+import { type Artwork, isMockup, type MediaOwner, mediaKind, pictureFor } from "../../media";
 import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { imagesWithIssues, useLayerCounts } from "./entryLayers";
 import { defaultSample } from "./gallerySamples";
+import { useGallery } from "./gallery";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
@@ -42,14 +34,8 @@ import {
   viewFocus,
 } from "./focus";
 import * as edits from "./mediaEdits";
-import { type Positions, positionSignature } from "./positions/document";
 import type { LiveSource } from "./positions/useLiveScene";
-import {
-  type Positioning,
-  positionTarget,
-  usePositioning,
-  useSavedPositions,
-} from "./positions/usePositioning";
+import { type Positioning, positionTarget, usePositioning } from "./positions/usePositioning";
 
 interface Props {
   detail: ListingDetail;
@@ -62,11 +48,6 @@ interface Props {
   /** Opens the image editor (a phone's Values sheet) on a gallery mockup, by entry id; only a
    * saved listing's. */
   onEdit?: (entry: string) => void;
-}
-
-function mediaOwner(owner: MediaOwner | null | undefined, name: string): MediaOwner | null {
-  if (owner !== undefined) return owner;
-  return name ? { kind: "listing", name } : null;
 }
 
 /** A draft and an unsaved listing template (one with `copies`) have no
@@ -93,7 +74,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
   const templates = templatesRead.data ?? NO_TEMPLATES;
   const shared = sharedRead.data ?? NO_FILES;
 
-  const listing = mediaOwner(owner, detail.name);
+  const { listing, saved, scene, items: lightboxItems } = useGallery(detail, artwork, owner);
   const directory = ownDirectory(listing);
   const directoryKind = directory?.kind ?? null;
   const directoryName = directory?.name ?? null;
@@ -151,27 +132,13 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
     [templatesRead, "failed to load templates"],
   ]);
 
-  const saved = useSavedPositions(detail);
   const layers = useLayerCounts(editedListing(onEdit, detail.name), detail.media);
   const perOrder = detail.kind === "custom" ? (samples ?? null) : undefined;
-  const scene: Artwork | null = artwork !== undefined ? artwork : listingScene(detail, saved);
   const state: edits.MediaState = { ...detail, newSample: defaultSample(perOrder ?? null) };
 
   function apply(patch: Record<string, unknown> | null) {
     if (patch !== null) onUpdate(patch);
   }
-
-  const lightboxItems: LightboxItem[] = detail.media.map((entry, index) => {
-    const kind = mediaKind(entry);
-    return {
-      id: `${mediaLabel(entry)}-${index}`,
-      label: mediaLabel(entry),
-      url: pictureFor(entry, scene, "editor", listing),
-      fullUrl: pictureFor(entry, scene, "full", listing),
-      ...(kind === "image" ? { placeholderUrl: pictureFor(entry, scene, "tile", listing) } : {}),
-      kind,
-    };
-  });
 
   const files = directory === null ? shared : [...local, ...shared];
   const phone = useIsPhone();
@@ -271,7 +238,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
         locator
       )}
 
-      <div className="images-right phone:[&>.reel]:-order-1 phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start] phone-landscape:[&>.preview-pane]:row-[1/span_2] phone-landscape:[&>.preview-pane]:col-[1] phone-landscape:[&>.preview-pane]:sticky phone-landscape:[&>.preview-pane]:top-(--editor-under-tabs) phone-landscape:[&>.preview-pane]:max-h-[calc(100dvh-var(--editor-under-tabs)-var(--space-2))] phone-landscape:[&>.preview-pane]:overflow-y-auto phone-landscape:[&>.preview-pane]:overscroll-contain phone-landscape:[&>.reel]:row-[1] phone-landscape:[&>.reel]:col-[2] phone-landscape:[&>.app\_\_status]:row-[2] phone-landscape:[&>.app\_\_status]:col-[2]">
+      <div className="images-right phone:[&>.reel]:-order-1 phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start] phone-landscape:[&>.preview-pane]:row-[1/span_2] phone-landscape:[&>.preview-pane]:col-[1] phone-landscape:[&>.preview-pane]:sticky phone-landscape:[&>.preview-pane]:top-(--editor-under-pins) phone-landscape:[&>.preview-pane]:max-h-[calc(100dvh-var(--editor-under-pins)-var(--space-2))] phone-landscape:[&>.preview-pane]:overflow-y-auto phone-landscape:[&>.preview-pane]:overscroll-contain phone-landscape:[&>.reel]:row-[1] phone-landscape:[&>.reel]:col-[2] phone-landscape:[&>.app\_\_status]:row-[2] phone-landscape:[&>.app\_\_status]:col-[2]">
         {upright ? null : pane}
 
         <MediaReel
@@ -453,19 +420,6 @@ function editedListing(onEdit: ((entry: string) => void) | undefined, name: stri
 
 function editing(onEdit: ((entry: string) => void) | undefined) {
   return onEdit === undefined ? {} : { onEdit };
-}
-
-/** A custom listing has no design file: outside the gallery its scenes print nothing. */
-function listingScene(
-  detail: ListingDetail,
-  saved: Positions | null | undefined,
-): SceneSource | null {
-  const signatures = Object.fromEntries(
-    Object.entries(saved ?? {}).map(([template, entry]) => [template, positionSignature(entry)]),
-  );
-  const design = detail.kind === "custom" ? "per-order" : detail.design_content_hash;
-  const source = sceneSource(detail.name, design, signatures);
-  return source && { ...source, gallery: detail };
 }
 
 function liveSource(
