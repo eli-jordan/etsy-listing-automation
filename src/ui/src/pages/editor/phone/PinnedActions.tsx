@@ -8,21 +8,30 @@ export const PIN_GLASS = "glass-clear text-text";
 export const PIN_ACCENT = "bg-accent text-bg [box-shadow:0_2px_10px_rgb(32_30_29/22%)]";
 
 /** The editor's round buttons left of ⋯, top right over the page: a listing's Mark reviewed and
- * Deploy, or a template's Start batch. */
+ * Deploy, or a template's Start batch. On a section's screen `title` names the section in the
+ * bar, between the pinned ‹ and the round buttons, cut short when long. */
 export function PinnedActions({
   label = "Listing actions",
+  title = null,
   children,
 }: {
   label?: string;
+  title?: string | null;
   children: ReactNode;
 }) {
+  const bar = title === null ? "" : "section-bar left-[calc(var(--phone-pin-left)+48px)]";
   return (
     <div
-      className="fixed top-(--phone-pin-top) right-[calc(var(--phone-pin-right)+48px)] z-[62] flex gap-2"
-      role="group"
-      aria-label={label}
+      className={`fixed top-(--phone-pin-top) right-[calc(var(--phone-pin-right)+48px)] z-[62] flex h-[40px] items-center gap-2 ${bar}`}
     >
-      {children}
+      {title !== null && (
+        <h1 className="m-0 min-w-0 flex-1 truncate font-body text-base font-semibold text-text">
+          {title}
+        </h1>
+      )}
+      <div className="flex flex-none gap-2" role="group" aria-label={label}>
+        {children}
+      </div>
     </div>
   );
 }

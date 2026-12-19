@@ -49,6 +49,29 @@ def _middle(box: dict) -> float:
     return box["y"] + box["height"] / 2
 
 
+def _assert_rows_read_from_the_left(menu) -> None:
+    """Every row of a ⋯ menu, link or button, reads from the left, its icon in one column."""
+    rows = menu.locator(".btn-quiet").all()
+    icons = {round(row.locator("svg").first.bounding_box()["x"]) for row in rows}
+    assert len(rows) >= 2
+    assert len(icons) == 1, icons
+
+
+def _assert_the_bar_names(page, section: str) -> None:
+    """A section's name sits in the bar between Back and the round buttons, and the section's
+    save line is all that comes before the section, right under the bar."""
+    heading = page.get_by_role("heading", name=section)
+    heading.wait_for(state="visible")
+    bar = heading.bounding_box()
+    back = page.locator(".page-head--editor .page-head__crumb").bounding_box()
+    deploy = page.get_by_role("button", name="Deploy changes").bounding_box()
+    assert abs(_middle(bar) - _middle(back)) < 4
+    assert back["x"] + back["width"] <= bar["x"]
+    assert bar["x"] + bar["width"] <= deploy["x"]
+    head = page.locator(".page-head--editor").bounding_box()
+    assert head["y"] + head["height"] <= back["y"] + back["height"] + 60
+
+
 def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page) -> None:
     """Plan PR 1's walk: the hero swipes and opens the Lightbox, the pins sit on one line over
     it, every section opens at its address and comes back, and Deploy opens the deploy screen."""
@@ -76,6 +99,9 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
     assert abs(_middle(back) - _middle(more)) < 4
     assert abs(_middle(deploy) - _middle(more)) < 4
     assert deploy["x"] + deploy["width"] <= more["x"]
+    # Back is a round button the size of the "⋯".
+    assert back["width"] == pytest.approx(more["width"], abs=1)
+    assert back["height"] == pytest.approx(more["height"], abs=1)
     title = page.get_by_role("heading", name="take-a-hike").bounding_box()
     assert title["y"] >= hero["y"] + hero["height"] - 40
     assert_mobile_page_fits(page)
@@ -83,6 +109,7 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
     page.get_by_role("button", name="More actions").tap()
     sheet = page.get_by_role("dialog", name="take-a-hike")
     sheet.get_by_role("button", name="Create listing template").wait_for(state="visible")
+    _assert_rows_read_from_the_left(sheet)
     # A glass popover under the "⋯", without a Done: Escape or a tap outside closes it.
     page.keyboard.press("Escape")
     sheet.wait_for(state="hidden")
@@ -90,9 +117,22 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
     for name, section in _SECTIONS.items():
         page.get_by_role("link", name=re.compile(f"^{name}")).tap()
         page.wait_for_url(f"**/listings/take-a-hike/{section}")
-        page.get_by_role("heading", name=name).wait_for(state="visible")
+        heading = page.get_by_role("heading", name=name)
+        heading.wait_for(state="visible")
+        # The section's name sits in the bar between Back and the round buttons, and the
+        # section starts right under it.
+        bar = heading.bounding_box()
+        back = page.locator(".page-head--editor .page-head__crumb").bounding_box()
+        assert abs(_middle(bar) - _middle(back)) < 4
+        assert bar["x"] >= back["x"] + back["width"]
+        assert (
+            bar["x"] + bar["width"]
+            <= page.get_by_role("button", name="Deploy changes").bounding_box()["x"]
+        )
+        head = page.locator(".page-head--editor").bounding_box()
+        assert head["y"] + head["height"] <= back["y"] + back["height"] + 60
         assert_mobile_page_fits(page)
-        page.get_by_role("button", name="Listing", exact=True).tap()
+        page.get_by_role("button", name="Back to Listing", exact=True).tap()
         page.wait_for_url("**/listings/take-a-hike")
         page.get_by_role("list", name="Sections").wait_for(state="visible")
 
@@ -120,7 +160,7 @@ def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
     # Scrolling the section is its own: the list keeps its place.
     page.evaluate("window.scrollTo(0, 200)")
     page.wait_for_timeout(300)
-    page.get_by_role("button", name="Listing", exact=True).tap()
+    page.get_by_role("button", name="Back to Listing", exact=True).tap()
     page.get_by_role("list", name="Sections").wait_for(state="visible")
     page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
 
@@ -131,7 +171,7 @@ def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
     page.reload()
     page.get_by_role("heading", name="Pricing").wait_for(state="visible")
     page.evaluate(manual)
-    page.get_by_role("button", name="Listing", exact=True).tap()
+    page.get_by_role("button", name="Back to Listing", exact=True).tap()
     page.get_by_role("list", name="Sections").wait_for(state="visible")
     page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
 

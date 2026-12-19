@@ -74,7 +74,7 @@ def test_deploy_opens_its_drawer_as_a_sheet_with_apply_in_reach(phone_page, expe
     drawer.get_by_role("button", name="Close").tap()
 
     # One back link named for where it goes, not a button and two crumbs.
-    back = page.get_by_role("button", name="take-a-hike", exact=True)
+    back = page.get_by_role("button", name="Back to take-a-hike", exact=True)
     expect(back).to_be_visible()
     expect(page.get_by_role("button", name="← Back", exact=True)).to_have_count(0)
     back.tap()
@@ -117,8 +117,8 @@ def test_the_listing_drawer_is_a_bottom_sheet(phone_page, expect) -> None:
     page.goto(f"{_origin(page)}/listings/deploy/w1")
     page.get_by_role("heading", name="Review all changes").wait_for(state="visible")
     assert_mobile_page_fits(page)
-    # Back reads as every phone page's: the parent's name over the title.
-    back = page.get_by_role("button", name="Listings", exact=True)
+    # Back reads as every phone page's: a round ‹ to the parent, over the title.
+    back = page.get_by_role("button", name="Back to Listings", exact=True)
     expect(back).to_be_visible()
     expect(page.get_by_role("button", name="← Back to listings")).to_have_count(0)
     title = page.get_by_role("heading", name="Review all changes").bounding_box()
