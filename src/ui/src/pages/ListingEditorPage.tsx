@@ -542,7 +542,9 @@ export function ListingEditorShell(props: ShellProps) {
   useAddressedTab(isPhone, address.section, tabs, setTab);
   const section = phoneSection(isPhone, address.section, tabs);
   const tab = shownTab(isPhone, section, desktopTab);
-  useViewScroll(scope);
+  // A section keeps no scroll of its own (it opens at its top), so the sections list's place
+  // survives it and comes back when the section closes (P3).
+  useViewScroll(section === null ? scope : null);
   useCustomAiRecheck(detail, tab, aiSeo?.recheck);
   const [openSlot, setOpenSlot] = useState<SlotTarget | null>(null);
   const [previewed, setPreviewed] = useViewState<string | null>(

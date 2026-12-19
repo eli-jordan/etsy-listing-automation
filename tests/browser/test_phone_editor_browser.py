@@ -97,6 +97,42 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
     page.wait_for_url("**/listings/take-a-hike/deploy")
 
 
+def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
+    """A section opens at its top, and its back returns the sections list to the scroll the
+    seller left it at, not to the hero."""
+    page = phone_page
+    _open_editor(page)
+    # The app's own memory, not the browser's history scroll, which a Home Screen app on iOS
+    # doesn't keep reliably while the list re-renders.
+    manual = "history.scrollRestoration = 'manual'"
+    page.evaluate(manual)
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_timeout(300)
+    left_at = page.evaluate("window.scrollY")
+    assert left_at > 100
+
+    page.get_by_role("link", name=re.compile("^Listing details")).tap()
+    page.get_by_role("heading", name="Listing details").wait_for(state="visible")
+    assert page.evaluate("window.scrollY") == 0
+    # Scrolling the section is its own: the list keeps its place.
+    page.evaluate("window.scrollTo(0, 200)")
+    page.wait_for_timeout(300)
+    page.get_by_role("button", name="Listing", exact=True).tap()
+    page.get_by_role("list", name="Sections").wait_for(state="visible")
+    page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
+
+    # Not only the browser's own history scroll: after a reload inside the section, its back
+    # replaces the address with the list's, and the app still remembers where the list was.
+    page.get_by_role("link", name=re.compile("^Pricing")).tap()
+    page.get_by_role("heading", name="Pricing").wait_for(state="visible")
+    page.reload()
+    page.get_by_role("heading", name="Pricing").wait_for(state="visible")
+    page.evaluate(manual)
+    page.get_by_role("button", name="Listing", exact=True).tap()
+    page.get_by_role("list", name="Sections").wait_for(state="visible")
+    page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
+
+
 def _open_full_size(page, tile: int = 0) -> None:
     """A tile's full-size view, from its bar's View."""
     page.locator(".rtile__face").nth(tile).tap()
