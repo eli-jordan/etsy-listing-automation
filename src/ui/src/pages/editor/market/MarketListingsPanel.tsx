@@ -151,7 +151,7 @@ function ListingRow({
         </span>
         <CaretDownIcon
           weight="bold"
-          className="size-[10px] text-ink-faint [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)]"
+          className="size-[10px] text-ink-faint [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)] phone:hidden"
           aria-hidden="true"
         />
       </button>
