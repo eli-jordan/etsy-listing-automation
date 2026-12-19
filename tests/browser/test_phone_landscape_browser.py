@@ -128,14 +128,14 @@ def test_the_pins_share_a_line_and_the_colour_slide_sits_beside_its_controls(
     assert title.bounding_box()["y"] >= back["y"] + back["height"] - 2
     assert_mobile_page_fits(page)
 
-    # The Variants section puts the colour's slide beside the garment, size and shade
-    # controls rather than over them, and the slide fits the screen's height.
+    # The Variants section puts the colour's slide beside the shirt, size and shade controls
+    # rather than over them, and the slide fits the screen's height.
     page.goto(f"{origin}/listings/take-a-hike/variants")
     page.get_by_role("heading", name="Variants").wait_for(state="visible")
     viewport = page.viewport_size
     slide = page.get_by_role("group", name="black, 1 of 4")
     slide.wait_for(state="visible")
-    controls = page.get_by_role("group", name="Variants").bounding_box()
+    controls = page.get_by_label("Shirt").bounding_box()
     shirt = slide.bounding_box()
     assert shirt["x"] + shirt["width"] <= controls["x"] + 1
     assert shirt["height"] <= viewport["height"]
