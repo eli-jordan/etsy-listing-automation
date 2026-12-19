@@ -11,12 +11,6 @@ export function HeadMore({ title, children }: { title: string; children: ReactNo
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
 
-  function picked(event: MouseEvent<HTMLDivElement>) {
-    const target = event.target as Element;
-    const action = target.closest(".btn-quiet");
-    if (action !== null && !action.hasAttribute("disabled")) setOpen(false);
-  }
-
   return (
     <>
       <button
@@ -29,16 +23,42 @@ export function HeadMore({ title, children }: { title: string; children: ReactNo
       >
         <DotsThreeIcon weight="bold" aria-hidden="true" />
       </button>
-      <PhoneSheet open={open} title={title} onClose={close} className="head-more-sheet">
-        <div
-          className="head-more__list flex flex-col [&_.action-link]:flex [&_.action-link]:w-full [&_.action-link]:min-h-[48px] [&_.action-link]:justify-start [&_.action-link]:gap-3 [&_.action-link]:rounded-[20px] [&_.action-link]:px-3 [&_.action-link]:py-0 [&_.action-link]:text-base [&_.action-link]:no-underline [&_.action-link]:active:bg-(--glass-fill-strong) [&_.action-link_svg]:size-[22px]"
-          role="group"
-          aria-label="Actions"
-          onClick={picked}
-        >
-          {children}
-        </div>
-      </PhoneSheet>
+      <MoreSheet open={open} title={title} onClose={close}>
+        {children}
+      </MoreSheet>
     </>
+  );
+}
+
+/** ⋯'s sheet of actions (`ActionLink`s), which closes once one is picked: `HeadMore`'s, or a
+ * phone list card's. `onClose` should be stable. */
+export function MoreSheet({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  function picked(event: MouseEvent<HTMLDivElement>) {
+    const target = event.target as Element;
+    const action = target.closest(".btn-quiet");
+    if (action !== null && !action.hasAttribute("disabled")) onClose();
+  }
+
+  return (
+    <PhoneSheet open={open} title={title} onClose={onClose} className="head-more-sheet">
+      <div
+        className="head-more__list flex flex-col [&_.action-link]:flex [&_.action-link]:w-full [&_.action-link]:min-h-[48px] [&_.action-link]:justify-start [&_.action-link]:gap-3 [&_.action-link]:rounded-[20px] [&_.action-link]:px-3 [&_.action-link]:py-0 [&_.action-link]:text-base [&_.action-link]:no-underline [&_.action-link]:active:bg-(--glass-fill-strong) [&_.action-link_svg]:size-[22px]"
+        role="group"
+        aria-label="Actions"
+        onClick={picked}
+      >
+        {children}
+      </div>
+    </PhoneSheet>
   );
 }
