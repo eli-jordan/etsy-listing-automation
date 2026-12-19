@@ -33,4 +33,12 @@
     min-width: 0;
     min-width: calc-size(max-content, min(size, 5em));
   }
+
+  /* The head clips sideways so it never widens the sheet, and the AI steps
+     sit at its right end: a step's hover card opens leftwards from its node,
+     inside the head, rather than running off the screen. */
+  .aiflow .aiflow__tip {
+    left: auto;
+    right: -6px;
+  }
 }

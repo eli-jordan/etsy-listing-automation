@@ -198,5 +198,20 @@ def test_the_editor_head_fits_one_row_with_ai_mode_running(
         assert boxes[0]["width"] >= 80
         assert not page.locator(".aiflow__label").is_visible()
         assert_mobile_page_fits(page)
+
+        # The last step's hover card stays whole on the screen: the head clips sideways, so
+        # the card opens leftwards from its node, inside the clip, rather than off the screen.
+        page.locator(".aiflow__node").last.hover()
+        tip = page.locator(".aiflow__tip").last
+        tip.wait_for(state="visible")
+        card, clip = tip.evaluate(
+            """tip => {
+                let box = tip.parentElement;
+                while (getComputedStyle(box).overflowX !== "clip") box = box.parentElement;
+                return [tip, box].map((e) => e.getBoundingClientRect().toJSON());
+            }"""
+        )
+        assert card["left"] >= max(clip["left"], 0), (card, clip)
+        assert card["right"] <= min(clip["right"], 667), (card, clip)
     finally:
         context.close()
