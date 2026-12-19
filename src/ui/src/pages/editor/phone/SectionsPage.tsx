@@ -127,7 +127,7 @@ function SectionRow({
         to={to(id)}
         state={{ fromList: true }}
       >
-        <span className="grid size-[40px] flex-none place-items-center rounded-[14px] bg-accent-100 text-lg text-accent-800">
+        <span className="section-row__icon grid size-[40px] flex-none place-items-center rounded-[14px] bg-accent-2-100 text-lg text-accent-2-700">
           <Icon weight="bold" aria-hidden />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[2px]">

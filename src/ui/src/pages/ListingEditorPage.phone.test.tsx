@@ -118,6 +118,16 @@ describe("the phone listing page", () => {
     ]);
   });
 
+  it("draws every section's icon in the shop's green, as the prototype did", async () => {
+    await openListing({ kind: "custom", custom: { brief: "", questions: [], messages: {} } });
+
+    const icons = screen
+      .getByRole("list", { name: "Sections" })
+      .querySelectorAll(".section-row__icon");
+    expect(icons).toHaveLength(7);
+    for (const icon of icons) expect(icon).toHaveClass("bg-accent-2-100", "text-accent-2-700");
+  });
+
   it("gives each row its summary and its issue count", async () => {
     const issues = [
       { severity: "block", tab: "pricing", where: "Pricing", message: "No pricing plan" },
