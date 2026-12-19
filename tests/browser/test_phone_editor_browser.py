@@ -6,11 +6,13 @@ swipes."""
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 import pytest
 
 from tests.support.browser import eventually
+from tests.support.builders import edit_listing
 from tests.support.mobile import PHONE_CONTEXT, assert_mobile_page_fits, swipe
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -329,3 +331,175 @@ def test_design_position_opens_the_preview_full_screen_ready_to_position(phone_p
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="detached")
     assert screen.is_visible()
+
+
+_LISTING = Path("listings") / "take-a-hike"
+_VIDEO = Path(__file__).parent.parent / "fixtures" / "video" / "valid-3s-512.mp4"
+
+
+def _long_gallery(root: Path, files: int) -> list[str]:
+    """The four mockups with a shared video second and ``files`` of the listing's own
+    pictures after them, as the gallery's ids."""
+    (root / "common-media").mkdir()
+    shutil.copy(_VIDEO, root / "common-media" / "size-guide.mp4")
+    black = root / "mockup-templates" / "flat-lay-01" / "black.png"
+    own = [f"./detail-{n}.png" for n in range(1, files + 1)]
+    for name in own:
+        shutil.copy(black, root / _LISTING / name[2:])
+    mockups = [
+        {"id": f"flat-lay-01-{c}", "template": "flat-lay-01", "colour": c}
+        for c in ("black", "blue-jean", "ivory", "moss")
+    ]
+    edit_listing(root, media=[mockups[0], "common-media/size-guide.mp4", *mockups[1:], *own])
+    return _ids(root / _LISTING / "listing.yaml")
+
+
+def _rows(page):
+    return page.get_by_role("list", name="Listing images").get_by_role("listitem")
+
+
+def _handle(page, index: int):
+    return _rows(page).nth(index).get_by_title("Drag to reorder")
+
+
+def _drag(page, start: tuple[float, float], end: tuple[float, float], hold_ms: int = 0) -> None:
+    """One finger on a handle, dragged to ``end`` and held there ``hold_ms`` before lifting."""
+    session = page.context.new_cdp_session(page)
+    try:
+        (x0, y0), (x1, y1) = start, end
+        touch = "Input.dispatchTouchEvent"
+        session.send(touch, {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0}]})
+        for step in range(1, 21):
+            t = step / 20
+            point = {"x": x0 + (x1 - x0) * t, "y": y0 + (y1 - y0) * t}
+            session.send(touch, {"type": "touchMove", "touchPoints": [point]})
+            page.wait_for_timeout(16)
+        page.wait_for_timeout(hold_ms)
+        session.send(touch, {"type": "touchEnd", "touchPoints": []})
+    finally:
+        session.detach()
+
+
+def _centre(locator) -> tuple[float, float]:
+    box = locator.bounding_box()
+    return box["x"] + box["width"] / 2, _middle(box)
+
+
+def test_a_handle_drags_image_seven_to_the_front_and_the_video_stays_second(
+    phone_page, workspace_root: Path
+) -> None:
+    """Plan P7: the handle drag, and the gallery's rule that Etsy's featured video is second."""
+    page = phone_page
+    ids = _long_gallery(workspace_root, files=2)
+    _open_editor(page, "Listing images")
+    # The video has a lock, not a handle.
+    _rows(page).nth(1).get_by_title("The video stays second").wait_for(state="visible")
+    assert _rows(page).nth(1).get_by_title("Drag to reorder").count() == 0
+
+    _handle(page, 6).scroll_into_view_if_needed()
+    start = _centre(_handle(page, 6))
+    first = _rows(page).nth(0).bounding_box()
+    # The dragged row's centre goes above the first row's: it lands first.
+    lift = _middle(first) - start[1] - first["height"] / 2
+    _drag(page, start, (start[0], start[1] + lift), hold_ms=100)
+
+    _saved(page, workspace_root / _LISTING / "listing.yaml", [ids[6], ids[1], *ids[0:1], *ids[2:6]])
+    assert "Etsy thumbnail" in (_rows(page).nth(0).text_content() or "")
+    assert "Featured · shown 2nd" in (_rows(page).nth(1).text_content() or "")
+
+
+def test_a_drag_at_the_screens_edge_scrolls_the_list(phone_page, workspace_root: Path) -> None:
+    page = phone_page
+    ids = _long_gallery(workspace_root, files=10)
+    _open_editor(page, "Listing images")
+    last = len(ids) - 1
+    _handle(page, last).scroll_into_view_if_needed()
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_timeout(300)
+    bottom = page.evaluate("window.scrollY")
+    assert bottom > 200
+
+    start = _centre(_handle(page, last))
+    # Held at the top edge, the page scrolls under the finger, a few pixels a frame.
+    _drag(page, start, (start[0], 20), hold_ms=1200)
+    assert page.evaluate("window.scrollY") < bottom - 200
+
+    listing = workspace_root / _LISTING / "listing.yaml"
+    moved = eventually(page, lambda: (now := _ids(listing)) != ids and now, "the drop")
+    assert moved.index(ids[last]) < last - 3
+    assert moved[1] == ids[1]
+
+
+def test_make_thumbnail_moves_the_open_image_first_at_the_same_address(
+    phone_page, workspace_root: Path
+) -> None:
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "flat-lay-01 · ivory")
+    screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
+    screen.get_by_role("button", name="Make thumbnail").tap()
+
+    screen.get_by_text("1 · Etsy thumbnail", exact=True).wait_for(state="visible")
+    page.get_by_role("dialog", name="Image 1 of 4").wait_for(state="visible")
+    # The address names the image, not its place, so it still opens this one.
+    assert page.url.endswith("/images/flat-lay-01-ivory")
+    assert screen.get_by_role("button", name="Make thumbnail").is_disabled()
+    _saved(
+        page,
+        workspace_root / _LISTING / "listing.yaml",
+        [f"flat-lay-01-{c}" for c in ("ivory", "black", "blue-jean", "moss")],
+    )
+
+
+def test_a_mockups_template_card_makes_it_the_swatch_source(
+    phone_page, workspace_root: Path
+) -> None:
+    """Plan P9: the template's own controls on the image page, as the desktop locator has."""
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "flat-lay-01 · black")
+    card = screen.get_by_role("region", name="Mockup template")
+    switch = card.get_by_role("switch", name=re.compile("Use for Etsy colour swatches"))
+    assert switch.get_attribute("aria-checked") == "false"
+    switch.tap()
+
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(
+        page,
+        lambda: read_workspace_yaml(listing)["etsy"].get("variation_images") == "flat-lay-01",
+        "the swatch source",
+    )
+    screen.get_by_role("button", name="Images").tap()
+    screen.wait_for(state="hidden")
+    page.get_by_text("Swatches from flat-lay-01").wait_for(state="visible")
+    for row in range(4):
+        assert "Swatch" in (_rows(page).nth(row).text_content() or "")
+
+
+def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone_page) -> None:
+    page = phone_page
+    _open_editor(page)
+    page.get_by_role("link", name=re.compile("^Listing images")).tap()
+    page.wait_for_url("**/listings/take-a-hike/images")
+    _open_image(page, "flat-lay-01 · black")
+    assert page.url.endswith("/images/flat-lay-01-black")
+    screen = _image_page(page)
+    assert screen.get_by_role("button", name="Previous image").is_disabled()
+
+    screen.get_by_role("button", name="Next image").tap()
+    page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
+    page.wait_for_url("**/images/flat-lay-01-blue-jean")
+    screen.get_by_role("heading", name="flat-lay-01 · blue-jean").wait_for(state="visible")
+    screen.get_by_role("button", name="Next image").tap()
+    page.get_by_role("dialog", name="Image 3 of 4").wait_for(state="visible")
+    screen.get_by_role("button", name="Previous image").tap()
+    page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
+
+    # Steps replace the address, so Images is one step back to the list, and the next leaves.
+    screen.get_by_role("button", name="Images").tap()
+    screen.wait_for(state="hidden")
+    page.wait_for_url("**/listings/take-a-hike/images")
+    page.get_by_role("list", name="Listing images").wait_for(state="visible")
+    page.go_back()
+    page.wait_for_url("**/listings/take-a-hike")
+    page.get_by_role("list", name="Sections").wait_for(state="visible")
