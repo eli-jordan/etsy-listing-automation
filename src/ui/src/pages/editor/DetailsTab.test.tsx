@@ -310,6 +310,11 @@ describe("DetailsTab", () => {
     expect(onFlush).toHaveBeenCalled();
   });
 
+  it("keeps the desktop title a one-line input", () => {
+    renderTab();
+    expect(screen.getByLabelText("Title").tagName).toBe("INPUT");
+  });
+
   it("shows a field error inline under the title", () => {
     renderTab({ field_errors: { "etsy.title": "title is too long" } });
     expect(screen.getByText("title is too long")).toBeInTheDocument();
@@ -644,6 +649,17 @@ describe("DetailsTab on a phone", () => {
 
   const summary = () => screen.getByRole("region", { name: "AI suggestions waiting" });
   const related = () => screen.getByRole("complementary", { name: "Related listings" });
+
+  it("wraps the title over as many lines as it takes, still one line of text", () => {
+    const { onUpdate } = renderTab(etsy({ title: "Take A Hike Tee" }));
+    const title = screen.getByLabelText("Title");
+    expect(title.tagName).toBe("TEXTAREA");
+    expect(title).toHaveValue("Take A Hike Tee");
+    // Return would start a second line, which an Etsy title cannot have.
+    expect(fireEvent.keyDown(title, { key: "Enter" })).toBe(false);
+    fireEvent.change(title, { target: { value: "Take A Hike\nTee" } });
+    expect(onUpdate).toHaveBeenCalledWith({ etsy: { title: "Take A Hike Tee" } });
+  });
 
   it("sums up exactly the fields a proposal leaves waiting", async () => {
     mockSeoReadiness();
