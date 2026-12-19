@@ -1,7 +1,7 @@
 import type { components } from "../../api/schema";
 import { preferredProof, type Sample } from "../../api/samples";
 import { isMockup, mediaLabel } from "../../media";
-import type { MediaEntry, TemplateMediaEntry } from "../../types";
+import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { newestProof } from "./perOrder";
 
 /** Which sample's proof one of a custom listing's mockups prints (`samples/<id>/proofs/<proof>.png`). */
@@ -45,4 +45,13 @@ export function imagesUsing(media: readonly MediaEntry[], sample: string): strin
   return media
     .filter((m): m is TemplateMediaEntry => isMockup(m) && m.sample?.id === sample)
     .map(mediaLabel);
+}
+
+/** The patch that has `entry` print `choice`. */
+export function withSample(
+  detail: ListingDetail,
+  entry: TemplateMediaEntry,
+  choice: SampleChoice,
+): { media: MediaEntry[] } {
+  return { media: detail.media.map((m) => (m === entry ? { ...entry, sample: choice } : m)) };
 }
