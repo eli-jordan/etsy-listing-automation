@@ -220,7 +220,7 @@ def test_the_images_list_stands_alone_and_an_image_page_reorders_it(
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="hidden")
 
-    screen = _open_image(page, "flat-lay-01 · blue-jean")
+    screen = _open_image(page, "Flat Lay 01 · Blue Jean")
     screen.get_by_role("button", name="Move later").tap()
     screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
     assert page.url.endswith("/images/flat-lay-01-blue-jean")
@@ -228,6 +228,34 @@ def test_the_images_list_stands_alone_and_an_image_page_reorders_it(
     listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
     eventually(page, lambda: _colours(listing) == ["black", "ivory", "blue-jean", "moss"], "moved")
     assert_mobile_page_fits(page)
+
+
+def test_image_rows_read_as_words_with_their_chips_on_one_short_line(phone_page) -> None:
+    """Seller review: readable names in the body font, chips small and on one line."""
+    page = phone_page
+    _open_editor(page, "Listing images")
+    first = _rows(page).first
+    first.get_by_role("button", name="Open Flat Lay 01 · Black", exact=True).wait_for()
+    name = first.get_by_text("Flat Lay 01 · Black", exact=True)
+    assert "Caprasimo" not in name.evaluate("el => getComputedStyle(el).fontFamily")
+    chips = first.locator(".chip")
+    tops = {round(chip.bounding_box()["y"]) for chip in chips.all()}
+    assert len(tops) == 1
+    assert first.bounding_box()["height"] < 90
+    assert_mobile_page_fits(page)
+
+
+def test_full_screen_opens_the_lightbox_at_the_image(phone_page) -> None:
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "Flat Lay 01 · Ivory")
+    screen.get_by_role("button", name="Full screen").tap()
+    count = page.locator(".lightbox__count")
+    count.wait_for(state="visible")
+    assert count.inner_text() == "3 / 4"
+    swipe(page, (195, 300), (195, 700))
+    page.locator(".lightbox").wait_for(state="detached")
+    assert screen.is_visible()
 
 
 def test_the_lightbox_swipes_between_images_and_down_to_close(phone_page) -> None:
@@ -353,7 +381,7 @@ def test_the_sections_and_their_issue_counts_fit_a_320px_screen(
 def test_design_position_opens_the_preview_full_screen_ready_to_position(phone_page) -> None:
     page = phone_page
     _open_editor(page, "Listing images")
-    screen = _open_image(page, "flat-lay-01 · black")
+    screen = _open_image(page, "Flat Lay 01 · Black")
     screen.get_by_role("button", name="Design position").tap()
 
     sheet = page.get_by_role("dialog", name="flat-lay-01 · black")
@@ -472,7 +500,7 @@ def test_make_thumbnail_moves_the_open_image_first_at_the_same_address(
 ) -> None:
     page = phone_page
     _open_editor(page, "Listing images")
-    screen = _open_image(page, "flat-lay-01 · ivory")
+    screen = _open_image(page, "Flat Lay 01 · Ivory")
     screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
     screen.get_by_role("button", name="Make thumbnail").tap()
 
@@ -494,7 +522,7 @@ def test_a_mockups_template_card_makes_it_the_swatch_source(
     """Plan P9: the template's own controls on the image page, as the desktop locator has."""
     page = phone_page
     _open_editor(page, "Listing images")
-    screen = _open_image(page, "flat-lay-01 · black")
+    screen = _open_image(page, "Flat Lay 01 · Black")
     card = screen.get_by_role("region", name="Mockup template")
     switch = card.get_by_role("switch", name=re.compile("Use for Etsy colour swatches"))
     assert switch.get_attribute("aria-checked") == "false"
@@ -518,7 +546,7 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     _open_editor(page)
     page.get_by_role("link", name=re.compile("^Listing images")).tap()
     page.wait_for_url("**/listings/take-a-hike/images")
-    _open_image(page, "flat-lay-01 · black")
+    _open_image(page, "Flat Lay 01 · Black")
     assert page.url.endswith("/images/flat-lay-01-black")
     screen = _image_page(page)
     assert screen.get_by_role("button", name="Previous image").is_disabled()
@@ -526,7 +554,7 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     screen.get_by_role("button", name="Next image").tap()
     page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
     page.wait_for_url("**/images/flat-lay-01-blue-jean")
-    screen.get_by_role("heading", name="flat-lay-01 · blue-jean").wait_for(state="visible")
+    screen.get_by_role("heading", name="Flat Lay 01 · Blue Jean").wait_for(state="visible")
     screen.get_by_role("button", name="Next image").tap()
     page.get_by_role("dialog", name="Image 3 of 4").wait_for(state="visible")
     screen.get_by_role("button", name="Previous image").tap()

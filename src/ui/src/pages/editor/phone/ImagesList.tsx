@@ -19,6 +19,8 @@ import { useReorder } from "../../../phone/useReorder";
 import type { MediaEntry } from "../../../types";
 import { MAX_IMAGES, MAX_VIDEOS, moved } from "../mediaEdits";
 import { TileBadges } from "../MediaReel";
+import { imageNames } from "./imageNames";
+import type { SampleFace } from "./sampleFaces";
 
 /**
  * The listing's gallery on a phone (interactions.md, *Listing images*): a row per image with a
@@ -32,6 +34,8 @@ interface Props {
   listing: MediaOwner | null;
   swatchTemplate: string | null;
   layerCounts: Readonly<Record<string, number>>;
+  /** The sample each image prints, on a custom listing. */
+  printed: readonly (SampleFace | null)[];
   withIssues: ReadonlySet<number>;
   onReorder: (from: number, to: number) => void;
   onOpen: (index: number) => void;
@@ -44,6 +48,7 @@ export function ImagesList({
   listing,
   swatchTemplate,
   layerCounts,
+  printed,
   withIssues,
   onReorder,
   onOpen,
@@ -58,6 +63,7 @@ export function ImagesList({
     },
   });
   const images = media.filter((entry) => mediaKind(entry) === "image").length;
+  const names = imageNames(media);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -88,6 +94,8 @@ export function ImagesList({
               {...reorder.row(index)}
               entry={entry}
               index={index}
+              name={names[index] ?? mediaLabel(entry)}
+              sample={printed[index] ?? null}
               picture={pictureFor(entry, scene, "tile", listing)}
               swatch={suppliesSwatch(entry, swatchTemplate)}
               layers={typeof entry === "object" && entry.id ? (layerCounts[entry.id] ?? 0) : 0}
@@ -119,6 +127,8 @@ function ImageRow({
   ref,
   entry,
   index,
+  name,
+  sample,
   picture,
   swatch,
   layers,
@@ -129,6 +139,8 @@ function ImageRow({
   ref: (element: HTMLElement | null) => (() => void) | undefined;
   entry: MediaEntry;
   index: number;
+  name: string;
+  sample: SampleFace | null;
   picture: string;
   swatch: boolean;
   layers: number;
@@ -136,7 +148,6 @@ function ImageRow({
   handle: ReturnType<ReturnType<typeof useReorder>["handle"]> | null;
   onOpen: () => void;
 }) {
-  const label = mediaLabel(entry);
   const video = mediaKind(entry) === "video";
   return (
     <li
@@ -163,15 +174,28 @@ function ImageRow({
       <button
         type="button"
         className="flex min-w-0 flex-1 items-center gap-3 py-2 pr-2 text-left [border:none] [background:none]"
-        aria-label={`Open ${label}`}
+        aria-label={`Open ${name}`}
         onClick={onOpen}
       >
         <RowPicture entry={entry} index={index} picture={picture} hasIssues={hasIssues} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-md font-semibold text-text">{label}</span>
-          <span className="chips">
+          <span className="truncate font-body text-md font-semibold text-text">{name}</span>
+          <span className="chips gap-1 [&>.chip]:min-h-[24px] [&>.chip]:px-2 [&>.chip]:py-0 [&>.chip]:text-sm">
             {index === 0 && <Chip on>Etsy thumbnail</Chip>}
             {index === 1 && video && <Chip>Featured · shown 2nd</Chip>}
+            {sample !== null && (
+              <Chip title={`Prints ${sample.name}'s sample`}>
+                {sample.photo !== null && (
+                  <img
+                    src={sample.photo}
+                    alt=""
+                    loading="lazy"
+                    className="-ml-[5px] size-[18px] rounded-pill object-cover"
+                  />
+                )}
+                {sample.name}
+              </Chip>
+            )}
             {swatch && (
               <Chip>
                 <DiamondIcon weight="fill" aria-hidden="true" />
