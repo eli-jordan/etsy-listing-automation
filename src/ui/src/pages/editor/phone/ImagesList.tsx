@@ -64,6 +64,7 @@ export function ImagesList({
   });
   const images = media.filter((entry) => mediaKind(entry) === "image").length;
   const names = imageNames(media);
+  const full = images >= MAX_IMAGES;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -73,7 +74,13 @@ export function ImagesList({
           </span>
           <span className="hint">{listHint(images)}</span>
         </div>
-        <button type="button" className="btn btn-primary min-h-[44px]" onClick={onAdd}>
+        {/* At Etsy's limit the line beside it says what to do, so Add steps back. */}
+        <button
+          type="button"
+          className={`btn ${full ? "btn-quiet" : "btn-primary"} min-h-[44px]`}
+          disabled={full}
+          onClick={onAdd}
+        >
           <PlusIcon weight="bold" aria-hidden="true" />
           Add image
         </button>

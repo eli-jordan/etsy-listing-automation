@@ -129,6 +129,22 @@ describe("the images list on a phone", () => {
     expect(screen.getByRole("dialog", { name: "Add media" })).toBeInTheDocument();
   });
 
+  it("draws Add image in the accent while the gallery has room", () => {
+    mount();
+    expect(screen.getByRole("button", { name: "Add image" })).toHaveClass("btn-primary");
+  });
+
+  it("keeps Add image quiet and disabled once the gallery holds 20 images", () => {
+    mount({ media: Array.from({ length: edits.MAX_IMAGES }, (_, i) => `./${i}.png`) });
+    const add = screen.getByRole("button", { name: "Add image" });
+    expect(add).toBeDisabled();
+    expect(add).toHaveClass("btn-quiet");
+    expect(add).not.toHaveClass("btn-primary");
+    expect(
+      screen.getByText("At Etsy's 20-image limit — remove one before adding another"),
+    ).toBeInTheDocument();
+  });
+
   it("commits a handle drag through reorder, the video staying second", () => {
     vi.useFakeTimers();
     layRowsOut();
