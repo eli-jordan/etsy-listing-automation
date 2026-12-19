@@ -9,6 +9,8 @@ a real browser.
   folder and lands back on the Listing templates page.
 * Dropping PNGs on a card lands on staging with that template chosen,
   skipping New batch (UI doc §2).
+* On a phone a card opens the template, whose round Start batch pin opens New
+  batch with it chosen (phone editor plan PR 8).
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png
 from tests.support.browser import origin
+from tests.support.mobile import assert_mobile_page_fits
 
 pytestmark = pytest.mark.browser
 
@@ -99,3 +102,44 @@ def test_dropping_pngs_on_a_card_stages_them_and_the_editor_deletes_the_template
 
     page.wait_for_url("**/listing-templates")
     assert not folder.exists()
+
+
+def _middle(box: dict) -> float:
+    return box["y"] + box["height"] / 2
+
+
+def test_a_phone_opens_a_template_from_its_card_and_starts_a_batch_from_its_pin(
+    phone_page, workspace_root: Path
+) -> None:
+    a_listing_template(Workspace.discover(root_override=workspace_root))
+    page = phone_page
+    page.goto(f"{origin(page)}/listing-templates")
+    card = (
+        page.get_by_role("list", name="Listing templates")
+        .get_by_role("listitem")
+        .filter(has_text=LISTING_TEMPLATE)
+    )
+    card.get_by_role("link", name="Start batch").wait_for(state="visible")
+    assert_mobile_page_fits(page)
+
+    card.get_by_role("link", name=f"Open {LISTING_TEMPLATE}").tap()
+    page.wait_for_url(f"**/listing-templates/{LISTING_TEMPLATE}")
+    page.get_by_role("list", name="Sections").wait_for(state="visible")
+    assert page.get_by_text("Listing template", exact=True).is_visible()
+
+    # Plan P5: Start batch where a listing has Deploy, on one line with ⋯ and left of it.
+    start = page.get_by_role("group", name="Template actions").get_by_role(
+        "button", name="Start batch"
+    )
+    pin = start.bounding_box()
+    more = page.get_by_role("button", name="More actions").bounding_box()
+    assert abs(_middle(pin) - _middle(more)) < 4
+    assert pin["x"] + pin["width"] <= more["x"]
+
+    start.tap()
+    page.wait_for_url(f"**/batches/new?template={LISTING_TEMPLATE}")
+    chosen = page.get_by_role("radiogroup", name="Listing template").get_by_role(
+        "radio", checked=True
+    )
+    chosen.wait_for(state="visible")
+    assert LISTING_TEMPLATE in chosen.inner_text()
