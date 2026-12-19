@@ -21,6 +21,23 @@
     opacity: 0;
     visibility: hidden;
   }
+
+  /* AI Mode's choices under a field: the heading and each button keep one
+     line, and the buttons wrap under the heading, to the right, rather than
+     breaking every label in two. */
+  .seo-suggestion__topline {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .seo-suggestion__topline > :last-child {
+    margin-left: auto;
+  }
+
+  .seo-suggestion__identity > *,
+  .seo-suggestion__topline button {
+    white-space: nowrap;
+  }
 }
 
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
