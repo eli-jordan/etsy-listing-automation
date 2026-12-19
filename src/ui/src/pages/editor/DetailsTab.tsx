@@ -19,7 +19,7 @@ import { Chip } from "../../components/ui/Chip";
 
 const INLINE_BODY = { title: "Write inline body" };
 
-const MAX_TITLE_LENGTH = 140;
+export const MAX_TITLE_LENGTH = 140;
 const CREATE_SECTION_VALUE = "create";
 
 /** Where `config/listing_validation.py` files every description issue

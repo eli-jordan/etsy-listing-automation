@@ -283,6 +283,14 @@ function newTemplateFromListingUrl(listing: string): string {
   return `/listing-templates/new?from_listing=${encodeURIComponent(listing)}`;
 }
 
+/** The head's wrapper: a phone's section screen (`editor-head--section`), whose bar names the
+ * section, leaves the head only the save state and the AI steps, on a compact line with no rule
+ * so the section starts right under the bar; a desktop with inline actions moves the rule. */
+function headWrapper(section: SectionId | null, inlineActions: ReactNode): string | undefined {
+  if (section !== null) return "editor-head--section";
+  return inlineActions ? "editor-head--actions" : undefined;
+}
+
 function headCrumb({
   section,
   listing,
@@ -342,22 +350,16 @@ export function EditorHead({
 
   return (
     <HeadAlertSlot value={isPhone ? alertSlot : null}>
-      <div className={inlineActions ? "editor-head--actions" : undefined}>
+      <div className={headWrapper(section, inlineActions)}>
         {/* One line on the desktop. The AI workflow indicator joins it while a run goes, so a
             wrapping head would jump every drawer below under the pointer: the meta gives way
             first (ellipsis, a million times the title's shrink), then the title. Once saved,
             the meta is the save chip, whose card must not be clipped. With inline actions the
             rule under the head moves to the action row. */}
         <PageHead
-          className="page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_title]:shrink-[0.001] [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap"
+          className="page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_title]:shrink-[0.001] [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[.editor-head--section>&]:mb-2 phone:[.editor-head--section>&]:pb-0 phone:[.editor-head--section>&]:[border-bottom:none] phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap"
           crumbs={[crumb]}
-          title={
-            section === null ? (
-              title
-            ) : (
-              <h1 className="page-head__title">{SECTION_LABEL[section]}</h1>
-            )
-          }
+          title={section === null ? title : null}
           badges={
             section === null && (
               <>
@@ -377,11 +379,7 @@ export function EditorHead({
           actionsClassName="self-center"
         />
         {/* Plan P5: Mark reviewed and Deploy, or Start batch, as round pins beside ⋯. */}
-        {isPhone && pins && (
-          <PinnedActions label={listing ? "Listing actions" : "Template actions"}>
-            {pins}
-          </PinnedActions>
-        )}
+        {isPhone && <PhoneBar listing={listing} section={section} pins={pins} />}
         {isPhone && (
           <div
             className="head-alerts -mt-1 mb-3 empty:hidden [&_.action-row\_\_error]:block [&_.action-row\_\_error]:text-md"
@@ -399,6 +397,27 @@ export function EditorHead({
         )}
       </div>
     </HeadAlertSlot>
+  );
+}
+
+/** A phone's round buttons beside ⋯, and on a section's screen the section's name before them. */
+function PhoneBar({
+  listing,
+  section,
+  pins,
+}: {
+  listing: boolean;
+  section: SectionId | null;
+  pins: ReactNode;
+}) {
+  if (!pins && section === null) return null;
+  return (
+    <PinnedActions
+      label={listing ? "Listing actions" : "Template actions"}
+      title={section === null ? null : SECTION_LABEL[section]}
+    >
+      {pins}
+    </PinnedActions>
   );
 }
 
@@ -731,7 +750,7 @@ export function ListingEditorShell(props: ShellProps) {
           items={gallery.items}
           designs={designPictures(detail, template, perOrder.styleUrl)}
           edit={slideshowEdit}
-          samples={perOrder.counts.samples}
+          samples={perOrder.samples}
           proposalWaiting={(aiSeo?.proposal ?? null) !== null}
           head={head}
           conflict={galleryConflict}
@@ -787,7 +806,7 @@ function PhoneEditor({
   items: ComponentProps<typeof SectionsPage>["items"];
   designs: readonly string[];
   edit: ComponentProps<typeof SectionsPage>["edit"];
-  samples: number | null;
+  samples: ComponentProps<typeof SectionsPage>["samples"];
   proposalWaiting: boolean;
   head: ReactNode;
   conflict: ReactNode;

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { listingDesignThumbnailUrl } from "../../api/listings";
 import {
   designLibraryQuery,
@@ -37,6 +37,7 @@ import { printAreaUrl } from "../../api/mockupPreviews";
 import type { Sample } from "../../api/samples";
 import { newestProof, sampleMockupUrl } from "./perOrder";
 import { Switch } from "../../components/ui/Switch";
+import { Chip } from "../../components/ui/Chip";
 import { ColourSlideshow } from "./ColourSlideshow";
 
 /** A listing that designs per order: the stage prints its newest sample proof, or a
@@ -139,7 +140,7 @@ export function VariantsTab({
     });
   }
 
-  function onlyShade(shade: "dark" | "light") {
+  function onlyShade(shade: Tone) {
     if (!profile) return;
     setColours(colourNames.filter((colour) => profile.colors[colour] === shade));
   }
@@ -150,7 +151,7 @@ export function VariantsTab({
 
   const garmentField = (
     <div className="field">
-      <label htmlFor="variants-garment">Garment profile</label>
+      <label htmlFor="variants-garment">{phone ? "Shirt" : "Garment profile"}</label>
       <select
         id="variants-garment"
         value={detail.garment_profile}
@@ -248,33 +249,30 @@ export function VariantsTab({
   );
 
   if (phone) {
-    // Spec R7: the colour slideshow replaces the colour rows and the sticky stage; the
-    // garment, sizes and shades stay below it (interactions, *Variants*).
+    // Spec R7, as the seller's review of the prototype laid it out: the colour slideshow at
+    // the top replaces the colour rows and the sticky stage, then the shirt, its sizes and
+    // the shade buttons as phone rows (interactions, *Variants*).
     return (
       <div className="flex flex-col gap-3 phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start]">
         {shown !== null && (
           <ColourSlideshow
             colours={colourNames}
             enabled={detail.colors}
+            tones={tones}
             shown={shown}
             swatches={swatches}
             onShow={onPreview}
             onToggle={toggleColour}
             picture={stage}
             tag={<SlideTags detail={detail} colour={shown} profile={profile} />}
-          />
+          >
+            {printsCard}
+          </ColourSlideshow>
         )}
         <div className="flex flex-col gap-3">
-          {printsCard}
-          <fieldset>
-            <legend>Variants</legend>
-            {garmentField}
-            {sizesField}
-            <div className="field">
-              {coloursHead}
-              {shadePicker}
-            </div>
-          </fieldset>
+          {garmentField}
+          {profile && <PhoneSizes sizes={profile.sizes} />}
+          {hasShades && <OneShade onPick={onlyShade} />}
           {statusLine}
         </div>
         {dialogs}
@@ -414,6 +412,41 @@ function SlideTags({
   );
 }
 
+/** A phone's sizes, as chips: the garment sells every one, so they only say which. */
+function PhoneSizes({ sizes }: { sizes: readonly string[] }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label id={id}>Sizes</label>
+      <div role="group" aria-labelledby={id} className="chips">
+        {sizes.map((size) => (
+          <Chip key={size}>{size}</Chip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A phone's Dark and Light bulk buttons, worded apart from the slideshow's filter: they put
+ * one shade on sale and take the other off, where the filter only shows. */
+function OneShade({ onPick }: { onPick: (shade: Tone) => void }) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="field">
+      <label id={id}>Sell one shade</label>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-secondary flex-1" onClick={() => onPick("dark")}>
+          All dark
+        </button>
+        <button type="button" className="btn btn-secondary flex-1" onClick={() => onPick("light")}>
+          All light
+        </button>
+      </div>
+      <p className="hint">Puts every colour of that shade on sale and takes the rest off.</p>
+    </div>
+  );
+}
+
 /** A colour's light or dark tag, or a warning that its garment profile gives it no tone. */
 function ToneTag({ tone, profiled }: { tone: Tone | undefined; profiled: boolean }) {
   if (tone) {
@@ -511,7 +544,9 @@ function PerOrderStage({
         src={sampleMockupUrl(listing, sample, proof, template, colour)}
         alt={`${colour} on ${template}, printing the ${sample.label} sample`}
       />
-      <span className="preview-stage__tag">Sample · {sample.label}</span>
+      <span className="preview-stage__tag phone:glass phone:absolute phone:top-2 phone:left-2 phone:max-w-[calc(100%-16px)] phone:truncate phone:rounded-pill phone:px-[10px] phone:py-[3px] phone:text-sm">
+        Sample · {sample.label}
+      </span>
     </>
   );
 }

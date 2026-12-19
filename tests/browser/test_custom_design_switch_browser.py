@@ -199,7 +199,7 @@ def test_the_switch_card_and_samples_fit_a_phone(phone_page, workspace_root: Pat
     page = phone_page
     # On a phone the switch is the Design section's, and the stage the Variants slideshow's.
     open_listing(page, tab="Variants")
-    slide = "[aria-roledescription='slide'] .preview-stage img"
+    slide = "[aria-roledescription='slide'] img"
     page.wait_for_function(f"(document.querySelector({slide!r})?.src ?? '').includes('samples')")
     stage = page.locator(slide)
     assert "samples/s1/proofs/v1.png" in unquote(stage.get_attribute("src") or "")
@@ -215,7 +215,7 @@ def test_the_switch_card_and_samples_fit_a_phone(phone_page, workspace_root: Pat
     dialog = page.get_by_role("dialog", name="Print one design file instead?")
     dialog.get_by_role("button", name="Use one design file").click()
     wait_for_listing(page, workspace_root, lambda d: d.get("kind") == "stock")
-    page.get_by_role("button", name="Listing", exact=True).click()
+    page.get_by_role("button", name="Back to Listing", exact=True).click()
     sections = page.get_by_role("list", name="Sections")
     sections.wait_for(state="visible")
     assert sections.get_by_text("Customisation", exact=True).count() == 0

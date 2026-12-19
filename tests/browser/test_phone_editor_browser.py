@@ -49,6 +49,29 @@ def _middle(box: dict) -> float:
     return box["y"] + box["height"] / 2
 
 
+def _assert_rows_read_from_the_left(menu) -> None:
+    """Every row of a ⋯ menu, link or button, reads from the left, its icon in one column."""
+    rows = menu.locator(".btn-quiet").all()
+    icons = {round(row.locator("svg").first.bounding_box()["x"]) for row in rows}
+    assert len(rows) >= 2
+    assert len(icons) == 1, icons
+
+
+def _assert_the_bar_names(page, section: str) -> None:
+    """A section's name sits in the bar between Back and the round buttons, and the section's
+    save line is all that comes before the section, right under the bar."""
+    heading = page.get_by_role("heading", name=section)
+    heading.wait_for(state="visible")
+    bar = heading.bounding_box()
+    back = page.locator(".page-head--editor .page-head__crumb").bounding_box()
+    deploy = page.get_by_role("button", name="Deploy changes").bounding_box()
+    assert abs(_middle(bar) - _middle(back)) < 4
+    assert back["x"] + back["width"] <= bar["x"]
+    assert bar["x"] + bar["width"] <= deploy["x"]
+    head = page.locator(".page-head--editor").bounding_box()
+    assert head["y"] + head["height"] <= back["y"] + back["height"] + 60
+
+
 def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page) -> None:
     """Plan PR 1's walk: the hero swipes and opens the Lightbox, the pins sit on one line over
     it, every section opens at its address and comes back, and Deploy opens the deploy screen."""
@@ -76,6 +99,9 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
     assert abs(_middle(back) - _middle(more)) < 4
     assert abs(_middle(deploy) - _middle(more)) < 4
     assert deploy["x"] + deploy["width"] <= more["x"]
+    # Back is a round button the size of the "⋯".
+    assert back["width"] == pytest.approx(more["width"], abs=1)
+    assert back["height"] == pytest.approx(more["height"], abs=1)
     title = page.get_by_role("heading", name="take-a-hike").bounding_box()
     assert title["y"] >= hero["y"] + hero["height"] - 40
     assert_mobile_page_fits(page)
@@ -83,6 +109,7 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
     page.get_by_role("button", name="More actions").tap()
     sheet = page.get_by_role("dialog", name="take-a-hike")
     sheet.get_by_role("button", name="Create listing template").wait_for(state="visible")
+    _assert_rows_read_from_the_left(sheet)
     # A glass popover under the "⋯", without a Done: Escape or a tap outside closes it.
     page.keyboard.press("Escape")
     sheet.wait_for(state="hidden")
@@ -90,9 +117,22 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
     for name, section in _SECTIONS.items():
         page.get_by_role("link", name=re.compile(f"^{name}")).tap()
         page.wait_for_url(f"**/listings/take-a-hike/{section}")
-        page.get_by_role("heading", name=name).wait_for(state="visible")
+        heading = page.get_by_role("heading", name=name)
+        heading.wait_for(state="visible")
+        # The section's name sits in the bar between Back and the round buttons, and the
+        # section starts right under it.
+        bar = heading.bounding_box()
+        back = page.locator(".page-head--editor .page-head__crumb").bounding_box()
+        assert abs(_middle(bar) - _middle(back)) < 4
+        assert bar["x"] >= back["x"] + back["width"]
+        assert (
+            bar["x"] + bar["width"]
+            <= page.get_by_role("button", name="Deploy changes").bounding_box()["x"]
+        )
+        head = page.locator(".page-head--editor").bounding_box()
+        assert head["y"] + head["height"] <= back["y"] + back["height"] + 60
         assert_mobile_page_fits(page)
-        page.get_by_role("button", name="Listing", exact=True).tap()
+        page.get_by_role("button", name="Back to Listing", exact=True).tap()
         page.wait_for_url("**/listings/take-a-hike")
         page.get_by_role("list", name="Sections").wait_for(state="visible")
 
@@ -120,7 +160,7 @@ def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
     # Scrolling the section is its own: the list keeps its place.
     page.evaluate("window.scrollTo(0, 200)")
     page.wait_for_timeout(300)
-    page.get_by_role("button", name="Listing", exact=True).tap()
+    page.get_by_role("button", name="Back to Listing", exact=True).tap()
     page.get_by_role("list", name="Sections").wait_for(state="visible")
     page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
 
@@ -131,7 +171,7 @@ def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
     page.reload()
     page.get_by_role("heading", name="Pricing").wait_for(state="visible")
     page.evaluate(manual)
-    page.get_by_role("button", name="Listing", exact=True).tap()
+    page.get_by_role("button", name="Back to Listing", exact=True).tap()
     page.get_by_role("list", name="Sections").wait_for(state="visible")
     page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
 
@@ -170,6 +210,47 @@ def test_variants_turns_a_colour_on_from_its_slide(phone_page, workspace_root: P
 
     on_sale.get_by_role("button", name="Show moss").click()
     page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
+    assert_mobile_page_fits(page)
+
+
+def test_variants_filters_the_slides_and_rails_every_colour(
+    phone_page, workspace_root: Path
+) -> None:
+    """The seller's review of the prototype: the slide fills its width under the filter, the
+    colour's bar and switch sit over the photo's foot, a rail of every colour runs under it,
+    and the shirt comes after the colours on sale."""
+    edit_listing(
+        workspace_root,
+        colors=["black", "ivory"],
+        media=[{"template": "flat-lay-01", "colour": c} for c in ("black", "ivory")],
+    )
+    page = phone_page
+    _open_editor(page, "Variants")
+    slide = page.get_by_role("group", name="black, 1 of 4")
+    slide.wait_for(state="visible")
+    picture = slide.get_by_role("img")
+    page.wait_for_function(
+        "(img) => img.complete && img.naturalWidth > 0", arg=picture.element_handle()
+    )
+    photo = picture.bounding_box()
+    frame = slide.bounding_box()
+    assert abs(photo["width"] - frame["width"]) < 2
+    bar = slide.get_by_role("switch", name="black").bounding_box()
+    assert photo["y"] < bar["y"]
+    assert bar["y"] + bar["height"] < photo["y"] + photo["height"]
+
+    rail = page.get_by_role("group", name="Every colour")
+    rail.get_by_role("button", name="moss, not on sale").click()
+    page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
+
+    page.get_by_role("radio", name="On 2").click()
+    slide = page.get_by_role("group", name="ivory, 2 of 2")
+    slide.wait_for(state="visible")
+    assert rail.get_by_role("button").count() == 2
+
+    shirt = page.get_by_label("Shirt").bounding_box()
+    on_sale = page.get_by_role("group", name="On sale · 2 of 4").bounding_box()
+    assert slide.bounding_box()["y"] < on_sale["y"] < shirt["y"]
     assert_mobile_page_fits(page)
 
 
@@ -220,7 +301,7 @@ def test_the_images_list_stands_alone_and_an_image_page_reorders_it(
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="hidden")
 
-    screen = _open_image(page, "flat-lay-01 · blue-jean")
+    screen = _open_image(page, "Flat Lay 01 · Blue Jean")
     screen.get_by_role("button", name="Move later").tap()
     screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
     assert page.url.endswith("/images/flat-lay-01-blue-jean")
@@ -228,6 +309,34 @@ def test_the_images_list_stands_alone_and_an_image_page_reorders_it(
     listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
     eventually(page, lambda: _colours(listing) == ["black", "ivory", "blue-jean", "moss"], "moved")
     assert_mobile_page_fits(page)
+
+
+def test_image_rows_read_as_words_with_their_chips_on_one_short_line(phone_page) -> None:
+    """Seller review: readable names in the body font, chips small and on one line."""
+    page = phone_page
+    _open_editor(page, "Listing images")
+    first = _rows(page).first
+    first.get_by_role("button", name="Open Flat Lay 01 · Black", exact=True).wait_for()
+    name = first.get_by_text("Flat Lay 01 · Black", exact=True)
+    assert "Caprasimo" not in name.evaluate("el => getComputedStyle(el).fontFamily")
+    chips = first.locator(".chip")
+    tops = {round(chip.bounding_box()["y"]) for chip in chips.all()}
+    assert len(tops) == 1
+    assert first.bounding_box()["height"] < 90
+    assert_mobile_page_fits(page)
+
+
+def test_full_screen_opens_the_lightbox_at_the_image(phone_page) -> None:
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "Flat Lay 01 · Ivory")
+    screen.get_by_role("button", name="Full screen").tap()
+    count = page.locator(".lightbox__count")
+    count.wait_for(state="visible")
+    assert count.inner_text() == "3 / 4"
+    swipe(page, (195, 300), (195, 700))
+    page.locator(".lightbox").wait_for(state="detached")
+    assert screen.is_visible()
 
 
 def test_the_lightbox_swipes_between_images_and_down_to_close(phone_page) -> None:
@@ -353,7 +462,7 @@ def test_the_sections_and_their_issue_counts_fit_a_320px_screen(
 def test_design_position_opens_the_preview_full_screen_ready_to_position(phone_page) -> None:
     page = phone_page
     _open_editor(page, "Listing images")
-    screen = _open_image(page, "flat-lay-01 · black")
+    screen = _open_image(page, "Flat Lay 01 · Black")
     screen.get_by_role("button", name="Design position").tap()
 
     sheet = page.get_by_role("dialog", name="flat-lay-01 · black")
@@ -472,7 +581,7 @@ def test_make_thumbnail_moves_the_open_image_first_at_the_same_address(
 ) -> None:
     page = phone_page
     _open_editor(page, "Listing images")
-    screen = _open_image(page, "flat-lay-01 · ivory")
+    screen = _open_image(page, "Flat Lay 01 · Ivory")
     screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
     screen.get_by_role("button", name="Make thumbnail").tap()
 
@@ -494,7 +603,7 @@ def test_a_mockups_template_card_makes_it_the_swatch_source(
     """Plan P9: the template's own controls on the image page, as the desktop locator has."""
     page = phone_page
     _open_editor(page, "Listing images")
-    screen = _open_image(page, "flat-lay-01 · black")
+    screen = _open_image(page, "Flat Lay 01 · Black")
     card = screen.get_by_role("region", name="Mockup template")
     switch = card.get_by_role("switch", name=re.compile("Use for Etsy colour swatches"))
     assert switch.get_attribute("aria-checked") == "false"
@@ -518,7 +627,7 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     _open_editor(page)
     page.get_by_role("link", name=re.compile("^Listing images")).tap()
     page.wait_for_url("**/listings/take-a-hike/images")
-    _open_image(page, "flat-lay-01 · black")
+    _open_image(page, "Flat Lay 01 · Black")
     assert page.url.endswith("/images/flat-lay-01-black")
     screen = _image_page(page)
     assert screen.get_by_role("button", name="Previous image").is_disabled()
@@ -526,7 +635,7 @@ def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone
     screen.get_by_role("button", name="Next image").tap()
     page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
     page.wait_for_url("**/images/flat-lay-01-blue-jean")
-    screen.get_by_role("heading", name="flat-lay-01 · blue-jean").wait_for(state="visible")
+    screen.get_by_role("heading", name="Flat Lay 01 · Blue Jean").wait_for(state="visible")
     screen.get_by_role("button", name="Next image").tap()
     page.get_by_role("dialog", name="Image 3 of 4").wait_for(state="visible")
     screen.get_by_role("button", name="Previous image").tap()

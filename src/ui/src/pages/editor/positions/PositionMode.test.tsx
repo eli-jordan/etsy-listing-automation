@@ -693,14 +693,14 @@ describe.each([
   /** The full-screen preview, opened from the image page's Design position. */
   async function openSheet(listing?: ListingDetail) {
     const { onUpdate } = mount(listing);
-    const page = await openPage("folded · black");
+    const page = await openPage("Folded · Black");
     fireEvent.click(await page.findByRole("button", { name: "Design position" }));
     return { sheet: await screen.findByRole("dialog", { name: "folded · black" }), onUpdate };
   }
 
   it("shows the gallery as a list, with no preview pane", async () => {
     mount();
-    await screen.findByRole("button", { name: "Open folded · black" });
+    await screen.findByRole("button", { name: "Open Folded · Black" });
     expect(document.querySelector(".preview-pane")).toBeNull();
   });
 
@@ -766,14 +766,14 @@ describe.each([
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(within(imagePage()).getByRole("button", { name: "Images" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    await openPage("folded · white");
+    await openPage("Folded · White");
     expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
   });
 
   it("offers no Design position for a file, which has no design to position", async () => {
     fakeListings().listCommonMedia.mockResolvedValue([SIZE_CHART]);
     mount();
-    const page = await openPage("size-chart");
+    const page = await openPage("Size Chart");
     expect(page.queryByRole("button", { name: "Design position" })).toBeNull();
   });
 });

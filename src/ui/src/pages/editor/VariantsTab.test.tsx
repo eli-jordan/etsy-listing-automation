@@ -699,9 +699,10 @@ describe("VariantsTab's colour designs (interactions §5-§7)", () => {
 });
 
 describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
-  /* Interactions, *Variants*: a slide per colour with its picture and switch,
-     the colours on sale as chips that jump to their slide, and the garment,
-     size and shade controls below. Plan P1: phone only. */
+  /* Interactions, *Variants*, as the seller's review of the prototype laid it out: the slide
+     at the top, with the colour filter above it and a rail of every colour under it, a frosted
+     bar over the photo with the colour's switch, then the colours on sale, then the shirt, its
+     sizes and the shade buttons as phone rows. Plan P1: phone only. */
   const PROFILE = profile(
     { black: "dark", ivory: "light", navy: "dark" },
     { preview_template: "flat-lay-01" },
@@ -720,6 +721,13 @@ describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
   const slide = (colour: string) =>
     screen.findByRole("group", { name: new RegExp(`^${colour}, \\d+ of \\d+$`) });
   const onSale = () => screen.getByRole("group", { name: /^On sale/ });
+  const rail = () => screen.getByRole("group", { name: "Every colour" });
+  const filter = (name: string) =>
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Show colours" })).getByRole("radio", {
+        name,
+      }),
+    );
 
   it("shows one slide per colour, in order, each with its picture", async () => {
     const { container } = renderPhone();
@@ -728,28 +736,82 @@ describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
     expect(within(first).getByAltText("black on flat-lay-01")).toBeInTheDocument();
     // The slideshow replaces the colour rows and the sticky stage.
     expect(container.querySelector(".color-row")).toBeNull();
+    expect(screen.getByText("1 / 3 · swipe")).toBeInTheDocument();
 
     act(() => drag(first, [300, 100], [100, 100]));
     const second = await slide("ivory");
     expect(second).toHaveAccessibleName("ivory, 2 of 3");
     expect(within(second).getByAltText("ivory on flat-lay-01")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Next colour" }));
-    expect(await slide("navy")).toHaveAccessibleName("navy, 3 of 3");
-    expect(screen.getByRole("button", { name: "Next colour" })).toBeDisabled();
   });
 
-  it("switches a colour on and off from its slide", async () => {
+  it("switches a colour on and off from the bar over its photo", async () => {
     const { onUpdate } = renderPhone();
     await slide("black");
-    fireEvent.click(screen.getByRole("button", { name: "Next colour" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next colour" }));
+    fireEvent.click(within(rail()).getByRole("button", { name: "navy, not on sale" }));
     const navy = await slide("navy");
     expect(within(navy).getByText("Not on sale")).toBeInTheDocument();
 
     fireEvent.click(within(navy).getByRole("switch", { name: "navy" }));
 
     expect(onUpdate).toHaveBeenCalledWith({ colors: ["black", "ivory", "navy"] });
+  });
+
+  it("rails every colour under the slide, marks the ones on sale and goes to a tapped one", async () => {
+    renderPhone();
+    await slide("black");
+    const swatches = within(rail()).getAllByRole("button");
+    expect(swatches.map((swatch) => swatch.getAttribute("aria-label"))).toEqual([
+      "black, on sale",
+      "ivory, on sale",
+      "navy, not on sale",
+    ]);
+    expect(swatches[0]).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(swatches[2] as HTMLElement);
+
+    expect(await slide("navy")).toHaveAccessibleName("navy, 3 of 3");
+    expect(screen.getByText("3 / 3 · swipe")).toBeInTheDocument();
+    expect(swatches[2]).toHaveAttribute("aria-pressed", "true");
+    expect(swatches[0]).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("filters the slides and the rail to dark, light or on-sale colours", async () => {
+    renderPhone();
+    await slide("black");
+    const options = within(screen.getByRole("radiogroup", { name: "Show colours" }))
+      .getAllByRole("radio")
+      .map((option) => option.textContent);
+    expect(options).toEqual(["All 3", "Dark", "Light", "On 2"]);
+
+    filter("Dark");
+    expect(await slide("black")).toHaveAccessibleName("black, 1 of 2");
+    expect(within(rail()).getAllByRole("button")).toHaveLength(2);
+
+    // The shown colour isn't light, so the filter shows its first light one.
+    filter("Light");
+    expect(await slide("ivory")).toHaveAccessibleName("ivory, 1 of 1");
+
+    filter("On 2");
+    expect(await slide("ivory")).toHaveAccessibleName("ivory, 2 of 2");
+  });
+
+  it("offers only All and On when the garment gives its colours no shade", async () => {
+    renderPhone({}, [profile({}, { preview_template: "flat-lay-01" })]);
+    await slide("black");
+    expect(
+      within(screen.getByRole("radiogroup", { name: "Show colours" }))
+        .getAllByRole("radio")
+        .map((option) => option.textContent),
+    ).toEqual(["All 2", "On 2"]);
+  });
+
+  it("says so when a filter leaves no colour, and keeps the rest of the section", async () => {
+    renderPhone({ colors: [] });
+    await slide("black");
+    filter("On 0");
+    expect(await screen.findByText("No colours here.")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /, \d+ of \d+$/ })).toBeNull();
+    expect(screen.getByLabelText("Shirt")).toBeInTheDocument();
   });
 
   it("lists the colours on sale in slide order", async () => {
@@ -783,6 +845,18 @@ describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
     );
   });
 
+  it("shows every colour again when an On sale chip names one the filter hides", async () => {
+    renderPhone();
+    await slide("black");
+    filter("Dark");
+    expect(await slide("black")).toHaveAccessibleName("black, 1 of 2");
+
+    fireEvent.click(within(onSale()).getByRole("button", { name: "Show ivory" }));
+
+    expect(await slide("ivory")).toHaveAccessibleName("ivory, 2 of 3");
+    expect(screen.getByRole("radio", { name: "All 3" })).toHaveAttribute("aria-checked", "true");
+  });
+
   it("asks before a slide's switch deletes an image with layers", async () => {
     const layered = {
       id: "flat-lay-01-black",
@@ -807,14 +881,40 @@ describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
     );
   });
 
-  it("keeps the garment, sizes and shade controls below the slideshow", async () => {
-    renderPhone();
+  it("puts the slide first, then On sale, then the shirt, its sizes and the shade buttons", async () => {
+    const { container } = renderPhone();
     const show = await slide("black");
-    const garment = screen.getByLabelText("Garment profile");
-    const dark = screen.getByRole("button", { name: "Dark" });
-    for (const control of [garment, dark]) {
-      expect(show.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    const shirt = screen.getByLabelText("Shirt");
+    const order = [
+      screen.getByRole("radiogroup", { name: "Show colours" }),
+      show,
+      rail(),
+      onSale(),
+      shirt,
+      screen.getByRole("group", { name: "Sizes" }),
+      screen.getByRole("button", { name: "All dark" }),
+    ];
+    order.slice(1).forEach((after, i) => {
+      const before = order[i] as HTMLElement;
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    // Phone rows, not the desktop's titled box.
+    expect(container.querySelector("fieldset")).toBeNull();
+    expect(shirt.tagName).toBe("SELECT");
+  });
+
+  it("sells one shade from its button, which the filter only shows", async () => {
+    const { onUpdate } = renderPhone();
+    await slide("black");
+    filter("Light");
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "All dark" }));
+    expect(onUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ colors: ["black", "navy"] }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "All light" }));
+    expect(onUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ colors: ["ivory"] }));
   });
 
   it("fetches only the neighbouring slides' pictures ahead, to spare mobile data", async () => {

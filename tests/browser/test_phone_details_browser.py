@@ -51,7 +51,7 @@ def test_the_summary_and_a_related_listings_tag(phone_page, workspace_root: Path
     # The tags field scrolls up to just under the pinned Back and its bar, not beneath them.
     summary.get_by_role("button", name=re.compile("^Tags")).click()
     top = _settled_top(page, ".field:has(#details-tag-draft)")
-    back = page.get_by_role("button", name="Listing", exact=True).bounding_box()
+    back = page.get_by_role("button", name="Back to Listing", exact=True).bounding_box()
     assert top >= back["y"] + back["height"]
     assert top <= back["y"] + back["height"] + 80
 

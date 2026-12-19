@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Sample } from "../../../api/samples";
+import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
 import type { LayerEditor } from "../../../layers/editor/store";
 import {
   type Artwork,
@@ -22,6 +23,7 @@ import { imageKey, movedKey } from "./imageAddress";
 import { LayerBoxes } from "./LayerBoxes";
 import { LayersCard } from "./LayersCard";
 import { SampleCard } from "./SampleCard";
+import { printedSample } from "./sampleFaces";
 
 /**
  * The Listing images tab on a phone (spec R8): the list, the add-media sheet, and the open
@@ -33,6 +35,8 @@ interface Props {
   scene: Artwork | null;
   listing: MediaOwner | null;
   layerCounts: Readonly<Record<string, number>>;
+  /** The gallery as the Lightbox shows it, one item per image. */
+  items: LightboxItem[];
   status: string;
   /** The add-media panel, the desktop's locator. */
   locator: ReactNode;
@@ -58,6 +62,7 @@ export function PhoneImages({
   scene,
   listing,
   layerCounts,
+  items,
   status,
   locator,
   page,
@@ -76,6 +81,9 @@ export function PhoneImages({
   const [adding, setAdding] = useState(false);
   // The open image's layer editor, which the Layers card opens and the picture's boxes move.
   const [editor, setEditor] = useState<LayerEditor | null>(null);
+  // The image page's Full screen: the Lightbox at its image.
+  const [shown, setShown] = useState<number | null>(null);
+  const [actualSize, setActualSize] = useState(false);
   const entry = pageIndex === null ? undefined : detail.media[pageIndex];
   const layered = pageEdits !== undefined && entry !== undefined ? layeredImage(entry) : null;
   const close = useClosePage(page, page.key !== undefined && pageIndex === null);
@@ -96,6 +104,7 @@ export function PhoneImages({
         listing={listing}
         swatchTemplate={swatchTemplate}
         layerCounts={layerCounts}
+        printed={detail.media.map((media) => printedSample(detail, samples, media))}
         withIssues={imagesWithIssues(detail.issues)}
         onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
         onOpen={(index) => page.open(imageKey(detail.media, index))}
@@ -124,6 +133,7 @@ export function PhoneImages({
             apply(edits.removeAt(detail, index));
             close();
           }}
+          onFullScreen={() => setShown(pageIndex)}
           overlay={
             layered !== null &&
             editor !== null && <LayerBoxes detail={detail} entry={layered} editor={editor} />
@@ -157,16 +167,27 @@ export function PhoneImages({
             )
           }
           templateName={isMockup(entry) ? entry.template : null}
-          template={
+          template={(position) => (
             <TemplateCard
               entry={entry}
               detail={detail}
               templates={templates}
               swatchTemplate={swatchTemplate}
               actions={templateActions}
+              position={position}
             />
-          }
+          )}
           onPosition={onPosition}
+        />
+      )}
+      {shown !== null && items[shown] !== undefined && (
+        <Lightbox
+          items={items}
+          index={shown}
+          actualSize={actualSize}
+          onActualSizeChange={setActualSize}
+          onIndexChange={setShown}
+          onClose={() => setShown(null)}
         />
       )}
       {adjust}
@@ -208,17 +229,20 @@ function TemplateCard({
   templates,
   swatchTemplate,
   actions,
+  position,
 }: {
   entry: MediaEntry;
   detail: ListingDetail;
   templates: readonly TemplateSummary[];
   swatchTemplate: string | null;
   actions: TemplateActions;
+  position: ReactNode;
 }) {
   const summary = isMockup(entry) ? templates.find((t) => t.name === entry.template) : undefined;
-  if (summary?.kind !== "colour-matrix") return null;
+  if (summary?.kind !== "colour-matrix") return position;
   return (
     <TemplateBody
+      phone={{ position }}
       template={summary}
       detail={detail}
       inCount={templateEntries(detail.media, summary.name)}
