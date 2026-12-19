@@ -1,12 +1,13 @@
-import { type RefObject, type SyntheticEvent, useRef, useState } from "react";
+import { type RefObject, type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { useSwipe } from "./useSwipe";
 
 /** How far past the open position the finger may pull before it stops following. */
 const OVERPULL = 40;
 
-/** Swipe left to reveal what sits `width` px behind an element; swipe right, or tap it, to
- * cover them again. The element follows the finger 1:1 and settles open or shut when it lets
- * go. A drag never counts as a tap on what it started on. */
+/** Swipe left to reveal what sits `width` px behind an element; swipe right, tap it, or press
+ * anywhere outside its parent (the row, with what it reveals) to cover them again, so one row
+ * of a list is open at a time. The element follows the finger 1:1 and settles open or shut when
+ * it lets go. A drag never counts as a tap on what it started on. */
 export function useSwipeReveal(zone: RefObject<HTMLElement | null>, width: number) {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -17,6 +18,17 @@ export function useSwipeReveal(zone: RefObject<HTMLElement | null>, width: numbe
     current.current = to;
     setOffset(to);
   };
+
+  const open = offset < 0;
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      const row = zone.current?.parentElement;
+      if (row && event.target instanceof Node && !row.contains(event.target)) settle(0);
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [open, zone]);
 
   useSwipe(zone, {
     axis: "x",
@@ -42,6 +54,7 @@ export function useSwipeReveal(zone: RefObject<HTMLElement | null>, width: numbe
     offset,
     dragging,
     close: () => settle(0),
+    open: () => settle(-width),
     /** On the moving element: a new touch starts fresh. */
     onPointerDownCapture: () => {
       moved.current = false;
