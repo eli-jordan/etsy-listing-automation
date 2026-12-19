@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import { garmentProfilesQuery, templatesQuery } from "../../../api/queries";
 import { preferredProof, proofUrl, type Sample } from "../../../api/samples";
 import type { LightboxItem } from "../../../components/Lightbox";
-import { GlassDetail, PANEL } from "../../../phone/GlassDetail";
+import { CARD, GlassDetail } from "../../../phone/GlassDetail";
 import { useData } from "../../../shell/query";
 import type { ListingDetail, TemplateSummary } from "../../../types";
 import { OnePngPerListing } from "../DesignSelect";
@@ -62,7 +62,7 @@ function Thumbs({ thumbs, fit }: { thumbs: readonly Thumb[]; fit: "contain" | "c
   if (thumbs.length === 0) return null;
   const look = fit === "contain" ? "bg-neutral-100 object-contain p-[2px]" : "object-cover";
   return (
-    <span className="mt-1 flex gap-1" aria-hidden="true">
+    <span className="flex gap-1" aria-hidden="true">
       {thumbs.map(({ url, video }) =>
         video ? (
           <span
@@ -94,7 +94,7 @@ function Dots({ hexes }: { hexes: readonly string[] }) {
   if (hexes.length === 0) return null;
   const more = hexes.length - ROW_DOTS;
   return (
-    <span className="mt-1 flex items-center gap-[6px]" aria-hidden="true">
+    <span className="flex items-center gap-[6px]" aria-hidden="true">
       {hexes.slice(0, ROW_DOTS).map((hex, at) => (
         <span
           key={`${hex}-${at}`}
@@ -123,14 +123,14 @@ function SectionRow({
   return (
     <li className="border-b border-b-divider last:border-b-0">
       <Link
-        className="section-row flex min-h-[64px] items-center gap-3 py-3 text-text no-underline"
+        className="section-row flex min-h-[72px] items-center gap-3 px-[14px] py-3 text-text no-underline"
         to={to(id)}
         state={{ fromList: true }}
       >
-        <span className="grid size-[40px] flex-none place-items-center rounded-[14px] bg-accent-100 text-lg text-accent-800">
+        <span className="section-row__icon grid size-[36px] flex-none place-items-center rounded-[12px] bg-accent-2-100 text-lg text-accent-2-700">
           <Icon weight="bold" aria-hidden />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-center gap-2">
             <span className="section-row__name text-md font-semibold">{SECTION_LABEL[id]}</span>
             {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
@@ -221,7 +221,8 @@ export function SectionsPage({
         </div>
       </div>
       {children}
-      <ul className={`${PANEL} m-0 list-none gap-0 py-0`} aria-label="Sections">
+      {/* The prototype's rows: flush, ruled off edge to edge, in one card. */}
+      <ul className={`${CARD} m-0 list-none overflow-hidden p-0`} aria-label="Sections">
         {ids.map((id) => (
           <SectionRow
             key={id}

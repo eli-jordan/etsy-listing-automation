@@ -300,6 +300,11 @@ describe("Style reference", () => {
     change("Style brief", "Bold {name}");
     expect(last().brief).toBe("Bold {name}");
   });
+
+  it("grows the brief with its text on a phone", () => {
+    renderTab();
+    expect(screen.getByLabelText("Style brief")).toHaveClass("phone:[field-sizing:content]");
+  });
 });
 
 describe("Proofs per order", () => {

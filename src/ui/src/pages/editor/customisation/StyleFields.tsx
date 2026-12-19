@@ -3,6 +3,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useRef, useState } from "react";
 import { styleReferenceUrl, uploadStyleReference } from "../../../api/customListings";
 import { ZoomImage } from "../../../components/ZoomImage";
+import { GROWS } from "../../../phone/GlassDetail";
 import { errorMessage } from "../../../errors";
 import { DROP, FIELD, LABEL, OVER, VAR } from "./ui";
 import { ErrorText } from "../../../components/ui/ErrorText";
@@ -163,7 +164,7 @@ export function BriefField({
       <label htmlFor="le-brief">Style brief</label>
       <textarea
         id="le-brief"
-        className="input resize-y"
+        className={`input resize-y ${GROWS}`}
         rows={5}
         value={value}
         spellCheck={false}
