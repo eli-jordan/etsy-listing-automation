@@ -95,7 +95,7 @@ function EnableRow({ noColours, onEnable }: { noColours: boolean; onEnable: () =
   return (
     <button
       type="button"
-      className={`${ROW} border-dashed border-accent text-left disabled:border-divider disabled:opacity-60`}
+      className={`${ROW} border-dashed border-accent text-left font-body font-normal disabled:border-divider disabled:opacity-60`}
       disabled={noColours}
       onClick={onEnable}
     >
