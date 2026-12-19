@@ -310,6 +310,12 @@ describe("DetailsTab", () => {
     expect(onFlush).toHaveBeenCalled();
   });
 
+  it("grows the brief and the description lead with their text on a phone", () => {
+    renderTab();
+    for (const label of ["Brief", "Description Lead"])
+      expect(screen.getByLabelText(label)).toHaveClass("phone:[field-sizing:content]");
+  });
+
   it("keeps the desktop title a one-line input", () => {
     renderTab();
     expect(screen.getByLabelText("Title").tagName).toBe("INPUT");

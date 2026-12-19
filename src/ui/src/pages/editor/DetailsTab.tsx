@@ -13,6 +13,7 @@ import { AiSummary } from "./aiSeo/AiSummary";
 import { MAX_TAGS } from "./aiSeo/aiSeoTags";
 import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
 import { useDrawerMotion } from "./useDrawerMotion";
+import { GROWS } from "../../phone/GlassDetail";
 import { useIsPhone } from "../../phone/usePhone";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { Chip } from "../../components/ui/Chip";
@@ -167,6 +168,7 @@ export function DetailsTab(props: Props) {
                 <label htmlFor="details-brief">Brief</label>
                 <textarea
                   id="details-brief"
+                  className={GROWS}
                   placeholder="Describe the design and include any exact words shown in it."
                   value={detail.brief}
                   onChange={(event) => onUpdate({ brief: event.target.value })}
@@ -275,6 +277,7 @@ export function DetailsTab(props: Props) {
               <label htmlFor="details-description-lead">Description Lead</label>
               <textarea
                 id="details-description-lead"
+                className={GROWS}
                 value={description.lead}
                 onChange={(event) =>
                   onUpdate({

@@ -17,6 +17,11 @@ export const CARD =
 /** A raised group of the sheet's controls (a batch's progress, an order's parts). */
 export const PANEL = `flex flex-col gap-3 p-[14px] ${CARD}`;
 
+/** A long text box on a phone grows with its text to about twelve lines, then scrolls inside
+ * itself, rather than cutting the text off mid-line. The desktop keeps its fixed height. */
+export const GROWS =
+  "phone:[field-sizing:content] phone:max-h-[calc(12lh+16px)] phone:overflow-y-auto";
+
 /** The small caps over a sheet's title or a panel's control. */
 export const KICKER = "text-2xs font-bold tracking-[0.06em] text-ink-faint uppercase";
 

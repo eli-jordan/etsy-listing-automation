@@ -422,6 +422,38 @@ def test_details_fields_are_full_width_under_their_labels(phone_page) -> None:
     assert_mobile_page_fits(page)
 
 
+def _assert_grows_to_fit(page, box) -> None:
+    """Six lines show whole; forty stop at about twelve lines and scroll inside the box."""
+    box.fill("\n".join(f"Line {n}" for n in range(6)))
+    sizes = box.evaluate("b => ({client: b.clientHeight, scroll: b.scrollHeight})")
+    assert sizes["scroll"] <= sizes["client"] + 1, sizes
+    line = box.evaluate("b => parseFloat(getComputedStyle(b).lineHeight)")
+    assert sizes["client"] >= 6 * line, (sizes, line)
+
+    box.fill("\n".join(f"Line {n}" for n in range(40)))
+    sizes = box.evaluate("b => ({client: b.clientHeight, scroll: b.scrollHeight})")
+    assert 11 * line <= sizes["client"] <= 13.5 * line, (sizes, line)
+    assert sizes["scroll"] > sizes["client"], sizes
+
+
+def test_the_brief_and_the_description_lead_grow_to_fit_their_text(phone_page) -> None:
+    page = phone_page
+    _open_editor(page, "Listing details")
+    for field in ("#details-brief", "#details-description-lead"):
+        _assert_grows_to_fit(page, page.locator(field))
+    assert_mobile_page_fits(page)
+
+
+def test_the_style_brief_grows_to_fit_its_text(phone_page, workspace_root: Path) -> None:
+    edit_listing(workspace_root, kind="custom", design={}, custom={"brief": "A woodcut."})
+    page = phone_page
+    page.goto(f"{page.url.rstrip('/')}/listings/take-a-hike/customisation")
+    brief = page.get_by_label("Style brief")
+    brief.wait_for(state="visible")
+    _assert_grows_to_fit(page, brief)
+    assert_mobile_page_fits(page)
+
+
 def test_a_failed_action_from_the_more_sheet_shows_under_the_head(phone_page) -> None:
     page = phone_page
 
