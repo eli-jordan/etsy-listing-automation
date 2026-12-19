@@ -235,6 +235,12 @@ def _editor_tab(label: str) -> Action:
     return act
 
 
+def _phone_design_section(page: Page) -> None:
+    """A phone keeps the design in its Design section; the desktop shows it over the tabs."""
+    if is_phone(page):
+        _editor_tab("Design")(page)
+
+
 @dataclass
 class Seeded:
     staging: str = ""
@@ -358,6 +364,7 @@ def _screens() -> list[Screen]:
             {
                 "images": _editor_tab("Images"),
                 "artwork-picker": _then(
+                    _phone_design_section,
                     _click("button", "Change design for", exact=False),
                     _click("button", "Find a design…"),
                 ),
