@@ -7,6 +7,7 @@ import { stagingRefusal } from "../test/batches";
 import type { ListingTemplateSummary } from "../types";
 import { ListingTemplatesPage } from "./ListingTemplatesPage";
 import { renderAt } from "../test/router";
+import { onPhone, swipeCardOpen } from "../test/touch";
 
 function card(over: Partial<ListingTemplateSummary> & { name: string }): ListingTemplateSummary {
   return {
@@ -331,6 +332,112 @@ describe("a listing-template card as a drop target (UI doc §2)", () => {
     expect(
       screen.getByText("refused: 26 designs is more than one batch takes."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("ListingTemplatesPage on a phone (phone editor plan PR 8, spec R12)", () => {
+  beforeEach(() => onPhone());
+  afterEach(() => vi.unstubAllGlobals());
+
+  function renderPhone() {
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
+      card({ name: "heavyweight-tee", batch_count: 26 }),
+      card({ name: "trail-hoodie" }),
+    ]);
+    server.on("DELETE", "/api/listing-templates/{name}", () => new Response(null, { status: 204 }));
+    return renderAt("/listing-templates", {
+      "/listing-templates": <ListingTemplatesPage />,
+      "/listing-templates/:name": <p>template editor</p>,
+      "/listing-templates/new": <p>new template</p>,
+    });
+  }
+
+  async function phoneCard(name: string) {
+    const list = await screen.findByRole("list", { name: "Listing templates" });
+    const found = within(list)
+      .getAllByRole("listitem")
+      .find((item) => within(item).queryByText(name) !== null);
+    if (found === undefined) throw new Error(`no card for ${name}`);
+    return found;
+  }
+
+  it("shows one card per template with what it holds and Start batch", async () => {
+    renderPhone();
+
+    const first = within(await phoneCard("heavyweight-tee"));
+    expect(first.getByText("Comfort Colors 1717 · 5 colours · standard-nok")).toBeInTheDocument();
+    expect(first.getByRole("link", { name: "Used by 26 batches" })).toHaveAttribute(
+      "href",
+      "/batches?template=heavyweight-tee",
+    );
+    expect(first.getByRole("link", { name: "Start batch" })).toHaveAttribute(
+      "href",
+      "/batches/new?template=heavyweight-tee",
+    );
+    expect(await phoneCard("trail-hoodie")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+    expect(screen.getByText(/open a finished listing, tap ⋯ and choose/)).toBeInTheDocument();
+  });
+
+  it("opens the template in the editor on a tap", async () => {
+    const { router } = renderPhone();
+
+    fireEvent.click(
+      within(await phoneCard("heavyweight-tee")).getByRole("link", {
+        name: "Open heavyweight-tee",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listing-templates/heavyweight-tee"),
+    );
+  });
+
+  it("holds Clone and Delete behind the card's ⋯", async () => {
+    const { router } = renderPhone();
+
+    fireEvent.click(
+      within(await phoneCard("heavyweight-tee")).getByRole("button", {
+        name: "More actions",
+      }),
+    );
+    const sheet = within(screen.getByRole("dialog", { name: "heavyweight-tee" }));
+    expect(sheet.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole("button", { name: "Clone" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/listing-templates/new"));
+    expect(router.state.location.search).toBe("?from_template=heavyweight-tee");
+  });
+
+  it("deletes from ⋯ once confirmed, and the card goes", async () => {
+    renderPhone();
+
+    fireEvent.click(
+      within(await phoneCard("heavyweight-tee")).getByRole("button", {
+        name: "More actions",
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "heavyweight-tee" })).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+    const confirm = screen.getByRole("dialog", { name: /Delete heavyweight-tee\?/ });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(screen.queryByText("heavyweight-tee")).toBeNull());
+    expect(await phoneCard("trail-hoodie")).toBeInTheDocument();
+  });
+
+  it("swipes a card to Clone and Delete", async () => {
+    renderPhone();
+    const item = await phoneCard("trail-hoodie");
+
+    swipeCardOpen(item);
+
+    expect(within(item).getByRole("button", { name: "Clone" })).toBeInTheDocument();
+    fireEvent.click(within(item).getByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("dialog", { name: /Delete trail-hoodie\?/ })).toBeInTheDocument();
   });
 });
 
