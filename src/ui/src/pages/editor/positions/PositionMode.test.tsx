@@ -764,7 +764,7 @@ describe.each([
     await openSheet();
 
     fireEvent.keyDown(document, { key: "Escape" });
-    fireEvent.click(within(imagePage()).getByRole("button", { name: "Images" }));
+    fireEvent.click(within(imagePage()).getByRole("button", { name: "Back to Images" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await openPage("Folded · White");
     expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);

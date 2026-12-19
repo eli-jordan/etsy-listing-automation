@@ -282,11 +282,11 @@ describe("the design source on a phone", () => {
     expect(onPick).toHaveBeenCalledWith("stock");
   });
 
-  it("says why a live custom listing can't switch back", () => {
+  it("keeps a live custom listing from switching back, with no note of why", () => {
     const reason = "Deployed as a custom listing, so it stays one.";
     renderSource("custom", reason);
     expect(screen.getByRole("radio", { name: "Design file" })).toBeDisabled();
-    expect(screen.getByText(reason)).toBeVisible();
+    expect(screen.queryByText(reason)).toBeNull();
   });
 });
 
