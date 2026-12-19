@@ -228,3 +228,30 @@ describe("Lightbox, for a video", () => {
     expect(screen.queryByAltText("intro")).not.toBeInTheDocument();
   });
 });
+
+/** Edit from the slideshow (phone listing editor, plan P8): a caller's way into an image. */
+describe("Lightbox's Edit", () => {
+  const VIDEO: LightboxItem = { id: "intro", label: "intro", url: "/intro.mp4", kind: "video" };
+
+  it("opens the picture on screen for editing", () => {
+    const onEdit = vi.fn();
+    setup({ onEdit });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(onEdit).toHaveBeenCalledWith(1);
+  });
+
+  it("is not offered on a video", () => {
+    setup({ items: [...ITEMS, VIDEO], index: 3, onEdit: vi.fn() });
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("is not offered on a picture the caller says it can't edit", () => {
+    setup({ onEdit: vi.fn(), editable: (item) => item.id !== "ivory" });
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("is not offered without onEdit, so other callers stay as they are", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+});

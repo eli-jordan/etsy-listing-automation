@@ -1,3 +1,4 @@
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCheckedPicture } from "../hooks/useCheckedPicture";
@@ -29,6 +30,10 @@ interface Props {
   onActualSizeChange: (actual: boolean) => void;
   onIndexChange: (index: number) => void;
   onClose: () => void;
+  /** Opens the picture at `index` for editing (plan P8). Without it there is no Edit. */
+  onEdit?: (index: number) => void;
+  /** Whether a picture can be edited; every one but a video when not given. */
+  editable?: (item: LightboxItem) => boolean;
 }
 
 export function Lightbox({
@@ -38,6 +43,8 @@ export function Lightbox({
   onActualSizeChange,
   onIndexChange,
   onClose,
+  onEdit,
+  editable,
 }: Props) {
   const item = items[index];
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -117,6 +124,7 @@ export function Lightbox({
           <span className="lightbox__count [color:color-mix(in_srgb,var(--color-bg)_65%,transparent)]">{`${index + 1} / ${items.length}`}</span>
         )}
         <div className="ml-auto flex gap-1 [&_button]:font-body [&_button]:text-sm [&_button]:py-[4px] [&_button]:px-[10px] [&_button]:rounded-sm [&_button]:[border:1px_solid_color-mix(in_srgb,var(--color-bg)_35%,transparent)] [&_button]:[background:transparent] [&_button]:text-bg [&_button]:cursor-pointer [&_button:hover]:[background:color-mix(in_srgb,var(--color-bg)_15%,transparent)] phone:[&_button]:min-w-[40px] phone:[&_button]:min-h-[40px]">
+          <EditButton item={item} index={index} onEdit={onEdit} editable={editable} />
           {items.length > 1 && (
             <>
               <button type="button" onClick={() => step(-1)} aria-label="Previous preview">
@@ -173,6 +181,28 @@ export function Lightbox({
     </div>
   );
   return isPhone ? createPortal(box, document.body) : box;
+}
+
+/** Edit, for a caller that edits pictures (plan P8): never on a video. It leads the head's
+ * buttons, the place the prototype gave its zoom hint. */
+function EditButton({
+  item,
+  index,
+  onEdit,
+  editable = () => true,
+}: {
+  item: LightboxItem;
+  index: number;
+  onEdit: Props["onEdit"];
+  editable: Props["editable"];
+}) {
+  if (onEdit === undefined || item.kind === "video" || !editable(item)) return null;
+  return (
+    <button type="button" className="inline-flex items-center gap-1" onClick={() => onEdit(index)}>
+      <PencilSimpleIcon weight="bold" aria-hidden="true" />
+      Edit
+    </button>
+  );
 }
 
 type SlidePlace = "previous" | "current" | "next";
