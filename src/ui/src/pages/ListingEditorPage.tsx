@@ -59,6 +59,7 @@ import { Tabs } from "../components/ui/Tabs";
 import { usePageUsable } from "../telemetry/usable";
 import { useGallery } from "./editor/gallery";
 import { PinnedActions } from "./editor/phone/PinnedActions";
+import { StartBatchPin } from "./editor/phone/StartBatchPin";
 import { useSectionAddress } from "./editor/phone/sectionAddress";
 import { designPictures, SECTION_LABEL, type SectionId, type Tab } from "./editor/phone/sections";
 import { SectionScreen, SectionsPage } from "./editor/phone/SectionsPage";
@@ -335,6 +336,8 @@ export function EditorHead({
       <DeployControl name={detail.name} flush={flush} />
     </>
   );
+  // Plan P5: a template's pin is Start batch, where a listing has Mark reviewed and Deploy.
+  const pins = listing ? deploy : <StartBatchPin template={detail.name} flush={flush} />;
 
   return (
     <HeadAlertSlot value={isPhone ? alertSlot : null}>
@@ -361,6 +364,7 @@ export function EditorHead({
                   <span className="tag tag-accent">Custom</span>
                 )}
                 {listing && <StatusTag status={detail.status} />}
+                {!listing && isPhone && <span className="tag tag-neutral">Listing template</span>}
               </>
             )
           }
@@ -371,8 +375,12 @@ export function EditorHead({
           actions={isPhone ? null : deploy}
           actionsClassName="self-center"
         />
-        {/* Plan P5: Mark reviewed and Deploy as round pins beside ⋯. */}
-        {isPhone && deploy && <PinnedActions>{deploy}</PinnedActions>}
+        {/* Plan P5: Mark reviewed and Deploy, or Start batch, as round pins beside ⋯. */}
+        {isPhone && pins && (
+          <PinnedActions label={listing ? "Listing actions" : "Template actions"}>
+            {pins}
+          </PinnedActions>
+        )}
         {isPhone && (
           <div
             className="head-alerts -mt-1 mb-3 empty:hidden [&_.action-row\_\_error]:block [&_.action-row\_\_error]:text-md"

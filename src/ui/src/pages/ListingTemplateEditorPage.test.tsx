@@ -68,6 +68,7 @@ function renderAt(path: string) {
   const router = createMemoryRouter(
     [
       { path: "/listing-templates", element: <p>listing templates page</p> },
+      { path: "/batches/new", element: <p>new batch</p> },
       // As in routes.tsx: a section's address keeps the editor mounted.
       {
         path: "/listing-templates/new",
@@ -369,7 +370,15 @@ describe("ListingTemplateEditorPage on a phone", () => {
     expect(screen.queryByRole("button", { name: /Deploy/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Mark reviewed/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    expect(screen.getByRole("button", { name: "Clone" })).toBeInTheDocument();
+    const sheet = within(screen.getByRole("dialog", { name: "heavyweight-tee" }));
+    expect(sheet.getByRole("button", { name: "Clone" })).toBeInTheDocument();
+    expect(sheet.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole("button", { name: "Clone" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toBe("?from_template=heavyweight-tee"),
+    );
+    await act(() => router.navigate("/listing-templates/heavyweight-tee"));
+    await screen.findByRole("list", { name: "Sections" });
 
     fireEvent.click(screen.getByRole("link", { name: /^Variants/ }));
     await waitFor(() =>
@@ -387,6 +396,44 @@ describe("ListingTemplateEditorPage on a phone", () => {
 
     const design = await screen.findByRole("link", { name: /^Design/ });
     expect(design).toHaveTextContent("One PNG per listing");
+  });
+
+  it("pins Start batch beside ⋯, which writes the edits and opens the new batch flow", async () => {
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    const { router } = renderAt("/listing-templates/heavyweight-tee");
+
+    const pins = await screen.findByRole("group", { name: "Template actions" });
+    fireEvent.click(within(pins).getByRole("button", { name: "Start batch" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/batches/new"));
+    expect(router.state.location.search).toBe("?template=heavyweight-tee");
+  });
+
+  it("names the template in place under a Listing template tag", async () => {
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    renderAt("/listing-templates/heavyweight-tee");
+
+    fireEvent.click(await screen.findByTitle("Tap to rename"));
+    expect(screen.getByLabelText("Template name")).toHaveValue("heavyweight-tee");
+    expect(screen.getByText("Listing template")).toHaveClass("tag");
+  });
+
+  it("holds Start batch until a template made from a listing is named", async () => {
+    vi.spyOn(templatesApi, "getListingTemplateDraft").mockResolvedValue(draft());
+    renderAt("/listing-templates/new?from_listing=take-a-hike");
+
+    const pins = await screen.findByRole("group", { name: "Template actions" });
+    expect(within(pins).getByRole("button", { name: "Start batch" })).toBeDisabled();
+  });
+
+  it("has no AI Mode or related listings in its Listing details", async () => {
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    renderAt("/listing-templates/heavyweight-tee/details");
+
+    expect(await screen.findByRole("heading", { name: "Listing details" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Description body")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /AI Mode/ })).toBeNull();
+    expect(screen.queryByText("Related listings")).toBeNull();
   });
 
   it("opens the Design section on the preview design choice", async () => {

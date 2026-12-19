@@ -29,6 +29,7 @@ function openAt(path: string) {
         ],
       },
       { path: "/listings/:name/deploy", element: <p>deploy view</p> },
+      { path: "/listing-templates/new", element: <p>new listing template</p> },
     ],
     { initialEntries: [path] },
   );
@@ -197,6 +198,17 @@ describe("the phone listing page", () => {
     const sheet = within(screen.getByRole("dialog", { name: "take-a-hike" }));
     expect(sheet.getByRole("button", { name: "Create listing template" })).toBeInTheDocument();
     expect(sheet.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+  });
+
+  it("makes a listing template from ⋯, opening the new template as the desktop does", async () => {
+    const router = await openListing();
+
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const sheet = within(screen.getByRole("dialog", { name: "take-a-hike" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Create listing template" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/listing-templates/new"));
+    expect(router.state.location.search).toBe("?from_listing=take-a-hike");
   });
 
   it("has no Deploy before the listing is saved", async () => {
