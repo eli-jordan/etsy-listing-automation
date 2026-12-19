@@ -92,16 +92,33 @@ def _open_images(page) -> None:
     page.get_by_role("list", name="Listing images").wait_for(state="visible")
 
 
+def _named(label: str) -> str:
+    """A gallery label as the phone's rows read it: ``Flat Lay 01 · Ivory``."""
+    return " · ".join(
+        " ".join(word.capitalize() for word in re.split(r"[-_ ]+", part))
+        for part in label.split(" · ")
+    )
+
+
 def _open_page(page, label: str = LABEL):
     """The image's own page, opened from the list."""
-    page.get_by_role("button", name=f"Open {label}").click()
+    page.get_by_role("button", name=f"Open {_named(label)}").click()
     screen = page.get_by_role("dialog", name=re.compile(r"^Image \d+ of \d+$"))
     screen.wait_for(state="visible")
     return screen
 
 
+def _row(card, name: str) -> None:
+    """Opens a layer's row in the Layers card."""
+    head = card.get_by_role("button", name=name, exact=True)
+    if head.get_attribute("aria-expanded") != "true":
+        head.click()
+
+
 def _layers(screen):
+    """The Layers card with the Round badge copy's row open."""
     card = screen.get_by_role("region", name="Layers")
+    _row(card, "Round badge")
     card.get_by_role("textbox", name="Top line").wait_for()
     return card
 
@@ -150,6 +167,7 @@ def test_a_captions_and_a_fields_new_values_reach_the_picture(
     eventually(page, lambda: (now := _picture(screen)) != before and now, "the caption's picture")
     _fits(page, screen)
 
+    _row(card, "Tagline")
     card.get_by_role("textbox", name="Tagline").fill("Cat people")
     _back(screen)
     screen.wait_for(state="hidden")
@@ -178,17 +196,20 @@ def test_only_an_image_with_layers_has_a_layers_card_on_a_stock_listing(phone_pa
     _layers(_open_page(page))
 
 
-def test_a_tapped_copy_is_marked_and_a_dragged_one_saves_its_new_place(
+def test_a_tapped_copy_opens_its_row_and_a_dragged_one_saves_its_new_place(
     phone_page, workspace_root: Path
 ) -> None:
     page = phone_page
     _open_images(page)
     screen = _open_page(page)
     card = _layers(screen)
-    box = screen.get_by_role("button", name="Round badge", exact=True)
+    box = screen.locator('button[aria-pressed][aria-label="Round badge"]')
+    card.get_by_role("button", name="Round badge", exact=True).click()  # closes its row
+    card.get_by_role("textbox", name="Top line").wait_for(state="detached")
     box.click()
     assert box.get_attribute("aria-pressed") == "true"
     assert card.get_by_role("region", name="Round badge").get_attribute("aria-current") == "true"
+    card.get_by_role("textbox", name="Top line").wait_for()
 
     at = box.bounding_box()
     centre = (at["x"] + at["width"] / 2, at["y"] + at["height"] / 2)
@@ -250,6 +271,31 @@ def test_a_custom_listings_image_chooses_its_sample_and_a_proof_to_prefer(
     assert sample.get_by_role("radio", name="Frenchie").is_checked()
 
 
+def test_a_custom_listings_rows_name_their_sample_and_its_cards_scroll_sideways(
+    phone_page, workspace_root: Path
+) -> None:
+    page = phone_page
+    _make_custom(workspace_root)
+    for n in range(3, 6):
+        write_sample(
+            workspace_root, f"s{n}", label=f"Pet {n} (mutt)", proofs={"v1": (AT, (40, 200, 40))}
+        )
+    _open_images(page)
+    first = page.get_by_role("list", name="Listing images").get_by_role("listitem").first
+    first.get_by_title("Prints Frenchie's sample").wait_for()
+
+    screen = _open_page(page, BARE)
+    sample = screen.get_by_role("region", name="Sample")
+    strip = sample.get_by_role("radiogroup", name="Sample this image prints")
+    strip.get_by_role("radio", name="Pet 5 (mutt)").wait_for()
+    assert strip.evaluate("el => el.scrollWidth > el.clientWidth")
+    cards = [strip.get_by_role("radio", name=n).bounding_box() for n in ("Frenchie", "Golden")]
+    assert abs(cards[0]["y"] - cards[1]["y"]) < 2
+    assert cards[1]["x"] > cards[0]["x"]
+    assert "mutt" in (strip.get_by_role("radio", name="Pet 5 (mutt)").text_content() or "")
+    assert_mobile_page_fits(page)
+
+
 def test_a_value_that_reads_a_field_shows_read_only_on_a_custom_listing(
     phone_page, workspace_root: Path
 ) -> None:
@@ -260,6 +306,7 @@ def test_a_value_that_reads_a_field_shows_read_only_on_a_custom_listing(
     _open_images(page)
     screen = _open_page(page)
     card = screen.get_by_role("region", name="Layers")
+    _row(card, "Round badge")
     # A value that reads a field can't be rebuilt on a phone, so it shows by label, read-only.
     card.get_by_text("Change on desktop").wait_for()
     assert card.get_by_role("textbox", name="Top line").count() == 0

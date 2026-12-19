@@ -1,26 +1,21 @@
 import type { Component, Copy } from "../../core/types";
 import type { LayerEditor } from "../store";
 import { NumberField, Row, Section, Slider } from "./controls";
-
-const SMALLEST = 8;
+import { copyLayout } from "./layoutChanges";
 
 /** Where a component copy stands. Its width, height and scale are one value: it keeps its shape. */
 export function CopyLayout({
   editor,
   copy,
-  component: {
-    size: [width, height],
-  },
+  component,
 }: {
   editor: LayerEditor;
   copy: Copy;
   component: Component;
 }) {
   const { x, y, rotation = 0, scale = 1 } = copy;
-  const set = (change: Partial<Copy>) =>
-    editor.change({ [copy.id]: change }, { merge: `${copy.id}.${Object.keys(change).join()}` });
-  const resize = (next: number) =>
-    set({ scale: Math.round(Math.max(SMALLEST / Math.max(width, height), next) * 1e6) / 1e6 });
+  const [width, height] = component.size;
+  const { set, resize, rotate } = copyLayout(editor, copy, component.size);
   const boxes = [
     ["X", x, "px", (next: number) => set({ x: next })],
     ["Y", y, "px", (next: number) => set({ y: next })],
@@ -43,7 +38,7 @@ export function CopyLayout({
           max={180}
           step={1}
           unit="°"
-          onChange={(next) => set({ rotation: Math.min(180, Math.max(-180, next)) })}
+          onChange={rotate}
         />
       </Row>
     </Section>

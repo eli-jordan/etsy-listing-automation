@@ -369,7 +369,7 @@ describe("the phone image page", () => {
     fakeListings().getListing.mockResolvedValue(listingDetail({ media }));
     const router = openAt("/listings/take-a-hike/images");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open size-guide" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Size Guide" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@2"),
     );
@@ -393,7 +393,7 @@ describe("the phone image page", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );
-    expect(await screen.findByRole("button", { name: "Open size-guide" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Open Size Guide" })).toBeInTheDocument();
   });
 });
 
