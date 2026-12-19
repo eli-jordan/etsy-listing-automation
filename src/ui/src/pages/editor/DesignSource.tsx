@@ -33,7 +33,8 @@ export function DesignSource({
   children,
 }: {
   kind: ListingDetail["kind"];
-  /** Why `kind` can't change any more; `null` while it can. */
+  /** Why `kind` can't change any more, the other option's tooltip on a desktop (a phone shows
+   * none); `null` while it can. */
   lockReason: string | null;
   onPick: (kind: ListingDetail["kind"]) => void;
   children: ReactNode;
@@ -100,8 +101,6 @@ export function DesignSource({
           </div>
         </div>
       )}
-      {/* A phone has no tooltip to say why the other option is off. */}
-      {phone && locked && <p className="hint m-0">{lockReason}</p>}
       {children}
       {asking && (
         <ConfirmDialog

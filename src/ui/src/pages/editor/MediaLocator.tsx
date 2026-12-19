@@ -32,6 +32,8 @@ interface Props {
   /** Adds a blank canvas to the gallery; absent where the image editor can't draw one. */
   onAddCanvas?: () => void;
   onFocus: (focus: Focus) => void;
+  /** A phone's: a template tapped opens its add screen rather than its colours in the row. */
+  onPickTemplate?: (template: string) => void;
   owner?: MediaOwner | null;
   scope?: ViewScope;
 }
@@ -109,6 +111,7 @@ export function MediaLocator({
   onToggleSwatchSource,
   onAddCanvas,
   onFocus,
+  onPickTemplate,
   owner,
   scope = null,
 }: Props) {
@@ -157,7 +160,7 @@ export function MediaLocator({
       <div className="locator__head">
         <span className="locator__title">Add media</span>
         <span className="text-2xs text-ink-faint">
-          {phone ? "Tap a template for its colours" : "Hover to preview · click to add"}
+          {phone ? "Tap a template to preview it" : "Hover to preview · click to add"}
         </span>
       </div>
 
@@ -200,9 +203,11 @@ export function MediaLocator({
               key={t.name}
               template={t}
               detail={detail}
-              open={openTemplate === t.name}
+              open={onPickTemplate === undefined && openTemplate === t.name}
               onToggleOpen={() =>
-                setOpenTemplate((current) => (current === t.name ? null : t.name))
+                onPickTemplate === undefined
+                  ? setOpenTemplate((current) => (current === t.name ? null : t.name))
+                  : onPickTemplate(t.name)
               }
               swatchTemplate={swatchTemplate}
               actions={{ onToggleTemplate, onAddMissingColours, onToggleSwatchSource, onFocus }}

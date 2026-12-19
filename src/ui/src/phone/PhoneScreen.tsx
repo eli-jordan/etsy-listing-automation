@@ -8,12 +8,15 @@ import { usePhoneModal } from "./usePhoneModal";
  * On `document.body`, so the editor's sideways tab swipe never reads a drag inside it.
  * `done={false}` drops Done for a form that closes with its own Save and Cancel. `back` goes
  * before the title and `actions` after it. A `routed` screen has an address of its own, so Back
- * leaves it through the router rather than a history entry of the screen's.
+ * leaves it through the router rather than a history entry of the screen's. `barClassName` and
+ * `titleClassName` restyle the bar and its title (`PinnedScreen`).
  */
 export function PhoneScreen({
   title,
   onClose,
   className,
+  barClassName = "",
+  titleClassName = "",
   done = true,
   back,
   actions,
@@ -23,6 +26,8 @@ export function PhoneScreen({
   title: string;
   onClose: () => void;
   className?: string;
+  barClassName?: string;
+  titleClassName?: string;
   done?: boolean;
   back?: ReactNode;
   actions?: ReactNode;
@@ -43,9 +48,9 @@ export function PhoneScreen({
       aria-modal="true"
       aria-labelledby={titleId}
     >
-      <div className="phone-screen__bar">
+      <div className={`phone-screen__bar ${barClassName}`.trimEnd()}>
         {back}
-        <h2 id={titleId} className="phone-screen__title">
+        <h2 id={titleId} className={`phone-screen__title ${titleClassName}`.trimEnd()}>
           {title}
         </h2>
         {actions}

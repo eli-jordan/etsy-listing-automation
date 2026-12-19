@@ -19,7 +19,9 @@ import * as edits from "../mediaEdits";
 import type { ImagePageEdits, ImagePageRoute } from "../useImageEditorRoute";
 import { ImagePage } from "./ImagePage";
 import { ImagesList } from "./ImagesList";
-import { imageKey, movedKey } from "./imageAddress";
+import { AddTemplatePage } from "./AddTemplatePage";
+import { ColourPicker } from "./ColourPicker";
+import { addedTemplate, addKey, imageKey, movedKey } from "./imageAddress";
 import { LayerBoxes } from "./LayerBoxes";
 import { LayersCard } from "./LayersCard";
 import { SampleCard } from "./SampleCard";
@@ -38,14 +40,16 @@ interface Props {
   /** The gallery as the Lightbox shows it, one item per image. */
   items: LightboxItem[];
   status: string;
-  /** The add-media panel, the desktop's locator. */
-  locator: ReactNode;
+  /** The add-media panel, the desktop's locator, a template picked in it opening the add screen. */
+  locator: (onPickTemplate: (template: string) => void) => ReactNode;
   page: ImagePageRoute;
   routed: boolean;
   pageIndex: number | null;
   apply: (patch: Record<string, unknown> | null) => void;
   templates: readonly TemplateSummary[];
   templateActions: TemplateActions;
+  /** Adds one image of a template in a colour, the add screen's Add to gallery. */
+  onAddEntry: (template: string, colour: string | null) => void;
   /** A custom listing's samples, `null` until they load. */
   samples: readonly Sample[] | null | undefined;
   onUpdate: (patch: Record<string, unknown>) => void;
@@ -71,6 +75,7 @@ export function PhoneImages({
   apply,
   templates,
   templateActions,
+  onAddEntry,
   samples,
   onUpdate,
   onFlush,
@@ -86,7 +91,9 @@ export function PhoneImages({
   const [actualSize, setActualSize] = useState(false);
   const entry = pageIndex === null ? undefined : detail.media[pageIndex];
   const layered = pageEdits !== undefined && entry !== undefined ? layeredImage(entry) : null;
-  const close = useClosePage(page, page.key !== undefined && pageIndex === null);
+  const added = addedTemplate(page.key);
+  const addFrom = templates.find((template) => template.name === added);
+  const close = useClosePage(page, page.key !== undefined && pageIndex === null && added === null);
   const swatchTemplate = detail.etsy.variation_images ?? null;
   return (
     <div className="flex flex-col gap-3">
@@ -96,7 +103,11 @@ export function PhoneImages({
         onClose={() => setAdding(false)}
         className="[&_.locator]:p-0 [&_.locator]:[border:none] [&_.locator]:[background:transparent] [&_.locator\_\_title]:hidden [&_.locator\_\_list]:min-h-0 [&_.locator\_\_list]:overflow-visible [&_.loc-tmpl\_\_head]:min-h-[52px] [&_.loc-tmpl_.btn-like]:min-h-[40px] [&_.locator\_\_modes_.seg-opt]:min-h-[44px]"
       >
-        {locator}
+        {locator((template) => {
+          // The sheet closes as the add screen opens over the list (sheetHistory.ts).
+          setAdding(false);
+          page.open(addKey(template));
+        })}
       </PhoneSheet>
       <ImagesList
         media={detail.media}
@@ -113,6 +124,23 @@ export function PhoneImages({
       <p role="status" className="app__status">
         {status}
       </p>
+      {addFrom !== undefined && (
+        <AddTemplatePage
+          key={addFrom.name}
+          detail={detail}
+          template={addFrom}
+          scene={scene}
+          listing={listing}
+          routed={routed}
+          onClose={close}
+          onAdd={(colour) => {
+            const at = detail.media.length;
+            onAddEntry(addFrom.name, colour);
+            // The new image's page, in place of the add screen: its Back goes to the list.
+            page.open(`@${at + 1}`, true);
+          }}
+        />
+      )}
       {pageIndex !== null && entry !== undefined && (
         <ImagePage
           media={detail.media}
@@ -175,6 +203,7 @@ export function PhoneImages({
               swatchTemplate={swatchTemplate}
               actions={templateActions}
               position={position}
+              onRecolour={(colour) => apply(edits.recolour(detail, pageIndex, colour))}
             />
           )}
           onPosition={onPosition}
@@ -197,7 +226,7 @@ export function PhoneImages({
 
 /**
  * Closes the image's page once, however it closes: Images, Remove, or (when `gone`) its image
- * leaving the gallery another way, such as its colour chip. A closed page leaves no address.
+ * leaving the gallery another way, such as an undo. A closed page leaves no address.
  */
 function useClosePage(page: ImagePageRoute, gone: boolean): () => void {
   const closed = useRef<string | undefined>(undefined);
@@ -222,7 +251,8 @@ function layeredImage(entry: MediaEntry): EditableImage | null {
   return isCanvas(entry) || typeof entry.layers === "string" ? entry : null;
 }
 
-/** A colour-matrix template's colours and swatch switch, the locator's own (plan P9). */
+/** A colour-matrix template's swatch switch, the locator's own (plan P9), with this image's
+ * colour picker in place of its chips. */
 function TemplateCard({
   entry,
   detail,
@@ -230,6 +260,7 @@ function TemplateCard({
   swatchTemplate,
   actions,
   position,
+  onRecolour,
 }: {
   entry: MediaEntry;
   detail: ListingDetail;
@@ -237,12 +268,24 @@ function TemplateCard({
   swatchTemplate: string | null;
   actions: TemplateActions;
   position: ReactNode;
+  onRecolour: (colour: string) => void;
 }) {
   const summary = isMockup(entry) ? templates.find((t) => t.name === entry.template) : undefined;
-  if (summary?.kind !== "colour-matrix") return position;
+  if (summary?.kind !== "colour-matrix" || !isMockup(entry)) return position;
+  const colour = entry.colour ?? null;
   return (
     <TemplateBody
-      phone={{ position }}
+      phone={{
+        position,
+        picker: (
+          <ColourPicker
+            colours={detail.colors}
+            value={colour}
+            taken={edits.takenColours(detail.media, summary.name, colour)}
+            onPick={onRecolour}
+          />
+        ),
+      }}
       template={summary}
       detail={detail}
       inCount={templateEntries(detail.media, summary.name)}

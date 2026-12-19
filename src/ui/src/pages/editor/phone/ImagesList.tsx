@@ -21,6 +21,7 @@ import { MAX_IMAGES, MAX_VIDEOS, moved } from "../mediaEdits";
 import { TileBadges } from "../MediaReel";
 import { imageNames } from "./imageNames";
 import type { SampleFace } from "./sampleFaces";
+import { VideoMark } from "./VideoMark";
 
 /**
  * The listing's gallery on a phone (interactions.md, *Listing images*): a row per image with a
@@ -64,6 +65,7 @@ export function ImagesList({
   });
   const images = media.filter((entry) => mediaKind(entry) === "image").length;
   const names = imageNames(media);
+  const full = images >= MAX_IMAGES;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -73,7 +75,13 @@ export function ImagesList({
           </span>
           <span className="hint">{listHint(images)}</span>
         </div>
-        <button type="button" className="btn btn-primary min-h-[44px]" onClick={onAdd}>
+        {/* At Etsy's limit the line beside it says what to do, so Add steps back. */}
+        <button
+          type="button"
+          className={`btn ${full ? "btn-quiet" : "btn-primary"} min-h-[44px]`}
+          disabled={full}
+          onClick={onAdd}
+        >
           <PlusIcon weight="bold" aria-hidden="true" />
           Add image
         </button>
@@ -224,9 +232,10 @@ function RowPicture({
 }) {
   const { src } = useLayersShown(picture);
   const label = mediaLabel(entry);
+  const video = mediaKind(entry) === "video";
   return (
     <span className="relative size-[64px] flex-none overflow-hidden rounded-md bg-neutral-100 [&>img]:size-full [&>img]:object-cover [&>video]:size-full [&>video]:object-cover">
-      {mediaKind(entry) === "video" ? (
+      {video ? (
         <MutedClip src={picture} label={label} />
       ) : (
         <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />
@@ -234,6 +243,9 @@ function RowPicture({
       <span className="absolute top-[3px] left-[3px] grid size-[19px] place-items-center rounded-[50%] bg-bg text-2xs font-semibold">
         {index + 1}
       </span>
+      {video && (
+        <VideoMark className="absolute bottom-[3px] left-[3px] size-[20px] rounded-pill text-2xs" />
+      )}
       <TileBadges layerCount={0} hasIssues={hasIssues} />
     </span>
   );

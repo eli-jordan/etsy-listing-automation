@@ -1,4 +1,3 @@
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { DiamondIcon } from "@phosphor-icons/react/dist/csr/Diamond";
 import type { ReactNode } from "react";
 import { isInMedia, missingColours, templateEntries } from "../../media";
@@ -15,9 +14,10 @@ export interface TemplateActions {
   onFocus: (focus: Focus) => void;
 }
 
-/** A phone image page's rendering (seller review): ✓ chips, its Design position button second,
- * and the swatch switch as a card of its own that says what turning it on adds. */
+/** A phone image page's rendering (seller review): the image's own colour picker, its Design
+ * position button, and the swatch switch as a card of its own that says what turning it on adds. */
 interface PhoneBody {
+  picker: ReactNode;
   position: ReactNode;
 }
 
@@ -25,29 +25,20 @@ function ColourChip({
   template,
   colour,
   inListing,
-  phone,
   onToggleTemplate,
   onFocus,
 }: {
   template: string;
   colour: string;
   inListing: boolean;
-  phone: boolean;
 } & Pick<TemplateActions, "onToggleTemplate" | "onFocus">) {
   return (
     <Chip
       on={inListing}
       onClick={() => onToggleTemplate(template, colour)}
       onMouseEnter={() => onFocus({ kind: "template", template, colour })}
-      {...(phone
-        ? {
-            className:
-              "aria-pressed:border-accent! aria-pressed:bg-accent-100! aria-pressed:font-semibold aria-pressed:text-text!",
-          }
-        : {})}
     >
       {colour}
-      {phone && inListing && <CheckIcon weight="bold" aria-hidden="true" />}
     </Chip>
   );
 }
@@ -156,26 +147,13 @@ function ColourMatrixBody({
   phone: PhoneBody | undefined;
 }) {
   const missing = missingColours(detail.media, detail.colors, template);
-  const chips = detail.colors.map((colour) => (
-    <ColourChip
-      key={colour}
-      template={template}
-      colour={colour}
-      inListing={isInMedia(detail.media, template, colour)}
-      phone={phone !== undefined}
-      onToggleTemplate={actions.onToggleTemplate}
-      onFocus={actions.onFocus}
-    />
-  ));
   if (phone !== undefined) {
     return (
       <>
-        <p className="hint m-0">Everything here applies to every colour of this template.</p>
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="font-semibold">Colours in the gallery</span>
-          <span className="text-sm text-ink-soft">{`${detail.colors.length - missing.length} of ${detail.colors.length}`}</span>
-        </div>
-        <div className="chips">{chips}</div>
+        {phone.picker}
+        <p className="hint m-0">
+          Design position and swatches apply to every colour of this template.
+        </p>
         {phone.position}
         <SwatchSource
           template={template}
@@ -194,7 +172,16 @@ function ColourMatrixBody({
         {/* The listing's own colours, not `t.colours`: a template whose photos
             share a filename prefix reports each whole stem (`{template}-{colour}`)
             as its colour, while `media[]` stores the listing's bare slug. */}
-        {chips}
+        {detail.colors.map((colour) => (
+          <ColourChip
+            key={colour}
+            template={template}
+            colour={colour}
+            inListing={isInMedia(detail.media, template, colour)}
+            onToggleTemplate={actions.onToggleTemplate}
+            onFocus={actions.onFocus}
+          />
+        ))}
       </div>
 
       {missing.length > 1 && (
@@ -252,7 +239,8 @@ function FixedTemplateBody({
 }
 
 /** A template's colours, its add-all and its swatch switch: in the locator's row on a desktop, and
- * on a phone's image page (plan P9), drawn there as `phone` says. */
+ * on a phone's image page (plan P9), drawn there as `phone` says, its chips the image's own
+ * colour picker. */
 export function TemplateBody({
   template,
   detail,

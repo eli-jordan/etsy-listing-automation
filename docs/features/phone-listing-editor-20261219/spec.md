@@ -99,7 +99,8 @@ the section.
 - A row for a mockup template that supplies Etsy's colour swatches shows a
   ◆ Swatch chip, and the list carries one line saying which template that is.
 - Tapping a row opens the image's own full-screen **image page**. It has:
-  - **Place in the gallery:** move earlier or later, and Make thumbnail.
+  - **Place in the gallery:** move earlier or later; the first place is the
+    Etsy thumbnail, reached by moving or dragging an image there.
   - **Sample:** on a custom listing, which made-up order and proof this image
     shows (the desktop's sample choice).
   - **Layers:** the values in its layers (the phone's Values sheet today).
@@ -180,7 +181,7 @@ duplication.
    section list. Each row opens its section, and Back returns to the list.
 2. Deploy opens `/listings/:name/deploy` after pending edits are written.
 3. The hero opens the Lightbox at the swiped-to picture. From there, Edit then
-   Make thumbnail then Slideshow returns to the same image, now first.
+   moving it first then Slideshow returns to the same image, now first.
 4. Images reorder by handle drag on a touch device, and a refused drop snaps
    back.
 5. The swatch switch on a template's card sets the swatch source and adds the

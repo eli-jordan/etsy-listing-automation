@@ -118,6 +118,25 @@ describe("the phone listing page", () => {
     ]);
   });
 
+  it("draws every section's icon in the shop's green, as the prototype did", async () => {
+    await openListing({ kind: "custom", custom: { brief: "", questions: [], messages: {} } });
+
+    const icons = screen
+      .getByRole("list", { name: "Sections" })
+      .querySelectorAll(".section-row__icon");
+    expect(icons).toHaveLength(7);
+    for (const icon of icons) expect(icon).toHaveClass("bg-accent-2-100", "text-accent-2-700");
+  });
+
+  it("rules the rows off in one card, with no gap of the panel's between them", async () => {
+    await openListing();
+
+    const list = screen.getByRole("list", { name: "Sections" });
+    expect(list).toHaveClass("rounded-[22px]");
+    expect(list).not.toHaveClass("gap-3");
+    for (const row of within(list).getAllByRole("listitem")) expect(row).toHaveClass("border-b");
+  });
+
   it("gives each row its summary and its issue count", async () => {
     const issues = [
       { severity: "block", tab: "pricing", where: "Pricing", message: "No pricing plan" },
@@ -376,7 +395,7 @@ describe("the phone image page", () => {
     const page = within(await imagePage());
     // The section stays mounted under the page.
     expect(screen.getByRole("heading", { name: "Listing images" })).toBeInTheDocument();
-    fireEvent.click(page.getByRole("button", { name: "Images" }));
+    fireEvent.click(page.getByRole("button", { name: "Back to Images" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );
@@ -388,8 +407,8 @@ describe("the phone image page", () => {
     const router = openAt("/listings/take-a-hike/images/flat-lay-01-black");
 
     const page = within(await imagePage());
-    expect(page.getByText("1 · Etsy thumbnail")).toBeInTheDocument();
-    fireEvent.click(page.getByRole("button", { name: "Images" }));
+    expect(page.getByText("Etsy thumbnail")).toBeInTheDocument();
+    fireEvent.click(page.getByRole("button", { name: "Back to Images" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );
@@ -422,12 +441,16 @@ describe("editing from the phone's slideshow", () => {
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@3"),
     );
     const page = within(await screen.findByRole("dialog", { name: "Image 3 of 3" }));
-    fireEvent.click(page.getByRole("button", { name: "Make thumbnail" }));
+    fireEvent.click(page.getByRole("button", { name: "Move earlier" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@2"),
+    );
+    fireEvent.click(page.getByRole("button", { name: "Move earlier" }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@1"),
     );
 
-    fireEvent.click(page.getByRole("button", { name: "Slideshow" }));
+    fireEvent.click(page.getByRole("button", { name: "Back to Slideshow" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
     expect(
       await screen.findByRole("dialog", { name: "size-guide, preview 1 of 3" }),

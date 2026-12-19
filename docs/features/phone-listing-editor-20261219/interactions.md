@@ -119,9 +119,20 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
 - A list of rows, one per gallery item: thumbnail, name (template · colour, or
   the file's name), a line (Thumbnail, Video, Size guide, N layers, Sample
   proof), the ◆ Swatch chip where it applies, and the ⋮⋮ handle on the right.
+- The video's row has a small dark round ▶ bottom left on its picture, the
+  listing page's video ▶ as a badge, beside its "Featured · shown 2nd" chip.
 - Above the list: "Add image", which opens the existing add-media flow on a
   phone. Under it is one line, "Swatches from *Template*", when a template is
   the swatch source.
+- **Adding from a mockup template** (seller review 3): a tap on a template in
+  the add-media sheet closes the sheet and opens the *Add image* screen
+  (`/listings/:name/images/+<template>`). It looks like the image page: the
+  template drawn with the listing's design on the picked colour, a
+  *Mockup template* card holding the image page's colour picker (the first
+  colour the gallery lacks is picked; colours already in the gallery are
+  marked and can't be picked), and **Add to gallery**, which adds that one
+  image and opens its page in place of the add screen. Back from either goes
+  to the list.
 - **Drag:** press the handle and drag. The row follows the finger without
   re-rendering. The other rows slide aside with a short transition, and
   pressing near the top or bottom edge scrolls the list. On release the row
@@ -133,23 +144,29 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
 
 ## Image page — `image-page`
 
-- Full screen, with a bar showing ‹ Images (or ‹ Slideshow) and "Image n of N".
-  The bar's ‹ and › step to the neighbouring image.
+- Full screen, headed like a section's screen (`PinnedScreen`): the round glass
+  Back pinned top left ("Back to Images", or "Back to Slideshow"), "Image n of N"
+  in the section bar's type, and round glass ‹ › the size of the ⋯, which step
+  to the neighbouring image.
 - The picture at full width. When it has layers, a tap selects a layer and a
   drag moves it, committing x/y on release.
 - **Cards** (the `PANEL` style):
-  1. **Place in the gallery:** earlier and later arrows, the position ("1 ·
-     Etsy thumbnail"), and Make thumbnail. Rules and refusals come from
+  1. **Place in the gallery:** earlier and later arrows and the position ("n of
+     N"; the first also has the accent "Etsy thumbnail" chip). There is no Make
+     thumbnail: dragging an image first in the list does that. Rules and refusals come from
      `mediaEdits`. Remove from gallery sits here too.
   2. **Sample** (custom listings): the made-up orders as cards, each with its
      proofs, the chosen one marked. This is the desktop's sample choice.
   3. **Layers:** the image's values, which is the content of today's
      `ImageValuesSheet` moved into the page.
-  4. **Mockup template** (a mockup image): the template's name; its colours as
-     chips, filled when that colour is in the gallery, a tap adding or
-     removing it; **Design position**, opening the existing Position mode;
-     and the **Use for Etsy colour swatches** switch with one line explaining
-     that it adds the missing colours.
+  4. **Mockup template** (a mockup image): the template's name; **Colour**,
+     one chip per listing colour with this image's colour picked, a tap
+     changing this image to that colour in the same gallery place (seller
+     review 3; a colour the template already has its own image in is marked
+     "in gallery" and can't be picked); **Design position**, opening the
+     existing Position mode; and the **Use for Etsy colour swatches** switch
+     with one line explaining that it adds the missing colours. Position and
+     the switch apply to every colour of the template.
 
 ## Listing details — `details-ai`
 

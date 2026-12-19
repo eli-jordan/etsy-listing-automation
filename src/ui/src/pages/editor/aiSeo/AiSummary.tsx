@@ -1,7 +1,10 @@
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { ParagraphIcon } from "@phosphor-icons/react/dist/csr/Paragraph";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
-import type { ReactNode } from "react";
+import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
+import { TextAaIcon } from "@phosphor-icons/react/dist/csr/TextAa";
+import type { ComponentType, ReactNode } from "react";
 import { timeAgo } from "../../../components/ui/timeAgo";
 import { useNow } from "../../../hooks/useNow";
 import { prefersReducedMotion } from "../../../phone/motion";
@@ -9,12 +12,37 @@ import { PANEL } from "../../../phone/GlassDetail";
 import type { ListingProposal, ProposalResolution } from "../../../types";
 import { RELATED_LISTINGS_ID, type MarketPanelState } from "../market/MarketListingsPanel";
 
-/** The field each waiting suggestion sits under, by its control's id (DetailsTab). */
-const FIELDS: { section: keyof ProposalResolution; label: string; control: string }[] = [
-  { section: "title", label: "Title", control: "details-title" },
-  { section: "tags", label: "Tags", control: "details-tag-draft" },
-  { section: "lead", label: "Opening paragraph", control: "details-description-lead" },
+type Icon = ComponentType<{ weight?: "bold"; className?: string; "aria-hidden"?: boolean }>;
+
+/** The field each waiting suggestion sits under, by its control's id (DetailsTab), and its
+ * icon: the title's Aa is the Listing details section's. */
+const FIELDS: {
+  section: keyof ProposalResolution;
+  label: string;
+  control: string;
+  icon: Icon;
+}[] = [
+  { section: "title", label: "Title", control: "details-title", icon: TextAaIcon },
+  { section: "tags", label: "Tags", control: "details-tag-draft", icon: TagIcon },
+  {
+    section: "lead",
+    label: "Opening paragraph",
+    control: "details-description-lead",
+    icon: ParagraphIcon,
+  },
 ];
+
+/** A row's icon in a round tile of the AI purple. */
+function Tile({ icon: Glyph, name }: { icon: Icon; name: string }) {
+  return (
+    <span
+      className="ai-row__icon grid size-[32px] shrink-0 place-items-center rounded-[50%] [background:color-mix(in_srgb,var(--seo-purple)_14%,#fff)] text-[var(--seo-ink)]"
+      data-icon={name}
+    >
+      <Glyph weight="bold" className="size-[16px]" aria-hidden />
+    </span>
+  );
+}
 
 function scrollTo(element: Element | null | undefined) {
   element?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
@@ -76,12 +104,6 @@ export function AiSummary({
   const own = snapshot?.listings.find((l) => l.own_shop);
   const compared = `${snapshot?.scored ?? 0} on Etsy compared`;
   const heading = `${waiting.length} ${waiting.length === 1 ? "suggestion" : "suggestions"} waiting`;
-  const dot = (
-    <span
-      className="size-[22px] shrink-0 rounded-[50%] [background:var(--seo-ink)]"
-      aria-hidden="true"
-    />
-  );
   return (
     <section className={`${PANEL} mb-4`} aria-label="AI suggestions waiting">
       <header className="flex items-center gap-2 text-[var(--seo-ink)]">
@@ -93,7 +115,7 @@ export function AiSummary({
         {waiting.map((f) => (
           <Row
             key={f.section}
-            icon={dot}
+            icon={<Tile icon={f.icon} name={f.section} />}
             label={f.label}
             note={notes[f.section]}
             onClick={() => scrollTo(document.getElementById(f.control)?.closest(".field"))}
@@ -101,11 +123,7 @@ export function AiSummary({
         ))}
         {snapshot !== null && (
           <Row
-            icon={
-              <span className="grid size-[22px] shrink-0 place-items-center rounded-[50%] [background:var(--ink-soft)] text-[var(--color-neutral-100)]">
-                <MagnifyingGlassIcon weight="bold" className="size-[11px]" aria-hidden="true" />
-              </span>
-            }
+            icon={<Tile icon={MagnifyingGlassIcon} name="related" />}
             label="Related listings"
             note={own ? `${compared} · you rank #${own.rank}` : compared}
             onClick={() => scrollTo(document.getElementById(RELATED_LISTINGS_ID))}

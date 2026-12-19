@@ -1,22 +1,20 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CornersOutIcon } from "@phosphor-icons/react/dist/csr/CornersOut";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useId } from "react";
 import { MutedClip } from "../../../components/MutedClip";
+import { Chip } from "../../../components/ui/Chip";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { IconButton } from "../../../components/ui/IconButton";
-import { BackLink } from "../../../components/ui/PageHead";
 import { useLayersShown } from "../../../hooks/useLayersShown";
 import { mediaKind, mediaLabel } from "../../../media";
 import { PANEL } from "../../../phone/GlassDetail";
-import { PhoneScreen } from "../../../phone/PhoneScreen";
 import type { MediaEntry } from "../../../types";
 import { canReorder } from "../mediaEdits";
 import { imageNames } from "./imageNames";
+import { PinnedScreen } from "./PinnedScreen";
 
 /**
  * One gallery image's own page on a phone (interactions.md, *Image page*; plan P6): the
@@ -73,73 +71,77 @@ export function ImagePage({
   const name = imageNames(media)[index] ?? mediaLabel(entry);
   const count = media.length;
   return (
-    <PhoneScreen
+    <PinnedScreen
       title={`Image ${index + 1} of ${count}`}
+      back={back}
       onClose={onClose}
-      done={false}
       routed={routed}
-      back={<BackLink crumb={{ label: back, onClick: onClose }} />}
-      actions={
-        <>
-          <IconButton
-            label="Previous image"
-            disabled={index === 0}
-            onClick={() => onStep(index - 1)}
-          >
-            <CaretLeftIcon aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            label="Next image"
-            disabled={index === count - 1}
-            onClick={() => onStep(index + 1)}
-          >
-            <CaretRightIcon aria-hidden="true" />
-          </IconButton>
-        </>
-      }
+      steps={{ noun: "image", at: index, count, onStep }}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <Picture entry={entry} picture={picture} overlay={overlay} />
-        <div className="flex flex-col gap-3 p-3 pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]">
-          <h3 className="m-0 font-body text-lg font-semibold">{name}</h3>
-          <Card title="Place in the gallery">
-            <Place media={media} index={index} onReorder={onReorder} />
+      <PageBody entry={entry} picture={picture} overlay={overlay} name={name}>
+        <Card title="Place in the gallery">
+          <Place media={media} index={index} onReorder={onReorder} />
+        </Card>
+        {sample}
+        {layers}
+        {templateName !== null && (
+          <Card title="Mockup template" aside={templateName}>
+            {template(
+              onPosition === undefined ? null : (
+                <button
+                  type="button"
+                  className="btn btn-secondary min-h-[44px]"
+                  onClick={onPosition}
+                >
+                  <CornersOutIcon aria-hidden="true" />
+                  Design position
+                </button>
+              ),
+            )}
           </Card>
-          {sample}
-          {layers}
-          {templateName !== null && (
-            <Card title="Mockup template" aside={templateName}>
-              {template(
-                onPosition === undefined ? null : (
-                  <button
-                    type="button"
-                    className="btn btn-secondary min-h-[44px]"
-                    onClick={onPosition}
-                  >
-                    <CornersOutIcon aria-hidden="true" />
-                    Design position
-                  </button>
-                ),
-              )}
-            </Card>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" className="btn btn-secondary min-h-[44px]" onClick={onFullScreen}>
-              <EyeIcon aria-hidden="true" />
-              Full screen
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary min-h-[44px] text-danger-700"
-              onClick={() => onRemove(index)}
-            >
-              <TrashIcon aria-hidden="true" />
-              Remove image
-            </button>
-          </div>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className="btn btn-secondary min-h-[44px]" onClick={onFullScreen}>
+            <EyeIcon aria-hidden="true" />
+            Full screen
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary min-h-[44px] text-danger-700"
+            onClick={() => onRemove(index)}
+          >
+            <TrashIcon aria-hidden="true" />
+            Remove image
+          </button>
         </div>
+      </PageBody>
+    </PinnedScreen>
+  );
+}
+
+/** An image screen's scrolling body: the large picture on top, its name, then the cards. The add
+ * screen shares it, so it looks like the image page it leads to. */
+export function PageBody({
+  entry,
+  picture,
+  overlay = null,
+  name,
+  children,
+}: {
+  entry: MediaEntry;
+  picture: string;
+  overlay?: ReactNode;
+  name: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <Picture entry={entry} picture={picture} overlay={overlay} />
+      <div className="flex flex-col gap-3 p-3 pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]">
+        <h3 className="m-0 font-body text-lg font-semibold">{name}</h3>
+        {children}
       </div>
-    </PhoneScreen>
+    </div>
   );
 }
 
@@ -220,7 +222,6 @@ function Place({
       : undefined;
   const earlier = move(stepTo(media, index, -1));
   const later = move(stepTo(media, index, 1));
-  const first = index === 0 ? undefined : move(0);
   return video && index === 1 ? (
     <p className="hint m-0">Etsy shows a listing&rsquo;s video second, so it stays in that place</p>
   ) : (
@@ -228,22 +229,14 @@ function Place({
       <IconButton label="Move earlier" disabled={earlier === undefined} onClick={earlier}>
         <ArrowLeftIcon aria-hidden="true" />
       </IconButton>
-      <span className="min-w-0 flex-1 text-center text-md font-semibold">
-        {index === 0 ? "1 · Etsy thumbnail" : `${index + 1} of ${media.length}`}
+      {/* The first image is the thumbnail; dragging one first in the list makes it so. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-2 text-md font-semibold">
+        {`${index + 1} of ${media.length}`}
+        {index === 0 && <Chip on>Etsy thumbnail</Chip>}
       </span>
       <IconButton label="Move later" disabled={later === undefined} onClick={later}>
         <ArrowRightIcon aria-hidden="true" />
       </IconButton>
-      {!video && (
-        <button
-          type="button"
-          className="btn btn-secondary min-h-[44px]"
-          disabled={first === undefined}
-          onClick={first}
-        >
-          Make thumbnail
-        </button>
-      )}
     </div>
   );
 }

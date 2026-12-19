@@ -7,6 +7,7 @@ import * as api from "../../../api/listingMessages";
 import * as files from "../../../api/messageFiles";
 import type { ListingBuyerMessages, MessageFile, MessageKind } from "../../../api/listingMessages";
 import { must } from "../../../test/helpers";
+import { onPhone } from "../../../test/touch";
 import { listingDetail } from "../../../test/listings";
 import type { ListingDetail } from "../../../types";
 import { BuyerMessagesTab } from "./BuyerMessagesTab";
@@ -157,7 +158,10 @@ beforeEach(() => {
   vi.spyOn(api, "previewMessage").mockImplementation(fakePreview);
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const list = () => screen.getByRole("list", { name: "Buyer messages" });
 const message = (name: RegExp) => fireEvent.click(within(list()).getByRole("button", { name }));
@@ -380,5 +384,35 @@ describe("Buyer messages tab", () => {
     renderTab();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("unknown placeholder {pet_colour}");
+  });
+
+  it("lays the list and one message out as a phone's cards, the list's rows leading on", async () => {
+    onPhone();
+    renderTab();
+
+    const items = (await screen.findByRole("list", { name: "Buyer messages" })).querySelectorAll(
+      "li",
+    );
+    expect(list()).toHaveClass("rounded-[22px]");
+    expect(items).toHaveLength(KINDS.length);
+    for (const item of items) expect(item.querySelector(".message-row__caret")).not.toBeNull();
+
+    message(/^2 Proof/);
+    const back = await screen.findByRole("button", { name: "All messages" });
+    expect(back.parentElement).toHaveClass("rounded-[22px]");
+    expect(screen.getByRole("radiogroup", { name: "Sample order" })).toHaveClass(
+      "phone:overflow-x-auto",
+    );
+
+    fireEvent.click(back);
+    expect(list()).toBeInTheDocument();
+  });
+
+  it("keeps the desktop's split, the list's rows without a caret", async () => {
+    await openTab();
+
+    expect(list()).not.toHaveClass("rounded-[22px]");
+    expect(list().querySelector(".message-row__caret")).toBeNull();
+    expect(screen.queryByRole("button", { name: "All messages" })).toBeNull();
   });
 });

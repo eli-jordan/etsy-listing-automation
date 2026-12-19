@@ -68,6 +68,24 @@ def test_an_entry_without_layers_is_its_scene(client: TestClient) -> None:
     assert _picture(client, **scene, layers="1").tobytes() == _picture(client, **scene).tobytes()
 
 
+def test_an_entry_recoloured_but_not_saved_yet_draws_the_colour_asked_for(
+    client: TestClient,
+) -> None:
+    """A phone's colour picker changes an image's colour before the save lands; its picture is
+    asked for in the new colour under the same entry."""
+    recoloured = {"template": "flat-lay-01", "colour": "black", "entry": ENTRY}
+    black = {"template": "flat-lay-01", "colour": "black", "entry": "flat-lay-01-black"}
+
+    assert _picture(client, **recoloured).tobytes() == _picture(client, **black).tobytes()
+    assert _picture(client, **recoloured, layers="1").getpixel((3, 3)) == FILL
+
+
+def test_an_entry_asked_for_under_another_template_is_refused(client: TestClient) -> None:
+    refused = _ask(client, template="colour-chart-01", entry=ENTRY)
+
+    assert refused.status_code == 422, refused.text
+
+
 @pytest.mark.parametrize(
     ("op", "reply"),
     [

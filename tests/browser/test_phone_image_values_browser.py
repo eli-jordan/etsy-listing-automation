@@ -124,7 +124,7 @@ def _layers(screen):
 
 
 def _back(screen) -> None:
-    screen.get_by_role("button", name="Images", exact=True).click()
+    screen.get_by_role("button", name="Back to Images", exact=True).click()
 
 
 def _picture(screen, label: str = LABEL) -> str:

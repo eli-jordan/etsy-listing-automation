@@ -37,6 +37,10 @@ function summary(name: string): TemplateSummary {
   } as TemplateSummary;
 }
 
+function entriesOf(onUpdate: ReturnType<typeof vi.fn>): MediaEntry[] {
+  return (onUpdate.mock.lastCall?.[0] as { media: MediaEntry[] }).media;
+}
+
 function mount(over: Partial<ListingDetail> = {}) {
   const onUpdate = vi.fn();
   const detail = listingDetail({
@@ -113,6 +117,14 @@ describe("the images list on a phone", () => {
     expect(screen.getByText("Swatches from fence-01")).toBeInTheDocument();
   });
 
+  it("marks the video's row with a dark ▶ over its picture, keeping its Featured chip", () => {
+    mount();
+    expect(row(1).querySelector(".video-mark")).not.toBeNull();
+    expect(row(1)).toHaveTextContent("Featured · shown 2nd");
+    expect(row(0).querySelector(".video-mark")).toBeNull();
+    expect(row(2).querySelector(".video-mark")).toBeNull();
+  });
+
   it("gives the video no handle, since it stays second", () => {
     mount();
     expect(within(row(1)).queryByTitle("Drag to reorder")).toBeNull();
@@ -123,6 +135,22 @@ describe("the images list on a phone", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Add image" }));
     expect(screen.getByRole("dialog", { name: "Add media" })).toBeInTheDocument();
+  });
+
+  it("draws Add image in the accent while the gallery has room", () => {
+    mount();
+    expect(screen.getByRole("button", { name: "Add image" })).toHaveClass("btn-primary");
+  });
+
+  it("keeps Add image quiet and disabled once the gallery holds 20 images", () => {
+    mount({ media: Array.from({ length: edits.MAX_IMAGES }, (_, i) => `./${i}.png`) });
+    const add = screen.getByRole("button", { name: "Add image" });
+    expect(add).toBeDisabled();
+    expect(add).toHaveClass("btn-quiet");
+    expect(add).not.toHaveClass("btn-primary");
+    expect(
+      screen.getByText("At Etsy's 20-image limit — remove one before adding another"),
+    ).toBeInTheDocument();
   });
 
   it("commits a handle drag through reorder, the video staying second", () => {
@@ -154,17 +182,33 @@ describe("the image page on a phone", () => {
     expect(page()).toHaveAccessibleName("Image 3 of 4");
   });
 
+  it("heads the page like a section: the pinned round Back, the bar's title, round arrows", async () => {
+    mount();
+    const opened = await openPage("Fence 01 · Ivory");
+    expect(opened.getByRole("button", { name: "Back to Images" })).toHaveClass(
+      "phone:phone-pin-left",
+    );
+    expect(opened.getByRole("heading", { name: "Image 3 of 4" })).toHaveClass(
+      "font-body",
+      "text-base",
+      "font-semibold",
+    );
+    for (const name of ["Previous image", "Next image"]) {
+      expect(opened.getByRole("button", { name })).toHaveClass("glass-clear", "size-[40px]");
+    }
+  });
+
   it("steps to the neighbouring image, and goes back to the list", async () => {
     mount();
     const opened = await openPage("Fence 01 · Ivory");
     fireEvent.click(opened.getByRole("button", { name: "Next image" }));
     expect(page()).toHaveAccessibleName("Image 4 of 4");
     expect(within(page()).getByRole("button", { name: "Next image" })).toBeDisabled();
-    fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
+    fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("moves the image earlier, later and to the thumbnail by the gallery's rules", async () => {
+  it("moves the image earlier and later by the gallery's rules, with no Make thumbnail", async () => {
     const { onUpdate, detail } = mount();
     const opened = await openPage("Fence 01 · Ivory");
     const place = within(opened.getByRole("region", { name: "Place in the gallery" }));
@@ -173,9 +217,9 @@ describe("the image page on a phone", () => {
     // Earlier steps over the video, which keeps its place.
     fireEvent.click(place.getByRole("button", { name: "Move earlier" }));
     expect(onUpdate).toHaveBeenLastCalledWith(edits.reorder(detail, 2, 0));
-    fireEvent.click(place.getByRole("button", { name: "Make thumbnail" }));
-    expect(onUpdate).toHaveBeenLastCalledWith(edits.reorder(detail, 2, 0));
+    expect(place.queryByRole("button", { name: "Make thumbnail" })).toBeNull();
     expect(place.getByText("3 of 4")).toBeInTheDocument();
+    expect(place.queryByText("Etsy thumbnail")).toBeNull();
   });
 
   it("removes the image from the gallery and closes", async () => {
@@ -190,9 +234,10 @@ describe("the image page on a phone", () => {
     mount();
     const opened = await openPage("Flat Lay 01 · Black");
     const place = within(opened.getByRole("region", { name: "Place in the gallery" }));
-    expect(place.getByText("1 · Etsy thumbnail")).toBeInTheDocument();
+    expect(place.getByText("1 of 4")).toBeInTheDocument();
+    expect(place.getByText("Etsy thumbnail")).toHaveClass("chip--on");
     expect(place.getByRole("button", { name: "Move earlier" })).toBeDisabled();
-    expect(place.getByRole("button", { name: "Make thumbnail" })).toBeDisabled();
+    expect(place.queryByRole("button", { name: "Make thumbnail" })).toBeNull();
   });
 
   it("says the video stays second", async () => {
@@ -204,15 +249,25 @@ describe("the image page on a phone", () => {
     expect(opened.queryByRole("button", { name: "Make thumbnail" })).toBeNull();
   });
 
-  it("adds and removes the template's colours from its chips", async () => {
+  it("changes the image's colour from its picker, in its place", async () => {
     const { onUpdate, detail } = mount();
     const opened = await openPage("Fence 01 · Ivory");
     const card = within(await opened.findByRole("region", { name: "Mockup template" }));
-    const state = { ...detail, newSample: null };
-    fireEvent.click(card.getByRole("button", { name: "black" }));
-    expect(onUpdate).toHaveBeenLastCalledWith(edits.toggleEntry(state, "fence-01", "black"));
-    fireEvent.click(card.getByRole("button", { name: "ivory" }));
-    expect(onUpdate).toHaveBeenLastCalledWith(edits.toggleEntry(state, "fence-01", "ivory"));
+    fireEvent.click(card.getByRole("radio", { name: "ivory" }));
+    expect(onUpdate).not.toHaveBeenCalled();
+    fireEvent.click(card.getByRole("radio", { name: "black" }));
+    expect(onUpdate).toHaveBeenLastCalledWith(edits.recolour(detail, 2, "black"));
+    expect(entriesOf(onUpdate)).toEqual([BLACK, SPIN, { ...IVORY, colour: "black" }, SIZES]);
+  });
+
+  it("marks a colour the template already has its own image in, which can't be picked", async () => {
+    const { onUpdate } = mount({ media: [...MEDIA, { template: "fence-01", colour: "black" }] });
+    const opened = await openPage("Fence 01 · Ivory");
+    const card = within(await opened.findByRole("region", { name: "Mockup template" }));
+    const taken = card.getByRole("radio", { name: "black, already in the gallery" });
+    expect(taken).toBeDisabled();
+    fireEvent.click(taken);
+    expect(onUpdate).not.toHaveBeenCalled();
   });
 
   it("makes the template the swatch source exactly as the desktop toggle does", async () => {
@@ -225,14 +280,16 @@ describe("the image page on a phone", () => {
     );
   });
 
-  it("draws the template card as the phone's: ✓ chips, then Design position, then the swatch card", async () => {
+  it("draws the template card as the phone's: the image's colour, then Design position, then the swatch card", async () => {
     mount();
     const opened = await openPage("Fence 01 · Ivory");
     const card = within(await opened.findByRole("region", { name: "Mockup template" }));
-    expect(card.getByText("Colours in the gallery")).toBeInTheDocument();
-    expect(card.getByText("1 of 2")).toBeInTheDocument();
-    expect(card.getByRole("button", { name: "ivory" })).toHaveAttribute("aria-pressed", "true");
-    expect(card.getByRole("button", { name: "black" })).toHaveAttribute("aria-pressed", "false");
+    const colour = card.getByRole("radiogroup", { name: "Colour" });
+    expect(within(colour).getByRole("radio", { name: "ivory" })).toBeChecked();
+    expect(within(colour).getByRole("radio", { name: "black" })).not.toBeChecked();
+    expect(
+      card.getByText("Design position and swatches apply to every colour of this template."),
+    ).toBeInTheDocument();
     expect(card.queryByRole("button", { name: /remaining colours/ })).toBeNull();
     expect(card.getByText("Off · turning it on adds the 1 missing colour")).toBeInTheDocument();
   });
@@ -276,19 +333,19 @@ describe("the image page's address", () => {
     const router = at("/listings/take-a-hike");
     await openPage("Fence 01 · Ivory");
     expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/fence-01-ivory");
-    fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
+    fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("goes back to the list when a colour chip takes the page's own image away", async () => {
+  it("stays on the image's page when its colour changes, at the same address", async () => {
     const router = at("/listings/take-a-hike");
     const opened = await openPage("Fence 01 · Ivory");
     const card = within(await opened.findByRole("region", { name: "Mockup template" }));
-    fireEvent.click(card.getByRole("button", { name: "ivory" }));
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Open Fence 01 · Ivory" })).toBeNull();
+    fireEvent.click(card.getByRole("radio", { name: "black" }));
+    expect(await within(page()).findByRole("heading", { name: "Fence 01 · Black" })).toBeVisible();
+    expect(page()).toHaveAccessibleName("Image 3 of 4");
+    expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/fence-01-ivory");
   });
 
   it("is the gallery position for an image with no id, and steps in place", async () => {
@@ -305,9 +362,61 @@ describe("the image page's address", () => {
   it("opens from a link, and goes back to the listing's images section", async () => {
     const router = at("/listings/take-a-hike/images/@4");
     expect(await screen.findByRole("dialog", { name: "Image 4 of 4" })).toBeInTheDocument();
-    fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
+    fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
     await vi.waitFor(() =>
       expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
     );
+  });
+});
+
+describe("adding an image from a mockup template on a phone", () => {
+  const detail = listingDetail({
+    name: "take-a-hike",
+    colors: ["black", "ivory"],
+    design_content_hash: "d1",
+    media: MEDIA,
+  });
+  const at = (path: string) =>
+    renderAt(path, { "/listings/:name/*": <Routed initial={detail} /> }).router;
+  const addScreen = () => within(screen.getByRole("dialog", { name: "Add image" }));
+
+  async function pickTemplate(name: string) {
+    fireEvent.click(await screen.findByRole("button", { name: "Add image" }));
+    fireEvent.click(await screen.findByText(name));
+  }
+
+  it("opens a screen of its own that previews the first colour the gallery lacks", async () => {
+    const router = at("/listings/take-a-hike");
+    await pickTemplate("fence-01");
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/+fence-01"),
+    );
+    const add = addScreen();
+    expect(add.getByRole("heading", { name: "Fence 01 · Black" })).toBeInTheDocument();
+    expect(add.getByRole("radio", { name: "black" })).toBeChecked();
+    expect(add.getByRole("radio", { name: "ivory, already in the gallery" })).toBeDisabled();
+    expect(add.getByRole("img")).toHaveAttribute("src", expect.stringContaining("colour=black"));
+    expect(screen.queryByRole("dialog", { name: "Add media" })).toBeNull();
+  });
+
+  it("adds the one image and opens its page, whose Back goes to the list", async () => {
+    const router = at("/listings/take-a-hike");
+    await pickTemplate("flat-lay-01");
+    fireEvent.click(await addScreen().findByRole("radio", { name: "ivory" }));
+    fireEvent.click(addScreen().getByRole("button", { name: "Add to gallery" }));
+    expect(await screen.findByRole("dialog", { name: "Image 5 of 5" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/listings/take-a-hike/images/@5");
+    expect(within(page()).getByRole("heading", { name: "Flat Lay 01 · Ivory" })).toBeVisible();
+    fireEvent.click(within(page()).getByRole("button", { name: "Back to Images" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(rows()).toHaveLength(5);
+  });
+
+  it("goes back to the list without adding anything", async () => {
+    at("/listings/take-a-hike");
+    await pickTemplate("fence-01");
+    fireEvent.click(await addScreen().findByRole("button", { name: "Back to Images" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(rows()).toHaveLength(4);
   });
 });
