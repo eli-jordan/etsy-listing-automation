@@ -51,10 +51,14 @@ def _middle(box: dict) -> float:
 
 def _assert_rows_read_from_the_left(menu) -> None:
     """Every row of a ⋯ menu, link or button, reads from the left, its icon in one column."""
-    rows = menu.locator(".btn-quiet").all()
-    icons = {round(row.locator("svg").first.bounding_box()["x"]) for row in rows}
-    assert len(rows) >= 2
-    assert len(icons) == 1, icons
+    # The menu pops in with a scale animation, so measure once it has settled, and every row in
+    # the same frame: rows read one by one mid-animation sit at different x.
+    menu.evaluate("m => Promise.all(m.getAnimations({ subtree: true }).map((a) => a.finished))")
+    icons = menu.locator(".btn-quiet").evaluate_all(
+        "rows => rows.map((row) => Math.round(row.querySelector('svg').getBoundingClientRect().x))"
+    )
+    assert len(icons) >= 2
+    assert len(set(icons)) == 1, icons
 
 
 def _assert_the_bar_names(page, section: str) -> None:
