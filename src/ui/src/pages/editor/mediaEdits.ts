@@ -1,4 +1,4 @@
-import { isInMedia, isMockup, mediaKind, missingColours } from "../../media";
+import { isInMedia, isMockup, mediaKind, missingColours, suppliesSwatch } from "../../media";
 import type { CanvasMediaEntry, MediaEntry, TemplateMediaEntry } from "../../types";
 import type { SampleChoice } from "./gallerySamples";
 
@@ -124,6 +124,41 @@ export function toggleSwatchSource(detail: MediaState, template: string): Patch 
     media: [...detail.media, ...entriesForMissing(detail, template)],
     etsy: { variation_images: template },
   };
+}
+
+/** The phone's swatch picker's pick: `template` becomes the swatch template, with a photo for every
+ * colour it lacks. The old template's swatch photos go, apart from any with layers, which stay as
+ * ordinary images: removing them would lose the seller's work. `null` when it is already the
+ * template, or when its photos would not fit under Etsy's image limit (`swatchFit`). */
+export function chooseSwatchTemplate(detail: MediaState, template: string): Patch | null {
+  if (detail.etsy.variation_images === template) return null;
+  const fit = swatchFit(detail, template);
+  if (fit.needs > fit.left) return null;
+  const kept = settleGallery(withoutOldSwatches(detail)) ?? [];
+  const additions = entriesForMissing({ ...detail, media: kept }, template);
+  return { media: [...kept, ...additions], etsy: { variation_images: template } };
+}
+
+/** The places `template`'s missing colours need, and the places left once the old template's
+ * swatch photos have gone. */
+export function swatchFit(detail: MediaState, template: string): { needs: number; left: number } {
+  const kept = withoutOldSwatches(detail);
+  return {
+    needs: missingColours(kept, detail.colors, template).length,
+    left: roomLeft(kept),
+  };
+}
+
+/** Swatches off: the photos stay, as ordinary images. */
+export function turnOffSwatches(detail: MediaState): Patch | null {
+  return detail.etsy.variation_images ? { etsy: { variation_images: null } } : null;
+}
+
+function withoutOldSwatches(detail: MediaState): MediaEntry[] {
+  const old = detail.etsy.variation_images ?? null;
+  return detail.media.filter(
+    (entry) => !suppliesSwatch(entry, old) || (isMockup(entry) && Boolean(entry.layers)),
+  );
 }
 
 export function removeAt(detail: MediaState, index: number): Patch | null {

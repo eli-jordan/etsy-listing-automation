@@ -106,6 +106,29 @@ describe("selectColours", () => {
   });
 });
 
+describe("selectColours with colour swatches on", () => {
+  const swatchOn = { etsy: { ...listingDetail().etsy, variation_images: "flat" } };
+
+  it("adds the swatch photo of a colour put on sale", () => {
+    const listing = detail({ ...swatchOn, media: [{ template: "flat", colour: "black" }] });
+    expect(selectColours(listing, ["black", "white", "navy"]).media).toEqual([
+      { template: "flat", colour: "black" },
+      { template: "flat", colour: "navy" },
+    ]);
+  });
+
+  it("leaves an older gap alone", () => {
+    const listing = detail({ ...swatchOn, media: [{ template: "flat", colour: "black" }] });
+    expect("media" in selectColours(listing, ["black", "white"])).toBe(false);
+  });
+
+  it("still puts the colour on sale when the gallery is full", () => {
+    const media = Array.from({ length: 20 }, (_, i) => `${i}.png`);
+    const patch = selectColours(detail({ ...swatchOn, media }), ["black", "white", "navy"]);
+    expect(patch).toEqual({ colors: ["black", "white", "navy"] });
+  });
+});
+
 describe("selectGarmentProfile", () => {
   it("enables every colour the profile classifies", () => {
     /* Picking a garment on a new listing (empty colors:) is the ordinary

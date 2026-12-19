@@ -7,13 +7,16 @@ import {
   addEntry,
   addEveryMissingColour,
   canReorder,
+  chooseSwatchTemplate,
   recolour,
   removeAt,
   reorder,
   roomLeft,
+  swatchFit,
   toggleEntry,
   toggleFile,
   toggleSwatchSource,
+  turnOffSwatches,
 } from "./mediaEdits";
 
 /**
@@ -393,5 +396,101 @@ describe("addEntry", () => {
   it("declines at the ceiling", () => {
     const media: MediaEntry[] = Array.from({ length: MAX_IMAGES }, (_, i) => `${i}.png`);
     expect(addEntry(state({ media }), "tee", "navy")).toBeNull();
+  });
+});
+
+describe("chooseSwatchTemplate", () => {
+  it("adds a photo for each colour the template lacks, reusing the ones there", () => {
+    const media = [{ template: "flat", colour: "black" }];
+    expect(chooseSwatchTemplate(state({ media }), "flat")).toEqual({
+      media: [
+        { template: "flat", colour: "black" },
+        { template: "flat", colour: "ivory" },
+      ],
+      etsy: { variation_images: "flat" },
+    });
+  });
+
+  it("replaces the old template's swatch photos", () => {
+    const media: MediaEntry[] = [
+      "size.png",
+      { template: "old", colour: "black" },
+      { template: "old", colour: "ivory" },
+    ];
+    const patch = chooseSwatchTemplate(state({ media, etsy: { variation_images: "old" } }), "flat");
+    expect(patch).toEqual({
+      media: [
+        "size.png",
+        { template: "flat", colour: "black" },
+        { template: "flat", colour: "ivory" },
+      ],
+      etsy: { variation_images: "flat" },
+    });
+  });
+
+  it("keeps an old swatch photo with layers as an ordinary image", () => {
+    const layered = {
+      template: "old",
+      colour: "black",
+      id: "old-black",
+      layers: "./layers/a.yaml",
+    };
+    const media: MediaEntry[] = [layered, { template: "old", colour: "ivory" }];
+    const patch = chooseSwatchTemplate(state({ media, etsy: { variation_images: "old" } }), "flat");
+    expect(entries(patch)).toEqual([
+      layered,
+      { template: "flat", colour: "black" },
+      { template: "flat", colour: "ivory" },
+    ]);
+  });
+
+  it("gives a custom listing's new photos the sample they print", () => {
+    const sample = { kind: "default" } as unknown as MediaState["newSample"];
+    expect(entries(chooseSwatchTemplate(state({ newSample: sample }), "flat"))[0]).toEqual({
+      template: "flat",
+      colour: "black",
+      sample,
+    });
+  });
+
+  it("does nothing for the template already chosen", () => {
+    expect(chooseSwatchTemplate(state({ etsy: { variation_images: "flat" } }), "flat")).toBeNull();
+  });
+
+  it("refuses a template that doesn't fit under Etsy's image limit", () => {
+    const media: MediaEntry[] = Array.from({ length: MAX_IMAGES - 1 }, (_, i) => `${i}.png`);
+    expect(chooseSwatchTemplate(state({ media }), "flat")).toBeNull();
+  });
+});
+
+describe("swatchFit", () => {
+  it("counts the places a template needs and the places left", () => {
+    const media: MediaEntry[] = Array.from({ length: MAX_IMAGES - 1 }, (_, i) => `${i}.png`);
+    expect(swatchFit(state({ media }), "flat")).toEqual({ needs: 2, left: 1 });
+  });
+
+  it("frees the places the old template's photos give up", () => {
+    const media: MediaEntry[] = [
+      ...Array.from({ length: MAX_IMAGES - 2 }, (_, i) => `${i}.png`),
+      { template: "old", colour: "black" },
+      { template: "old", colour: "ivory" },
+    ];
+    expect(swatchFit(state({ media, etsy: { variation_images: "old" } }), "flat")).toEqual({
+      needs: 2,
+      left: 2,
+    });
+  });
+});
+
+describe("turnOffSwatches", () => {
+  it("clears the template and keeps every photo", () => {
+    const media = [{ template: "flat", colour: "black" }];
+    expect(turnOffSwatches(state({ media, etsy: { variation_images: "flat" } }))).toEqual({
+      etsy: { variation_images: null },
+    });
+  });
+
+  it("does nothing when swatches are off", () => {
+    expect(turnOffSwatches(state())).toBeNull();
   });
 });
