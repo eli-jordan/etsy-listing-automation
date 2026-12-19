@@ -329,7 +329,7 @@ describe("a listing template's design on a phone", () => {
         template="cc1717"
       />,
     );
-    expect(screen.getByText("Each listing brings its own design")).toBeInTheDocument();
+    expect(screen.getByText("One PNG per listing")).toBeInTheDocument();
     expect(
       await screen.findByText(
         "Start a batch with PNGs and every PNG becomes one draft listing from this template. They need to be at least 3780 × 4440 px.",

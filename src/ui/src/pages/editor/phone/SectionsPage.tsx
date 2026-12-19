@@ -1,7 +1,6 @@
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { ChatCircleTextIcon } from "@phosphor-icons/react/dist/csr/ChatCircleText";
 import { CoinsIcon } from "@phosphor-icons/react/dist/csr/Coins";
-import { ImageIcon } from "@phosphor-icons/react/dist/csr/Image";
 import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { PaletteIcon } from "@phosphor-icons/react/dist/csr/Palette";
@@ -14,6 +13,7 @@ import type { LightboxItem } from "../../../components/Lightbox";
 import { GlassDetail, PANEL } from "../../../phone/GlassDetail";
 import { useData } from "../../../shell/query";
 import type { ListingDetail, TemplateSummary } from "../../../types";
+import { OnePngPerListing } from "../DesignSelect";
 import { colourNamesOf, previewTemplate, useSwatches } from "../swatches";
 import { ListingHero } from "./ListingHero";
 import { useSectionAddress } from "./sectionAddress";
@@ -53,21 +53,6 @@ function Thumbs({ urls, fit }: { urls: readonly string[]; fit: "contain" | "cove
       {urls.map((url) => (
         <img key={url} className={`size-[36px] rounded-sm ${look}`} src={url} alt="" />
       ))}
-    </span>
-  );
-}
-
-/** A listing template has no design of its own: each listing a batch makes brings one. */
-function EachListingsDesign() {
-  return (
-    <span className="mt-1 flex items-center gap-2">
-      <span
-        className="grid size-[36px] place-items-center rounded-sm bg-neutral-100 text-lg text-ink-soft"
-        aria-hidden="true"
-      >
-        <ImageIcon />
-      </span>
-      <span className="text-sm text-ink-soft">One PNG per listing</span>
     </span>
   );
 }
@@ -162,7 +147,7 @@ export function SectionsPage({
     colourNamesOf(profile, detail.colors),
   );
   const strips: Partial<Record<SectionId, ReactNode>> = {
-    design: template ? <EachListingsDesign /> : <Thumbs urls={designs} fit="contain" />,
+    design: template ? <OnePngPerListing /> : <Thumbs urls={designs} fit="contain" />,
     variants: <Dots hexes={detail.colors.flatMap((colour) => swatches[colour] ?? [])} />,
     images: (
       <Thumbs
