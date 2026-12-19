@@ -1,4 +1,3 @@
-import { DiamondIcon } from "@phosphor-icons/react/dist/csr/Diamond";
 import type { ReactNode } from "react";
 import { isInMedia, missingColours, templateEntries } from "../../media";
 import { TemplateRow } from "../../mockups/TemplateLocator";
@@ -14,8 +13,8 @@ export interface TemplateActions {
   onFocus: (focus: Focus) => void;
 }
 
-/** A phone image page's rendering (seller review): the image's own colour picker, its Adjust
- * position button, and the swatch switch as a card of its own that says what turning it on adds. */
+/** A phone image page's rendering (seller review): the image's own colour picker and its Adjust
+ * position button. */
 interface PhoneBody {
   picker: ReactNode;
   position: ReactNode;
@@ -66,21 +65,18 @@ function SwatchCoverage({ colours, uncovered }: { colours: number; uncovered: st
   );
 }
 
-/** The swatch switch. A phone draws it as a card of its own that says what turning it on does,
- * which there is the one way to add every missing colour at once. */
+/** The swatch switch, on a desktop: a phone chooses the swatch template from its images list. */
 function SwatchSource({
   template,
   swatchTemplate,
   colours,
   missing,
-  phone = false,
   onToggleSwatchSource,
 }: {
   template: string;
   swatchTemplate: string | null;
   colours: number;
   missing: string[];
-  phone?: boolean;
   onToggleSwatchSource: (template: string) => void;
 }) {
   const on = swatchTemplate === template;
@@ -92,23 +88,6 @@ function SwatchSource({
     />
   );
   const coverage = on && <SwatchCoverage colours={colours} uncovered={missing} />;
-  if (phone) {
-    return (
-      <div className="flex flex-col gap-2 rounded-lg border border-divider bg-bg p-3">
-        <div className="flex items-center gap-3">
-          <DiamondIcon size={20} className="flex-none text-accent" aria-hidden="true" />
-          <span className="flex min-w-0 flex-1 flex-col" id={`swatch-${template}`}>
-            <span className="font-semibold">Use for Etsy colour swatches</span>
-            <span className="text-sm text-ink-soft">
-              {phoneSwatchSubtitle(on, missing.length, swatchTemplate)}
-            </span>
-          </span>
-          {toggle}
-        </div>
-        {coverage}
-      </div>
-    );
-  }
   return (
     <div className="tmpl-swatch">
       <div className="tmpl-swatch__row">
@@ -121,14 +100,6 @@ function SwatchSource({
       {coverage}
     </div>
   );
-}
-
-function phoneSwatchSubtitle(on: boolean, missing: number, swatchTemplate: string | null): string {
-  if (on) return "On · Etsy shows these beside each colour option";
-  if (missing > 0) {
-    return `Off · turning it on adds the ${missing} missing colour${missing === 1 ? "" : "s"}`;
-  }
-  return swatchTemplate ? `Off · currently using ${swatchTemplate}` : "Off · no swatch images sent";
 }
 
 function ColourMatrixBody({
@@ -151,18 +122,8 @@ function ColourMatrixBody({
     return (
       <>
         {phone.picker}
-        <p className="hint m-0">
-          Adjust position and swatches apply to every colour of this template.
-        </p>
+        <p className="hint m-0">Adjust position applies to every colour of this template.</p>
         {phone.position}
-        <SwatchSource
-          template={template}
-          swatchTemplate={swatchTemplate}
-          colours={detail.colors.length}
-          missing={missing}
-          phone
-          onToggleSwatchSource={actions.onToggleSwatchSource}
-        />
       </>
     );
   }

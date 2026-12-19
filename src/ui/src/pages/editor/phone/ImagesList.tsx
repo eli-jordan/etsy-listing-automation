@@ -1,4 +1,5 @@
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import type { ReactNode } from "react";
 import { DiamondIcon } from "@phosphor-icons/react/dist/csr/Diamond";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
@@ -37,6 +38,8 @@ interface Props {
   scene: Artwork | null;
   listing: MediaOwner | null;
   swatchTemplate: string | null;
+  /** The colour swatches' row, under the counts. */
+  swatches: ReactNode;
   layerCounts: Readonly<Record<string, number>>;
   /** The sample each image prints, on a custom listing. */
   printed: readonly (SampleFace | null)[];
@@ -52,6 +55,7 @@ export function ImagesList({
   scene,
   listing,
   swatchTemplate,
+  swatches,
   layerCounts,
   printed,
   withIssues,
@@ -92,12 +96,7 @@ export function ImagesList({
           Add image
         </button>
       </div>
-      {swatchTemplate !== null && (
-        <p className="m-0 flex items-center gap-1 text-sm text-ink-soft">
-          <DiamondIcon weight="fill" aria-hidden="true" />
-          {`Swatches from ${swatchTemplate}`}
-        </p>
-      )}
+      {swatches}
       {media.length === 0 ? (
         <EmptyState>Nothing here yet — tap Add image to add a mockup template.</EmptyState>
       ) : (

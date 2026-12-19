@@ -8,6 +8,7 @@ import {
   isMockup,
   type MediaOwner,
   pictureFor,
+  suppliesSwatch,
   templateEntries,
 } from "../../../media";
 import { PhoneSheet } from "../../../phone/PhoneSheet";
@@ -22,10 +23,12 @@ import { ImagesList } from "./ImagesList";
 import { AddTemplatePage } from "./AddTemplatePage";
 import { ColourPicker } from "./ColourPicker";
 import { addedTemplate, addKey, imageKey } from "./imageAddress";
+import { LOCATOR_SHEET } from "./locatorSheet";
 import { LayerBoxes } from "./LayerBoxes";
 import { LayersCard } from "./LayersCard";
 import { SampleCard } from "./SampleCard";
 import { printedSample } from "./sampleFaces";
+import { SwatchEntry } from "./SwatchEntry";
 
 /**
  * The Listing images tab on a phone (spec R8): the list, the add-media sheet, and the open
@@ -48,6 +51,9 @@ interface Props {
   apply: (patch: Record<string, unknown> | null) => void;
   templates: readonly TemplateSummary[];
   templateActions: TemplateActions;
+  /** Makes a template the swatch template, the swatch picker's tap. */
+  onChooseSwatch: (template: string) => void;
+  onTurnOffSwatches: () => void;
   /** Adds one image of a template in a colour, the add screen's Add to gallery. */
   onAddEntry: (template: string, colour: string | null) => void;
   /** A custom listing's samples, `null` until they load. */
@@ -75,6 +81,8 @@ export function PhoneImages({
   apply,
   templates,
   templateActions,
+  onChooseSwatch,
+  onTurnOffSwatches,
   onAddEntry,
   samples,
   onUpdate,
@@ -101,7 +109,7 @@ export function PhoneImages({
         open={adding}
         title="Add media"
         onClose={() => setAdding(false)}
-        className="[&_.locator]:p-0 [&_.locator]:[border:none] [&_.locator]:[background:transparent] [&_.locator\_\_title]:hidden [&_.locator\_\_list]:min-h-0 [&_.locator\_\_list]:overflow-visible [&_.loc-tmpl\_\_head]:min-h-[52px] [&_.loc-tmpl_.btn-like]:min-h-[40px] [&_.locator\_\_modes_.seg-opt]:min-h-[44px]"
+        className={LOCATOR_SHEET}
       >
         {locator((template) => {
           // The sheet closes as the add screen opens over the list (sheetHistory.ts).
@@ -114,6 +122,14 @@ export function PhoneImages({
         scene={scene}
         listing={listing}
         swatchTemplate={swatchTemplate}
+        swatches={
+          <SwatchEntry
+            detail={detail}
+            templates={templates}
+            onChoose={onChooseSwatch}
+            onTurnOff={onTurnOffSwatches}
+          />
+        }
         layerCounts={layerCounts}
         printed={detail.media.map((media) => printedSample(detail, samples, media))}
         withIssues={imagesWithIssues(detail.issues)}
@@ -245,8 +261,8 @@ function layeredImage(entry: MediaEntry): EditableImage | null {
   return isCanvas(entry) || typeof entry.layers === "string" ? entry : null;
 }
 
-/** A colour-matrix template's swatch switch, the locator's own (plan P9), with this image's
- * colour picker in place of its chips. */
+/** A colour-matrix template's card, the locator's own (plan P9), with this image's colour picker
+ * in place of its chips: locked on a swatch photo, which stays its colour. */
 function TemplateCard({
   entry,
   detail,
@@ -275,6 +291,7 @@ function TemplateCard({
           <ColourPicker
             colours={detail.colors}
             value={colour}
+            locked={suppliesSwatch(entry, swatchTemplate)}
             taken={edits.takenColours(detail.media, summary.name, colour)}
             onPick={onRecolour}
           />

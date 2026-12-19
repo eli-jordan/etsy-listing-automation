@@ -261,6 +261,8 @@ export function ImagesTab({
         apply={apply}
         templates={templates}
         templateActions={templateActions}
+        onChooseSwatch={(template) => apply(edits.chooseSwatchTemplate(state, template))}
+        onTurnOffSwatches={() => apply(edits.turnOffSwatches(state))}
         onAddEntry={(template, colour) => apply(edits.addEntry(state, template, colour))}
         samples={perOrder}
         onUpdate={onUpdate}

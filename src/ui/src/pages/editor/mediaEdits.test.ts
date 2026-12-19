@@ -445,7 +445,7 @@ describe("chooseSwatchTemplate", () => {
   });
 
   it("gives a custom listing's new photos the sample they print", () => {
-    const sample = { kind: "default" } as unknown as MediaState["newSample"];
+    const sample = { id: "s1", proof: "p1" };
     expect(entries(chooseSwatchTemplate(state({ newSample: sample }), "flat"))[0]).toEqual({
       template: "flat",
       colour: "black",

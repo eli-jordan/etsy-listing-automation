@@ -115,7 +115,6 @@ describe("the images list on a phone", () => {
     expect(within(row(0)).queryByText("Swatch")).toBeNull();
     expect(within(row(2)).getByTitle("Has problems to fix")).toBeInTheDocument();
     expect(within(row(0)).queryByTitle("Has problems to fix")).toBeNull();
-    expect(screen.getByText("Swatches from fence-01")).toBeInTheDocument();
   });
 
   it("marks the video's row with a dark ▶ over its picture, keeping its Featured chip", () => {
@@ -324,17 +323,7 @@ describe("the image page on a phone", () => {
     expect(onUpdate).not.toHaveBeenCalled();
   });
 
-  it("makes the template the swatch source exactly as the desktop toggle does", async () => {
-    const { onUpdate, detail } = mount();
-    const opened = await openPage("Fence 01 · Ivory");
-    const card = within(await opened.findByRole("region", { name: "Mockup template" }));
-    fireEvent.click(card.getByRole("switch", { name: /Use for Etsy colour swatches/ }));
-    expect(onUpdate).toHaveBeenCalledWith(
-      edits.toggleSwatchSource({ ...detail, newSample: null }, "fence-01"),
-    );
-  });
-
-  it("draws the template card as the phone's: the image's colour, then Adjust position, then the swatch card", async () => {
+  it("draws the template card as the phone's: the image's colour, then Adjust position", async () => {
     mount();
     const opened = await openPage("Fence 01 · Ivory");
     const card = within(await opened.findByRole("region", { name: "Mockup template" }));
@@ -342,10 +331,24 @@ describe("the image page on a phone", () => {
     expect(within(colour).getByRole("radio", { name: "ivory" })).toBeChecked();
     expect(within(colour).getByRole("radio", { name: "black" })).not.toBeChecked();
     expect(
-      card.getByText("Adjust position and swatches apply to every colour of this template."),
-    ).toBeInTheDocument();
+      card.getByText("Adjust position applies to every colour of this template."),
+    ).toBeVisible();
     expect(card.queryByRole("button", { name: /remaining colours/ })).toBeNull();
-    expect(card.getByText("Off · turning it on adds the 1 missing colour")).toBeInTheDocument();
+    expect(card.queryByRole("switch")).toBeNull();
+  });
+
+  it("locks a swatch photo's colour, with no swatch switch", async () => {
+    const { onUpdate } = mount({
+      etsy: { ...listingDetail().etsy, variation_images: "fence-01" },
+    } as Partial<ListingDetail>);
+    const opened = await openPage("Fence 01 · Ivory");
+    const card = within(await opened.findByRole("region", { name: "Mockup template" }));
+    expect(card.getByText("A colour swatch stays ivory")).toBeVisible();
+    expect(card.queryByRole("radio", { name: "black" })).toBeNull();
+    expect(card.getByRole("radio", { name: "ivory" })).toBeDisabled();
+    expect(card.queryByRole("switch")).toBeNull();
+    fireEvent.click(card.getByRole("radio", { name: "ivory" }));
+    expect(onUpdate).not.toHaveBeenCalled();
   });
 
   it("has no template card for a plain file", async () => {
@@ -469,5 +472,99 @@ describe("adding an image from a mockup template on a phone", () => {
     fireEvent.click(await addScreen().findByRole("button", { name: "Back to Images" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(rows()).toHaveLength(4);
+  });
+});
+
+describe("colour swatches on a phone", () => {
+  const swatchOn = (template: string) =>
+    ({ etsy: { ...listingDetail().etsy, variation_images: template } }) as Partial<ListingDetail>;
+  const picker = () => within(screen.getByRole("dialog", { name: "Choose a swatch template" }));
+
+  beforeEach(() => {
+    fakeCalibrator().listTemplates.mockResolvedValue([
+      summary("flat-lay-01"),
+      summary("fence-01"),
+      { ...summary("group-01"), kind: "multiple" },
+    ]);
+  });
+
+  it("offers to enable them while they're off", () => {
+    mount();
+    expect(screen.getByRole("button", { name: /Enable colour swatches/ })).toHaveTextContent(
+      "A photo beside each colour a buyer picks",
+    );
+  });
+
+  it("lists only colour templates in the picker, and picking one makes it the swatch template", async () => {
+    const { onUpdate, detail } = mount();
+    fireEvent.click(screen.getByRole("button", { name: /Enable colour swatches/ }));
+    expect(await picker().findByText("flat-lay-01")).toBeInTheDocument();
+    expect(picker().queryByText("group-01")).toBeNull();
+    fireEvent.click(picker().getByText("flat-lay-01"));
+    expect(onUpdate).toHaveBeenLastCalledWith(
+      edits.chooseSwatchTemplate({ ...detail, newSample: null }, "flat-lay-01"),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Choose a swatch template" })).toBeNull(),
+    );
+  });
+
+  it("disables a template whose photos don't fit under Etsy's limit, saying why", async () => {
+    const media: MediaEntry[] = [BLACK, ...Array.from({ length: 18 }, (_, i) => `./${i}.png`)];
+    const { onUpdate } = mount({ media });
+    fireEvent.click(screen.getByRole("button", { name: /Enable colour swatches/ }));
+    expect(await picker().findByText("needs 2 places, 1 left")).toBeInTheDocument();
+    fireEvent.click(picker().getByText("fence-01"));
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("can't be enabled before the listing sells a colour", () => {
+    mount({ colors: [] });
+    const enable = screen.getByRole("button", { name: /Enable colour swatches/ });
+    expect(enable).toBeDisabled();
+    expect(enable).toHaveTextContent("Pick colours on Variants first");
+  });
+
+  it("names the template and counts its photos while they're on", () => {
+    mount(swatchOn("fence-01"));
+    expect(screen.getByText("Colour swatches · Fence 01")).toBeInTheDocument();
+    expect(screen.getByText("1 photo · black has none")).toBeInTheDocument();
+  });
+
+  it("changes the template from the row's ⋯, through the same picker", async () => {
+    const { onUpdate, detail } = mount(swatchOn("fence-01"));
+    fireEvent.click(screen.getByRole("button", { name: "Colour swatch actions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change template" }));
+    expect(await picker().findByText("In use")).toBeInTheDocument();
+    fireEvent.click(picker().getByText("flat-lay-01"));
+    expect(onUpdate).toHaveBeenLastCalledWith(
+      edits.chooseSwatchTemplate({ ...detail, newSample: null }, "flat-lay-01"),
+    );
+  });
+
+  it("turns them off from the row's ⋯, keeping every photo", async () => {
+    const { onUpdate } = mount(swatchOn("fence-01"));
+    fireEvent.click(screen.getByRole("button", { name: "Colour swatch actions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn off colour swatches" }));
+    expect(onUpdate).toHaveBeenLastCalledWith({ etsy: { variation_images: null } });
+  });
+
+  it("goes back to the list with a ◆ row for each new photo", async () => {
+    const initial = listingDetail({
+      name: "take-a-hike",
+      colors: ["black", "ivory"],
+      design_content_hash: "d1",
+      media: MEDIA,
+    });
+    renderAt("/listings/take-a-hike", { "/listings/:name/*": <Routed initial={initial} /> });
+    fireEvent.click(await screen.findByRole("button", { name: /Enable colour swatches/ }));
+    fireEvent.click(await picker().findByText("fence-01"));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Choose a swatch template" })).toBeNull(),
+    );
+    expect(rows()).toHaveLength(5);
+    expect(within(row(4)).getByText("Swatch")).toBeInTheDocument();
+    expect(within(row(2)).getByText("Swatch")).toBeInTheDocument();
+    expect(screen.getByText("Colour swatches · Fence 01")).toBeInTheDocument();
   });
 });
