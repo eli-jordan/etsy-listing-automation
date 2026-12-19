@@ -11,7 +11,7 @@ import {
   stageIntoBatch,
   type StagingDetail,
 } from "../api/batches";
-import { client, dataOf } from "../api/client";
+import { listingTemplatesQuery } from "../api/queries";
 import { dayMonth } from "../dates";
 import { ownedTile } from "../media";
 import { useIsPhone } from "../phone/usePhone";
@@ -186,10 +186,7 @@ export function NewBatchPage() {
 function NewBatch() {
   const [params] = useSearchParams();
   const handed = (useLocation().state as { refused?: Refused } | null)?.refused ?? null;
-  const read = useData({
-    queryKey: ["listing-templates"],
-    queryFn: () => dataOf(client.GET("/api/listing-templates")),
-  });
+  const read = useData(listingTemplatesQuery);
   const templates = read.data ?? null;
   usePageUsable(templates !== null);
   const [picked, setChosen] = useState(params.get("template") ?? "");
