@@ -409,6 +409,25 @@ describe("ListingTemplatesPage on a phone (phone editor plan PR 8, spec R12)", (
     expect(router.state.location.search).toBe("?from_template=heavyweight-tee");
   });
 
+  it("opens the card's ⋯ menu just under that ⋯, as every ⋯ menu looks", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 844);
+    renderPhone();
+    const more = within(await phoneCard("heavyweight-tee")).getByRole("button", {
+      name: "More actions",
+    });
+    vi.spyOn(more, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 326, y: 400, width: 44, height: 44 }),
+    );
+
+    fireEvent.click(more);
+
+    const menu = screen
+      .getByRole("dialog", { name: "heavyweight-tee" })
+      .querySelector(".head-more-sheet");
+    expect(menu).toHaveStyle({ marginTop: "450px", marginRight: "20px" });
+  });
+
   it("deletes from ⋯ once confirmed, and the card goes", async () => {
     renderPhone();
 

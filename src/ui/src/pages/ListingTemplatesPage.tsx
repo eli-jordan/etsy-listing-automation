@@ -15,6 +15,7 @@ import { listingTemplatesQuery } from "../api/queries";
 import { ActionLink } from "../components/ActionLink";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MoreSheet } from "../components/ui/HeadMore";
+import type { MenuAnchor } from "../components/ui/menuPlace";
 import { IconButton } from "../components/ui/IconButton";
 import { queryClient, useData } from "../shell/query";
 import { MutedClip } from "../components/MutedClip";
@@ -241,8 +242,9 @@ function PhoneTemplateCard({
   onDelete: () => void;
 }) {
   const navigate = useNavigate();
-  const [more, setMore] = useState(false);
-  const closeMore = useCallback(() => setMore(false), []);
+  // Where the ⋯ menu opens: by the card's ⋯, or where the card was held; null, closed.
+  const [menu, setMenu] = useState<MenuAnchor | null>(null);
+  const closeMore = useCallback(() => setMenu(null), []);
   const clonePath = `/listing-templates/new?from_template=${encodeURIComponent(template.name)}`;
   return (
     <>
@@ -260,7 +262,7 @@ function PhoneTemplateCard({
           },
           { label: "Delete", icon: <TrashIcon weight="fill" />, tone: "bad", onPress: onDelete },
         ]}
-        onHold={() => setMore(true)}
+        onHold={(x, y) => setMenu({ top: y, bottom: y, left: x, right: x })}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
           <TemplateGallery template={template} className="mb-2 rounded-[10px]" />
@@ -273,13 +275,17 @@ function PhoneTemplateCard({
               <StackPlusIcon weight="bold" aria-hidden="true" />
               Start batch
             </Link>
-            <IconButton label="More actions" aria-haspopup="dialog" onClick={() => setMore(true)}>
+            <IconButton
+              label="More actions"
+              aria-haspopup="dialog"
+              onClick={(event) => setMenu(event.currentTarget.getBoundingClientRect())}
+            >
               <DotsThreeIcon weight="bold" aria-hidden="true" />
             </IconButton>
           </div>
         </div>
       </ListCard>
-      <MoreSheet open={more} title={template.name} onClose={closeMore}>
+      <MoreSheet open={menu !== null} title={template.name} onClose={closeMore} anchor={menu}>
         <ActionLink
           icon={<CopySimpleIcon aria-hidden="true" />}
           onClick={() => navigate(clonePath)}
