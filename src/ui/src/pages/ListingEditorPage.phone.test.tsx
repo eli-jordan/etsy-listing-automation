@@ -145,7 +145,7 @@ describe("the phone listing page", () => {
     expect(
       within(bar as HTMLElement).getByRole("group", { name: "Listing actions" }),
     ).toBeVisible();
-    expect(await screen.findByLabelText("Plan")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Pricing plan")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Sections" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Back to Listing" }));
@@ -158,7 +158,7 @@ describe("the phone listing page", () => {
     const router = openAt("/listings/take-a-hike/design");
 
     expect(await screen.findByRole("heading", { name: "Design" })).toBeInTheDocument();
-    expect(await screen.findByRole("radio", { name: /One design file/ })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /Design file/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back to Listing" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
   });
