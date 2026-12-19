@@ -334,6 +334,8 @@ def _screens() -> list[Screen]:
                 # A phone's colour slideshow (plan PR 5); the desktop's default tab.
                 "variants": _editor_tab("Variants"),
                 "pricing": _editor_tab("Pricing"),
+                # A phone's Design section, here designed per order.
+                "design": _phone_design_section,
                 "images": _editor_tab("Images"),
                 "images-position": _then(
                     _editor_tab("Images"), _click("switch", "Adjust position")
@@ -409,6 +411,8 @@ def _screens() -> list[Screen]:
             f"/listings/{REGULAR}",
             {
                 "variants": _editor_tab("Variants"),
+                "design": _phone_design_section,
+                "details": _editor_tab("Details"),
                 "images": _editor_tab("Images"),
                 "artwork-picker": _then(
                     _phone_design_section,
