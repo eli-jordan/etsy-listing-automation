@@ -122,6 +122,18 @@ def test_a_phone_opens_a_template_from_its_card_and_starts_a_batch_from_its_pin(
     card.get_by_role("link", name="Start batch").wait_for(state="visible")
     assert_mobile_page_fits(page)
 
+    # Every ⋯ opens the same glass menu, and a card's opens by that card's ⋯.
+    more = card.get_by_role("button", name="More actions")
+    trigger = more.bounding_box()
+    more.tap()
+    menu = page.get_by_role("dialog", name=LISTING_TEMPLATE).locator(".head-more-sheet")
+    menu.get_by_role("button", name="Clone").wait_for(state="visible")
+    page.wait_for_timeout(400)  # the glass pop's scale settles
+    top = menu.bounding_box()["y"]
+    assert abs(top - (trigger["y"] + trigger["height"])) < 60
+    page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
+
     card.get_by_role("link", name=f"Open {LISTING_TEMPLATE}").tap()
     page.wait_for_url(f"**/listing-templates/{LISTING_TEMPLATE}")
     page.get_by_role("list", name="Sections").wait_for(state="visible")

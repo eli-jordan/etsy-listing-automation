@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from tests.support.browser import listing_yaml, open_listing
+from tests.support.browser import is_phone, listing_yaml, open_listing
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -44,8 +44,17 @@ def add_layers(
 
 def open_images(page: Any, tab: str = "Listing Images") -> None:
     open_listing(page, tab=tab)
-    page.locator(".reel").wait_for(state="visible")
+    if is_phone(page):
+        page.get_by_role("list", name="Listing images").wait_for(state="visible")
+    else:
+        page.locator(".reel").wait_for(state="visible")
 
 
 def image_tile(page: Any, label: str = LABEL) -> Any:
+    """The image's tile in the reel, or on a phone its row in the images list."""
+    if is_phone(page):
+        row = page.get_by_role("button", name=f"Open {label}", exact=True)
+        return (
+            page.get_by_role("list", name="Listing images").get_by_role("listitem").filter(has=row)
+        )
     return page.locator(".rtile").filter(has=page.get_by_role("img", name=label, exact=True))

@@ -151,7 +151,7 @@ function ListingRow({
         </span>
         <CaretDownIcon
           weight="bold"
-          className="size-[10px] text-ink-faint [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)]"
+          className="size-[10px] text-ink-faint [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)] phone:hidden"
           aria-hidden="true"
         />
       </button>
@@ -377,7 +377,11 @@ export function MarketListingsPanel({
   // A phone names it the way the prototype's section does (spec R9).
   const name = phone ? "Related listings" : "Similar Etsy Listings";
   return (
-    <aside id={phone ? RELATED_LISTINGS_ID : undefined} className="mkt-panel" aria-label={name}>
+    <aside
+      id={phone ? RELATED_LISTINGS_ID : undefined}
+      className="mkt-panel phone:scroll-mt-(--editor-under-pins)"
+      aria-label={name}
+    >
       <header className="grid gap-[2px]">
         <h2 className="m-0 text-lg [text-wrap:balance]">{name}</h2>
         {state.kind === "ready" && (
