@@ -7,13 +7,20 @@ export const ROUND_PIN =
 export const PIN_GLASS = "glass-clear text-text";
 export const PIN_ACCENT = "bg-accent text-bg [box-shadow:0_2px_10px_rgb(32_30_29/22%)]";
 
-/** The listing's round buttons left of ⋯, top right over the page: Mark reviewed and Deploy. */
-export function PinnedActions({ children }: { children: ReactNode }) {
+/** The editor's round buttons left of ⋯, top right over the page: a listing's Mark reviewed and
+ * Deploy, or a template's Start batch. */
+export function PinnedActions({
+  label = "Listing actions",
+  children,
+}: {
+  label?: string;
+  children: ReactNode;
+}) {
   return (
     <div
       className="fixed top-(--phone-pin-top) right-[calc(var(--phone-pin-right)+48px)] z-[62] flex gap-2"
       role="group"
-      aria-label="Listing actions"
+      aria-label={label}
     >
       {children}
     </div>
