@@ -1,8 +1,8 @@
 # Phone listing editor — implementation plan
 
 Written 2026-12-19 from the [specification](spec.md) and the [interactions
-document](interactions.md). Status: in delivery. This plan owns the delivery
-sequence. The spec owns requirements and the interactions document owns screen
+document](interactions.md). Status: delivered as a PR stack, awaiting review.
+This plan owns the delivery sequence. The spec owns requirements and the interactions document owns screen
 behaviour, so this plan cites their sections rather than restating them.
 
 The clickable source is the `listing-editor-phone` scene on the local branch
@@ -40,6 +40,36 @@ The clickable source is the `listing-editor-phone` scene on the local branch
 | 6 | Design section | standard | `feat/phone-editor-6-design` | 1 |
 | 7 | Listing details: AI summary and related listings | standard | `feat/phone-editor-7-details` | 1 |
 | 8 | Listing templates on a phone | standard | `feat/phone-editor-8-templates` | 1 |
+
+### As delivered
+
+The stack landed in the order builds reported (P11), each PR based on the one
+above it in this table:
+
+| Order | PR | Plan PR | Size |
+|---|---|---|---|
+| 0 | #549 | 0, docs | +675 / −0 |
+| 1 | #550 | 1, hero and sections | +1,722 / −471 |
+| 2 | #551 | 5, Variants | +531 / −148 |
+| 3 | #552 | 7, Listing details | +583 / −16 |
+| 4 | #553 | 2, Listing images | +2,209 / −622 |
+| 5 | #554 | 3, sample and layers | +1,345 / −776 |
+| 6 | #555 | 6, Design section | +1,219 / −96 |
+| 7 | #556 | 8, Listing templates | +611 / −90 |
+| 8 | #557 | 4, Edit from the slideshow | +364 / −15 |
+
+Deviations from the plan:
+
+- PRs 1 and 2 are over the 1,500-line aim; most of the excess is tests.
+- Finish commits that landed after a branch was frozen were carried up the
+  stack with `--no-ff` merges, so the upper PRs contain merge commits.
+- PR 1 and PR 6 each moved the swatch helpers into a file. PR 6's finish made
+  PR 1's `editor/swatches.ts` the one home; `shirtColours.ts` keeps only the
+  shades.
+- A list card's ⋯ (PR 8) opens the same glass menu as the page's ⋯, placed
+  under the button that opened it (`components/ui/menuPlace.ts`).
+- *Your shop* links in Related listings are not built (spec O1).
+- e2e ran once, on #557.
 
 Size: aim for under about 1,500 changed lines per PR, not counting generated
 files and lockfiles. A PR that can't fit splits at a seam the orchestrator
