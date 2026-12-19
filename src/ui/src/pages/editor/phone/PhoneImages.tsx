@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Sample } from "../../../api/samples";
 import type { LayerEditor } from "../../../layers/editor/store";
 import {
@@ -78,6 +78,7 @@ export function PhoneImages({
   const [editor, setEditor] = useState<LayerEditor | null>(null);
   const entry = pageIndex === null ? undefined : detail.media[pageIndex];
   const layered = pageEdits !== undefined && entry !== undefined ? layeredImage(entry) : null;
+  const close = useClosePage(page, page.key !== undefined && pageIndex === null);
   const swatchTemplate = detail.etsy.variation_images ?? null;
   return (
     <div className="flex flex-col gap-3">
@@ -110,7 +111,7 @@ export function PhoneImages({
           picture={pictureFor(entry, scene, "editor", listing)}
           routed={routed}
           onStep={(index) => page.open(imageKey(detail.media, index), true)}
-          onClose={page.close}
+          onClose={close}
           onReorder={(from, to) => {
             const patch = edits.reorder(detail, from, to);
             apply(patch);
@@ -120,7 +121,7 @@ export function PhoneImages({
           }}
           onRemove={(index) => {
             apply(edits.removeAt(detail, index));
-            page.close();
+            close();
           }}
           overlay={
             layered !== null &&
@@ -170,6 +171,27 @@ export function PhoneImages({
       {adjust}
     </div>
   );
+}
+
+/**
+ * Closes the image's page once, however it closes: Images, Remove, or (when `gone`) its image
+ * leaving the gallery another way, such as its colour chip. A closed page leaves no address.
+ */
+function useClosePage(page: ImagePageRoute, gone: boolean): () => void {
+  const closed = useRef<string | undefined>(undefined);
+  const close = () => {
+    if (page.key === undefined || closed.current === page.key) return;
+    closed.current = page.key;
+    page.close();
+  };
+  useEffect(() => {
+    if (page.key === undefined) closed.current = undefined;
+    else if (gone && closed.current !== page.key) {
+      closed.current = page.key;
+      page.close();
+    }
+  });
+  return close;
 }
 
 /** A saved image with layers, whose values the Layers card edits: a canvas always has them. */

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UseAutosave } from "../../hooks/useAutosave";
 import { fakeCalibrator } from "../../test/calibrator";
@@ -232,22 +233,25 @@ describe("the image page on a phone", () => {
 });
 
 /** The tab under the listing's route, as the listing page mounts it. */
-function Routed({ detail }: { detail: ListingDetail }) {
+function Routed({ initial }: { initial: ListingDetail }) {
+  const [detail, setDetail] = useState(initial);
+  const update = (patch: Record<string, unknown>) =>
+    setDetail((now) => ({ ...now, ...patch }) as ListingDetail);
   const editor = useImageEditorRoute({
     detail,
-    update: vi.fn(),
+    update,
     flush: vi.fn(),
     samples: null,
     autosave: { save: vi.fn(), refresh: vi.fn() } as unknown as UseAutosave,
     showImages: () => undefined,
   });
-  return <ImagesTab detail={detail} onUpdate={vi.fn()} {...editor.edit} />;
+  return <ImagesTab detail={detail} onUpdate={update} {...editor.edit} />;
 }
 
 describe("the image page's address", () => {
   const detail = listingDetail({ name: "take-a-hike", colors: ["black", "ivory"], media: MEDIA });
   const at = (path: string) =>
-    renderAt(path, { "/listings/:name/*": <Routed detail={detail} /> }).router;
+    renderAt(path, { "/listings/:name/*": <Routed initial={detail} /> }).router;
 
   it("is the image's entry id, and Images goes back to the list", async () => {
     const router = at("/listings/take-a-hike");
@@ -256,6 +260,16 @@ describe("the image page's address", () => {
     fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("goes back to the list when a colour chip takes the page's own image away", async () => {
+    const router = at("/listings/take-a-hike");
+    const opened = await openPage("fence-01 · ivory");
+    const card = within(await opened.findByRole("region", { name: "Mockup template" }));
+    fireEvent.click(card.getByRole("button", { name: "ivory" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open fence-01 · ivory" })).toBeNull();
   });
 
   it("is the gallery position for an image with no id, and steps in place", async () => {

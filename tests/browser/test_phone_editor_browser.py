@@ -1,15 +1,18 @@
 """The listing editor on a phone, driven with a finger: the gallery across the
 top with the round pins over it, the list of sections each opening at its own
-address, the gallery alone with Add media and Adjust as sheets, tap-to-move
-reordering, and the lightbox's swipes."""
+address, the images list with its handle drag and each image's page, and the lightbox's
+swipes."""
 
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 import pytest
 
+from tests.support.browser import eventually, wait_for_listing
+from tests.support.builders import edit_listing
 from tests.support.mobile import PHONE_CONTEXT, assert_mobile_page_fits, swipe
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -133,50 +136,103 @@ def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
     page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
 
 
-def _open_full_size(page, tile: int = 0) -> None:
-    """A tile's full-size view, from its bar's View."""
-    page.locator(".rtile__face").nth(tile).tap()
-    page.locator(".reel-moves").get_by_role("button", name="View").tap()
+def test_variants_turns_a_colour_on_from_its_slide(phone_page, workspace_root: Path) -> None:
+    """Plan PR 5: the Variants section is a slideshow of the colours. A sideways swipe pages
+    the colours, and only them, a slide's switch sells its colour, and an On sale chip goes
+    to its slide."""
+    edit_listing(
+        workspace_root,
+        colors=["black", "ivory", "moss"],
+        media=[{"template": "flat-lay-01", "colour": c} for c in ("black", "ivory", "moss")],
+    )
+    page = phone_page
+    _open_editor(page)
+    page.get_by_role("link", name=re.compile("^Variants")).tap()
+    page.wait_for_url("**/listings/take-a-hike/variants")
+    first = page.get_by_role("group", name="black, 1 of 4")
+    first.wait_for(state="visible")
+
+    box = first.bounding_box()
+    y = box["y"] + box["height"] / 3
+    swipe(page, (box["x"] + box["width"] - 30, y), (box["x"] + 30, y))
+    slide = page.get_by_role("group", name="blue-jean, 2 of 4")
+    slide.wait_for(state="visible")
+    # The colours paged, not the section: the editor has no tab pager any more.
+    assert page.url.endswith("/listings/take-a-hike/variants")
+    assert slide.get_by_text("Not on sale").is_visible()
+
+    slide.get_by_role("switch", name="blue-jean").click()
+    listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
+    wait_for_listing(page, workspace_root, lambda d: "blue-jean" in d.get("colors", []))
+    assert read_workspace_yaml(listing)["colors"] == ["black", "ivory", "moss", "blue-jean"]
+    on_sale = page.get_by_role("group", name="On sale · 4 of 4")
+    on_sale.wait_for(state="visible")
+
+    on_sale.get_by_role("button", name="Show moss").click()
+    page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
+    assert_mobile_page_fits(page)
 
 
-def test_the_gallery_stands_alone_and_a_tap_reorders_it(phone_page, workspace_root: Path) -> None:
+def _slideshow(page):
+    """The listing's Lightbox, from the hero on its page of sections (PR 1)."""
+    _open_editor(page)
+    page.get_by_role("button", name=re.compile("1 of 4. Open the slideshow")).click()
+    count = page.locator(".lightbox__count")
+    count.wait_for(state="visible")
+    return count
+
+
+def _image_page(page):
+    return page.get_by_role("dialog", name=re.compile(r"^Image \d+ of \d+$"))
+
+
+def _open_image(page, label: str):
+    """An image's page, from its row in the images list (plan P6)."""
+    page.get_by_role("button", name=f"Open {label}", exact=True).tap()
+    screen = _image_page(page)
+    screen.wait_for(state="visible")
+    return screen
+
+
+def _ids(listing: Path) -> list[str]:
+    media = read_workspace_yaml(listing)["media"]
+    return [entry if isinstance(entry, str) else entry["id"] for entry in media]
+
+
+def _saved(page, listing: Path, expected: list[str]) -> None:
+    eventually(page, lambda: _ids(listing) == expected, f"the gallery saved as {expected}")
+
+
+def test_the_images_list_stands_alone_and_an_image_page_reorders_it(
+    phone_page, workspace_root: Path
+) -> None:
+    """The list has no preview pane and keeps Add media in a sheet; an image's page moves it."""
     page = phone_page
     _open_editor(page, "Listing images")
-    page.locator(".reel").wait_for(state="visible")
-    # No preview pane a scroll below the gallery: Adjust opens it in a sheet.
+    page.get_by_role("list", name="Listing images").wait_for(state="visible")
+    # No preview pane a scroll below the gallery: Design position opens it full screen.
     assert page.locator(".preview-pane").count() == 0
     assert not page.get_by_role("tab", name="Files", exact=True).is_visible()
 
-    page.get_by_role("button", name="Add media").tap()
+    page.get_by_role("button", name="Add image").tap()
     sheet = page.get_by_role("dialog", name="Add media")
     sheet.get_by_role("tab", name="Files", exact=True).wait_for(state="visible")
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="hidden")
 
-    page.locator(".rtile__face").nth(1).tap()
-    bar = page.get_by_role("group", name="Move flat-lay-01 · blue-jean")
-    bar.get_by_role("button", name="Move later").tap()
-    page.wait_for_timeout(300)
-    page.get_by_role("group", name="Move flat-lay-01 · blue-jean").get_by_text("Image 3").wait_for(
-        state="visible"
-    )
+    screen = _open_image(page, "flat-lay-01 · blue-jean")
+    screen.get_by_role("button", name="Move later").tap()
+    screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
+    assert page.url.endswith("/images/flat-lay-01-blue-jean")
 
     listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
-    expected = ["black", "ivory", "blue-jean", "moss"]
-    for _ in range(50):
-        if _colours(listing) == expected:
-            break
-        page.wait_for_timeout(200)
-    assert _colours(listing) == expected
+    eventually(page, lambda: _colours(listing) == ["black", "ivory", "blue-jean", "moss"], "moved")
     assert_mobile_page_fits(page)
 
 
 def test_the_lightbox_swipes_between_images_and_down_to_close(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing images")
-    _open_full_size(page)
-    count = page.locator(".lightbox__count")
-    count.wait_for(state="visible")
+    count = _slideshow(page)
     assert count.inner_text() == "1 / 4"
 
     swipe(page, (330, 450), (60, 450))
@@ -192,10 +248,7 @@ def test_the_lightbox_swipes_between_images_and_down_to_close(phone_page) -> Non
 
 def test_a_pinch_zoomed_lightbox_pans_rather_than_paging_or_closing(phone_page) -> None:
     page = phone_page
-    _open_editor(page, "Listing images")
-    _open_full_size(page)
-    count = page.locator(".lightbox__count")
-    count.wait_for(state="visible")
+    count = _slideshow(page)
 
     session = page.context.new_cdp_session(page)
     try:
@@ -275,35 +328,6 @@ def test_fix_opens_its_section_at_the_top(phone_page) -> None:
     assert_mobile_page_fits(page)
 
 
-def test_a_selected_tile_opens_full_size_and_can_be_let_go(phone_page) -> None:
-    page = phone_page
-    _open_editor(page, "Listing images")
-    tile = page.locator(".rtile__face").nth(2)
-    tile.tap()
-    bar = page.locator(".reel-moves")
-    bar.wait_for(state="visible")
-
-    bar.get_by_role("button", name="View").tap()
-    count = page.locator(".lightbox__count")
-    count.wait_for(state="visible")
-    assert count.inner_text() == "3 / 4"
-    page.keyboard.press("Escape")
-    page.locator(".lightbox").wait_for(state="detached")
-    # Escape closed the full-size view, not the selection under it.
-    assert bar.is_visible()
-
-    bar.get_by_role("button", name="Done").tap()
-    bar.wait_for(state="detached")
-    tile.tap()
-    bar.wait_for(state="visible")
-    tile.tap()
-    bar.wait_for(state="detached")
-    tile.tap()
-    bar.wait_for(state="visible")
-    page.keyboard.press("Escape")
-    bar.wait_for(state="detached")
-
-
 def test_the_sections_and_their_issue_counts_fit_a_320px_screen(
     browser_type, calibrator_server: str
 ) -> None:
@@ -326,11 +350,11 @@ def test_the_sections_and_their_issue_counts_fit_a_320px_screen(
         context.close()
 
 
-def test_adjust_opens_the_preview_in_a_sheet_ready_to_position(phone_page) -> None:
+def test_design_position_opens_the_preview_full_screen_ready_to_position(phone_page) -> None:
     page = phone_page
     _open_editor(page, "Listing images")
-    page.locator(".rtile__face").first.tap()
-    page.locator(".reel-moves").get_by_role("button", name="Adjust").tap()
+    screen = _open_image(page, "flat-lay-01 · black")
+    screen.get_by_role("button", name="Design position").tap()
 
     sheet = page.get_by_role("dialog", name="flat-lay-01 · black")
     switch = sheet.get_by_role("switch", name="Adjust position")
@@ -343,4 +367,176 @@ def test_adjust_opens_the_preview_in_a_sheet_ready_to_position(phone_page) -> No
 
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="detached")
-    assert page.locator(".reel-moves").is_visible()
+    assert screen.is_visible()
+
+
+_LISTING = Path("listings") / "take-a-hike"
+_VIDEO = Path(__file__).parent.parent / "fixtures" / "video" / "valid-3s-512.mp4"
+
+
+def _long_gallery(root: Path, files: int) -> list[str]:
+    """The four mockups with a shared video second and ``files`` of the listing's own
+    pictures after them, as the gallery's ids."""
+    (root / "common-media").mkdir()
+    shutil.copy(_VIDEO, root / "common-media" / "size-guide.mp4")
+    black = root / "mockup-templates" / "flat-lay-01" / "black.png"
+    own = [f"./detail-{n}.png" for n in range(1, files + 1)]
+    for name in own:
+        shutil.copy(black, root / _LISTING / name[2:])
+    mockups = [
+        {"id": f"flat-lay-01-{c}", "template": "flat-lay-01", "colour": c}
+        for c in ("black", "blue-jean", "ivory", "moss")
+    ]
+    edit_listing(root, media=[mockups[0], "common-media/size-guide.mp4", *mockups[1:], *own])
+    return _ids(root / _LISTING / "listing.yaml")
+
+
+def _rows(page):
+    return page.get_by_role("list", name="Listing images").get_by_role("listitem")
+
+
+def _handle(page, index: int):
+    return _rows(page).nth(index).get_by_title("Drag to reorder")
+
+
+def _drag(page, start: tuple[float, float], end: tuple[float, float], hold_ms: int = 0) -> None:
+    """One finger on a handle, dragged to ``end`` and held there ``hold_ms`` before lifting."""
+    session = page.context.new_cdp_session(page)
+    try:
+        (x0, y0), (x1, y1) = start, end
+        touch = "Input.dispatchTouchEvent"
+        session.send(touch, {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0}]})
+        for step in range(1, 21):
+            t = step / 20
+            point = {"x": x0 + (x1 - x0) * t, "y": y0 + (y1 - y0) * t}
+            session.send(touch, {"type": "touchMove", "touchPoints": [point]})
+            page.wait_for_timeout(16)
+        page.wait_for_timeout(hold_ms)
+        session.send(touch, {"type": "touchEnd", "touchPoints": []})
+    finally:
+        session.detach()
+
+
+def _centre(locator) -> tuple[float, float]:
+    box = locator.bounding_box()
+    return box["x"] + box["width"] / 2, _middle(box)
+
+
+def test_a_handle_drags_image_seven_to_the_front_and_the_video_stays_second(
+    phone_page, workspace_root: Path
+) -> None:
+    """Plan P7: the handle drag, and the gallery's rule that Etsy's featured video is second."""
+    page = phone_page
+    ids = _long_gallery(workspace_root, files=2)
+    _open_editor(page, "Listing images")
+    # The video has a lock, not a handle.
+    _rows(page).nth(1).get_by_title("The video stays second").wait_for(state="visible")
+    assert _rows(page).nth(1).get_by_title("Drag to reorder").count() == 0
+
+    _handle(page, 6).scroll_into_view_if_needed()
+    start = _centre(_handle(page, 6))
+    first = _rows(page).nth(0).bounding_box()
+    # The dragged row's centre goes above the first row's: it lands first.
+    lift = _middle(first) - start[1] - first["height"] / 2
+    _drag(page, start, (start[0], start[1] + lift), hold_ms=100)
+
+    _saved(page, workspace_root / _LISTING / "listing.yaml", [ids[6], ids[1], *ids[0:1], *ids[2:6]])
+    assert "Etsy thumbnail" in (_rows(page).nth(0).text_content() or "")
+    assert "Featured · shown 2nd" in (_rows(page).nth(1).text_content() or "")
+
+
+def test_a_drag_at_the_screens_edge_scrolls_the_list(phone_page, workspace_root: Path) -> None:
+    page = phone_page
+    ids = _long_gallery(workspace_root, files=10)
+    _open_editor(page, "Listing images")
+    last = len(ids) - 1
+    _handle(page, last).scroll_into_view_if_needed()
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_timeout(300)
+    bottom = page.evaluate("window.scrollY")
+    assert bottom > 200
+
+    start = _centre(_handle(page, last))
+    # Held at the top edge, the page scrolls under the finger, a few pixels a frame.
+    _drag(page, start, (start[0], 20), hold_ms=1200)
+    assert page.evaluate("window.scrollY") < bottom - 200
+
+    listing = workspace_root / _LISTING / "listing.yaml"
+    moved = eventually(page, lambda: (now := _ids(listing)) != ids and now, "the drop")
+    assert moved.index(ids[last]) < last - 3
+    assert moved[1] == ids[1]
+
+
+def test_make_thumbnail_moves_the_open_image_first_at_the_same_address(
+    phone_page, workspace_root: Path
+) -> None:
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "flat-lay-01 · ivory")
+    screen.get_by_text("3 of 4", exact=True).wait_for(state="visible")
+    screen.get_by_role("button", name="Make thumbnail").tap()
+
+    screen.get_by_text("1 · Etsy thumbnail", exact=True).wait_for(state="visible")
+    page.get_by_role("dialog", name="Image 1 of 4").wait_for(state="visible")
+    # The address names the image, not its place, so it still opens this one.
+    assert page.url.endswith("/images/flat-lay-01-ivory")
+    assert screen.get_by_role("button", name="Make thumbnail").is_disabled()
+    _saved(
+        page,
+        workspace_root / _LISTING / "listing.yaml",
+        [f"flat-lay-01-{c}" for c in ("ivory", "black", "blue-jean", "moss")],
+    )
+
+
+def test_a_mockups_template_card_makes_it_the_swatch_source(
+    phone_page, workspace_root: Path
+) -> None:
+    """Plan P9: the template's own controls on the image page, as the desktop locator has."""
+    page = phone_page
+    _open_editor(page, "Listing images")
+    screen = _open_image(page, "flat-lay-01 · black")
+    card = screen.get_by_role("region", name="Mockup template")
+    switch = card.get_by_role("switch", name=re.compile("Use for Etsy colour swatches"))
+    assert switch.get_attribute("aria-checked") == "false"
+    switch.tap()
+
+    listing = workspace_root / _LISTING / "listing.yaml"
+    eventually(
+        page,
+        lambda: read_workspace_yaml(listing)["etsy"].get("variation_images") == "flat-lay-01",
+        "the swatch source",
+    )
+    screen.get_by_role("button", name="Images").tap()
+    screen.wait_for(state="hidden")
+    page.get_by_text("Swatches from flat-lay-01").wait_for(state="visible")
+    for row in range(4):
+        assert "Swatch" in (_rows(page).nth(row).text_content() or "")
+
+
+def test_an_image_page_steps_through_the_gallery_and_goes_back_with_images(phone_page) -> None:
+    page = phone_page
+    _open_editor(page)
+    page.get_by_role("link", name=re.compile("^Listing images")).tap()
+    page.wait_for_url("**/listings/take-a-hike/images")
+    _open_image(page, "flat-lay-01 · black")
+    assert page.url.endswith("/images/flat-lay-01-black")
+    screen = _image_page(page)
+    assert screen.get_by_role("button", name="Previous image").is_disabled()
+
+    screen.get_by_role("button", name="Next image").tap()
+    page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
+    page.wait_for_url("**/images/flat-lay-01-blue-jean")
+    screen.get_by_role("heading", name="flat-lay-01 · blue-jean").wait_for(state="visible")
+    screen.get_by_role("button", name="Next image").tap()
+    page.get_by_role("dialog", name="Image 3 of 4").wait_for(state="visible")
+    screen.get_by_role("button", name="Previous image").tap()
+    page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
+
+    # Steps replace the address, so Images is one step back to the list, and the next leaves.
+    screen.get_by_role("button", name="Images").tap()
+    screen.wait_for(state="hidden")
+    page.wait_for_url("**/listings/take-a-hike/images")
+    page.get_by_role("list", name="Listing images").wait_for(state="visible")
+    page.go_back()
+    page.wait_for_url("**/listings/take-a-hike")
+    page.get_by_role("list", name="Sections").wait_for(state="visible")
