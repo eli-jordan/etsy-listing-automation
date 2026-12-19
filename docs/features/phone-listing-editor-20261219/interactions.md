@@ -4,7 +4,7 @@ The UI interactions companion to the [specification](spec.md). Each heading
 names the prototype frame it follows (`listing-editor-phone/<frame>` on
 branch `prototype/listing-editor-phone`; screenshots in
 [`screenshots/`](screenshots/)). The prototype fixes what is on a screen and
-what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
+what a tap does. Its looks give way to the app's phone UI (spec, _Consistency_).
 
 ## The listing page — `listing`
 
@@ -40,15 +40,16 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
   An amber dot or count marks warnings, and the row opens its section. The
   summaries:
 
-  | Section | Summary line |
-  |---|---|
-  | Design | "One design", "Light & dark designs", or "Designed per order · N samples" |
-  | Variants | "N of M colours · S–3XL" (the size range from the garment) |
-  | Pricing | the price range and currency, plus the plan's profit word when there is one |
-  | Listing images | "N images", plus "· N to look at" when the review counts some unseen |
-  | Listing details | the title's start, or "AI suggestions waiting" while a proposal waits |
-  | Customisation | "N questions · style brief set" or "Set up" |
-  | Buyer messages | "N messages" |
+  | Section         | Summary line                                                                |
+  | --------------- | --------------------------------------------------------------------------- |
+  | Design          | "One design", "Light & dark designs", or "Designed per order · N samples"   |
+  | Variants        | "N of M colours · S–3XL" (the size range from the garment)                  |
+  | Pricing         | the price range and currency, plus the plan's profit word when there is one |
+  | Listing images  | "N images", plus "· N to look at" when the review counts some unseen        |
+  | Listing details | the title's start, or "AI suggestions waiting" while a proposal waits       |
+  | Customisation   | "N questions · style brief set" or "Set up"                                 |
+  | Buyer messages  | "N messages"                                                                |
+
 - **Section screen.** It fills the screen, with a bar showing ‹ Listing (or
   ‹ Template) and the section's name. It has its own history entry, so the
   phone's Back gesture closes it. The section's content is the desktop tab's
@@ -61,7 +62,7 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
   with a pull down, as it already does.
 - On a phone, **Edit** (a pencil labelled Edit) sits where the zoom hint is.
   It is on every picture but the video.
-- Edit opens the image page *above* the Lightbox, which stays mounted under
+- Edit opens the image page _above_ the Lightbox, which stays mounted under
   it. The page's back control reads **‹ Slideshow**. Going back returns to
   the Lightbox on the same image, found by its identity rather than its old
   index, and the edit shows straight away.
@@ -91,6 +92,7 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
   - **Upload PNG**.
 
   It is the desktop's `ArtworkPicker` laid out for the phone.
+
 - **Designed per order:** the custom listing summary (style reference,
   questions, samples). An unset custom listing shows the set-up list, whose
   items open the Customisation section.
@@ -102,14 +104,14 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
 
 - At the top, a slideshow of colour slides, one per colour of the garment.
   Each slide shows the listing's first variation mockup (or the shirt) in that
-  colour, with a frosted bar naming the colour and whether it is on sale.
+  colour, with nothing over the photo.
   Swiping uses `usePager`, and a slide waits for its picture to decode before
   it slides in.
 - **Swatch rail:** every colour the filter (All, Dark, Light, On) lists, the
   shown one ringed and the ones on sale checked. Tapping a swatch shows its
   colour; tapping the shown colour's swatch puts it on or off sale. The line
   above the rail says so for the colour shown ("tap navy again to put it on
-  sale").
+  sale"), beside the colour's tags (own design, tone).
 - Below come the garment, size and shade controls the tab already has.
 - Turning a colour off that has images with layers still asks first, as on
   the desktop.
@@ -122,13 +124,13 @@ what a tap does. Its looks give way to the app's phone UI (spec, *Consistency*).
 - The video's row has a small dark round ▶ bottom left on its picture, the
   listing page's video ▶ as a badge, beside its "Featured · shown 2nd" chip.
 - Above the list: "Add image", which opens the existing add-media flow on a
-  phone. Under it is one line, "Swatches from *Template*", when a template is
+  phone. Under it is one line, "Swatches from _Template_", when a template is
   the swatch source.
 - **Adding from a mockup template** (seller review 3): a tap on a template in
-  the add-media sheet closes the sheet and opens the *Add image* screen
+  the add-media sheet closes the sheet and opens the _Add image_ screen
   (`/listings/:name/images/+<template>`). It looks like the image page: the
   template drawn with the listing's design on the picked colour, a
-  *Mockup template* card holding the image page's colour picker (the first
+  _Mockup template_ card holding the image page's colour picker (the first
   colour the gallery lacks is picked; colours already in the gallery are
   marked and can't be picked), and **Add to gallery**, which adds that one
   image and opens its page in place of the add screen. Back from either goes

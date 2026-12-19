@@ -224,7 +224,7 @@ def test_variants_turns_a_colour_on_from_its_swatch(phone_page, workspace_root: 
     slide.wait_for(state="visible")
     # The colours paged, not the section: the editor has no tab pager any more.
     assert page.url.endswith("/listings/take-a-hike/variants")
-    assert slide.get_by_text("Not on sale").is_visible()
+    assert page.get_by_text("2 / 4 · tap blue-jean again to put it on sale").is_visible()
 
     rail = page.get_by_role("group", name="Every colour")
     rail.get_by_role("button", name="moss, on sale").click()
@@ -242,7 +242,7 @@ def test_variants_turns_a_colour_on_from_its_swatch(phone_page, workspace_root: 
     swatch = rail.get_by_role("button", name="blue-jean, on sale")
     assert swatch.get_attribute("aria-pressed") == "true"
     assert swatch.get_attribute("aria-current") == "true"
-    assert slide.get_by_text("On sale").is_visible()
+    assert page.get_by_text("2 / 4 · tap blue-jean again to take it off sale").is_visible()
     assert page.get_by_role("radio", name="On 4").is_visible()
     assert_mobile_page_fits(page)
 
@@ -250,10 +250,9 @@ def test_variants_turns_a_colour_on_from_its_swatch(phone_page, workspace_root: 
 def test_variants_filters_the_slides_and_rails_every_colour(
     phone_page, workspace_root: Path
 ) -> None:
-    """The seller's review of the prototype: the slide fills its width under the filter, the
-    colour's bar sits over the photo's foot, a rail of every colour runs under it, and the shirt
-    comes right after it: the rail is the one colour picker, with no list of the colours on sale
-    beside it."""
+    """The seller's review of the prototype: the slide fills its width under the filter with
+    nothing over the photo, a rail of every colour runs under it, and the shirt comes right after
+    it: the rail is the one colour picker, with no list of the colours on sale beside it."""
     edit_listing(
         workspace_root,
         colors=["black", "ivory"],
@@ -270,9 +269,9 @@ def test_variants_filters_the_slides_and_rails_every_colour(
     photo = picture.bounding_box()
     frame = slide.bounding_box()
     assert abs(photo["width"] - frame["width"]) < 2
-    bar = slide.get_by_text("On sale").bounding_box()
-    assert photo["y"] < bar["y"]
-    assert bar["y"] + bar["height"] < photo["y"] + photo["height"]
+    # The seller's phone review: no frosted bar naming the colour over the photo.
+    assert slide.locator(".glass").count() == 0
+    assert slide.get_by_text(re.compile("on sale", re.IGNORECASE)).count() == 0
     assert slide.get_by_role("switch").count() == 0
 
     rail = page.get_by_role("group", name="Every colour")

@@ -9,8 +9,7 @@ import type { Tone } from "./artwork";
 type Filter = "all" | Tone | "on";
 
 /** The phone's Variants colours (spec R7, interactions *Variants*): a filter over a slide per
- * colour, with the design on it and a frosted bar naming the colour, then a rail of every
- * colour. The rail is the one colour picker: a tap shows a colour, and a tap on the colour shown
+ * colour, with the design on it and nothing over the photo, then a rail of every colour. The rail is the one colour picker: a tap shows a colour, and a tap on the colour shown
  * puts it on or off sale. One slide is on screen at a time, so the pager's motion fits (the
  * hero's, plan P4) and only the shown slide's picture loads; the caller preloads its
  * neighbours. `children` sit under the rail: they speak of the shown colour. */
@@ -117,8 +116,8 @@ function filterOptions(
   ];
 }
 
-/** The shown slide, filling its width, with the colour's bar over its foot, and the rail. The
- * line between them says what a second tap on the shown swatch does. */
+/** The shown slide, filling its width, and the rail. The line between them says what a second
+ * tap on the shown swatch does, beside the shown colour's tags. */
 function Slides({
   listed,
   enabled,
@@ -155,21 +154,14 @@ function Slides({
           className="preview-stage rounded-[22px] [&_img]:h-auto [&_img]:max-h-none! [&_img]:w-full phone-landscape:h-[220px] phone-landscape:[&_img]:h-full phone-landscape:[&_img]:w-auto phone-landscape:[&_img]:object-contain"
         >
           {picture}
-          <div className="glass absolute right-2 bottom-2 left-2 flex items-center gap-2 rounded-[18px] py-[6px] pr-2 pl-3">
-            <Swatch colour={swatches[shown]} off={!on} size="size-[22px]" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-md font-semibold">{shown}</span>
-              <span className="flex flex-wrap items-center gap-[6px] text-sm text-ink-soft">
-                {on ? "On sale" : "Not on sale"}
-                {tag}
-              </span>
-            </span>
-          </div>
         </div>
       </div>
-      <span className="-my-1 text-center text-sm text-ink-soft tabular-nums">
-        {`${position} / ${listed.length} · tap ${shown} again to ${on ? "take it off" : "put it on"} sale`}
-      </span>
+      <div className="-my-1 flex flex-wrap items-center justify-center gap-[6px] text-sm text-ink-soft">
+        <span className="tabular-nums">
+          {`${position} / ${listed.length} · tap ${shown} again to ${on ? "take it off" : "put it on"} sale`}
+        </span>
+        {tag}
+      </div>
       <Rail
         colours={listed}
         enabled={enabled}
@@ -255,7 +247,7 @@ function Swatch({
 }: {
   colour: string | undefined;
   off?: boolean;
-  size: "size-[22px]" | "size-[30px]";
+  size: "size-[30px]";
 }) {
   if (colour === undefined) return null;
   return (

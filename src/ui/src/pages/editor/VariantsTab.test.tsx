@@ -749,10 +749,11 @@ describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
     await slide("black");
     fireEvent.click(within(rail()).getByRole("button", { name: "navy, not on sale" }));
     const navy = await slide("navy");
-    expect(within(navy).getByText("Not on sale")).toBeInTheDocument();
+    // Nothing sits over the photo: the line over the rail says what a second tap does.
+    expect(within(navy).queryByText("Not on sale")).toBeNull();
     expect(onUpdate).not.toHaveBeenCalled();
     expect(screen.getByText("3 / 3 · tap navy again to put it on sale")).toBeInTheDocument();
-    // The rail is the one switch: the bar over the photo only names the colour.
+    // The rail is the one switch.
     expect(screen.queryByRole("switch")).toBeNull();
 
     fireEvent.click(within(rail()).getByRole("button", { name: "navy, not on sale" }));
