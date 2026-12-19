@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { client, dataOf } from "../../api/client";
 import { listingDesignThumbnailUrl } from "../../api/listings";
 import {
   designLibraryQuery,
@@ -8,10 +7,11 @@ import {
   templatesQuery,
 } from "../../api/queries";
 import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
-import { keepWhile, useData } from "../../shell/query";
+import { useData } from "../../shell/query";
 import { type Artwork, refName, sceneSource, templatePicture } from "../../media";
 import type { DesignMap, GarmentProfileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { ArtworkPicker } from "./ArtworkPicker";
+import { colourNamesOf, previewTemplate, useSwatches } from "./swatches";
 import {
   automatic,
   canHaveOwnDesign,
@@ -55,17 +55,6 @@ interface Props {
   perOrder?: PerOrderPreview;
 }
 
-function previewTemplate(
-  profile: GarmentProfileSummary | undefined,
-  templates: TemplateSummary[],
-): string | null {
-  const name = profile?.preview_template;
-  if (!name) return null;
-  const known = templates.find((t) => t.name === name);
-  if (known !== undefined && known.kind !== "colour-matrix") return null;
-  return name;
-}
-
 export function VariantsTab({
   detail,
   onUpdate,
@@ -93,10 +82,7 @@ export function VariantsTab({
 
   const profile = profiles.find((p) => p.name === detail.garment_profile);
   const colourNames = useMemo(
-    () =>
-      Array.from(
-        new Set([...(profile ? Object.keys(profile.colors) : []), ...detail.colors]),
-      ).sort(),
+    () => colourNamesOf(profile, detail.colors),
     [profile, detail.colors],
   );
 
@@ -122,21 +108,7 @@ export function VariantsTab({
     ),
   );
 
-  const swatches =
-    useData({
-      queryKey: ["swatches", template, colourNames],
-      queryFn: () =>
-        dataOf(
-          client.GET("/api/templates/{name}/swatches", {
-            params: {
-              path: { name: template ?? "" },
-              query: { colours: colourNames.join(",") },
-            },
-          }),
-        ).catch(() => NO_SWATCHES),
-      enabled: template !== null && colourNames.length > 0,
-      placeholderData: keepWhile(["swatches", template]),
-    }).data ?? NO_SWATCHES;
+  const swatches = useSwatches(template, colourNames);
 
   /** Reports what else the edit took with it: a bulk switch can drop a reel
    * somebody spent a while building, on a different tab. */
@@ -529,6 +501,5 @@ function lostMediaStatus(lost: number): string {
   return `Removed ${lost} listing ${lost === 1 ? "image" : "images"} for colours no longer sold.`;
 }
 
-const NO_SWATCHES: Record<string, string> = {};
 const NO_PROFILES: GarmentProfileSummary[] = [];
 const NO_TEMPLATES: TemplateSummary[] = [];

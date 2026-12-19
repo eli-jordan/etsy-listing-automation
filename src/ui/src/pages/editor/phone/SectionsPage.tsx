@@ -8,11 +8,12 @@ import { TextAaIcon } from "@phosphor-icons/react/dist/csr/TextAa";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import { type ComponentType, type ReactNode, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { garmentProfilesQuery } from "../../../api/queries";
+import { garmentProfilesQuery, templatesQuery } from "../../../api/queries";
 import type { LightboxItem } from "../../../components/Lightbox";
 import { GlassDetail, PANEL } from "../../../phone/GlassDetail";
 import { useData } from "../../../shell/query";
-import type { ListingDetail } from "../../../types";
+import type { ListingDetail, TemplateSummary } from "../../../types";
+import { colourNamesOf, previewTemplate, useSwatches } from "../swatches";
 import { ListingHero } from "./ListingHero";
 import { useSectionAddress } from "./sectionAddress";
 import {
@@ -35,19 +36,54 @@ const ICON: Record<SectionId, ComponentType<{ weight?: "bold"; "aria-hidden"?: b
   messages: ChatCircleTextIcon,
 };
 
+const NO_TEMPLATES: TemplateSummary[] = [];
+
 /** How many of the gallery's pictures the Listing images row shows. */
 const ROW_THUMBS = 5;
+/** How many colour dots the Variants row shows before "+N". */
+const ROW_DOTS = 10;
+
+/** Small pictures under a row's summary: the design files, or the gallery's first pictures. */
+function Thumbs({ urls, fit }: { urls: readonly string[]; fit: "contain" | "cover" }) {
+  if (urls.length === 0) return null;
+  const look = fit === "contain" ? "bg-neutral-100 object-contain p-[2px]" : "object-cover";
+  return (
+    <span className="mt-1 flex gap-1" aria-hidden="true">
+      {urls.map((url) => (
+        <img key={url} className={`size-[36px] rounded-sm ${look}`} src={url} alt="" />
+      ))}
+    </span>
+  );
+}
+
+/** The colours on sale as swatch dots, once their swatches have loaded. */
+function Dots({ hexes }: { hexes: readonly string[] }) {
+  if (hexes.length === 0) return null;
+  const more = hexes.length - ROW_DOTS;
+  return (
+    <span className="mt-1 flex items-center gap-[6px]" aria-hidden="true">
+      {hexes.slice(0, ROW_DOTS).map((hex, at) => (
+        <span
+          key={`${hex}-${at}`}
+          className="section-row__dot size-[16px] flex-none rounded-pill [box-shadow:inset_0_0_0_1px_rgb(32_30_29/15%)]"
+          style={{ background: hex }}
+        />
+      ))}
+      {more > 0 && <span className="text-xs text-ink-soft">{`+${more}`}</span>}
+    </span>
+  );
+}
 
 function SectionRow({
   id,
   summary,
   issues,
-  thumbs,
+  strip,
 }: {
   id: SectionId;
   summary: string;
   issues: number;
-  thumbs?: LightboxItem[];
+  strip: ReactNode;
 }) {
   const { to } = useSectionAddress();
   const Icon = ICON[id];
@@ -68,18 +104,7 @@ function SectionRow({
             {issues > 0 && <span className="tab-badge tab-badge--warn">{issues}</span>}
           </span>
           <span className="truncate text-sm text-ink-soft">{summary}</span>
-          {thumbs !== undefined && thumbs.length > 0 && (
-            <span className="mt-1 flex gap-1" aria-hidden="true">
-              {thumbs.map((item) => (
-                <img
-                  key={item.id}
-                  className="size-[36px] rounded-sm object-cover"
-                  src={item.placeholderUrl ?? item.url}
-                  alt=""
-                />
-              ))}
-            </span>
-          )}
+          {strip}
         </span>
         <CaretRightIcon className="flex-none text-ink-faint" aria-hidden="true" />
       </Link>
@@ -96,6 +121,7 @@ export function SectionsPage({
   detail,
   template,
   items,
+  designs,
   samples,
   proposalWaiting,
   head,
@@ -104,6 +130,8 @@ export function SectionsPage({
   detail: ListingDetail;
   template: boolean;
   items: LightboxItem[];
+  /** The Design row's pictures (`designPictures`). */
+  designs: readonly string[];
   samples: number | null;
   proposalWaiting: boolean;
   head: ReactNode;
@@ -111,8 +139,24 @@ export function SectionsPage({
   children: ReactNode;
 }) {
   const profiles = useData(garmentProfilesQuery).data;
+  const profile = profiles?.find((p) => p.name === detail.garment_profile);
+  const templates = useData(templatesQuery).data ?? NO_TEMPLATES;
+  const swatches = useSwatches(
+    previewTemplate(profile, templates),
+    colourNamesOf(profile, detail.colors),
+  );
+  const strips: Partial<Record<SectionId, ReactNode>> = {
+    design: <Thumbs urls={designs} fit="contain" />,
+    variants: <Dots hexes={detail.colors.flatMap((colour) => swatches[colour] ?? [])} />,
+    images: (
+      <Thumbs
+        urls={items.slice(0, ROW_THUMBS).map((item) => item.placeholderUrl ?? item.url)}
+        fit="cover"
+      />
+    ),
+  };
   const facts: SummaryFacts = {
-    profile: profiles?.find((profile) => profile.name === detail.garment_profile) ?? null,
+    profile: profile ?? null,
     samples,
     proposalWaiting,
     template,
@@ -139,7 +183,7 @@ export function SectionsPage({
             id={id}
             summary={sectionSummary(id, detail, facts)}
             issues={sectionIssues(detail.issues, id)}
-            {...(id === "images" ? { thumbs: items.slice(0, ROW_THUMBS) } : {})}
+            strip={strips[id]}
           />
         ))}
       </ul>

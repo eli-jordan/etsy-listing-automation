@@ -1,4 +1,5 @@
-import { mediaKind } from "../../../media";
+import { listingDesignThumbnailUrl } from "../../../api/listings";
+import { mediaKind, refName } from "../../../media";
 import { plural } from "../../../plural";
 import type { Issue, IssueTab, ListingDetail } from "../../../types";
 import { isLinked } from "../artwork";
@@ -100,6 +101,20 @@ function customisationSummary(detail: ListingDetail): string {
   return brief
     ? `${plural(questions, "question")} · style brief set`
     : plural(questions, "question");
+}
+
+/** The Design row's pictures: the listing's design file, both of a light and dark pair, or a
+ * custom listing's style reference (`styleUrl`, its thumbnail). A listing template has none:
+ * its preview design is the Design section's own choice. */
+export function designPictures(
+  detail: ListingDetail,
+  template: boolean,
+  styleUrl: string | null,
+): string[] {
+  if (template) return [];
+  if (detail.kind === "custom") return styleUrl === null ? [] : [styleUrl];
+  const files = ["default", "on-light", "on-dark"].flatMap((key) => detail.design[key] ?? []);
+  return [...new Set(files)].map((file) => listingDesignThumbnailUrl(refName(file)));
 }
 
 /** A section row's one line (interactions, *The listing page*). */

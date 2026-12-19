@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeApi } from "../test/api";
 import { fakeBatches } from "../test/batches";
 import { fakeCalibrator } from "../test/calibrator";
 import { mockSeoReadiness } from "../test/editor";
@@ -216,5 +217,55 @@ describe("the phone listing page", () => {
     expect(screen.queryByRole("button", { name: "Deploy changes" })).toBeNull();
     fireEvent.click(screen.getByRole("link", { name: /^Pricing/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/listings/new/pricing"));
+  });
+});
+
+describe("the section rows' pictures", () => {
+  const COLOURS = Array.from({ length: 12 }, (_, at) => `colour-${String(at).padStart(2, "0")}`);
+
+  function garment() {
+    fakeListings().listGarmentProfiles.mockResolvedValue([
+      {
+        name: "comfort-colors-1717",
+        sizes: ["S", "3XL"],
+        colors: Object.fromEntries(COLOURS.map((colour) => [colour, "light"])),
+        preview_template: "flat-lay-01",
+      },
+    ] as never);
+    fakeApi().on("GET", "/api/templates/{name}/swatches", () =>
+      Object.fromEntries(COLOURS.map((colour, at) => [colour, `#0000${at + 10}`])),
+    );
+  }
+
+  it("dots the Variants row with the colours on sale, ten at most", async () => {
+    garment();
+    await openListing({ colors: COLOURS });
+
+    const row = screen.getByRole("link", { name: /^Variants/ });
+    await waitFor(() => expect(row.querySelectorAll(".section-row__dot")).toHaveLength(10));
+    expect(row.querySelector(".section-row__dot")).toHaveStyle({ background: "#000010" });
+    expect(row).toHaveTextContent("+2");
+  });
+
+  it("shows the design's thumbnail on the Design row, both of a light and dark pair", async () => {
+    await openListing({
+      design: { "on-light": "designs/sunrise.png", "on-dark": "designs/dusk.png" },
+    });
+
+    const pictures = [...screen.getByRole("link", { name: /^Design/ }).querySelectorAll("img")];
+    expect(pictures.map((img) => img.getAttribute("src"))).toEqual([
+      expect.stringMatching(/sunrise.*thumbnail/),
+      expect.stringMatching(/dusk.*thumbnail/),
+    ]);
+  });
+
+  it("shows a custom listing's style reference on the Design row", async () => {
+    await openListing({
+      kind: "custom",
+      custom: { brief: "", questions: [], messages: {}, style_reference: "style.png" },
+    });
+
+    const picture = screen.getByRole("link", { name: /^Design/ }).querySelector("img");
+    expect(picture?.getAttribute("src")).toMatch(/style-references.*take-a-hike.*thumbnail/);
   });
 });

@@ -60,7 +60,7 @@ import { usePageUsable } from "../telemetry/usable";
 import { useGallery } from "./editor/gallery";
 import { PinnedActions } from "./editor/phone/PinnedActions";
 import { useSectionAddress } from "./editor/phone/sectionAddress";
-import { SECTION_LABEL, type SectionId, type Tab } from "./editor/phone/sections";
+import { designPictures, SECTION_LABEL, type SectionId, type Tab } from "./editor/phone/sections";
 import { SectionScreen, SectionsPage } from "./editor/phone/SectionsPage";
 import { waitUntilQuiet } from "../telemetry/waits";
 
@@ -712,6 +712,7 @@ export function ListingEditorShell(props: ShellProps) {
           template={template}
           section={section}
           items={gallery.items}
+          designs={designPictures(detail, template, perOrder.styleUrl)}
           samples={perOrder.counts.samples}
           proposalWaiting={(aiSeo?.proposal ?? null) !== null}
           head={head}
@@ -766,6 +767,7 @@ function PhoneEditor({
   template: boolean;
   section: SectionId | null;
   items: ComponentProps<typeof SectionsPage>["items"];
+  designs: readonly string[];
   samples: number | null;
   proposalWaiting: boolean;
   head: ReactNode;
