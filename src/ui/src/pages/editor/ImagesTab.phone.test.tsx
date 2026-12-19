@@ -269,10 +269,12 @@ describe("the image page's address", () => {
     expect(page()).toHaveAccessibleName("Image 3 of 4");
   });
 
-  it("opens from a link, and goes back to the listing's images", async () => {
+  it("opens from a link, and goes back to the listing's images section", async () => {
     const router = at("/listings/take-a-hike/images/@4");
     expect(await screen.findByRole("dialog", { name: "Image 4 of 4" })).toBeInTheDocument();
     fireEvent.click(within(page()).getByRole("button", { name: "Images" }));
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/listings/take-a-hike"));
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
+    );
   });
 });

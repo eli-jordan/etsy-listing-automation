@@ -10,9 +10,9 @@ import { ImageEditorDialog, ImageValuesSheet } from "./lazyEditors";
 
 export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
 
-/** Where a phone's image page goes back to: the listing's images. */
+/** Where a phone's image page goes back to: the listing's Listing images section (plan P3). */
 export function imagesSection(listing: string): string {
-  return `/listings/${encodeURIComponent(listing)}`;
+  return `/listings/${encodeURIComponent(listing)}/images`;
 }
 
 /** A phone's image page by address (plan P6): the key it shows, if any (`imageKey`). */
@@ -72,11 +72,10 @@ export function useImageEditorRoute({
   const open = editable && entryId !== undefined;
   const close = useCallback(() => navigate(base), [navigate, base]);
   const closeValues = useCallback(() => setValuesOf(undefined), []);
-  const paged = phone && editable && routed !== undefined;
 
   useEffect(() => {
-    if (open || paged) showImages();
-  }, [open, paged, showImages]);
+    if (open) showImages();
+  }, [open, showImages]);
 
   const edited = useRef<string>(undefined);
   useEffect(() => {
