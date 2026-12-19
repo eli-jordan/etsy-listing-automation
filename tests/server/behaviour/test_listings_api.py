@@ -552,6 +552,8 @@ class TestSupportingEndpoints:
         assert listed["other-garment"]["compatible"] is False
         # `ref` is what a PATCH writes straight into `pricing_plan:`.
         assert listed["tee-basic"]["ref"] == "pricing-plans/tee-basic.yaml"
+        # The phone's plan picker shows each plan's price range without loading it.
+        assert listed["tee-basic"]["prices"] == {"S": "349 NOK"}
 
     def test_lists_a_design_by_its_file(self, client: TestClient) -> None:
         listed = by_name(client.get("/api/listing-designs").json())

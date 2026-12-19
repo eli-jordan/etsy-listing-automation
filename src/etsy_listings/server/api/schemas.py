@@ -365,6 +365,8 @@ class PricingPlanSummary(ApiModel):
     """Whether this plan declares the exact garment profile asked for."""
     ref: str
     """Workspace-rooted, ready to PATCH into ``pricing_plan:`` unchanged."""
+    prices: dict[str, str]
+    """Size to price, formatted as `Money` prints itself, e.g. ``{"S": "349 NOK"}``."""
 
 
 class ListingDesignSummary(ApiModel):

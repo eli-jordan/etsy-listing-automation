@@ -9780,6 +9780,13 @@ export interface components {
       /** Name */
       name: string;
       /**
+       * Prices
+       * @description Size to price, formatted as `Money` prints itself, e.g. ``{"S": "349 NOK"}``.
+       */
+      prices: {
+        [key: string]: string;
+      };
+      /**
        * Ref
        * @description Workspace-rooted, ready to PATCH into ``pricing_plan:`` unchanged.
        */
