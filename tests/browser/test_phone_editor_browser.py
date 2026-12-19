@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.browser import wait_for_listing
+from tests.support.builders import edit_listing
 from tests.support.mobile import PHONE_CONTEXT, assert_mobile_page_fits, swipe
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -131,6 +133,43 @@ def test_closing_a_section_returns_the_list_to_where_it_was(phone_page) -> None:
     page.get_by_role("button", name="Listing", exact=True).tap()
     page.get_by_role("list", name="Sections").wait_for(state="visible")
     page.wait_for_function(f"Math.abs(window.scrollY - {left_at}) < 4", timeout=3000)
+
+
+def test_variants_turns_a_colour_on_from_its_slide(phone_page, workspace_root: Path) -> None:
+    """Plan PR 5: the Variants section is a slideshow of the colours. A sideways swipe pages
+    the colours, and only them, a slide's switch sells its colour, and an On sale chip goes
+    to its slide."""
+    edit_listing(
+        workspace_root,
+        colors=["black", "ivory", "moss"],
+        media=[{"template": "flat-lay-01", "colour": c} for c in ("black", "ivory", "moss")],
+    )
+    page = phone_page
+    _open_editor(page)
+    page.get_by_role("link", name=re.compile("^Variants")).tap()
+    page.wait_for_url("**/listings/take-a-hike/variants")
+    first = page.get_by_role("group", name="black, 1 of 4")
+    first.wait_for(state="visible")
+
+    box = first.bounding_box()
+    y = box["y"] + box["height"] / 3
+    swipe(page, (box["x"] + box["width"] - 30, y), (box["x"] + 30, y))
+    slide = page.get_by_role("group", name="blue-jean, 2 of 4")
+    slide.wait_for(state="visible")
+    # The colours paged, not the section: the editor has no tab pager any more.
+    assert page.url.endswith("/listings/take-a-hike/variants")
+    assert slide.get_by_text("Not on sale").is_visible()
+
+    slide.get_by_role("switch", name="blue-jean").click()
+    listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
+    wait_for_listing(page, workspace_root, lambda d: "blue-jean" in d.get("colors", []))
+    assert read_workspace_yaml(listing)["colors"] == ["black", "ivory", "moss", "blue-jean"]
+    on_sale = page.get_by_role("group", name="On sale · 4 of 4")
+    on_sale.wait_for(state="visible")
+
+    on_sale.get_by_role("button", name="Show moss").click()
+    page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
+    assert_mobile_page_fits(page)
 
 
 def _open_full_size(page, tile: int = 0) -> None:
