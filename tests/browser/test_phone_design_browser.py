@@ -104,10 +104,21 @@ def test_the_source_tabs_are_quiet_and_per_order_has_one_way_to_customisation(
     _open_design(page)
     source = page.get_by_role("radiogroup", name="Where the design comes from")
     on = source.get_by_role("radio", name="Design file")
-    # The chosen tab is a light pill in the text's ink, not white on the accent fill.
+    # The chosen tab is a light pill in the text's ink, not the accent fill.
     assert on.get_attribute("aria-checked") == "true"
-    assert on.evaluate("el => getComputedStyle(el).color") != "rgb(255, 255, 255)"
-    assert on.evaluate("el => getComputedStyle(el).boxShadow") != "none"
+    ink = page.evaluate("getComputedStyle(document.body).color")
+    assert on.evaluate("el => getComputedStyle(el).color") == ink
+    accent = page.evaluate(
+        """() => {
+            const probe = document.createElement("i");
+            probe.style.color = "var(--color-accent)";
+            document.body.append(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+            return colour;
+        }"""
+    )
+    assert on.evaluate("el => getComputedStyle(el).backgroundColor") != accent
 
     edit_listing(workspace_root, kind="custom", custom={"questions": []})
     _open_design(page)

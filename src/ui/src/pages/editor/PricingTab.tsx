@@ -106,7 +106,11 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
       <div className="pricing-tab flex flex-col gap-4">
         {planSelect("Pricing plan")}
         {sized.length > 0 ? (
-          <div role="group" aria-labelledby="pricing-prices" className="flex flex-col gap-2">
+          <div
+            role="group"
+            aria-labelledby="pricing-prices"
+            className="field m-0 flex flex-col gap-2"
+          >
             <div className="flex items-baseline justify-between gap-3">
               <span id="pricing-prices" className="text-md">
                 Prices
