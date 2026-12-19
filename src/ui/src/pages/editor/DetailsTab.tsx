@@ -9,6 +9,8 @@ import { CommonCopyPicker } from "./CommonCopyPicker";
 import { MarketListingsPanel } from "./market/MarketListingsPanel";
 import { AiSeoControl } from "./aiSeo/AiSeoControl";
 import { AiTagsDrawer } from "./aiSeo/AiTagsDrawer";
+import { AiSummary } from "./aiSeo/AiSummary";
+import { MAX_TAGS } from "./aiSeo/aiSeoTags";
 import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
 import { useDrawerMotion } from "./useDrawerMotion";
 import { useIsPhone } from "../../phone/usePhone";
@@ -18,7 +20,6 @@ import { Chip } from "../../components/ui/Chip";
 const INLINE_BODY = { title: "Write inline body" };
 
 const MAX_TITLE_LENGTH = 140;
-const MAX_TAGS = 13;
 const CREATE_SECTION_VALUE = "create";
 
 /** Where `config/listing_validation.py` files every description issue
@@ -112,14 +113,16 @@ export function DetailsTab(props: Props) {
     onUpdate({ etsy: { description: { ...description, text: null, ref: source } } });
   }
 
-  function commitTags() {
-    const additions = tagDraft
-      .split(",")
-      .map((t) => t.trim())
-      .filter((t) => t !== "" && !tags.includes(t));
+  /** The tags field's one way in: typed tags, and a related listing's (plan P10). */
+  function addTags(added: string[]) {
+    const additions = added.map((t) => t.trim()).filter((t) => t !== "" && !tags.includes(t));
     if (additions.length > 0) {
       onUpdate({ etsy: { tags: [...tags, ...additions] } });
     }
+  }
+
+  function commitTags() {
+    addTags(tagDraft.split(","));
     setTagDraft("");
   }
 
@@ -170,6 +173,10 @@ export function DetailsTab(props: Props) {
               </div>
               <AiSeoControl mode={aiSeo} buttonRef={aiModeButtonRef} />
             </div>
+
+            {phone && aiSeo.proposal !== null && (
+              <AiSummary proposal={aiSeo.proposal} tags={tags} market={aiSeo.market} />
+            )}
 
             <div className={titleError ? "field field--invalid" : "field"}>
               <label htmlFor="details-title">Title</label>
@@ -461,7 +468,11 @@ export function DetailsTab(props: Props) {
     <div className={aiSeo === null || aiSeo.market === null ? undefined : "mkt-layout"}>
       {fields}
       {aiSeo !== null && aiSeo.market !== null && (
-        <MarketListingsPanel state={aiSeo.market} proposal={aiSeo.proposal?.proposal ?? null} />
+        <MarketListingsPanel
+          state={aiSeo.market}
+          proposal={aiSeo.proposal?.proposal ?? null}
+          tags={{ current: tags, add: (tag) => addTags([tag]) }}
+        />
       )}
     </div>
   );
