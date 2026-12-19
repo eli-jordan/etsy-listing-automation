@@ -173,6 +173,47 @@ def test_variants_turns_a_colour_on_from_its_slide(phone_page, workspace_root: P
     assert_mobile_page_fits(page)
 
 
+def test_variants_filters_the_slides_and_rails_every_colour(
+    phone_page, workspace_root: Path
+) -> None:
+    """The seller's review of the prototype: the slide fills its width under the filter, the
+    colour's bar and switch sit over the photo's foot, a rail of every colour runs under it,
+    and the shirt comes after the colours on sale."""
+    edit_listing(
+        workspace_root,
+        colors=["black", "ivory"],
+        media=[{"template": "flat-lay-01", "colour": c} for c in ("black", "ivory")],
+    )
+    page = phone_page
+    _open_editor(page, "Variants")
+    slide = page.get_by_role("group", name="black, 1 of 4")
+    slide.wait_for(state="visible")
+    picture = slide.get_by_role("img")
+    page.wait_for_function(
+        "(img) => img.complete && img.naturalWidth > 0", arg=picture.element_handle()
+    )
+    photo = picture.bounding_box()
+    frame = slide.bounding_box()
+    assert abs(photo["width"] - frame["width"]) < 2
+    bar = slide.get_by_role("switch", name="black").bounding_box()
+    assert photo["y"] < bar["y"]
+    assert bar["y"] + bar["height"] < photo["y"] + photo["height"]
+
+    rail = page.get_by_role("group", name="Every colour")
+    rail.get_by_role("button", name="moss, not on sale").click()
+    page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
+
+    page.get_by_role("radio", name="On 2").click()
+    slide = page.get_by_role("group", name="ivory, 2 of 2")
+    slide.wait_for(state="visible")
+    assert rail.get_by_role("button").count() == 2
+
+    shirt = page.get_by_label("Shirt").bounding_box()
+    on_sale = page.get_by_role("group", name="On sale · 2 of 4").bounding_box()
+    assert slide.bounding_box()["y"] < on_sale["y"] < shirt["y"]
+    assert_mobile_page_fits(page)
+
+
 def _slideshow(page):
     """The listing's Lightbox, from the hero on its page of sections (PR 1)."""
     _open_editor(page)
