@@ -266,7 +266,9 @@ export function VariantsTab({
             picture={stage}
             tag={<SlideTags detail={detail} colour={shown} profile={profile} />}
           >
-            {printsCard}
+            {/* The desktop's hint to switch on a colour not sold: the slide's bar and the line
+                over the rail already say it, and the rail is the switch. */}
+            {detail.colors.includes(shown) && printsCard}
           </ColourSlideshow>
         )}
         <div className="flex flex-col gap-3">

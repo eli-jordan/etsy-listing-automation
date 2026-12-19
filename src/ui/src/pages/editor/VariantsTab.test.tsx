@@ -760,6 +760,14 @@ describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
     expect(onUpdate).toHaveBeenCalledWith({ colors: ["black", "ivory", "navy"] });
   });
 
+  it("leaves out the desktop's hint to switch on a colour that isn't sold", async () => {
+    renderPhone();
+    await slide("black");
+    fireEvent.click(within(rail()).getByRole("button", { name: "navy, not on sale" }));
+    await slide("navy");
+    expect(screen.queryByText(/Switch it on to choose what it prints/)).toBeNull();
+  });
+
   it("takes the colour shown off sale from its swatch", async () => {
     const { onUpdate } = renderPhone();
     await slide("black");
