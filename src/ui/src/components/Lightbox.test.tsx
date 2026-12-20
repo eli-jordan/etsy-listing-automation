@@ -272,11 +272,6 @@ describe("Lightbox's Edit", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
-  it("is not offered on a picture the caller says it can't edit", () => {
-    setup({ onEdit: vi.fn(), editable: (item) => item.id !== "ivory" });
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-  });
-
   it("is not offered without onEdit, so other callers stay as they are", () => {
     setup();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();

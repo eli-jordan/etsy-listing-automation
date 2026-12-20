@@ -37,6 +37,8 @@ import { useIsPhone } from "../../../phone/usePhone";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import type { MediaEntry } from "../../../types";
 import { imagesUsing } from "../gallerySamples";
+import { photoOf } from "../phone/sampleFaces";
+import { words } from "../../../words";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
 import { LINK } from "./ui";
@@ -661,7 +663,7 @@ function lightboxItems(
       };
       const mockup = mockupOf(listing, s, proof, custom, colour, "editor");
       if (mockup === null) return [design];
-      const on = colour ? ` on ${colourName(colour)}` : "";
+      const on = colour ? ` on ${words(colour)}` : "";
       const placeholderUrl = mockupOf(listing, s, proof, custom, colour, "tile");
       return [
         design,
@@ -703,16 +705,6 @@ function mockupOf(
     scale,
     version: proof.made_at,
   });
-}
-
-/** A listing colour as the lightbox names it: `blue-jean` → "Blue Jean". */
-function colourName(colour: string): string {
-  return colour.replace(/-/g, " ").replace(/(^|\s)\S/g, (c) => c.toUpperCase());
-}
-
-function photoOf(s: Sample, custom: CustomListing): string | undefined {
-  const question = custom.questions.find((q) => q.type === "photo");
-  return question ? s.answers[question.id] : undefined;
 }
 
 function textAnswers(s: Sample, custom: CustomListing): Record<string, string> {

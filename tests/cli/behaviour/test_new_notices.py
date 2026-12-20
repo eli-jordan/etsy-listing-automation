@@ -21,7 +21,6 @@ from etsy_listings.core.clients.printify.models import (
     VariantOptions,
     VariantSet,
 )
-from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.workspace.workspace import Workspace
 
 
@@ -61,22 +60,9 @@ def test_a_print_area_that_varies_by_garment_size_is_announced(capsys) -> None:
     assert "Recording the largest" in out
 
 
-def _profile(colors: dict[str, str]) -> GarmentProfile:
-    return GarmentProfile.model_validate(
-        {
-            "blueprint": {"brand": "Gildan", "model": "5000", "title": "Tee"},
-            "print_provider": "Monster Digital",
-            "placeholder": "front",
-            "print_area": {"width": 4500, "height": 5400},
-            "sizes": ["S", "M"],
-            "colors": colors,
-        }
-    )
-
-
 def test_every_new_listing_is_told_its_colours_start_off(capsys) -> None:
     new._report_starting_colours(
-        "lifestyle-01", "single", ("gildan-5000", _profile({"black": "dark"})), 1
+        "lifestyle-01", "single", slug="gildan-5000", classified=True, offered=1
     )
 
     out = capsys.readouterr().out
@@ -87,14 +73,16 @@ def test_every_new_listing_is_told_its_colours_start_off(capsys) -> None:
 
 def test_a_colour_matrix_template_waits_for_colours_before_it_has_images(capsys) -> None:
     new._report_starting_colours(
-        "flat-lay-01", "colour-matrix", ("gildan-5000", _profile({"black": "dark"})), 1
+        "flat-lay-01", "colour-matrix", slug="gildan-5000", classified=True, offered=1
     )
 
     assert "no images until colours are on" in capsys.readouterr().out
 
 
 def test_a_garment_that_classifies_no_colour_says_variants_has_none_to_offer(capsys) -> None:
-    new._report_starting_colours("flat-lay-01", "colour-matrix", ("gildan-5000", _profile({})), 3)
+    new._report_starting_colours(
+        "flat-lay-01", "colour-matrix", slug="gildan-5000", classified=False, offered=3
+    )
 
     out = capsys.readouterr().out
     assert "garment-profiles/gildan-5000.yaml classifies none of its 3 colours yet" in out

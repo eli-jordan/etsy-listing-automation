@@ -5,7 +5,8 @@ import { usePhoneModal } from "./usePhoneModal";
 
 /**
  * For work that needs the whole screen, where a sheet would leave the picture half of it.
- * On `document.body`, so the editor's sideways tab swipe never reads a drag inside it.
+ * On `document.body`, so no swipe on the page under it (a hero or image pager, a `SwipeReveal`
+ * row) reads a drag inside it.
  * `done={false}` drops Done for a form that closes with its own Save and Cancel. `back` goes
  * before the title and `actions` after it. A `routed` screen has an address of its own, so Back
  * leaves it through the router rather than a history entry of the screen's. `barClassName` and

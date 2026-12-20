@@ -36,7 +36,6 @@ from etsy_listings.core.application.pricing_plans import (
 from etsy_listings.core.application.pricing_plans import pricing_plan_ref as make_pricing_plan_ref
 from etsy_listings.core.clients.printify.models import Blueprint, PrintProvider, VariantSet
 from etsy_listings.core.clients.printify.protocol import CatalogClient
-from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.slug import SlugCollisionError
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
@@ -107,10 +106,10 @@ def _pick_template(workspace: Workspace) -> str:
 
 
 def _report_starting_colours(
-    template: str, kind: str, garment: tuple[str, GarmentProfile], offered: int
+    template: str, kind: str, *, slug: str, classified: bool, offered: int
 ) -> None:
-    """A new listing sells no colour until the seller switches some on, so say where."""
-    slug, profile = garment
+    """A new listing sells no colour until the seller switches some on, so say where.
+    `classified` is whether the garment profile marks any colour light or dark."""
     typer.echo(
         "The listing starts with every colour off: switch on the ones to sell in the "
         "editor's Variants (`etsy-listings ui`)."
@@ -122,7 +121,7 @@ def _report_starting_colours(
         )
     else:
         typer.echo(f"{template} is a {kind}-kind template: one image for the listing.")
-    if not profile.colors:
+    if not classified:
         typer.echo(
             f"garment-profiles/{slug}.yaml classifies none of its {offered} colours yet, and "
             f"Variants offers only classified ones: mark each light or dark under colors: first."
@@ -234,5 +233,9 @@ def run_new(
     path = create_listing_stub(workspace, design_name, listing_data)
     typer.echo(f"wrote {path}")
     _report_starting_colours(
-        mockup_template, template_kind, (slug, saved.profile), len(set(colour_slugs.values()))
+        mockup_template,
+        template_kind,
+        slug=slug,
+        classified=bool(saved.profile.colors),
+        offered=len(set(colour_slugs.values())),
     )

@@ -8,14 +8,12 @@ import { TextAaIcon } from "@phosphor-icons/react/dist/csr/TextAa";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import { type ComponentType, type ReactNode, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { garmentProfilesQuery, templatesQuery } from "../../../api/queries";
 import { preferredProof, proofUrl, type Sample } from "../../../api/samples";
 import type { LightboxItem } from "../../../components/Lightbox";
 import { CARD, GlassDetail } from "../../../phone/GlassDetail";
-import { useData } from "../../../shell/query";
-import type { ListingDetail, TemplateSummary } from "../../../types";
+import type { ListingDetail } from "../../../types";
 import { OnePngPerListing } from "../DesignSelect";
-import { colourNamesOf, previewTemplate, useSwatches } from "../swatches";
+import { useShirtColours } from "../shirtColours";
 import { ListingHero } from "./ListingHero";
 import { usePhoneAddress } from "./phoneAddress";
 import { VideoMark } from "./VideoMark";
@@ -39,8 +37,6 @@ const ICON: Record<SectionId, ComponentType<{ weight?: "bold"; "aria-hidden"?: b
   customisation: UserFocusIcon,
   messages: ChatCircleTextIcon,
 };
-
-const NO_TEMPLATES: TemplateSummary[] = [];
 
 /** How many of the gallery's pictures the Listing images row shows. */
 const ROW_THUMBS = 5;
@@ -166,14 +162,7 @@ export function SectionsPage({
   /** What sits between the readiness line and the rows: the gallery conflict and the issues. */
   children: ReactNode;
 }) {
-  const profiles = useData(garmentProfilesQuery).data;
-  const profile = profiles?.find((p) => p.name === detail.garment_profile);
-  const templates = useData(templatesQuery).data ?? NO_TEMPLATES;
-  const swatches = useSwatches(
-    previewTemplate(profile, templates),
-    colourNamesOf(profile, detail.colors),
-    profile?.color_hex,
-  );
+  const { profile, swatches } = useShirtColours(detail.garment_profile, detail.colors);
   const strips: Partial<Record<SectionId, ReactNode>> = {
     design: template ? <OnePngPerListing /> : <Thumbs thumbs={pictures(designs)} fit="contain" />,
     variants: <Dots hexes={detail.colors.flatMap((colour) => swatches[colour] ?? [])} />,

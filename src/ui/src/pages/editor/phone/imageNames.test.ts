@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { MediaEntry } from "../../../types";
-import { imageNames, words } from "./imageNames";
+import { imageNames } from "./imageNames";
 
 const mockup = (template: string, colour: string | null): MediaEntry => ({
   id: `${template}-${colour}`,
@@ -38,8 +38,4 @@ it("keeps a name that is only the code", () => {
     "G500 · Black",
     "Hanging · Ivory",
   ]);
-});
-
-it("reads a slug as capitalised words", () => {
-  expect(words("chalky-mint_tee  01")).toBe("Chalky Mint Tee 01");
 });

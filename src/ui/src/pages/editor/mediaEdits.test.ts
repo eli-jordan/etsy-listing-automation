@@ -9,6 +9,7 @@ import {
   addEntry,
   addEveryMissingColour,
   canReorder,
+  movedOrder,
   chooseSwatchTemplate,
   galleryEdits,
   recolour,
@@ -328,6 +329,12 @@ describe("reorder, within the gallery rules", () => {
   it("moves images among images around the featured video", () => {
     const media = ["a.png", CLIP, "b.png", "c.png"];
     expect(entries(reorder(state({ media }), 3, 2))).toEqual(["a.png", CLIP, "c.png", "b.png"]);
+  });
+
+  it("says where each row lands by position, so a file the gallery holds twice keeps its place", () => {
+    expect(movedOrder(["a.png", "b.png", "a.png"], 2, 0)).toEqual([2, 0, 1]);
+    expect(movedOrder(["a.png", CLIP, "b.png", "a.png"], 3, 0)).toEqual([3, 1, 0, 2]);
+    expect(movedOrder(["a.png", CLIP, "b.png"], 2, 1)).toBeNull();
   });
 
   it("snaps back a video dropped on the thumbnail", () => {

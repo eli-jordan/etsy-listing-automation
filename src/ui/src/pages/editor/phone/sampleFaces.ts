@@ -1,4 +1,5 @@
 import { type Sample, sampleFileUrl } from "../../../api/samples";
+import type { CustomListing } from "../../../api/customListings";
 import type { ListingDetail, MediaEntry } from "../../../types";
 
 /** How a phone shows a sample: its name, what the label says after it in brackets (a pet's
@@ -14,8 +15,7 @@ export function sampleFace(detail: ListingDetail, sample: Sample): SampleFace {
   const label = sample.label.trim();
   const open = label.lastIndexOf(" (");
   const bracketed = label.endsWith(")") && open > 0;
-  const question = detail.custom?.questions.find((q) => q.type === "photo");
-  const answer = question === undefined ? undefined : sample.answers[question.id];
+  const answer = detail.custom ? photoOf(sample, detail.custom) : undefined;
   return {
     id: sample.id,
     name: bracketed ? label.slice(0, open) : label,
@@ -24,6 +24,12 @@ export function sampleFace(detail: ListingDetail, sample: Sample): SampleFace {
       ? sampleFileUrl(detail.name, sample.id, answer, sample.saved_at, "thumbnail")
       : null,
   };
+}
+
+/** The sample's answer to the custom listing's photo question, if it has one. */
+export function photoOf(sample: Sample, custom: CustomListing): string | undefined {
+  const question = custom.questions.find((q) => q.type === "photo");
+  return question ? sample.answers[question.id] : undefined;
 }
 
 /** The sample a custom listing's image prints, as its row shows it. */

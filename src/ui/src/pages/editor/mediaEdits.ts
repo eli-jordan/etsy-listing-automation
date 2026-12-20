@@ -177,35 +177,38 @@ export function canReorder(media: readonly MediaEntry[], from: number, to: numbe
 
 /** The gallery after moving `from` to `to`, or `null` when the move is refused. */
 export function moved(media: readonly MediaEntry[], from: number, to: number): MediaEntry[] | null {
+  return movedOrder(media, from, to)?.map((index) => media[index] as MediaEntry) ?? null;
+}
+
+/** `moved` as each entry's index before the move (`[2, 0, 1]`), or `null` when the move is
+ * refused. By position, so a file the gallery holds twice keeps its own place. */
+export function movedOrder(
+  media: readonly MediaEntry[],
+  from: number,
+  to: number,
+): number[] | null {
   const entry = media[from];
   if (from === to || entry === undefined) return null;
   const featured = media[1];
   const pinned =
     featured !== undefined && mediaKind(featured) === "video" && mediaKind(entry) === "image";
-  if (!pinned || to === 1) {
-    const next = spliced(media, from, to);
-    return fitsGallery(next) ? next : null;
-  }
-  const next = movedAroundFeaturedVideo(media, featured, from, to);
-  return fitsGallery(next) ? next : null;
+  const order = media.map((_, index) => index);
+  const next =
+    !pinned || to === 1 ? spliced(order, from, to) : movedAroundFeaturedVideo(order, from, to);
+  return fitsGallery(next.map((index) => media[index] as MediaEntry)) ? next : null;
 }
 
-function movedAroundFeaturedVideo(
-  media: readonly MediaEntry[],
-  featured: MediaEntry,
-  from: number,
-  to: number,
-): MediaEntry[] {
-  const rest = media.filter((_, i) => i !== 1);
+function movedAroundFeaturedVideo(order: readonly number[], from: number, to: number): number[] {
+  const rest = order.filter((_, i) => i !== 1);
   const shift = (i: number) => (i > 1 ? i - 1 : i);
   const [thumbnail, ...after] = spliced(rest, shift(from), shift(to));
-  return [thumbnail as MediaEntry, featured, ...after];
+  return [thumbnail as number, order[1] as number, ...after];
 }
 
-function spliced(media: readonly MediaEntry[], from: number, to: number): MediaEntry[] {
-  const next = [...media];
-  const [entry] = next.splice(from, 1);
-  next.splice(to, 0, entry as MediaEntry);
+function spliced(order: readonly number[], from: number, to: number): number[] {
+  const next = [...order];
+  const [index] = next.splice(from, 1);
+  next.splice(to, 0, index as number);
   return next;
 }
 
