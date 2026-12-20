@@ -4,8 +4,7 @@
 // in memory (store.ts); nothing calls the server or Pinterest. See ./README.md.
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { PageHead } from "../../components/ui/PageHead";
 import { useIsPhone } from "../../phone/usePhone";
@@ -192,79 +191,6 @@ function PostingDays({ days, perWeek }: { days: number[]; perWeek: number }) {
   );
 }
 
-/** Settings' "AI scene style": a line added to every prompt, a scene per occasion, and what
- * never goes in a scene. */
-function SceneStyleSection() {
-  const { style } = useProto();
-  const [adding, setAdding] = useState("");
-  return (
-    <section className="pp-section">
-      <h2 className="pp-section__title">AI scene style</h2>
-      <div className="pp-card ps-style">
-        <label className="ps-field">
-          Shop style, added to every prompt
-          <input
-            className="input"
-            value={style.shop}
-            onChange={(e) => proto.style({ shop: e.target.value })}
-          />
-        </label>
-        <p className="pp-label mb-0">Scene for each occasion</p>
-        {style.presets.map((preset, i) => (
-          <label key={preset.occasion} className="ps-field">
-            {preset.occasion}
-            <input
-              className="input"
-              value={preset.scene}
-              onChange={(e) =>
-                proto.style({
-                  presets: style.presets.map((p, j) =>
-                    j === i ? { ...p, scene: e.target.value } : p,
-                  ),
-                })
-              }
-            />
-          </label>
-        ))}
-        <p className="pp-label mb-0">Never include</p>
-        <div className="pn-chips">
-          {style.never.map((item) => (
-            <span key={item} className="pn-chip">
-              {item}
-              <button
-                type="button"
-                aria-label={`Remove ${item}`}
-                onClick={() => proto.style({ never: style.never.filter((n) => n !== item) })}
-              >
-                <XIcon aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-        </div>
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (adding.trim()) proto.style({ never: [...style.never, adding.trim()] });
-            setAdding("");
-          }}
-        >
-          <input
-            className="input flex-1"
-            placeholder="Add something to keep out, e.g. pets"
-            aria-label="Add to never include"
-            value={adding}
-            onChange={(e) => setAdding(e.target.value)}
-          />
-          <button type="submit" className="btn btn-secondary">
-            Add
-          </button>
-        </form>
-      </div>
-    </section>
-  );
-}
-
 export function PinterestSettingsPage() {
   const { settings: s } = useProto();
   const left = Math.max(0, s.sceneBudget - s.scenesUsed);
@@ -360,7 +286,6 @@ export function PinterestSettingsPage() {
             </p>
           </div>
         </section>
-        <SceneStyleSection />
         <Link className="ps-link" to="/pinterest/settings/boards">
           Boards and holidays
           <CaretRightIcon aria-hidden="true" />

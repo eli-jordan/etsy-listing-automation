@@ -20,6 +20,8 @@ import {
 } from "./data";
 import { isActive, windowOf } from "./occasions";
 import { Stepper, TypeTag } from "./pieces";
+import { toShares } from "./shares";
+import { SplitBar } from "./SplitBar";
 import { AUTO_BALANCE, LISTINGS, proto, useProto } from "./store";
 
 /** A search box over the shop's listings (and sections), adding picks as chips. */
@@ -191,53 +193,67 @@ export function RemakeBar() {
 const REASONS: Reason[] = ["seasonal", "new", "best"];
 const reasonLabel = (r: Reason) => (r === "best" ? "Best sellers" : REASON_LABEL[r]);
 
-function BalanceBar({ balance }: { balance: Record<Reason, number> }) {
-  const total = REASONS.reduce((n, r) => n + balance[r], 0) || 1;
+const REASON_COLORS = [
+  "var(--color-accent-600)",
+  "var(--color-accent-2-600)",
+  "var(--color-neutral-600)",
+];
+
+/** A visible "Auto-adjust from clicks" switch, so it reads as turning auto-adjust on or off. */
+function AutoSwitch({
+  on,
+  onChange,
+  what,
+}: {
+  on: boolean;
+  onChange: (v: boolean) => void;
+  what: string;
+}) {
   return (
-    <div className="pn-balance__bar" aria-hidden="true">
-      {REASONS.map((r) => (
-        <span key={r} className={`is-${r}`} style={{ flexGrow: balance[r] }}>
-          {reasonLabel(r)} {Math.round((balance[r] / total) * 100)}%
-        </span>
-      ))}
-    </div>
+    <Switch checked={on} onChange={onChange} className="pn-auto">
+      <span className="text-sm font-semibold">
+        Auto-adjust from clicks
+        <span className="sr-only"> ({what})</span>
+      </span>
+    </Switch>
   );
 }
 
 function WhatToPin() {
   const { plan } = useProto();
+  const source = plan.balanceAuto ? AUTO_BALANCE : plan.balance;
+  const shares = toShares(REASONS.map((r) => source[r]));
   return (
     <div className="pp-card pn-balance">
       <div className="ps-sec__head">
         <span className="ps-row__label">What to pin</span>
-        <Switch
-          checked={plan.balanceAuto}
+        <AutoSwitch
+          on={plan.balanceAuto}
           onChange={(v) => proto.plan({ balanceAuto: v })}
-          label="Adjust what to pin from clicks"
+          what="what to pin"
         />
       </div>
-      <BalanceBar balance={plan.balanceAuto ? AUTO_BALANCE : plan.balance} />
+      <SplitBar
+        labels={REASONS.map(reasonLabel)}
+        colors={REASON_COLORS}
+        shares={shares}
+        locked={plan.balanceAuto}
+        onChange={(next) =>
+          proto.plan({
+            balance: { seasonal: next[0] ?? 0, new: next[1] ?? 0, best: next[2] ?? 0 },
+          })
+        }
+      />
       {plan.balanceAuto ? (
         <p className="pp-note">
           Seasonal pins got 2.6 clicks each over the last 8 weeks against 1.4 for new listings, so
-          seasonal is now {AUTO_BALANCE.seasonal}%. Re-checked weekly once each kind has 20+ clicks.
+          seasonal is now {shares[0]}%. Re-checked weekly once each kind has 20+ clicks. Turn
+          auto-adjust off to set it yourself.
         </p>
       ) : (
-        REASONS.map((r) => (
-          <label key={r} className="pn-balance__row">
-            <span>{reasonLabel(r)}</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={plan.balance[r]}
-              onChange={(e) =>
-                proto.plan({ balance: { ...plan.balance, [r]: Number(e.target.value) } })
-              }
-            />
-          </label>
-        ))
+        <p className="pp-note">
+          Drag the dividers to share out 100%; arrow keys move a focused divider.
+        </p>
       )}
     </div>
   );
@@ -269,11 +285,7 @@ function PinTypes() {
     <div className="pp-card pn-balance">
       <div className="ps-sec__head">
         <span className="ps-row__label">Pin types</span>
-        <Switch
-          checked={s.shift}
-          onChange={(v) => proto.settings({ shift: v })}
-          label="Adjust pin types from clicks"
-        />
+        <AutoSwitch on={s.shift} onChange={(v) => proto.settings({ shift: v })} what="pin types" />
       </div>
       <div className="ps-row--mix pn-mix">
         {TYPES.map((t) => (
@@ -320,7 +332,6 @@ function PinTypes() {
 
 /** Settings' "Adjusted from clicks" and "Leave out". */
 export function SettingsSteering() {
-  const { plan } = useProto();
   return (
     <>
       <section className="pp-section">
@@ -328,18 +339,6 @@ export function SettingsSteering() {
         <div className="grid gap-3">
           <WhatToPin />
           <PinTypes />
-        </div>
-      </section>
-      <section className="pp-section">
-        <h2 className="pp-section__title">Leave out</h2>
-        <div className="pp-card">
-          <Picker
-            title="Never pin"
-            hint="Listings or whole sections the agent never pins while they're here."
-            picked={plan.leaveOut}
-            sections
-            onChange={(leaveOut) => proto.plan({ leaveOut })}
-          />
         </div>
       </section>
     </>
