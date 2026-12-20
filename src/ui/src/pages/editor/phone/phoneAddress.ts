@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { type To, useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
 import type { LightboxItem } from "../../../components/Lightbox";
-import type { MediaEntry } from "../../../types";
-import { isSection, type SectionId } from "./sections";
+import { useIsPhone } from "../../../phone/usePhone";
+import type { ListingDetail, MediaEntry } from "../../../types";
+import { isSection, type SectionId, sectionsFor } from "./sections";
 
 /**
  * The Phone editor address module: where a phone is inside a listing, and where Back goes from
@@ -214,16 +215,28 @@ const Address = createContext<PhoneAddress | null>(null);
 /** Hands the shell's address to the editor under it. */
 export const PhoneAddressProvider = Address;
 
-function usePhoneAddress(): PhoneAddress {
+/** The address the editor's shell hands down. */
+export function usePhoneAddress(): PhoneAddress {
   const address = useContext(Address);
   if (address === null) throw new Error("no phone editor address: mount under the editor's shell");
   return address;
 }
 
-/** The phone's sections: the one the address names, where a row links, and the way back. */
-export function usePhoneSection() {
+/** The section a phone shows, when this kind of listing has it; `null` for the list of sections
+ * and on a desktop. The editor's head and its body both resolve it here. */
+export function shownSection(
+  address: Pick<PhoneAddress, "section">,
+  phone: boolean,
+  kind: ListingDetail["kind"],
+): SectionId | null {
+  const { section } = address;
+  return phone && section !== null && sectionsFor(kind).includes(section) ? section : null;
+}
+
+/** The section a phone shows (`shownSection`), and the way back to the list. */
+export function usePhoneSection(kind: ListingDetail["kind"]) {
   const address = usePhoneAddress();
-  return { section: address.section, link: address.sectionLink, close: address.closeSection };
+  return { section: shownSection(address, useIsPhone(), kind), close: address.closeSection };
 }
 
 /** The picture the slideshow reopens on: `landing`'s, else the one now in its old place. */

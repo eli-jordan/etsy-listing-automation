@@ -18,7 +18,7 @@ import { type UseAutosave, useAutosave } from "../hooks/useAutosave";
 import { useIsPhone } from "../phone/usePhone";
 import type { Settled } from "../hooks/writeLoop";
 import { type MediaOwner, refName } from "../media";
-import type { DesignMap, Issue, ListingDetail } from "../types";
+import type { DesignMap, ListingDetail } from "../types";
 import type { AiSeoMode } from "./editor/aiSeo/useAiSeoMode";
 import { AiWorkflowIndicator } from "./editor/aiSeo/AiWorkflowIndicator";
 import { useAiSeoMode } from "./editor/aiSeo/useAiSeoMode";
@@ -60,44 +60,29 @@ import { usePageUsable } from "../telemetry/usable";
 import { useGallery } from "./editor/gallery";
 import { PinnedActions } from "./editor/phone/PinnedActions";
 import { StartBatchPin } from "./editor/phone/StartBatchPin";
-import { designPictures, SECTION_LABEL, type SectionId, type Tab } from "./editor/phone/sections";
+import {
+  designPictures,
+  isTab,
+  SECTION_LABEL,
+  type SectionId,
+  sectionIssues,
+  type Tab,
+  tabLabel,
+  tabsFor,
+} from "./editor/phone/sections";
 import {
   PhoneAddressProvider,
+  shownSection,
   usePhoneEditorAddress,
   usePhoneSection,
 } from "./editor/phone/phoneAddress";
 import { SectionScreen, SectionsPage } from "./editor/phone/SectionsPage";
 import { waitUntilQuiet } from "../telemetry/waits";
 
-const TABS: { id: Tab; desktopPrefix?: string; label: string }[] = [
-  { id: "variants", label: "Variants" },
-  { id: "pricing", label: "Pricing" },
-  { id: "images", desktopPrefix: "Listing ", label: "Images" },
-  { id: "details", desktopPrefix: "Listing ", label: "Details" },
-  { id: "customisation", label: "Customisation" },
-  { id: "messages", label: "Buyer messages" },
-];
-
-const CUSTOM_ONLY: ReadonlySet<Tab> = new Set(["customisation", "messages"]);
-
-/** A custom listing's tabs end with Customisation and Buyer messages; a stock listing never
- * shows them. */
-function tabsFor(detail: ListingDetail) {
-  return detail.kind === "custom" ? TABS : TABS.filter((t) => !CUSTOM_ONLY.has(t.id));
-}
-
-function isTab(value: unknown): value is Tab {
-  return TABS.some((t) => t.id === value);
-}
-
 /** The remembered tab, or Variants when this listing has no such tab. */
-function useShownTab(scope: ViewScope, tabs: typeof TABS): [Tab, (next: Tab) => void] {
+function useShownTab(scope: ViewScope, tabs: readonly Tab[]): [Tab, (next: Tab) => void] {
   const [remembered, setTab] = useViewState<Tab>(scope, "tab", "variants", isTab);
-  return [tabs.some((t) => t.id === remembered) ? remembered : "variants", setTab];
-}
-
-function issueCount(issues: Issue[], tab: Tab): number {
-  return issues.filter((i) => i.tab === tab && i.severity !== "info").length;
+  return [tabs.includes(remembered) ? remembered : "variants", setTab];
 }
 
 const listingKey = (name: string | null, kind: string) =>
@@ -338,10 +323,9 @@ export function EditorHead({
   const isPhone = useIsPhone();
   const inlineActions = isPhone ? null : actions;
   const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
-  const address = usePhoneSection();
   // A phone's section screen: the way back is to the listing, and the head names the section.
-  const section = isPhone ? address.section : null;
-  const crumb = headCrumb({ section, listing, back, onBack, close: address.close });
+  const { section, close } = usePhoneSection(detail.kind);
+  const crumb = headCrumb({ section, listing, back, onBack, close });
   const deploy = listing && detail.name !== "" && (
     <>
       {phoneReview}
@@ -531,16 +515,6 @@ function unlessCovered(tab: Tab | null, covered: boolean): Tab | null {
   return covered ? null : tab;
 }
 
-/** The section a phone shows, when this listing has it; `null` for the list of sections. */
-function phoneSection(
-  isPhone: boolean,
-  section: SectionId | null,
-  tabs: readonly { id: Tab }[],
-): SectionId | null {
-  if (!isPhone || section === null) return null;
-  return section === "design" || tabs.some((t) => t.id === section) ? section : null;
-}
-
 /** A phone shows no tab but the open section's (plan P2). */
 function shownTab(isPhone: boolean, section: SectionId | null, desktop: Tab): Tab | null {
   if (!isPhone) return desktop;
@@ -551,14 +525,13 @@ function shownTab(isPhone: boolean, section: SectionId | null, desktop: Tab): Ta
 function useAddressedTab(
   isPhone: boolean,
   section: SectionId | null,
-  tabs: readonly { id: Tab }[],
+  tabs: readonly Tab[],
   setTab: (tab: Tab) => void,
 ) {
   const [seen, setSeen] = useState<SectionId | null>(null);
   if (isPhone || section === seen) return;
   setSeen(section);
-  const tab = tabs.find((t) => t.id === section);
-  if (tab !== undefined) setTab(tab.id);
+  if (isTab(section) && tabs.includes(section)) setTab(section);
 }
 
 export function ListingEditorShell(props: ShellProps) {
@@ -566,7 +539,7 @@ export function ListingEditorShell(props: ShellProps) {
   const template = props.kind === "listing-template";
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const scope = viewScope(template ? "listing-template" : "listing", detail.name);
-  const tabs = tabsFor(detail);
+  const tabs = tabsFor(detail.kind);
   const [desktopTab, setTab] = useShownTab(scope, tabs);
   const isPhone = useIsPhone();
   const [preview, setPreview] = useState<PreviewDesign>(DEFAULT_PREVIEW);
@@ -582,7 +555,7 @@ export function ListingEditorShell(props: ShellProps) {
     flush,
   });
   useAddressedTab(isPhone, address.section, tabs, setTab);
-  const section = phoneSection(isPhone, address.section, tabs);
+  const section = shownSection(address, isPhone, detail.kind);
   const tab = shownTab(isPhone, section, desktopTab);
   // A section keeps no scroll of its own (it opens at its top), so the sections list's place
   // survives it and comes back when the section closes (P3).
@@ -727,71 +700,70 @@ export function ListingEditorShell(props: ShellProps) {
     );
   }
 
-  return (
-    <PhoneAddressProvider value={address}>
-      <div className="editor">
-        {aiSeo !== null &&
-          aiSeo.run.autoNotice &&
-          aiSeo.run.busy &&
-          createPortal(
-            <div
-              className="ai-auto-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
-              role="status"
-            >
-              <p>AI Mode is writing a title, tags and a description from this design.</p>
-              <button type="button" aria-label="Dismiss" onClick={aiSeo.run.dismissAutoNotice}>
-                ×
-              </button>
-            </div>,
-            document.body,
-          )}
-        {isPhone ? (
-          <PhoneEditor
-            detail={detail}
-            template={template}
-            section={section}
-            items={gallery.items}
-            designs={designPictures(detail, template, perOrder.styleUrl)}
-            samples={perOrder.samples}
-            proposalWaiting={(aiSeo?.proposal ?? null) !== null}
-            head={head}
-            conflict={galleryConflict}
-            issues={issues}
-            body={section === "design" ? design : tabBody(shown)}
-          />
-        ) : (
-          <>
-            {head}
-            {galleryConflict}
-            {issues}
-            {design}
-            <Tabs
-              label="Listing sections"
-              className="tabs"
-              value={desktopTab}
-              onChange={pickTab}
-              tabs={tabs.map((t) => {
-                const count = issueCount(detail.issues, t.id);
-                return {
-                  id: t.id,
-                  label: (
-                    <>
-                      {tabLabel(t)}
-                      {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
-                      {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
-                    </>
-                  ),
-                };
-              })}
-            />
-            {tabBody(shown)}
-          </>
+  const editor = (
+    <div className="editor">
+      {aiSeo !== null &&
+        aiSeo.run.autoNotice &&
+        aiSeo.run.busy &&
+        createPortal(
+          <div
+            className="ai-auto-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
+            role="status"
+          >
+            <p>AI Mode is writing a title, tags and a description from this design.</p>
+            <button type="button" aria-label="Dismiss" onClick={aiSeo.run.dismissAutoNotice}>
+              ×
+            </button>
+          </div>,
+          document.body,
         )}
-        {perOrder.dialog}
-        {imageEditor.dialog}
-      </div>
-    </PhoneAddressProvider>
+      {isPhone ? (
+        <PhoneEditor
+          detail={detail}
+          template={template}
+          section={section}
+          items={gallery.items}
+          designs={designPictures(detail, template, perOrder.styleUrl)}
+          samples={perOrder.samples}
+          proposalWaiting={(aiSeo?.proposal ?? null) !== null}
+          head={head}
+          conflict={galleryConflict}
+          issues={issues}
+          body={section === "design" ? design : tabBody(shown)}
+        />
+      ) : (
+        <>
+          {head}
+          {galleryConflict}
+          {issues}
+          {design}
+          <Tabs
+            label="Listing sections"
+            className="tabs"
+            value={desktopTab}
+            onChange={pickTab}
+            tabs={tabs.map((id) => {
+              const count = sectionIssues(detail.issues, id);
+              return {
+                id,
+                label: (
+                  <>
+                    {tabLabel(id)}
+                    {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
+                    {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
+                  </>
+                ),
+              };
+            })}
+          />
+          {tabBody(shown)}
+        </>
+      )}
+      {perOrder.dialog}
+      {imageEditor.dialog}
+    </div>
   );
+  return <PhoneAddressProvider value={address}>{editor}</PhoneAddressProvider>;
 }
 
 /** A phone's editor: the list of sections, or the open section on a screen of its own. */
@@ -854,8 +826,4 @@ function ListingArtwork({
       )}
     </DesignSource>
   );
-}
-
-function tabLabel(tab: (typeof TABS)[number]): string {
-  return tab.desktopPrefix === undefined ? tab.label : `${tab.desktopPrefix}${tab.label}`;
 }

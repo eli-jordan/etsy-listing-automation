@@ -11,6 +11,7 @@ import {
   landingIndex,
   type PhoneAddress,
   PhoneAddressProvider,
+  shownSection,
   useImagePage,
   usePhoneEditorAddress,
 } from "./phoneAddress";
@@ -126,6 +127,13 @@ describe("a section's address", () => {
       to: { pathname: "/listings/take-a-hike/images", search: "" },
       state: { from: "list" },
     });
+  });
+
+  it("shows a section on a phone only where this kind of listing has it", () => {
+    expect(shownSection({ section: "messages" }, true, "custom")).toBe("messages");
+    expect(shownSection({ section: "messages" }, true, "stock")).toBeNull();
+    expect(shownSection({ section: "design" }, true, "stock")).toBe("design");
+    expect(shownSection({ section: "pricing" }, false, "stock")).toBeNull();
   });
 
   it("names the Listing images section under an image's page", async () => {

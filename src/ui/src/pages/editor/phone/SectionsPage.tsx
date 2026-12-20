@@ -17,7 +17,7 @@ import type { ListingDetail, TemplateSummary } from "../../../types";
 import { OnePngPerListing } from "../DesignSelect";
 import { colourNamesOf, previewTemplate, useSwatches } from "../swatches";
 import { ListingHero } from "./ListingHero";
-import { usePhoneSection } from "./phoneAddress";
+import { usePhoneAddress } from "./phoneAddress";
 import { VideoMark } from "./VideoMark";
 import {
   detailsTitle,
@@ -112,8 +112,7 @@ function SectionRow({
   issues: number;
   strip: ReactNode;
 }) {
-  const { link } = usePhoneSection();
-  const { to, state } = link(id);
+  const { to, state } = usePhoneAddress().sectionLink(id);
   const Icon = ICON[id];
   return (
     <li className="border-b border-b-divider last:border-b-0">
@@ -233,7 +232,7 @@ export function SectionsPage({
 /** A section on a screen of its own: the editor's head, which reads the section's name with a
  * way back to the list, over the section's desktop component. */
 export function SectionScreen({ head, children }: { head: ReactNode; children: ReactNode }) {
-  const { section } = usePhoneSection();
+  const { section } = usePhoneAddress();
   // A section opens at its top, wherever the list was scrolled to.
   useEffect(() => {
     document.documentElement.scrollTop = 0;
