@@ -22,6 +22,7 @@ import { useReorder } from "../../phone/useReorder";
 import { PinnedScreen } from "../editor/phone/PinnedScreen";
 import { describeDays, FAILED_REASON, WEEK } from "./data";
 import { PinDetails } from "./PinDetails";
+import { RemakeBar } from "./Plan";
 import { ChangeImageOptions, PatternLabel, PinImage, StatusTag } from "./pieces";
 import { counts, longDay, proto, type ProtoPin, useProto } from "./store";
 
@@ -238,6 +239,7 @@ export function PhoneWeekList() {
     <div className="pl-week">
       <p className="pp-note mb-3">{meta}</p>
       {review ? <ReviewActions pins={pins} /> : <NeedsYou pins={pins} />}
+      <RemakeBar />
       <ol className="pl-list" aria-label={review ? "Next week's pins" : "This week's pins"}>
         {pins.map((p, i) => (
           <PinRow

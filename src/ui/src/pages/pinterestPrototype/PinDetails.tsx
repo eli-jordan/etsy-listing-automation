@@ -5,7 +5,7 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { useState } from "react";
-import { FAILED_REASON } from "./data";
+import { FAILED_REASON, REASON_LABEL } from "./data";
 import {
   DayChips,
   EditText,
@@ -148,6 +148,9 @@ export function PinDetails({
           {pin.status !== "pending" && <StatusTag status={pin.status} />}
         </span>
       </div>
+      <p className="pp-why">
+        <b>Why this pin</b> {REASON_LABEL[pin.reason]} · {pin.why}
+      </p>
       <StatusBlock pin={pin} />
       {editable && (
         <PinTools

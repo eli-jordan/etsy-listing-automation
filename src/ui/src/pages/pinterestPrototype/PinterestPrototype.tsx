@@ -21,6 +21,7 @@ import {
 import { DesktopWeek } from "./DesktopWeek";
 import { PhonePinPage, PhoneWeekList } from "./PhoneWeek";
 import { PinStats } from "./PinStats";
+import { PlanPage } from "./Plan";
 import { type PinterestTab, PinterestTabs, PrototypeBar, Stepper, TypeTag } from "./pieces";
 import { firstToReview, longDay, proto, readyCopy, useProto } from "./store";
 import "./pinterestPrototype.css";
@@ -418,7 +419,7 @@ export function PinterestPlanPage() {
   return (
     <WithBar>
       <PinterestHead tab="plan" />
-      <p className="pp-note">Coming next.</p>
+      <PlanPage />
     </WithBar>
   );
 }

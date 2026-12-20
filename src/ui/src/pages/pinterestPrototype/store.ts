@@ -8,6 +8,9 @@ import {
   LIVE_PIN,
   MEDIA,
   type Media,
+  OCCASIONS,
+  type Reason,
+  VALENTINE_KISS,
   mixFor,
   type Pattern,
   type Pin,
@@ -47,6 +50,29 @@ export type ProtoPin = Pin & {
 
 export type Phase = "review" | "week";
 
+export type OccasionChoice = "focus" | "normal" | "skip";
+
+export interface Plan {
+  occasions: Record<string, OccasionChoice>;
+  lead: Record<string, number>;
+  /** Listing names pinned into the next batch. */
+  include: string[];
+  /** Listing or section names kept out. */
+  leaveOut: string[];
+  /** Seasonal, new and best sellers, as shares of 100. */
+  balance: Record<Reason, number>;
+  note: string;
+}
+
+const PLAN: Plan = {
+  occasions: Object.fromEntries(OCCASIONS.map((o) => [o.id, "normal"])),
+  lead: Object.fromEntries(OCCASIONS.map((o) => [o.id, o.lead])),
+  include: [],
+  leaveOut: [],
+  balance: { seasonal: 60, new: 20, best: 20 },
+  note: "",
+};
+
 export interface ProtoState {
   phase: Phase;
   /** Fake time: the approved week as it stands on Thursday morning. */
@@ -63,6 +89,12 @@ export interface ProtoState {
     scenesUsed: number;
   };
   boards: SectionRow[];
+  /** How the seller steers the next batch (the Plan tab). */
+  plan: Plan;
+  /** "Remake batch" is working, and what the last remake changed. */
+  remaking: boolean;
+  remade: string | null;
+  round: number;
   /** One line saying what the last action did, for the prototype bar. */
   last: string;
 }
@@ -181,15 +213,15 @@ const POOL = PRIORITY.map((id) => [...PINS, LIVE_PIN].find((p) => p.id === id)).
 );
 
 /** The best listings whose own pattern fits the mix, then others moved onto a needed type. */
-function pickListings(n: number, need: Need): Pin[] {
+function pickListings(n: number, need: Need, pool: Pin[]): Pin[] {
   const picked: Pin[] = [];
-  for (const p of POOL) {
+  for (const p of pool) {
     if (picked.length < n && need[p.type] > 0) {
       picked.push(p);
       need[p.type] -= 1;
     }
   }
-  const rest = POOL.filter((p) => !picked.includes(p) && p.type !== "video");
+  const rest = pool.filter((p) => !picked.includes(p) && p.type !== "video");
   for (const p of rest.slice(0, Math.max(0, n - picked.length)))
     picked.push(convert(p, takeType(need)));
   return picked.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
@@ -197,14 +229,15 @@ function pickListings(n: number, need: Need): Pin[] {
 
 /** Next week's pins for the posting days: the mix for the count, the best listings first, in
  * day order. Past eight a week a listing gets a second pin in another pattern. */
-export function buildWeek(days: number[]): ProtoPin[] {
+export function buildWeek(days: number[], pool: Pin[] = POOL): ProtoPin[] {
   const slots = slotsFor(days);
   const mix = mixFor(slots.length);
   const need: Need = { app: mix.app, scene: mix.scene, video: mix.video };
-  const picked = pickListings(slots.length, need);
+  const picked = pickListings(slots.length, need, pool);
+  const from = pool.length > 0 ? pool : POOL;
   const extra = Array.from({ length: Math.max(0, slots.length - picked.length) }, (_, k) => {
     const type = takeType(need);
-    return secondPin((type === "video" ? PINS[3] : POOL[k % POOL.length]) as Pin, type);
+    return secondPin((type === "video" ? PINS[3] : from[k % from.length]) as Pin, type);
   });
   return [...picked, ...extra].map((p, i) => toProto(p, slots[i] as Slot));
 }
@@ -224,6 +257,10 @@ function fresh(perWeek = SETTINGS.perWeek, days = defaultDays(perWeek)): ProtoSt
       scenesUsed: SETTINGS.scenesUsed,
     },
     boards: SECTIONS.map((s) => ({ ...s })),
+    plan: PLAN,
+    remaking: false,
+    remade: null,
+    round: 0,
     last: `Fresh week: ${perWeek} pins to review`,
   };
 }
@@ -520,8 +557,34 @@ export const proto = {
       ...next,
       settings: { ...state.settings, perWeek, days },
       boards: state.boards,
+      plan: state.plan,
       last: `Rebuilt next week: ${perWeek} pin${perWeek === 1 ? "" : "s"} to review`,
     });
+  },
+  plan(patch: Partial<Plan>) {
+    set({ ...state, plan: { ...state.plan, ...patch }, last: "Changed the plan" });
+  },
+  /** "Remake batch with these settings": a second's work, then a new week from the plan. */
+  remake() {
+    if (state.remaking) return;
+    set({ ...state, remaking: true, last: "Remaking the batch…" });
+    window.setTimeout(() => {
+      const before = new Set(state.pins.map((p) => `${p.listing}|${p.pattern}`));
+      const round = state.round + 1;
+      const pins = remadeWeek(state.settings.days, state.plan, round);
+      const changed = pins.filter((p) => !before.has(`${p.listing}|${p.pattern}`)).length;
+      const read = state.plan.note.trim() ? ` The agent read your note.` : "";
+      set({
+        ...state,
+        phase: "review",
+        thursday: false,
+        pins,
+        round,
+        remaking: false,
+        remade: `Batch remade: ${changed} of ${pins.length} pins changed.${read}`,
+        last: "Remade the batch from the plan",
+      });
+    }, 1100);
   },
   board(section: string, patch: Partial<SectionRow>) {
     set({
@@ -536,4 +599,55 @@ export const proto = {
 export function firstToReview(pins: ProtoPin[]): string {
   const first = pins.find((p) => p.status === "pending");
   return first ? `/pinterest/pin/${first.id}` : "/pinterest";
+}
+
+/** Every listing the plan can pick from, with the section it sits in. */
+export const LISTINGS = [...PINS, LIVE_PIN].map((p) => ({
+  listing: p.listing,
+  section: p.section,
+  image: MEDIA[p.media]?.mockups[0] ?? p.image,
+}));
+
+/** The plan as the agent would read it: what is kept out, what leads, what it was asked for. */
+function planPool(plan: Plan): { pool: Pin[]; valentine: boolean } {
+  const note = plan.note.toLowerCase();
+  const noGeek = /no (programmer|geek|devops|coding|tech)/.test(note);
+  const valentine = plan.occasions.valentines === "focus" || note.includes("valentine");
+  const nye = plan.occasions.nye ?? "normal";
+  const out = new Set(plan.leaveOut);
+  const kept = [...PINS, LIVE_PIN]
+    .map((p) => (valentine && p.media === "midnight" ? { ...p, ...VALENTINE_KISS } : p))
+    .filter((p) => !out.has(p.listing) && !out.has(p.section))
+    .filter((p) => !(noGeek && p.section === "Geek Humor"))
+    .filter((p) => !(nye === "skip" && p.section === "New Years Eve" && p.reason === "seasonal"));
+  const score = (p: Pin) =>
+    (plan.include.includes(p.listing) ? 1000 : 0) +
+    plan.balance[p.reason] +
+    (valentine && p.section === "Valentine's Day" ? 80 : 0) +
+    (nye === "focus" && p.section === "New Years Eve" ? 30 : 0);
+  const pool = kept
+    .map((p, i) => ({ p, i }))
+    .sort(
+      (a, b) =>
+        score(b.p) - score(a.p) || PRIORITY.indexOf(a.p.id) - PRIORITY.indexOf(b.p.id) || a.i - b.i,
+    )
+    .map(({ p }) => p);
+  return { pool, valentine };
+}
+
+function remadeWeek(days: number[], plan: Plan, round: number): ProtoPin[] {
+  const { pool } = planPool(plan);
+  return buildWeek(days, pool).map((p) => {
+    const asked = plan.include.includes(p.listing);
+    // Another photo than last time, so a remake visibly changes the week.
+    const moved: ProtoPin =
+      p.pattern === "mockup"
+        ? { ...p, mockupAt: (p.mockupAt + round) % Math.max(1, mediaOf(p).mockups.length) }
+        : p;
+    return {
+      ...moved,
+      ...picture(moved, moved.pattern),
+      why: asked ? `You asked for it · ${p.why}` : p.why,
+    };
+  });
 }

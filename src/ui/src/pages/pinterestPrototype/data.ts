@@ -683,3 +683,33 @@ export const TOP_PINS = [
     posted: "Nov 28",
   },
 ];
+
+/* — Plan: the occasions ahead, with how long before each the pinning starts. — */
+
+export const OCCASIONS = [
+  { id: "nye", name: "New Year's Eve", date: "Dec 31", day: 11, lead: 30 },
+  { id: "valentines", name: "Valentine's Day", date: "Feb 14", day: 56, lead: 45 },
+  { id: "bhm", name: "Black History Month", date: "Feb 1", day: 43, lead: 30 },
+  { id: "stpatricks", name: "St. Patrick's Day", date: "Mar 17", day: 87, lead: 45 },
+  { id: "mothers", name: "Mother's Day", date: "May 9", day: 140, lead: 60 },
+];
+/** The timeline runs from today (Dec 20) for 150 days. */
+export const TIMELINE_DAYS = 150;
+
+/** The Midnight Kiss as a Valentine's pin: Klimt's The Kiss suits both. */
+export const VALENTINE_KISS: Partial<Pin> = {
+  section: "Valentine's Day",
+  why: "Valentine's Day in 7 weeks",
+  board: "Valentines Day Shirts",
+  titles: [
+    "The Kiss, Reimagined: Klimt Valentine's Shirt",
+    "Art Lover's Valentine's Day Gift: Neon Klimt Tee",
+    "Matching Couples Shirt, Art Nouveau Style",
+  ],
+  descriptions: [
+    "Klimt's The Kiss in glowing neon line art: a Valentine's shirt for art lovers and couples.",
+    "A Valentine's gift that isn't another mug: Gustav Klimt's embrace in pink and gold neon.",
+    "An art nouveau couples tee for Valentine's dinner, in soft garment-dyed cotton.",
+  ],
+  pick: 0,
+};

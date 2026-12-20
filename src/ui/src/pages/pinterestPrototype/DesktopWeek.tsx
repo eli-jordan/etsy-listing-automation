@@ -10,6 +10,7 @@ import { PageHead } from "../../components/ui/PageHead";
 import { Tabs } from "../../components/ui/Tabs";
 import { describeDays, FAILED_REASON, REPLACEMENTS, WEEK } from "./data";
 import { PinDetails } from "./PinDetails";
+import { RemakeBar } from "./Plan";
 import {
   MixLine,
   PatternLabel,
@@ -423,6 +424,7 @@ export function DesktopWeek() {
       <WeekAlerts week={week} thursday={state.thursday} c={c} days={days} />
       <div className="pp-split">
         <div>
+          <RemakeBar />
           <MixLine pins={pins} />
           <ul className="pad-list">
             {pins.map((p) => (
