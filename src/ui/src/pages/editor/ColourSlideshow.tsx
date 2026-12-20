@@ -2,7 +2,6 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Segmented, type SegmentedOption } from "../../components/ui/Segmented";
-import { prefersReducedMotion } from "../../phone/motion";
 import { usePager } from "../../phone/usePager";
 import type { Tone } from "./artwork";
 import { ColourSwatch } from "./ColourSwatch";
@@ -176,8 +175,8 @@ function Slides({
 }
 
 /** Every listed colour as a swatch, the shown one ringed and the ones on sale ticked. A tap
- * goes to its slide; a tap on the shown one puts it on or off sale. The rail scrolls the shown
- * swatch into its middle. */
+ * goes to its slide; a tap on the shown one puts it on or off sale. A grid of every colour at
+ * once, as many to a row as fit, so nothing scrolls (seller review 5). */
 function Rail({
   colours,
   enabled,
@@ -193,23 +192,11 @@ function Rail({
   onShow: (colour: string) => void;
   onToggle: (colour: string, on: boolean) => void;
 }) {
-  const rail = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const strip = rail.current;
-    const swatch = strip?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!strip || !swatch || typeof strip.scrollTo !== "function") return;
-    strip.scrollTo({
-      left: swatch.offsetLeft - (strip.clientWidth - swatch.offsetWidth) / 2,
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-    });
-  }, [shown, colours]);
-
   return (
     <div
-      ref={rail}
       role="group"
       aria-label="Every colour"
-      className="relative flex gap-[2px] overflow-x-auto [scrollbar-width:none]"
+      className="grid grid-cols-[repeat(auto-fill,44px)] justify-center gap-[2px]"
     >
       {colours.map((colour) => {
         const on = enabled.includes(colour);

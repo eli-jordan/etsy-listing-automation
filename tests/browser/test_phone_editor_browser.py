@@ -251,7 +251,7 @@ def test_variants_filters_the_slides_and_rails_every_colour(
     phone_page, workspace_root: Path
 ) -> None:
     """The seller's review of the prototype: the slide fills its width under the filter with
-    nothing over the photo, a rail of every colour runs under it, and the shirt comes right after
+    nothing over the photo, a grid of every colour sits under it, and the shirt comes right after
     it: the rail is the one colour picker, with no list of the colours on sale beside it."""
     edit_listing(
         workspace_root,
@@ -275,6 +275,13 @@ def test_variants_filters_the_slides_and_rails_every_colour(
     assert slide.get_by_role("switch").count() == 0
 
     rail = page.get_by_role("group", name="Every colour")
+    # Seller review 5: a grid of every colour, nothing scrolled out of sight.
+    assert rail.evaluate("r => r.scrollWidth <= r.clientWidth")
+    edge = rail.bounding_box()
+    for swatch in rail.get_by_role("button").all():
+        box = swatch.bounding_box()
+        assert edge["x"] <= box["x"]
+        assert box["x"] + box["width"] <= edge["x"] + edge["width"]
     rail.get_by_role("button", name="moss, not on sale").click()
     page.get_by_role("group", name="moss, 4 of 4").wait_for(state="visible")
 
