@@ -459,6 +459,26 @@ export const proto = {
       last: `Moved ${a.listing} to ${b.day}, ${b.listing} to ${a.day}`,
     });
   },
+  /** The phone list's drag: the pin moves to another row and every pin takes its row's slot,
+   * so the days follow the order. */
+  reorder(from: number, to: number) {
+    const slots = state.pins.map((p): Slot => ({
+      day: p.day,
+      date: p.date,
+      time: p.time,
+      dayAt: p.dayAt,
+    }));
+    const order = [...state.pins];
+    const [moved] = order.splice(from, 1);
+    if (!moved) return;
+    order.splice(to, 0, moved);
+    const pins = order.map((p, i) => {
+      const slot = slots[i] as Slot;
+      return { ...p, ...slot, why: whyFor(p, slot.dayAt) };
+    });
+    const at = pins[to];
+    set({ ...state, pins, last: `Moved ${moved.listing} to ${at?.day ?? ""}` });
+  },
   /** Fills a skipped slot with an app-made pin for the listing picked. */
   pullIn(slot: number, listing: string) {
     const old = state.pins[slot];
@@ -511,3 +531,9 @@ export const proto = {
     });
   },
 };
+
+/** The push opens the first pin still to review, or the list once none is left. */
+export function firstToReview(pins: ProtoPin[]): string {
+  const first = pins.find((p) => p.status === "pending");
+  return first ? `/pinterest/pin/${first.id}` : "/pinterest";
+}

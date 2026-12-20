@@ -1,16 +1,14 @@
 // PROTOTYPE (throwaway): the Pinterest pin review's routes. `/pinterest` is direction A (week
-// list) on a desktop and the week page on a phone, whose review is direction B (the paged deck
-// at /pinterest/review). The week, Results and Settings are tabs on both. All data is fake and
+// list) on a desktop; on a phone the week is a list whose rows open each pin's full-screen page
+// (/pinterest/pin/:id). The week, Plan, Pin stats and Settings are tabs on both. All data is fake and
 // in memory (store.ts); nothing calls the server or Pinterest. See ./README.md.
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { type ReactNode, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { PageHead } from "../../components/ui/PageHead";
 import { Segmented } from "../../components/ui/Segmented";
 import { Switch } from "../../components/ui/Switch";
-import { PhoneSheet } from "../../phone/PhoneSheet";
 import { useIsPhone } from "../../phone/usePhone";
 import {
   type Bar,
@@ -19,7 +17,6 @@ import {
   defaultDays,
   describeDays,
   describeMix,
-  FAILED_REASON,
   mixFor,
   type PinType,
   type Range,
@@ -31,13 +28,11 @@ import {
   SAMPLE_GOAL,
   TOP_PINS,
   TYPE_LABEL,
-  WEEK,
 } from "./data";
 import { DesktopWeek } from "./DesktopWeek";
-import { ChangeImageSheet, PhoneDeck, useBackCrumb } from "./PhoneDeck";
-import { PinDetails } from "./PinDetails";
-import { PinImage, PinterestTabs, PrototypeBar, StatusTag, Stepper, TypeTag } from "./pieces";
-import { counts, longDay, proto, type ProtoPin, readyCopy, useProto } from "./store";
+import { PhonePinPage, PhoneWeekList } from "./PhoneWeek";
+import { PinterestTabs, PrototypeBar, Stepper, TypeTag } from "./pieces";
+import { firstToReview, longDay, proto, readyCopy, useProto } from "./store";
 import "./pinterestPrototype.css";
 
 const appIcon = "/apple-touch-icon.png";
@@ -61,151 +56,16 @@ function PinterestHead({ tab, meta }: { tab: "week" | "results" | "settings"; me
   );
 }
 
-/* ——— /pinterest on a phone: the week as a grid of pins ——— */
+/* ——— /pinterest and /pinterest/pin/:id ——— */
 
-/** A pin's details in a sheet; Change image swaps it for the Change image sheet. */
-function PinSheet({ pin, onClose }: { pin: ProtoPin; onClose: () => void }) {
-  const [picking, setPicking] = useState(false);
-  return (
-    <>
-      <PhoneSheet
-        open={!picking}
-        title={`${longDay(pin.day)}'s pin`}
-        onClose={onClose}
-        className="pb-sheet"
-      >
-        <div className="pb-sheet__body">
-          <PinDetails pin={pin} phone onChangeImage={() => setPicking(true)} />
-        </div>
-      </PhoneSheet>
-      {picking && <ChangeImageSheet pin={pin} onClose={() => setPicking(false)} />}
-    </>
-  );
-}
-
-function PinGrid({ onOpen }: { onOpen: (id: string) => void }) {
-  const { pins } = useProto();
-  return (
-    <ul className="pg-grid">
-      {pins.map((p, i) => (
-        <li key={p.id} className={`pg-tile is-${p.status}`}>
-          {p.status === "skipped" ? (
-            <Link className="pg-tile__gap" to={`/pinterest/fill/${i}`}>
-              <b>No pin</b>
-              <span>Tap to fill</span>
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className="pg-tile__pin"
-              aria-label={`${longDay(p.day)} ${p.date}: ${p.listing}`}
-              onClick={() => onOpen(p.id)}
-            >
-              <PinImage pin={p} badge={false} />
-              <StatusTag status={p.status} />
-            </button>
-          )}
-          <span className="pg-tile__day">
-            <b>{p.day}</b> {p.date}
-            {pins.filter((q) => q.day === p.day).length > 1 && (
-              <span> · {p.time.startsWith("12") ? "noon" : "8 pm"}</span>
-            )}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function NeedsYou({ pins }: { pins: ProtoPin[] }) {
-  const failed = pins.filter((p) => p.status === "failed");
-  if (failed.length === 0) return null;
-  return (
-    <section className="pp-section">
-      <h2 className="pp-label">Needs you</h2>
-      <div className="grid gap-2">
-        {failed.map((p) => (
-          <div key={p.id} className="pb-need">
-            <PinImage pin={p} badge={false} />
-            <div className="grid content-start gap-[6px]">
-              <StatusTag status="failed" />
-              <b className="text-md">
-                {p.day} {p.date} · {p.listing}
-              </b>
-              <span className="pp-note pp-note--danger">{FAILED_REASON}</span>
-              <div className="flex gap-2">
-                <button type="button" className="btn btn-primary" onClick={() => proto.retry(p.id)}>
-                  <ArrowCounterClockwiseIcon weight="bold" aria-hidden="true" />
-                  Retry tonight
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => proto.skip(p.id)}
-                >
-                  Skip
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
+/** The phone's week: the list, and over it the open pin's page. */
 function PhoneWeek() {
-  const state = useProto();
-  const { pins, phase } = state;
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = pins.find((p) => p.id === openId);
-  const c = counts(pins);
-  const ready = readyCopy(pins, state.settings.days);
-  const sheet = open && <PinSheet key={open.id} pin={open} onClose={() => setOpenId(null)} />;
-  if (phase === "review") {
-    return (
-      <div>
-        <PinterestHead tab="week" />
-        <Link className="pp-ready" to="/pinterest/review">
-          <span className="pp-ready__fan" aria-hidden="true">
-            {pins.slice(0, 4).map((p) => (
-              <PinImage key={p.id} pin={p} badge={false} />
-            ))}
-          </span>
-          <span>
-            <b className="block text-base">{ready.title}</b>
-            <span className="pp-note">{ready.body}</span>
-          </span>
-          <CaretRightIcon aria-hidden="true" className="flex-none" />
-        </Link>
-        <section className="pp-section mt-6">
-          <h2 className="pp-label">Next week · {describeDays(state.settings.days)}</h2>
-          <PinGrid onOpen={setOpenId} />
-        </section>
-        {sheet}
-      </div>
-    );
-  }
+  const { id } = useParams();
   return (
     <div>
-      <PinterestHead
-        tab="week"
-        meta={[
-          WEEK,
-          `${c.posted} posted`,
-          `${c.scheduled} to come`,
-          c.failed && `${c.failed} failed`,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      />
-      <NeedsYou pins={pins} />
-      <section className="pp-section">
-        <h2 className="pp-label">This week · {describeDays(state.settings.days)}, 8 pm ET</h2>
-        <PinGrid onOpen={setOpenId} />
-      </section>
-      <p className="pp-note mb-3">Next week's pins arrive Saturday at 9 am, with a push.</p>
-      {sheet}
+      <PinterestHead tab="week" />
+      <PhoneWeekList />
+      {id && <PhonePinPage id={id} />}
     </div>
   );
 }
@@ -215,58 +75,11 @@ export function PinterestPage() {
   return <WithBar>{isPhone ? <PhoneWeek /> : <DesktopWeek />}</WithBar>;
 }
 
+/** The old review address: the first pin to review on a phone, the week on a desktop. */
 export function PinterestReviewPage() {
   const isPhone = useIsPhone();
-  return <WithBar>{isPhone ? <PhoneDeck /> : <DesktopWeek />}</WithBar>;
-}
-
-/* ——— /pinterest/done ——— */
-
-export function PinterestDonePage() {
   const { pins } = useProto();
-  const navigate = useNavigate();
-  const back = useBackCrumb();
-  const c = counts(pins);
-  const skipped = pins.find((p) => p.status === "skipped");
-  const approved = c.scheduled + c.posted + c.failed;
-  const first = pins.find((p) => p.status === "scheduled");
-  return (
-    <WithBar>
-      <PageHead
-        className="pp-headless"
-        crumbs={[back]}
-        title={<h1 className="sr-only">Week approved</h1>}
-      />
-      <div className="pb-done">
-        <div className="pb-done__fan" aria-hidden="true">
-          {pins.map((p) =>
-            p.status === "skipped" ? (
-              <span key={p.id} className="is-gap">
-                {p.day}
-              </span>
-            ) : (
-              <PinImage key={p.id} pin={p} badge={false} />
-            ),
-          )}
-        </div>
-        <h2 className="pp-head__title">
-          {approved} pin{approved === 1 ? "" : "s"} approved
-        </h2>
-        <p className="pp-head__meta">
-          {first ? `The first posts ${longDay(first.day)}, ${first.date} at ${first.time}.` : ""}
-          {skipped ? ` ${longDay(skipped.day)} stays empty.` : ""}
-        </p>
-        {skipped && (
-          <Link className="btn btn-secondary mt-3" to={`/pinterest/fill/${pins.indexOf(skipped)}`}>
-            Pull in a listing for {longDay(skipped.day)}
-          </Link>
-        )}
-        <button type="button" className="btn btn-primary" onClick={() => navigate("/pinterest")}>
-          See the week
-        </button>
-      </div>
-    </WithBar>
-  );
+  return <Navigate to={isPhone ? firstToReview(pins) : "/pinterest"} replace />;
 }
 
 /* ——— /pinterest/fill/:slot ——— */
@@ -333,7 +146,7 @@ export function PinterestPushPage() {
         <button
           type="button"
           className="ios-note"
-          onClick={() => navigate("/pinterest/review", { state: { from: "dashboard" } })}
+          onClick={() => navigate(firstToReview(pins), { state: { from: "push" } })}
         >
           <img className="ios-note__icon" src={appIcon} alt="" />
           <span className="ios-note__text">

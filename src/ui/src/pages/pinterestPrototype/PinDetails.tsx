@@ -117,11 +117,14 @@ function UsedText({ pin }: { pin: ProtoPin }) {
 export function PinDetails({
   pin,
   phone = false,
+  picture = !phone,
   onChangeImage,
 }: {
   pin: ProtoPin;
   /** The phone sheet: Move day behind a button, Change image as a sheet. */
   phone?: boolean;
+  /** The picture first: the phone's pin page draws its own. */
+  picture?: boolean;
   onChangeImage?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -130,10 +133,12 @@ export function PinDetails({
     pin.status === "pending" || pin.status === "approved" || pin.status === "scheduled";
   return (
     <div className="pp-details">
-      <div className="pp-details__pic">
-        <PinImage pin={pin} />
-        <PatternLabel pin={pin} />
-      </div>
+      {picture && (
+        <div className="pp-details__pic">
+          <PinImage pin={pin} />
+          <PatternLabel pin={pin} />
+        </div>
+      )}
       <div className="pp-details__head">
         <h2 className="pp-panel__title">
           {longDay(pin.day)}, {pin.date}
