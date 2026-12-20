@@ -756,6 +756,21 @@ describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
     expect(within(second).getByAltText("ivory on flat-lay-01")).toBeInTheDocument();
   });
 
+  it("lays every colour out at once, so showing one never scrolls the rail", async () => {
+    const scrollTo = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+      value: scrollTo,
+      configurable: true,
+    });
+    renderPhone();
+    await slide("black");
+    fireEvent.click(within(rail()).getByRole("button", { name: "navy, not on sale" }));
+    await slide("navy");
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(rail()).toHaveClass("grid");
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
+  });
+
   it("shows a tapped colour, then puts it on sale on a second tap", async () => {
     const { onUpdate } = renderPhone();
     await slide("black");

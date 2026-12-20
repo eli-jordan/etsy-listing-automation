@@ -352,7 +352,6 @@ function ChoicePreview({
       opener={{ title: "", onOpen: () => undefined }}
       emptyText="Choose a template on the left"
       phone={phone}
-      adjustScreen={false}
       actions={
         <>
           {resetToListing !== null && (

@@ -2,9 +2,9 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Segmented, type SegmentedOption } from "../../components/ui/Segmented";
-import { prefersReducedMotion } from "../../phone/motion";
 import { usePager } from "../../phone/usePager";
 import type { Tone } from "./artwork";
+import { ColourSwatch } from "./ColourSwatch";
 
 type Filter = "all" | Tone | "on";
 
@@ -175,8 +175,8 @@ function Slides({
 }
 
 /** Every listed colour as a swatch, the shown one ringed and the ones on sale ticked. A tap
- * goes to its slide; a tap on the shown one puts it on or off sale. The rail scrolls the shown
- * swatch into its middle. */
+ * goes to its slide; a tap on the shown one puts it on or off sale. A grid of every colour at
+ * once, as many to a row as fit, so nothing scrolls (seller review 5). */
 function Rail({
   colours,
   enabled,
@@ -192,69 +192,30 @@ function Rail({
   onShow: (colour: string) => void;
   onToggle: (colour: string, on: boolean) => void;
 }) {
-  const rail = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const strip = rail.current;
-    const swatch = strip?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!strip || !swatch || typeof strip.scrollTo !== "function") return;
-    strip.scrollTo({
-      left: swatch.offsetLeft - (strip.clientWidth - swatch.offsetWidth) / 2,
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-    });
-  }, [shown, colours]);
-
   return (
     <div
-      ref={rail}
       role="group"
       aria-label="Every colour"
-      className="relative flex gap-[2px] overflow-x-auto [scrollbar-width:none]"
+      className="grid grid-cols-[repeat(auto-fill,44px)] justify-center gap-[2px]"
     >
       {colours.map((colour) => {
         const on = enabled.includes(colour);
         return (
-          <button
+          <ColourSwatch
             key={colour}
-            type="button"
+            shade={swatches[colour]}
+            ringed={colour === shown}
+            dim={!on}
+            {...(on
+              ? { badge: { icon: <CheckIcon weight="bold" />, tone: "accent" as const } }
+              : {})}
             aria-label={`${colour}, ${on ? "on sale" : "not on sale"}`}
             aria-pressed={on}
             aria-current={colour === shown ? "true" : undefined}
             onClick={() => (colour === shown ? onToggle(colour, !on) : onShow(colour))}
-            className="relative grid size-11 flex-none place-items-center rounded-[50%] aria-[current=true]:[box-shadow:inset_0_0_0_2px_var(--color-accent)]"
-          >
-            <Swatch
-              colour={swatches[colour] ?? "var(--color-divider)"}
-              off={!on}
-              size="size-[30px]"
-            />
-            {on && (
-              <span className="absolute right-[3px] bottom-[3px] grid size-[15px] place-items-center rounded-[50%] text-[9px] text-white [background:var(--color-accent)] [box-shadow:0_0_0_2px_var(--color-bg)]">
-                <CheckIcon weight="bold" aria-hidden="true" />
-              </span>
-            )}
-          </button>
+          />
         );
       })}
     </div>
-  );
-}
-
-/** The colour's sampled shade, as the desktop's colour rows draw it, at `size`. */
-function Swatch({
-  colour,
-  off = false,
-  size,
-}: {
-  colour: string | undefined;
-  off?: boolean;
-  size: "size-[30px]";
-}) {
-  if (colour === undefined) return null;
-  return (
-    <span
-      className={`color-row__swatch ${size}${off ? " opacity-45" : ""}`}
-      style={{ background: colour }}
-      aria-hidden="true"
-    />
   );
 }

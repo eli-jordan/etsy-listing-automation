@@ -78,7 +78,9 @@ interface Args {
   saved: Positions | null | undefined;
   onPositions: (positions: Positions | null) => void;
   onFlush: (() => void) | undefined;
-  adjustScreen?: boolean;
+  /** A phone's image page, whose controls stay from Adjust position until Done, the design's
+   * place reset or not. */
+  phone?: boolean;
 }
 
 export function positionTarget(
@@ -328,12 +330,12 @@ function lookOf({ renderer }: TemplateConfigState): LiveLook {
 function resetOf(
   layer: Layer,
   footEditing: boolean,
-  adjustScreen: boolean,
+  phone: boolean,
   run: () => void,
 ): Positioning["reset"] {
   const label = layer.placement === null ? "Reset to template" : `Reset ${layer.placement}`;
   const positioned = layer.stored !== null || !isIdentity(layer.pose);
-  if (adjustScreen) return { label, run: positioned ? run : null };
+  if (phone) return { label, run: positioned ? run : null };
   return footEditing && positioned ? { label, run } : null;
 }
 
@@ -348,7 +350,7 @@ function refusal(readiness: PositionReadiness): Positioning["note"] {
 
 export function usePositioning(args: Args): Positioning | null {
   const { positions, template, pane, summary, savedComposite, saved, onPositions, onFlush } = args;
-  const adjustScreen = args.adjustScreen === true;
+  const phone = args.phone === true;
   const limits = useLimits();
   const config = useConfig(template);
   const readiness = usePositionReadiness(config?.renderer.type === "marigold" ? template : null);
@@ -367,7 +369,7 @@ export function usePositioning(args: Args): Positioning | null {
   const layer = selectionOf(layers, chosen, name);
   if (layer === undefined) return null;
   const on = adjust?.pane === pane ? adjust.on : stored.some((l) => l.refusal !== null);
-  const footEditing = on || adjustScreen;
+  const footEditing = on || phone;
 
   // Deliberately this render's `positions`: a nudge's save builds on the positions its last key press saw.
   function write(next: Positions | null) {
@@ -401,7 +403,7 @@ export function usePositioning(args: Args): Positioning | null {
     select,
     note:
       refusal(readiness) ?? noteFor(layer, footEditing, layers, ready.config, args.appliesTo(name)),
-    reset: resetOf(layer, footEditing, adjustScreen, () => {
+    reset: resetOf(layer, footEditing, phone, () => {
       gestures.clear();
       write(withoutPosition(positions, name, layer.placement));
     }),

@@ -9,6 +9,10 @@ import { mediaKind, mediaLabel } from "../../../media";
 import { PANEL } from "../../../phone/GlassDetail";
 import { usePager } from "../../../phone/usePager";
 import type { MediaEntry } from "../../../types";
+import { PositionControls, PositionNote } from "../positions/PositionControls";
+import { PositionStage } from "../positions/PositionStage";
+import type { LiveSource } from "../positions/useLiveScene";
+import type { Positioning } from "../positions/usePositioning";
 import { imageNames } from "./imageNames";
 import { PinnedScreen } from "./PinnedScreen";
 
@@ -16,8 +20,19 @@ import { PinnedScreen } from "./PinnedScreen";
  * One gallery image's own page on a phone (interactions.md, *Image page*; plan P6): the
  * picture, which a sideways swipe pages through the gallery and a tap opens in the slideshow (the
  * Lightbox at this image), then the Sample, Layers and Mockup template cards the Images tab
- * passes. The head's ⋯ removes the image; the list reorders it.
+ * passes. The head's ⋯ removes the image; the list reorders it. Adjust position works in place:
+ * the picture turns into the Position stage, its swipe and tap held off, and the Mockup template
+ * card holds Reset and Done.
  */
+
+/** A mockup's Adjust position: Position mode on this page, `on` from Adjust position until Done. */
+export interface Adjusting {
+  positioning: Positioning;
+  source: LiveSource;
+  on: boolean;
+  start: () => void;
+  done: () => void;
+}
 
 interface Props {
   media: readonly MediaEntry[];
@@ -41,8 +56,8 @@ interface Props {
   /** The Mockup template card's controls, for a mockup, given its Adjust position button. */
   template: (position: ReactNode) => ReactNode;
   templateName: string | null;
-  /** Opens Position mode on this image's template. */
-  onPosition: (() => void) | undefined;
+  /** Position mode on this image's template, for a mockup whose design can be positioned. */
+  adjusting: Adjusting | null;
 }
 
 export function ImagePage({
@@ -60,11 +75,23 @@ export function ImagePage({
   layers,
   template,
   templateName,
-  onPosition,
+  adjusting,
 }: Props) {
   const entry = media[index] as MediaEntry;
   const name = imageNames(media)[index] ?? mediaLabel(entry);
   const count = media.length;
+  const positioning = adjusting?.on === true ? adjusting.positioning : null;
+  // The stage, once Position mode is on: a template still being prepared refuses it, and says so.
+  const stage =
+    positioning?.on === true && adjusting !== null ? (
+      <PositionStage
+        positioning={positioning}
+        composite={picture}
+        title={name}
+        source={adjusting.source}
+        className="aspect-square w-full"
+      />
+    ) : null;
   return (
     <PinnedScreen
       title={`Image ${index + 1} of ${count}`}
@@ -85,30 +112,41 @@ export function ImagePage({
       <PageBody
         entry={entry}
         picture={picture}
-        overlay={overlay}
+        overlay={stage ?? overlay}
         name={name}
-        paging={{ count, at: index, onStep, onOpen: onSlideshow }}
+        stage={stage !== null}
+        {...(positioning === null
+          ? { paging: { count, at: index, onStep, onOpen: onSlideshow } }
+          : {})}
       >
         {sample}
         {layers}
         {templateName !== null && (
           <Card title="Mockup template" aside={templateName}>
-            {template(
-              onPosition === undefined ? null : (
-                <button
-                  type="button"
-                  className="btn btn-secondary min-h-[44px]"
-                  onClick={onPosition}
-                >
-                  <CornersOutIcon aria-hidden="true" />
-                  Adjust position
-                </button>
-              ),
-            )}
+            {template(<Position adjusting={adjusting} />)}
           </Card>
         )}
       </PageBody>
     </PinnedScreen>
+  );
+}
+
+/** The Mockup template card's Adjust position, or while adjusting its note, Reset and Done. */
+function Position({ adjusting }: { adjusting: Adjusting | null }) {
+  if (adjusting === null) return null;
+  if (!adjusting.on) {
+    return (
+      <button type="button" className="btn btn-secondary min-h-[44px]" onClick={adjusting.start}>
+        <CornersOutIcon aria-hidden="true" />
+        Adjust position
+      </button>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <PositionNote note={adjusting.positioning.note} />
+      <PositionControls positioning={adjusting.positioning} onDone={adjusting.done} />
+    </div>
   );
 }
 
@@ -127,6 +165,7 @@ export function PageBody({
   picture,
   overlay = null,
   name,
+  stage = false,
   paging,
   children,
 }: {
@@ -134,12 +173,21 @@ export function PageBody({
   picture: string;
   overlay?: ReactNode;
   name: string;
+  /** `overlay` is the Position stage, which draws the picture itself. */
+  stage?: boolean;
   paging?: Paging;
   children: ReactNode;
 }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <Picture entry={entry} picture={picture} overlay={overlay} name={name} paging={paging} />
+      <Picture
+        entry={entry}
+        picture={picture}
+        overlay={overlay}
+        name={name}
+        stage={stage}
+        paging={paging}
+      />
       <div className="flex flex-col gap-3 p-3 pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]">
         <h3 className="m-0 font-body text-lg font-semibold">{name}</h3>
         {children}
@@ -180,18 +228,21 @@ const NO_PAGING: Paging = { count: 1, at: 0, onStep: () => undefined, onOpen: ()
 
 /** The picture. Given `paging`, a sideways swipe off a layer box steps to the neighbouring image
  * (`usePager`, as the listing's hero does) and a tap on it, but not on a box over it, opens the
- * slideshow; the boxes keep their own taps and drags. */
+ * slideshow; the boxes keep their own taps and drags. A `stage` overlay stands in for the picture
+ * while the design is positioned, with no paging. */
 function Picture({
   entry,
   picture,
   overlay,
   name,
+  stage,
   paging,
 }: {
   entry: MediaEntry;
   picture: string;
   overlay: ReactNode;
   name: string;
+  stage: boolean;
   paging: Paging | undefined;
 }) {
   const { src, failed } = useLayersShown(picture);
@@ -211,6 +262,12 @@ function Picture({
     onOpen();
   };
   const picked = paging === undefined ? undefined : open;
+  const shown =
+    mediaKind(entry) === "video" ? (
+      <MutedClip src={picture} label={name} />
+    ) : (
+      <img src={src} alt={name} decoding="async" draggable={false} />
+    );
   return (
     <div className="bg-neutral-100 [&_img]:block [&_img]:aspect-square [&_img]:w-full [&_img]:object-contain [&_video]:block [&_video]:w-full">
       <div
@@ -218,11 +275,7 @@ function Picture({
         className={`relative ${paging === undefined ? "" : "cursor-zoom-in"}`.trimEnd()}
         onClick={picked}
       >
-        {mediaKind(entry) === "video" ? (
-          <MutedClip src={picture} label={name} />
-        ) : (
-          <img src={src} alt={name} decoding="async" draggable={false} />
-        )}
+        {!stage && shown}
         {overlay}
       </div>
       {paging !== undefined && (

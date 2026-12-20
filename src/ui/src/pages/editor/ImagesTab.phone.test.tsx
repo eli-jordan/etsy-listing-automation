@@ -313,6 +313,32 @@ describe("the image page on a phone", () => {
     expect(entriesOf(onUpdate)).toEqual([BLACK, SPIN, { ...IVORY, colour: "black" }, SIZES]);
   });
 
+  it("draws each colour as a swatch of its cloth, the image's ringed and named", async () => {
+    fakeListings().listGarmentProfiles.mockResolvedValue([
+      {
+        name: "comfort-colors-1717",
+        sizes: ["S"],
+        colors: { black: "dark", ivory: "light" },
+        preview_template: "flat-lay-01",
+      },
+    ]);
+    fakeCalibrator().getTemplateSwatch.mockImplementation((_template, colour) =>
+      Promise.resolve(colour === "black" ? "#111111" : "#eeeedd"),
+    );
+    mount({ garment_profile: "comfort-colors-1717" });
+    const opened = await openPage("Fence 01 · Ivory");
+    const card = within(await opened.findByRole("region", { name: "Mockup template" }));
+    const shade = (name: string) =>
+      must(card.getByRole("radio", { name }).querySelector<HTMLElement>(".color-row__swatch"));
+
+    await vi.waitFor(() => expect(shade("black").style.background).toBe("rgb(17, 17, 17)"));
+    expect(shade("ivory").style.background).toBe("rgb(238, 238, 221)");
+    expect(card.getByRole("radio", { name: "ivory" })).toHaveClass(/inset_0_0_0_2px/);
+    expect(card.getByRole("radio", { name: "black" })).not.toHaveClass(/inset_0_0_0_2px/);
+    // The circles carry no words, so the picked colour is named beside the label.
+    expect(card.getByText("ivory")).toBeVisible();
+  });
+
   it("marks a colour the template already has its own image in, which can't be picked", async () => {
     const { onUpdate } = mount({ media: [...MEDIA, { template: "fence-01", colour: "black" }] });
     const opened = await openPage("Fence 01 · Ivory");

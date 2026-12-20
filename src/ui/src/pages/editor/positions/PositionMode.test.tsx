@@ -7,7 +7,7 @@ import { serveSettings, workspaceSettings } from "../../../test/settings";
 import { listingDetail, fakeListings } from "../../../test/listings";
 import type { ListingDetail, TemplateConfigState, TemplateSummary } from "../../../types";
 import { must } from "../../../test/helpers";
-import { onPhone } from "../../../test/touch";
+import { drag as fingerDrag, onPhone } from "../../../test/touch";
 import { ImagesTab } from "../ImagesTab";
 import { type LiveRenderer, createLiveRenderer } from "./liveRenderer";
 import { type Pose, type Quad, compose, decompose } from "./pose";
@@ -487,9 +487,22 @@ describe("the live scene", () => {
     drag(box, [200, 250], [210, 250]);
 
     expect(stageImages().some((href) => href.includes("/api/files/templates/folded/"))).toBe(true);
-    const artwork = document.querySelector(".tp-overlay img")?.getAttribute("src");
+    const artwork = document.querySelector(".tp-overlay image:last-child")?.getAttribute("href");
     expect(artwork).toContain("/scene-artwork?");
     expect(artwork).toContain("colour=black");
+  });
+
+  it("draws the live scene under the stage's SVG, never inside it, where Safari misplaces it", async () => {
+    const drawn = gpu();
+    mount();
+    const box = await adjustLive(drawn, "folded · black");
+    drag(box, [200, 250], [210, 250]);
+
+    const stage = must(document.querySelector(".tp-stage"));
+    expect(stage.querySelector("foreignObject")).toBeNull();
+    const live = must(document.querySelector(".tp-live--on"));
+    expect(live.tagName).toBe("CANVAS");
+    expect(live.nextElementSibling).toBe(stage);
   });
 
   it("draws every move at once, and only once a position differs", async () => {
@@ -675,27 +688,29 @@ describe("the gallery", () => {
   });
 });
 
-/** A phone opens Position mode from an image page's Adjust position (plan P6). */
+/** A phone adjusts in place, on the image page Adjust position is on (seller review 5). */
 describe.each([
   ["upright", {}],
   ["sideways", { sideways: true }],
 ])("on a phone held %s", (_held, how) => {
-  beforeEach(() => onPhone(how));
+  beforeEach(() => onPhone({ ...how, reducedMotion: true }));
   afterEach(() => vi.unstubAllGlobals());
 
   const imagePage = () => screen.getByRole("dialog", { name: /^Image \d+ of \d+$/ });
+  const card = () => within(within(imagePage()).getByRole("region", { name: "Mockup template" }));
 
   async function openPage(label: string) {
     fireEvent.click(await screen.findByRole("button", { name: `Open ${label}` }));
     return within(imagePage());
   }
 
-  /** The full-screen preview, opened from the image page's Adjust position. */
-  async function openSheet(listing?: ListingDetail) {
+  /** The image page of folded · black, adjusting: the box its stage moves. */
+  async function adjustInPlace(listing?: ListingDetail) {
     const { onUpdate } = mount(listing);
     const page = await openPage("Folded · Black");
     fireEvent.click(await page.findByRole("button", { name: "Adjust position" }));
-    return { sheet: await screen.findByRole("dialog", { name: "folded · black" }), onUpdate };
+    const box = await page.findByRole("button", { name: /position — drag to move/ });
+    return { page, box, onUpdate };
   }
 
   it("shows the gallery as a list, with no preview pane", async () => {
@@ -704,70 +719,69 @@ describe.each([
     expect(document.querySelector(".preview-pane")).toBeNull();
   });
 
-  it("opens the preview full screen from Adjust position, already adjusting", async () => {
-    const { sheet } = await openSheet();
-    expect(within(sheet).getByRole("switch", { name: "Adjust position" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+  it("adjusts on the image page itself: the picture turns into the stage, the card holds Done", async () => {
+    const { page } = await adjustInPlace();
+
+    expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
+    expect(page.getByRole("group", { name: "Folded · Black — position" })).toHaveClass("tp-stage");
+    expect(page.queryByRole("img", { name: "Folded · Black" })).toBeNull();
+    expect(card().getByRole("button", { name: "Reset to template" })).toBeDisabled();
+    expect(card().queryByRole("button", { name: "Adjust position" })).toBeNull();
+    expect(card().queryByRole("switch")).toBeNull();
+    // The card says once that a position is the template's, in every colour.
     expect(
-      await within(sheet).findByRole("button", { name: /position — drag to move/ }),
+      card().getByText("Adjust position applies to every colour of this template."),
     ).toBeInTheDocument();
+    expect(page.queryByText(/^Applies to all/)).toBeNull();
 
-    expect(sheet).toHaveClass("phone-screen");
+    fireEvent.click(card().getByRole("button", { name: "Done" }));
+    expect(page.queryByRole("group", { name: /position$/ })).toBeNull();
+    expect(page.getByRole("img", { name: "Folded · Black" })).toBeInTheDocument();
+    expect(card().getByRole("button", { name: "Adjust position" })).toBeInTheDocument();
+  });
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+  it("saves a move of the design on the picture to the template's position", async () => {
+    const { box, onUpdate } = await adjustInPlace();
+    drag(box, [200, 250], [210, 250], [220, 235]);
+    release(box, [220, 235]);
+
+    const pose = savedPose(onUpdate, FOLDED_BOX, ["folded"]);
+    expect(pose.offsetX).toBeCloseTo(0.1, 6);
+    expect(pose.offsetY).toBeCloseTo(-0.05, 6);
+    expect(card().getByRole("button", { name: "Reset to template" })).toBeInTheDocument();
+  });
+
+  it("holds the picture's swipe and slideshow off while adjusting, and gives them back on Done", async () => {
+    const { page } = await adjustInPlace();
+    const stage = page.getByRole("group", { name: /position$/ });
+    expect(stage).toHaveAttribute("data-swipe-ignore");
+    expect(page.queryByRole("button", { name: /in the slideshow$/ })).toBeNull();
+
+    act(() => fingerDrag(must(stage.parentElement), [400, 300], [60, 300]));
+    fireEvent.click(stage);
+    expect(imagePage()).toHaveAccessibleName("Image 1 of 5");
+    expect(screen.queryByText("1 / 5")).toBeNull();
+
+    fireEvent.click(card().getByRole("button", { name: "Done" }));
+    const picture = must(page.getByRole("img", { name: "Folded · Black" }).parentElement);
+    act(() => fingerDrag(picture, [400, 300], [60, 300]));
+    expect(imagePage()).toHaveAccessibleName("Image 2 of 5");
+  });
+
+  it("resets a moved design from the card", async () => {
+    await adjustInPlace(folded({ scale: 0.9, offsetX: 0.05, rotation: 4 }));
+    fireEvent.click(card().getByRole("button", { name: "Reset to template" }));
     expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
   });
 
-  it("keeps the tab swipe off the stage, whose drags move the design", async () => {
-    const { sheet } = await openSheet();
-    await within(sheet).findByRole("button", { name: /position — drag to move/ });
-    expect(must(sheet.querySelector(".tp-stage"))).toHaveAttribute("data-swipe-ignore");
-  });
+  it("leaves Position mode with its page: another image opens with its picture", async () => {
+    await adjustInPlace();
 
-  it("closes on Escape too, back on the image page", async () => {
-    await openSheet();
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
-  });
-
-  it("keeps the same foot with the switch off: the note, and Reset, but no Remove", async () => {
-    const { sheet } = await openSheet();
-    const foot = () => must(sheet.querySelector<HTMLElement>(".preview-foot"));
-    const note = "Applies to all 2 folded colours in this listing";
-
-    // Nothing moved yet: Reset is there, with nothing to do.
-    expect(within(foot()).getByRole("button", { name: "Reset to template" })).toBeDisabled();
-    expect(within(foot()).getByText(note)).toBeInTheDocument();
-
-    fireEvent.click(within(sheet).getByRole("switch", { name: "Adjust position" }));
-    expect(within(sheet).getByRole("switch", { name: "Adjust position" })).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
-    expect(within(foot()).getByText(note)).toBeInTheDocument();
-    expect(within(foot()).getByRole("button", { name: "Reset to template" })).toBeDisabled();
-    expect(within(foot()).queryByRole("button", { name: /from listing/ })).toBeNull();
-  });
-
-  it("resets a moved design from the switch off too", async () => {
-    const { sheet, onUpdate } = await openSheet(folded({ scale: 0.9, offsetX: 0.05, rotation: 4 }));
-    fireEvent.click(within(sheet).getByRole("switch", { name: "Adjust position" }));
-
-    fireEvent.click(within(sheet).getByRole("button", { name: "Reset to template" }));
-    expect(onUpdate).toHaveBeenCalledWith({ template_positions: null });
-  });
-
-  it("closes with the image page, and opens again only on Adjust position", async () => {
-    await openSheet();
-
-    fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(within(imagePage()).getByRole("button", { name: "Back to Images" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    await openPage("Folded · White");
-    expect(screen.getAllByRole("dialog")).toEqual([imagePage()]);
+    const page = await openPage("Folded · White");
+    expect(page.getByRole("img", { name: "Folded · White" })).toBeInTheDocument();
+    expect(card().getByRole("button", { name: "Adjust position" })).toBeInTheDocument();
   });
 
   it("offers no Adjust position for a file, which has no design to position", async () => {
