@@ -2,16 +2,27 @@ import type { ReactNode } from "react";
 import type { Positioning } from "./usePositioning";
 import { Switch } from "../../../components/ui/Switch";
 
+/** Fit, Reset and the Adjust position switch; a phone's image page, which adjusts in place,
+ * finishes with `onDone` in place of the switch. */
 export function PositionControls({
   positioning,
+  onDone,
   children,
 }: {
   positioning: Positioning;
+  onDone?: () => void;
   children?: ReactNode;
 }) {
   const unavailable = positioning.waiting && !positioning.on;
+  const inPlace = onDone !== undefined;
   return (
-    <span className="flex items-center gap-3 flex-none phone:[.adjust-screen_&]:justify-between">
+    <span
+      className={
+        inPlace
+          ? "flex flex-wrap items-center justify-between gap-3"
+          : "flex items-center gap-3 flex-none"
+      }
+    >
       {positioning.fit !== null && (
         <button type="button" className="btn btn-primary btn-sm" onClick={positioning.fit}>
           Fit within limits
@@ -21,22 +32,28 @@ export function PositionControls({
       {positioning.reset !== null && (
         <button
           type="button"
-          className="btn-link text-md phone:[.adjust-screen_&]:min-h-[44px] phone:[.adjust-screen_&]:text-base"
+          className={inPlace ? "btn-link min-h-[44px] text-base" : "btn-link text-md"}
           disabled={positioning.reset.run === null}
           onClick={positioning.reset.run ?? undefined}
         >
           {positioning.reset.label}
         </button>
       )}
-      <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-md text-neutral-700">
-        <span>Adjust position</span>
-        <Switch
-          checked={positioning.on}
-          onChange={positioning.toggle}
-          label="Adjust position"
-          unavailable={unavailable}
-        />
-      </label>
+      {inPlace ? (
+        <button type="button" className="btn btn-primary min-h-[44px]" onClick={onDone}>
+          Done
+        </button>
+      ) : (
+        <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-md text-neutral-700">
+          <span>Adjust position</span>
+          <Switch
+            checked={positioning.on}
+            onChange={positioning.toggle}
+            label="Adjust position"
+            unavailable={unavailable}
+          />
+        </label>
+      )}
     </span>
   );
 }

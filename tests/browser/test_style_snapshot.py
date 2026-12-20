@@ -43,6 +43,7 @@ from tests.support import backup_responses as backups
 from tests.support import orders
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png, uploads
+from tests.support.browser import is_phone
 from tests.support.builders import edit_listing, listing_file, write_sample
 from tests.support.clients import FakeClients
 from tests.support.deploy_runs import RUNS, run_answer
@@ -220,8 +221,42 @@ def _focus_by_tab(presses: int) -> Action:
 
 
 def _editor_tab(label: str) -> Action:
-    """``label`` is matched loosely: a phone shortens "Buyer messages" to "Messages"."""
-    return lambda page: page.locator(".tabs .line-tab", has_text=label).first.click()
+    """The editor's tab, or on a phone its section's row (plan P3). ``label`` is matched
+    loosely, case aside: "Images" names the "Listing images" row."""
+
+    def act(page: Page) -> None:
+        if is_phone(page):
+            loose = re.compile(re.escape(label), re.IGNORECASE)
+            page.locator(".section-row", has_text=loose).first.click()
+            page.locator(".page-head--editor").wait_for(state="visible")
+            return
+        page.locator(".tabs .line-tab", has_text=label).first.click()
+
+    return act
+
+
+def _phone_or(phone: Action, desktop: Action) -> Action:
+    """``phone`` on a phone's layout, ``desktop`` on the rest."""
+    return lambda page: (phone if is_phone(page) else desktop)(page)
+
+
+# A phone opens an image's page from its row in the images list (plan P6).
+_OPEN_IMAGE = _press("button[aria-label^='Open ']")
+
+
+def _phone_design_section(page: Page) -> None:
+    """A phone keeps the design in its Design section; the desktop shows it over the tabs."""
+    if is_phone(page):
+        _editor_tab("Design")(page)
+
+
+def _find_a_design(page: Page) -> None:
+    """The full design list: the desktop's Find a design…, or the phone's picker sheet, which
+    Change already opened (plan PR 6)."""
+    if is_phone(page):
+        page.get_by_role("dialog", name="Design for", exact=False).wait_for(state="visible")
+        return
+    _click("button", "Find a design…")(page)
 
 
 @dataclass
@@ -296,14 +331,23 @@ def _screens() -> list[Screen]:
             "editor",
             "/listings/take-a-hike",
             {
+                # A phone's colour slideshow (plan PR 5); the desktop's default tab.
+                "variants": _editor_tab("Variants"),
                 "pricing": _editor_tab("Pricing"),
+                # A phone's Design section, here designed per order.
+                "design": _phone_design_section,
                 "images": _editor_tab("Images"),
                 "images-position": _then(
                     _editor_tab("Images"), _click("switch", "Adjust position")
                 ),
-                # A phone's move bar and its Add media sheet.
-                "images-tile": _then(_editor_tab("Images"), _press(".rtile__face")),
-                "images-add-media": _then(_editor_tab("Images"), _click("button", "Add media")),
+                # A phone's image page and its Add media sheet.
+                "images-tile": _then(
+                    _editor_tab("Images"), _phone_or(_OPEN_IMAGE, _press(".rtile__face"))
+                ),
+                "images-add-media": _then(
+                    _editor_tab("Images"),
+                    _phone_or(_click("button", "Add image"), _click("button", "Add media")),
+                ),
                 "details": _editor_tab("Details"),
                 "customisation": _editor_tab("Customisation"),
                 "customisation-not-run": _then(
@@ -334,8 +378,29 @@ def _screens() -> list[Screen]:
             "editor-lightbox",
             "/listings/take-a-hike",
             {
+                # A phone opens it from the listing's hero (PR 1).
+                "open": _phone_or(
+                    _click("button", "Open the slideshow", exact=False),
+                    _then(_editor_tab("Images"), _press(".rtile__face"), _click("button", "View")),
+                ),
+            },
+            init="// a page of its own",
+        ),
+        # A phone's slideshow from the hero, and the image page its Edit opens (plan P8). Pages of
+        # their own, as the lightbox's: the open slideshow is an entry in the page's history.
+        Screen(
+            "editor-slideshow",
+            "/listings/take-a-hike",
+            {"open": _click("button", "Open the slideshow", exact=False)},
+            init="// a page of its own",
+        ),
+        Screen(
+            "editor-slideshow-edit",
+            "/listings/take-a-hike",
+            {
                 "open": _then(
-                    _editor_tab("Images"), _press(".rtile__face"), _click("button", "View")
+                    _click("button", "Open the slideshow", exact=False),
+                    _press(".lightbox button:text-is('Edit')"),
                 ),
             },
             init="// a page of its own",
@@ -345,14 +410,22 @@ def _screens() -> list[Screen]:
             "editor-regular",
             f"/listings/{REGULAR}",
             {
+                "variants": _editor_tab("Variants"),
+                "design": _phone_design_section,
+                "details": _editor_tab("Details"),
                 "images": _editor_tab("Images"),
                 "artwork-picker": _then(
+                    _phone_design_section,
                     _click("button", "Change design for", exact=False),
-                    _click("button", "Find a design…"),
+                    _find_a_design,
                 ),
-                # A phone's Adjust screen: a custom listing's mockups have no position to adjust.
-                "images-adjust": _then(
-                    _editor_tab("Images"), _press(".rtile__face"), _click("button", "Adjust")
+                # A phone's image page adjusting in place: a custom listing's mockups have no
+                # position.
+                "images-adjust": _phone_or(
+                    _then(_editor_tab("Images"), _OPEN_IMAGE, _click("button", "Adjust position")),
+                    _then(
+                        _editor_tab("Images"), _press(".rtile__face"), _click("button", "Adjust")
+                    ),
                 ),
                 # Last: the run's proposal stays, and every later load opens on it.
                 "ai-mode": _then(_editor_tab("Details"), _click("button", "AI Mode")),
@@ -367,7 +440,11 @@ def _screens() -> list[Screen]:
                 "hover-clone": _hover("a[title='Clone listing template']"),
             },
         ),
-        Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
+        Screen(
+            "listing-template",
+            f"/listing-templates/{LISTING_TEMPLATE}",
+            {"variants": _editor_tab("Variants")},
+        ),
         Screen("listing-template-new", "/listing-templates/new"),
         Screen(
             "orders",

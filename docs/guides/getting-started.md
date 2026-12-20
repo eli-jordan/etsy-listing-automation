@@ -414,7 +414,14 @@ print_area: { width: 4500, height: 5400 }
 sizes: [S, M, L, XL, XXL, XXXL]
 materials: [cotton] # Etsy-facing materials, shared by this garment
 preview_template: flat-lay-01 # colour-matrix; editor colour preview only
+colors:
+  black: { tone: dark, hex: "#000000" }
+  ivory: light # no hex: sampled from the preview template's photo
 ```
+
+Each colour's `hex` is optional and written by hand. The editor's colour
+circles show the dye from it; a colour without one is sampled from
+`preview_template`'s photo, which takes on that photo's lighting.
 
 `blueprint` is matched on **brand and model** — the pair you'd quote to order
 blanks. `title` is there so the file reads as something rather than a part

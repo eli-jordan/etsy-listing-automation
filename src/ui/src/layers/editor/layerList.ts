@@ -1,6 +1,7 @@
 import { SHAPES } from "../core/model";
 import { describeRef, parse, singleRef } from "../core/refs";
 import type { Component, Context, Layer, Value, Variable } from "../core/types";
+import { words } from "../../words";
 
 export function refLabel(path: string, ctx: Context, vars: Variable[] = []): string {
   return (
@@ -16,8 +17,7 @@ export function readable(value: Value, ctx: Context, vars: Variable[] = []): str
 
 /** "Paw Prints" for `sticker:fluent/paw_prints`, "" for any other picture. */
 export function stickerName(src: string): string {
-  const id = /^sticker:[a-z0-9_]+\/([a-z0-9_]+)$/.exec(src)?.[1] ?? "";
-  return id.replaceAll("_", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  return words(/^sticker:[a-z0-9_]+\/([a-z0-9_]+)$/.exec(src)?.[1] ?? "");
 }
 
 export function pictureName(src: Value, ctx: Context, vars: Variable[] = []): string {

@@ -1,17 +1,26 @@
-import { describe, expect, it } from "vitest";
-import type { MediaEntry } from "../../types";
+import { describe, expect, it, vi } from "vitest";
+import type { Sample } from "../../api/samples";
+import { listingDetail } from "../../test/listings";
+import type { ListingDetail, MediaEntry } from "../../types";
 import {
   MAX_IMAGES,
   MAX_VIDEOS,
   type MediaState,
+  addEntry,
   addEveryMissingColour,
   canReorder,
+  movedOrder,
+  chooseSwatchTemplate,
+  galleryEdits,
+  recolour,
   removeAt,
   reorder,
   roomLeft,
+  swatchFit,
   toggleEntry,
   toggleFile,
   toggleSwatchSource,
+  turnOffSwatches,
 } from "./mediaEdits";
 
 /**
@@ -322,6 +331,12 @@ describe("reorder, within the gallery rules", () => {
     expect(entries(reorder(state({ media }), 3, 2))).toEqual(["a.png", CLIP, "c.png", "b.png"]);
   });
 
+  it("says where each row lands by position, so a file the gallery holds twice keeps its place", () => {
+    expect(movedOrder(["a.png", "b.png", "a.png"], 2, 0)).toEqual([2, 0, 1]);
+    expect(movedOrder(["a.png", CLIP, "b.png", "a.png"], 3, 0)).toEqual([3, 1, 0, 2]);
+    expect(movedOrder(["a.png", CLIP, "b.png"], 2, 1)).toBeNull();
+  });
+
   it("snaps back a video dropped on the thumbnail", () => {
     const media = ["a.png", CLIP, "b.png", LOCAL];
     expect(reorder(state({ media }), 3, 0)).toBeNull();
@@ -347,5 +362,179 @@ describe("reorder, within the gallery rules", () => {
   it("allows nothing for a move that is no move", () => {
     expect(canReorder(["a.png", "b.png"], 1, 1)).toBe(false);
     expect(canReorder(["a.png", "b.png"], 5, 0)).toBe(false);
+  });
+});
+
+describe("recolour", () => {
+  const gallery: MediaEntry[] = [
+    "a.png",
+    { id: "tee-black", template: "tee", colour: "black", layers: "./layers/tee-black.yaml" },
+    { template: "tee", colour: "ivory" },
+  ];
+
+  it("changes the image's colour in its place, keeping its id and layers", () => {
+    expect(entries(recolour(state({ media: gallery }), 1, "navy"))).toEqual([
+      "a.png",
+      { id: "tee-black", template: "tee", colour: "navy", layers: "./layers/tee-black.yaml" },
+      { template: "tee", colour: "ivory" },
+    ]);
+  });
+
+  it("declines a colour the template already has its own image in", () => {
+    expect(recolour(state({ media: gallery }), 1, "ivory")).toBeNull();
+  });
+
+  it("declines the colour it already is, and an image that is no mockup", () => {
+    expect(recolour(state({ media: gallery }), 1, "black")).toBeNull();
+    expect(recolour(state({ media: gallery }), 0, "navy")).toBeNull();
+  });
+});
+
+describe("addEntry", () => {
+  it("adds one image of the template in the colour, at the end", () => {
+    expect(entries(addEntry(state({ media: ["a.png"] }), "tee", "navy"))).toEqual([
+      "a.png",
+      { template: "tee", colour: "navy" },
+    ]);
+  });
+
+  it("never removes one already there, unlike a toggle", () => {
+    const media: MediaEntry[] = [{ template: "tee", colour: "navy" }];
+    expect(addEntry(state({ media }), "tee", "navy")).toBeNull();
+  });
+
+  it("declines at the ceiling", () => {
+    const media: MediaEntry[] = Array.from({ length: MAX_IMAGES }, (_, i) => `${i}.png`);
+    expect(addEntry(state({ media }), "tee", "navy")).toBeNull();
+  });
+});
+
+describe("chooseSwatchTemplate", () => {
+  it("adds a photo for each colour the template lacks, reusing the ones there", () => {
+    const media = [{ template: "flat", colour: "black" }];
+    expect(chooseSwatchTemplate(state({ media }), "flat")).toEqual({
+      media: [
+        { template: "flat", colour: "black" },
+        { template: "flat", colour: "ivory" },
+      ],
+      etsy: { variation_images: "flat" },
+    });
+  });
+
+  it("replaces the old template's swatch photos", () => {
+    const media: MediaEntry[] = [
+      "size.png",
+      { template: "old", colour: "black" },
+      { template: "old", colour: "ivory" },
+    ];
+    const patch = chooseSwatchTemplate(state({ media, etsy: { variation_images: "old" } }), "flat");
+    expect(patch).toEqual({
+      media: [
+        "size.png",
+        { template: "flat", colour: "black" },
+        { template: "flat", colour: "ivory" },
+      ],
+      etsy: { variation_images: "flat" },
+    });
+  });
+
+  it("keeps an old swatch photo with layers as an ordinary image", () => {
+    const layered = {
+      template: "old",
+      colour: "black",
+      id: "old-black",
+      layers: "./layers/a.yaml",
+    };
+    const media: MediaEntry[] = [layered, { template: "old", colour: "ivory" }];
+    const patch = chooseSwatchTemplate(state({ media, etsy: { variation_images: "old" } }), "flat");
+    expect(entries(patch)).toEqual([
+      layered,
+      { template: "flat", colour: "black" },
+      { template: "flat", colour: "ivory" },
+    ]);
+  });
+
+  it("gives a custom listing's new photos the sample they print", () => {
+    const sample = { id: "s1", proof: "p1" };
+    expect(entries(chooseSwatchTemplate(state({ newSample: sample }), "flat"))[0]).toEqual({
+      template: "flat",
+      colour: "black",
+      sample,
+    });
+  });
+
+  it("does nothing for the template already chosen", () => {
+    expect(chooseSwatchTemplate(state({ etsy: { variation_images: "flat" } }), "flat")).toBeNull();
+  });
+
+  it("refuses a template that doesn't fit under Etsy's image limit", () => {
+    const media: MediaEntry[] = Array.from({ length: MAX_IMAGES - 1 }, (_, i) => `${i}.png`);
+    expect(chooseSwatchTemplate(state({ media }), "flat")).toBeNull();
+  });
+});
+
+describe("swatchFit", () => {
+  it("counts the places a template needs and the places left", () => {
+    const media: MediaEntry[] = Array.from({ length: MAX_IMAGES - 1 }, (_, i) => `${i}.png`);
+    expect(swatchFit(state({ media }), "flat")).toEqual({ needs: 2, left: 1 });
+  });
+
+  it("frees the places the old template's photos give up", () => {
+    const media: MediaEntry[] = [
+      ...Array.from({ length: MAX_IMAGES - 2 }, (_, i) => `${i}.png`),
+      { template: "old", colour: "black" },
+      { template: "old", colour: "ivory" },
+    ];
+    expect(swatchFit(state({ media, etsy: { variation_images: "old" } }), "flat")).toEqual({
+      needs: 2,
+      left: 2,
+    });
+  });
+});
+
+describe("turnOffSwatches", () => {
+  it("clears the template and keeps every photo", () => {
+    const media = [{ template: "flat", colour: "black" }];
+    expect(turnOffSwatches(state({ media, etsy: { variation_images: "flat" } }))).toEqual({
+      etsy: { variation_images: null },
+    });
+  });
+
+  it("does nothing when swatches are off", () => {
+    expect(turnOffSwatches(state())).toBeNull();
+  });
+});
+
+describe("the gallery's edits bound to a listing", () => {
+  const detail = (over: Partial<ListingDetail> = {}) =>
+    listingDetail({ colors: ["black"], media: [], ...over } as Partial<ListingDetail>);
+
+  it("hands a change to update, and nothing when a rule changes nothing", () => {
+    const update = vi.fn();
+    const edits = galleryEdits(detail({ media: ["./a.png"] }), null, update);
+    edits.reorder(0, 0);
+    expect(update).not.toHaveBeenCalled();
+    edits.removeAt(0);
+    expect(update).toHaveBeenCalledExactlyOnceWith({ media: [] });
+  });
+
+  it("gives a custom listing's new mockup its newest proof, and a stock listing's none", () => {
+    const samples = [
+      {
+        id: "s1",
+        label: "Frenchie",
+        answers: {},
+        saved_at: "2026-12-01T10:00:00Z",
+        proofs: [{ id: "v1", model: "gpt-image-2", made_at: "2026-12-01T10:00:00Z" }],
+        preferred: "v1",
+      },
+    ] as Sample[];
+    const update = vi.fn();
+    galleryEdits(detail({ kind: "custom" }), samples, update).addEntry("tee", "black");
+    galleryEdits(detail(), samples, update).addEntry("tee", "black");
+    expect(update.mock.calls).toEqual([
+      [{ media: [{ template: "tee", colour: "black", sample: { id: "s1", proof: "v1" } }] }],
+      [{ media: [{ template: "tee", colour: "black" }] }],
+    ]);
   });
 });

@@ -1,0 +1,264 @@
+import { type ReactNode, useState } from "react";
+import type { Sample } from "../../../api/samples";
+import { Lightbox } from "../../../components/Lightbox";
+import type { LayerEditor } from "../../../layers/editor/store";
+import { isCanvas, isMockup, pictureFor, suppliesSwatch, templateEntries } from "../../../media";
+import { PhoneSheet } from "../../../phone/PhoneSheet";
+import type { ListingDetail, MediaEntry, TemplateSummary } from "../../../types";
+import { imagesWithIssues } from "../entryLayers";
+import type { Gallery } from "../gallery";
+import { type EditableImage, isEditable } from "../imageLayers";
+import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
+import { useShirtColours } from "../shirtColours";
+import { type GalleryEdits, takenColours } from "../mediaEdits";
+import type { ImagePageEdits } from "../useImageEditorRoute";
+import { type Adjusting, ImagePage } from "./ImagePage";
+import { ImagesList } from "./ImagesList";
+import { AddTemplatePage } from "./AddTemplatePage";
+import { ColourPicker } from "./ColourPicker";
+import { LOCATOR_SHEET } from "./locatorSheet";
+import { LayerBoxes } from "./LayerBoxes";
+import { LayersCard } from "./LayersCard";
+import type { ImagePageAddress } from "./phoneAddress";
+import { SampleCard } from "./SampleCard";
+import { printedSample } from "./sampleFaces";
+import { SwatchEntry } from "./SwatchEntry";
+
+/**
+ * The Listing images tab on a phone (spec R8): the list, the add-media sheet, and the open
+ * image's page. `ImagesTab` keeps the state and the edits; this lays them out.
+ */
+
+interface Props {
+  detail: ListingDetail;
+  /** What the gallery's mockups print, whose files they are, and its pictures as the Lightbox
+   * shows them (`useGallery`). */
+  gallery: Pick<Gallery, "scene" | "listing" | "items">;
+  layerCounts: Readonly<Record<string, number>>;
+  status: string;
+  /** The add-media panel, the desktop's locator, a template picked in it opening the add screen. */
+  locator: (onPickTemplate: (template: string) => void) => ReactNode;
+  /** The open image's page or add screen (phoneAddress.tsx). */
+  page: ImagePageAddress;
+  edits: GalleryEdits;
+  templates: readonly TemplateSummary[];
+  /** The template card's actions, the locator's own. */
+  templateActions: TemplateActions;
+  /** A custom listing's samples, `null` until they load. */
+  samples: readonly Sample[] | null | undefined;
+  /** A saved listing's: what the page edits besides the gallery. */
+  pageEdits: ImagePageEdits | undefined;
+  /** The open image's Adjust position, for a mockup whose design can be positioned. */
+  adjusting: Adjusting | null;
+}
+
+export type { Adjusting };
+
+export function PhoneImages({
+  detail,
+  gallery: { scene, listing, items },
+  layerCounts,
+  status,
+  locator,
+  page,
+  edits,
+  templates,
+  templateActions,
+  samples,
+  pageEdits,
+  adjusting,
+}: Props) {
+  const [adding, setAdding] = useState(false);
+  // The open image's layer editor, which the Layers card opens and the picture's boxes move.
+  const [editor, setEditor] = useState<LayerEditor | null>(null);
+  // The image page's picture tapped: the Lightbox at its image.
+  const [shown, setShown] = useState<number | null>(null);
+  const [actualSize, setActualSize] = useState(false);
+  const pageIndex = page.index;
+  const entry = pageIndex === null ? undefined : detail.media[pageIndex];
+  const layered = pageEdits !== undefined && entry !== undefined ? layeredImage(entry) : null;
+  const addFrom = templates.find((template) => template.name === page.adding);
+  const swatchTemplate = detail.etsy.variation_images ?? null;
+  const { swatches } = useShirtColours(detail.garment_profile, detail.colors);
+  return (
+    <div className="flex flex-col gap-3">
+      <PhoneSheet
+        open={adding}
+        title="Add media"
+        onClose={() => setAdding(false)}
+        className={LOCATOR_SHEET}
+      >
+        {locator((template) => {
+          // The sheet closes as the add screen opens over the list (sheetHistory.ts).
+          setAdding(false);
+          page.openAdd(template);
+        })}
+      </PhoneSheet>
+      <ImagesList
+        media={detail.media}
+        scene={scene}
+        listing={listing}
+        swatchTemplate={swatchTemplate}
+        swatches={
+          <SwatchEntry
+            detail={detail}
+            templates={templates}
+            onChoose={edits.chooseSwatch}
+            onTurnOff={edits.turnOffSwatches}
+          />
+        }
+        layerCounts={layerCounts}
+        printed={detail.media.map((media) => printedSample(detail, samples, media))}
+        withIssues={imagesWithIssues(detail.issues)}
+        onReorder={edits.reorder}
+        onOpen={page.open}
+        onRemove={edits.removeAt}
+        onAdd={() => setAdding(true)}
+      />
+      <p role="status" className="app__status">
+        {status}
+      </p>
+      {addFrom !== undefined && (
+        <AddTemplatePage
+          key={addFrom.name}
+          detail={detail}
+          template={addFrom}
+          scene={scene}
+          listing={listing}
+          page={page}
+          swatches={swatches}
+          onAdd={(colour) => {
+            const at = detail.media.length;
+            edits.addEntry(addFrom.name, colour);
+            // The new image's page, in place of the add screen: its Back goes to the list.
+            page.step(at);
+          }}
+        />
+      )}
+      {pageIndex !== null && entry !== undefined && (
+        <ImagePage
+          media={detail.media}
+          index={pageIndex}
+          picture={pictureFor(entry, scene, "editor", listing)}
+          page={page}
+          onRemove={(index) => {
+            edits.removeAt(index);
+            page.close();
+          }}
+          onSlideshow={() => setShown(pageIndex)}
+          overlay={
+            layered !== null &&
+            editor !== null && <LayerBoxes detail={detail} entry={layered} editor={editor} />
+          }
+          sample={
+            pageEdits !== undefined &&
+            detail.kind === "custom" &&
+            isMockup(entry) && (
+              <SampleCard
+                detail={detail}
+                entry={entry}
+                samples={samples ?? null}
+                save={pageEdits.save}
+                onUpdate={edits.update}
+                onFlush={edits.flush}
+                onPrefer={pageEdits.prefer}
+              />
+            )
+          }
+          layers={
+            layered !== null &&
+            pageEdits !== undefined && (
+              <LayersCard
+                key={layered.id}
+                detail={detail}
+                entry={layered}
+                onSaved={pageEdits.onSaved}
+                editor={editor}
+                onEditor={setEditor}
+                galleryConflict={pageEdits.galleryConflict}
+              />
+            )
+          }
+          templateName={isMockup(entry) ? entry.template : null}
+          template={(position) => (
+            <TemplateCard
+              entry={entry}
+              detail={detail}
+              templates={templates}
+              swatchTemplate={swatchTemplate}
+              actions={templateActions}
+              swatches={swatches}
+              position={position}
+              onRecolour={(colour) => edits.recolour(pageIndex, colour)}
+            />
+          )}
+          adjusting={adjusting}
+        />
+      )}
+      {shown !== null && items[shown] !== undefined && (
+        <Lightbox
+          items={items}
+          index={shown}
+          actualSize={actualSize}
+          onActualSizeChange={setActualSize}
+          onIndexChange={setShown}
+          onClose={() => setShown(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A saved image with layers, whose values the Layers card edits: a canvas always has them. */
+function layeredImage(entry: MediaEntry): EditableImage | null {
+  if (!isEditable(entry)) return null;
+  return isCanvas(entry) || typeof entry.layers === "string" ? entry : null;
+}
+
+/** A colour-matrix template's card, the locator's own (plan P9), with this image's colour picker
+ * in place of its chips: locked on a swatch photo, which stays its colour. */
+function TemplateCard({
+  entry,
+  detail,
+  templates,
+  swatchTemplate,
+  actions,
+  swatches,
+  position,
+  onRecolour,
+}: {
+  entry: MediaEntry;
+  detail: ListingDetail;
+  templates: readonly TemplateSummary[];
+  swatchTemplate: string | null;
+  actions: TemplateActions;
+  swatches: Readonly<Record<string, string>>;
+  position: ReactNode;
+  onRecolour: (colour: string) => void;
+}) {
+  const summary = isMockup(entry) ? templates.find((t) => t.name === entry.template) : undefined;
+  if (summary?.kind !== "colour-matrix" || !isMockup(entry)) return position;
+  const colour = entry.colour ?? null;
+  return (
+    <TemplateBody
+      phone={{
+        position,
+        picker: (
+          <ColourPicker
+            colours={detail.colors}
+            value={colour}
+            locked={suppliesSwatch(entry, swatchTemplate)}
+            taken={takenColours(detail.media, summary.name, colour)}
+            swatches={swatches}
+            onPick={onRecolour}
+          />
+        ),
+      }}
+      template={summary}
+      detail={detail}
+      inCount={templateEntries(detail.media, summary.name)}
+      swatchTemplate={swatchTemplate}
+      actions={actions}
+    />
+  );
+}

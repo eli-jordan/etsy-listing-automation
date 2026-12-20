@@ -248,7 +248,7 @@ def _artwork(
     workspace: Workspace, name: str, listing: Listing
 ) -> Callable[[str | None], Path | None]:
     profile = WorkspaceFacts.for_files(workspace).garment_profile(listing.garment_profile)
-    tones = profile.colors if profile is not None else {}
+    tones = profile.tones if profile is not None else {}
     listing_dir = workspace.listing_dir(name)
 
     def artwork(colour: str | None) -> Path | None:

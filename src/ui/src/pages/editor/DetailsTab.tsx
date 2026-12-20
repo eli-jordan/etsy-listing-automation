@@ -9,16 +9,18 @@ import { CommonCopyPicker } from "./CommonCopyPicker";
 import { MarketListingsPanel } from "./market/MarketListingsPanel";
 import { AiSeoControl } from "./aiSeo/AiSeoControl";
 import { AiTagsDrawer } from "./aiSeo/AiTagsDrawer";
+import { AiSummary } from "./aiSeo/AiSummary";
+import { MAX_TAGS } from "./aiSeo/aiSeoTags";
 import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
 import { useDrawerMotion } from "./useDrawerMotion";
+import { GROWS } from "../../phone/GlassDetail";
 import { useIsPhone } from "../../phone/usePhone";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { Chip } from "../../components/ui/Chip";
 
 const INLINE_BODY = { title: "Write inline body" };
 
-const MAX_TITLE_LENGTH = 140;
-const MAX_TAGS = 13;
+export const MAX_TITLE_LENGTH = 140;
 const CREATE_SECTION_VALUE = "create";
 
 /** Where `config/listing_validation.py` files every description issue
@@ -112,14 +114,16 @@ export function DetailsTab(props: Props) {
     onUpdate({ etsy: { description: { ...description, text: null, ref: source } } });
   }
 
-  function commitTags() {
-    const additions = tagDraft
-      .split(",")
-      .map((t) => t.trim())
-      .filter((t) => t !== "" && !tags.includes(t));
+  /** The tags field's one way in: typed tags, and a related listing's (plan P10). */
+  function addTags(added: string[]) {
+    const additions = added.map((t) => t.trim()).filter((t) => t !== "" && !tags.includes(t));
     if (additions.length > 0) {
       onUpdate({ etsy: { tags: [...tags, ...additions] } });
     }
+  }
+
+  function commitTags() {
+    addTags(tagDraft.split(","));
     setTagDraft("");
   }
 
@@ -149,19 +153,22 @@ export function DetailsTab(props: Props) {
   }
 
   const fields = (
-    <div className="details-tab phone:[&_.field:has(>.field\_\_line)]:relative phone:[&_.field\_\_line]:block phone:[&_.field\_\_count]:absolute phone:[&_.field\_\_count]:top-0 phone:[&_.field\_\_count]:right-0 phone:[&_.field\_\_count]:mt-0 phone:[&_.field\_\_count]:text-sm">
-      <fieldset className="seo-details-fieldset">
+    <div className="details-tab phone:[&_.field]:scroll-mt-(--editor-under-pins) phone:[&_.field:has(>.field\_\_line)]:relative phone:[&_.field\_\_line]:block phone:[&_.field\_\_count]:absolute phone:[&_.field\_\_count]:top-0 phone:[&_.field\_\_count]:right-0 phone:[&_.field\_\_count]:mt-0 phone:[&_.field\_\_count]:text-sm">
+      {/* A phone draws no box round the fields: the brief has its own card, the AI summary
+          is its own block, and the fields follow on the page. */}
+      <fieldset className="seo-details-fieldset phone:[border:none] phone:[background:transparent] phone:p-0">
         <legend className="absolute size-[1px] overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">
           Listing details
         </legend>
 
         {aiSeo !== null && (
           <>
-            <div className="seo-brief-row phone:grid-cols-[minmax(0,1fr)] phone:gap-y-2 phone:[&>.seo-ai-mode-progress]:row-[4]">
+            <div className="seo-brief-row phone:mt-0 phone:grid-cols-[minmax(0,1fr)] phone:gap-y-2 phone:rounded-lg phone:border phone:border-divider phone:p-3 phone:[background:var(--color-surface)] phone:[&>.seo-ai-mode-progress]:row-[4]">
               <div className="field">
                 <label htmlFor="details-brief">Brief</label>
                 <textarea
                   id="details-brief"
+                  className={GROWS}
                   placeholder="Describe the design and include any exact words shown in it."
                   value={detail.brief}
                   onChange={(event) => onUpdate({ brief: event.target.value })}
@@ -171,18 +178,19 @@ export function DetailsTab(props: Props) {
               <AiSeoControl mode={aiSeo} buttonRef={aiModeButtonRef} />
             </div>
 
+            {phone && aiSeo.proposal !== null && (
+              <AiSummary proposal={aiSeo.proposal} tags={tags} market={aiSeo.market} />
+            )}
+
             <div className={titleError ? "field field--invalid" : "field"}>
               <label htmlFor="details-title">Title</label>
               <div className="field__line">
                 <div className="field__stack">
-                  <input
-                    id="details-title"
-                    className="input"
-                    type="text"
-                    placeholder="The title shoppers see on Etsy"
-                    value={detail.etsy.title}
-                    onChange={(event) => onUpdate({ etsy: { title: event.target.value } })}
-                    onBlur={onFlush}
+                  <TitleField
+                    phone={phone}
+                    title={title}
+                    onChange={(value) => onUpdate({ etsy: { title: value } })}
+                    onFlush={onFlush}
                   />
                   {titleError && (
                     <ErrorText inline className="block mt-[3px]">
@@ -269,6 +277,7 @@ export function DetailsTab(props: Props) {
               <label htmlFor="details-description-lead">Description Lead</label>
               <textarea
                 id="details-description-lead"
+                className={GROWS}
                 value={description.lead}
                 onChange={(event) =>
                   onUpdate({
@@ -461,8 +470,54 @@ export function DetailsTab(props: Props) {
     <div className={aiSeo === null || aiSeo.market === null ? undefined : "mkt-layout"}>
       {fields}
       {aiSeo !== null && aiSeo.market !== null && (
-        <MarketListingsPanel state={aiSeo.market} proposal={aiSeo.proposal?.proposal ?? null} />
+        <MarketListingsPanel
+          state={aiSeo.market}
+          proposal={aiSeo.proposal?.proposal ?? null}
+          tags={{ current: tags, add: (tag) => addTags([tag]) }}
+        />
       )}
     </div>
+  );
+}
+
+/** The title: one line on a desktop; on a phone a field that wraps to show all of it, which still
+ * takes one line of text. */
+function TitleField({
+  phone,
+  title,
+  onChange,
+  onFlush,
+}: {
+  phone: boolean;
+  title: string;
+  onChange: (title: string) => void;
+  onFlush: () => void;
+}) {
+  const shared = {
+    id: "details-title",
+    placeholder: "The title shoppers see on Etsy",
+    value: title,
+    onBlur: onFlush,
+  };
+  if (!phone) {
+    return (
+      <input
+        {...shared}
+        className="input"
+        type="text"
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
+  return (
+    <textarea
+      {...shared}
+      rows={1}
+      className="min-h-0 resize-none [field-sizing:content]"
+      onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, " "))}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
+    />
   );
 }

@@ -12,6 +12,10 @@ export interface PagerOptions<T> {
   /** The element that moves, when it is not `zone` itself. */
   moves?: RefObject<HTMLElement | null>;
   follow?: number;
+  /** Hold each slide-in until the moving element's pictures can paint. An `<img>` whose `src`
+   * changes keeps painting its old picture until the new one decodes, so without the wait the
+   * old picture slides in and then turns into the new one. */
+  waitForPictures?: boolean;
 }
 
 export interface Pager<T> {
@@ -26,6 +30,8 @@ const TRAVEL_PERCENT = 28;
 const OPACITY_AT_FULL_TRAVEL = "0.2";
 const RESIST_RATIO = 0.35;
 const RESIST_MAX_PX = 80;
+/** A picture that is slow or never loads still slides in after this long. */
+const PICTURE_WAIT_MS = 1000;
 
 /** Rubber-banding past an end, the way a native list resists being pulled
  * past its end. */
@@ -51,11 +57,22 @@ function slideIn(element: HTMLElement, fromRight: boolean) {
   pose(element, "", `transform ${IN_MS}ms ease-out, opacity ${IN_MS}ms ease-out`);
 }
 
+/** Settles once every picture in `element` has decoded, failed, or kept it waiting too long. */
+function picturesPainted(element: HTMLElement): Promise<unknown> {
+  const decoding = [...element.querySelectorAll("img")].map((img) =>
+    typeof img.decode === "function" ? img.decode().catch(() => undefined) : undefined,
+  );
+  return Promise.race([
+    Promise.all(decoding),
+    new Promise((resolve) => window.setTimeout(resolve, PICTURE_WAIT_MS)),
+  ]);
+}
+
 export function usePager<T>(
   zone: RefObject<HTMLElement | null>,
   options: PagerOptions<T>,
 ): Pager<T> {
-  const { items, current, onPick, follow = 1 } = options;
+  const { items, current, onPick, follow = 1, waitForPictures = false } = options;
   const isPhone = useIsPhone();
   const enabled = isPhone && (options.enabled ?? true);
   const moves = options.moves ?? zone;
@@ -64,6 +81,8 @@ export function usePager<T>(
   const shown = useRef(current);
   const slidOutAwaitingPick = useRef(false);
   const timer = useRef<number | undefined>(undefined);
+  /** Counts slide-ins, so a picture decoding late slides in only the newest page. */
+  const slides = useRef(0);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -73,8 +92,16 @@ export function usePager<T>(
     slidOutAwaitingPick.current = false;
     const element = moves.current;
     if (from === current || !enabled || element === null || prefersReducedMotion()) return;
-    slideIn(element, items.indexOf(current) >= items.indexOf(from));
-  }, [current, enabled, items, moves]);
+    const fromRight = items.indexOf(current) >= items.indexOf(from);
+    if (!waitForPictures) {
+      slideIn(element, fromRight);
+      return;
+    }
+    const slide = ++slides.current;
+    void picturesPainted(element).then(() => {
+      if (slide === slides.current) slideIn(element, fromRight);
+    });
+  }, [current, enabled, items, moves, waitForPictures]);
 
   const leave = (element: HTMLElement, target: T, direction: SwipeDirection) => {
     const travel = direction === "left" ? -TRAVEL_PERCENT : TRAVEL_PERCENT;

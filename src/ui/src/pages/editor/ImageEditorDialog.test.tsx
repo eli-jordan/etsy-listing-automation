@@ -7,6 +7,7 @@ import type { LayerEditor } from "../../layers/editor/store";
 import { queryClient } from "../../shell/query";
 import { fakeApi, refusal } from "../../test/api";
 import { deferred } from "../../test/helpers";
+import { fakeLayerFiles } from "../../test/layerFiles";
 import { fakeListings, listingDetail } from "../../test/listings";
 import { renderAt } from "../../test/router";
 import type { ListingDetail } from "../../types";
@@ -89,32 +90,13 @@ async function openEditor(context: object = {}) {
   const detail = listingDetail({
     media: [entry("one", "black"), entry("two", "moss")],
   } as Partial<ListingDetail>);
-  const disk = {
-    files: { one: words("Hello"), two: words("Other") } as Record<string, Layer[]>,
-    version: 1,
-    refuse: null as Response | null,
-    unreadable: null as Response | null,
-    reading: Promise.resolve() as Promise<unknown>,
-  };
-  const answer = (id: string) => ({ layers: disk.files[id], version: `${disk.version}` });
+  const disk = fakeLayerFiles({ one: words("Hello"), two: words("Other") });
   const componentReads: (string | null)[] = [];
   fakeListings().getListing.mockResolvedValue(detail);
   fakeApi()
     .on("GET", "/api/graphic-components", ({ query }) => {
       componentReads.push(query.get("include_usage"));
       return [];
-    })
-    .on("GET", "/api/listings/{name}/layers/{entry}", async ({ params }) => {
-      await disk.reading;
-      return disk.unreadable ? disk.unreadable.clone() : answer(params.entry ?? "");
-    })
-    .on("PUT", "/api/listings/{name}/layers/{entry}", ({ params, body }) => {
-      if (disk.refuse) return disk.refuse.clone();
-      const sent = body as { layers: Layer[]; version: string };
-      if (sent.version !== `${disk.version}`) return refusal(412, "stale");
-      disk.files[params.entry ?? ""] = sent.layers;
-      disk.version += 1;
-      return answer(params.entry ?? "");
     })
     .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context }));
   const page = <Page initial={detail} />;

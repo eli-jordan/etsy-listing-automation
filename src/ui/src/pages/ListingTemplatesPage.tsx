@@ -1,15 +1,22 @@
 import { PageHead } from "../components/ui/PageHead";
 import { CopySimpleIcon } from "@phosphor-icons/react/dist/csr/CopySimple";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
+import { StackPlusIcon } from "@phosphor-icons/react/dist/csr/StackPlus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { type DragEvent, useState } from "react";
+import { type DragEvent, useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { refusalOf, stageDesigns } from "../api/batches";
-import { client, dataOf } from "../api/client";
+import { client } from "../api/client";
 import { templatePath } from "../api/listingTemplates";
+import { listingTemplatesQuery } from "../api/queries";
+import { ActionLink } from "../components/ActionLink";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { MoreSheet } from "../components/ui/HeadMore";
+import type { MenuAnchor } from "../components/ui/menuPlace";
+import { IconButton } from "../components/ui/IconButton";
 import { queryClient, useData } from "../shell/query";
 import { MutedClip } from "../components/MutedClip";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
@@ -17,6 +24,10 @@ import { mediaKind, mediaLabel, ownedTile, pictureFor } from "../media";
 import type { ListingTemplateSummary } from "../types";
 import { errorMessage } from "../errors";
 import { ICON, ROW } from "./batches/ui";
+import { newBatchPath } from "./batches/batchIndex";
+import { CARD_NAME } from "./listings/ListingCard";
+import { ListCard, ListCards } from "../phone/ListCard";
+import { useIsPhone } from "../phone/usePhone";
 import { usePageUsable } from "../telemetry/usable";
 
 /** The gallery as a fanned stack of prints: the first whole in front (and first in the DOM, so
@@ -54,6 +65,81 @@ function carryingLabel(carrying: ReturnType<typeof dragged>): string {
   return plural(carrying.count, "file", "files");
 }
 
+/** The template's gallery as a fanned deck of its first three prints, counting what is in it. */
+function TemplateGallery({
+  template,
+  className = "",
+}: {
+  template: ListingTemplateSummary;
+  className?: string;
+}) {
+  const owner = { kind: "listing-template", name: template.name } as const;
+  return (
+    <div
+      className={`bc-card__gallery relative flex items-center justify-center h-[176px] overflow-hidden [background:radial-gradient(circle_at_50%_60%,var(--color-neutral-100),transparent_70%),var(--color-neutral-200)] ${className}`.trim()}
+    >
+      {template.media.length === 0 ? (
+        <span className="text-sm text-ink-soft">No gallery images</span>
+      ) : (
+        <div className="relative size-[132px]">
+          {template.media.slice(0, 3).map((entry, index) => (
+            <span
+              key={`${mediaLabel(entry)}-${index}`}
+              className={`bc-deck__print absolute inset-0 overflow-hidden bg-neutral-200 border-[3px] border-solid border-[#fff] rounded-sm [box-shadow:var(--shadow-md)] [transform-origin:50%_90%] [&>:is(img,video)]:block [&>:is(img,video)]:w-full [&>:is(img,video)]:h-full [&>:is(img,video)]:object-cover ${DECK[index]}`}
+            >
+              {mediaKind(entry) === "video" ? (
+                <>
+                  {/* Videos have no tile; the clip's first frames are its poster. */}
+                  <MutedClip src={pictureFor(entry, null, "full", owner)} />
+                  <span
+                    className="absolute left-[6px] bottom-[6px] inline-flex items-center justify-center w-[22px] h-[22px] text-[#fff] bg-ink-72 rounded-pill [&>svg]:w-[11px] [&>svg]:h-[11px]"
+                    aria-label="Video"
+                  >
+                    <PlayIcon weight="fill" aria-hidden="true" />
+                  </span>
+                </>
+              ) : (
+                <img src={ownedTile(entry, owner)} alt="" loading="lazy" />
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+      {template.media.length > 1 && (
+        <span className="absolute right-[8px] bottom-[8px] py-[2px] px-[8px] text-xs font-semibold text-text bg-[color-mix(in_srgb,var(--color-neutral-100)_88%,transparent)] border border-solid border-divider rounded-pill">
+          {plural(template.media.length, "item", "items")}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** What the template holds, and the batches started from it. */
+function TemplateFacts({ template }: { template: ListingTemplateSummary }) {
+  const pricing = template.pricing_plan_name ?? "Prices set per size";
+  const encoded = encodeURIComponent(template.name);
+  return (
+    <>
+      <span className="text-sm text-ink-soft">
+        {template.garment} · {plural(template.colour_count, "colour", "colours")} · {pricing}
+      </span>
+      <span className="text-sm text-ink-soft">
+        {plural(template.media.length, "gallery image", "gallery images")} ·{" "}
+        {template.batch_count === 0 ? (
+          "No batches yet"
+        ) : (
+          <Link
+            className="text-inherit underline [text-underline-offset:2px] [&:hover]:text-text"
+            to={`/batches?template=${encoded}`}
+          >
+            Used by {plural(template.batch_count, "batch", "batches")}
+          </Link>
+        )}
+      </span>
+    </>
+  );
+}
+
 function TemplateCard({
   template,
   onDelete,
@@ -63,8 +149,6 @@ function TemplateCard({
   onDelete: () => void;
   onDropFiles: (files: File[]) => void;
 }) {
-  const owner = { kind: "listing-template", name: template.name } as const;
-  const pricing = template.pricing_plan_name ?? "Prices set per size";
   const encoded = encodeURIComponent(template.name);
   // A depth counter: entering a child fires the card's dragleave before the child's dragenter.
   const [over, setOver] = useState<(ReturnType<typeof dragged> & { depth: number }) | null>(null);
@@ -101,67 +185,16 @@ function TemplateCard({
       onDragLeave={leave}
       onDrop={drop}
     >
-      <div className="bc-card__gallery relative flex items-center justify-center h-[176px] overflow-hidden [background:radial-gradient(circle_at_50%_60%,var(--color-neutral-100),transparent_70%),var(--color-neutral-200)]">
-        {template.media.length === 0 ? (
-          <span className="text-sm text-ink-soft">No gallery images</span>
-        ) : (
-          <div className="relative size-[132px]">
-            {template.media.slice(0, 3).map((entry, index) => (
-              <span
-                key={`${mediaLabel(entry)}-${index}`}
-                className={`bc-deck__print absolute inset-0 overflow-hidden bg-neutral-200 border-[3px] border-solid border-[#fff] rounded-sm [box-shadow:var(--shadow-md)] [transform-origin:50%_90%] [&>:is(img,video)]:block [&>:is(img,video)]:w-full [&>:is(img,video)]:h-full [&>:is(img,video)]:object-cover ${DECK[index]}`}
-              >
-                {mediaKind(entry) === "video" ? (
-                  <>
-                    {/* Videos have no tile; the clip's first frames are its poster. */}
-                    <MutedClip src={pictureFor(entry, null, "full", owner)} />
-                    <span
-                      className="absolute left-[6px] bottom-[6px] inline-flex items-center justify-center w-[22px] h-[22px] text-[#fff] bg-ink-72 rounded-pill [&>svg]:w-[11px] [&>svg]:h-[11px]"
-                      aria-label="Video"
-                    >
-                      <PlayIcon weight="fill" aria-hidden="true" />
-                    </span>
-                  </>
-                ) : (
-                  <img src={ownedTile(entry, owner)} alt="" loading="lazy" />
-                )}
-              </span>
-            ))}
-          </div>
-        )}
-        {template.media.length > 1 && (
-          <span className="absolute right-[8px] bottom-[8px] py-[2px] px-[8px] text-xs font-semibold text-text bg-[color-mix(in_srgb,var(--color-neutral-100)_88%,transparent)] border border-solid border-divider rounded-pill">
-            {plural(template.media.length, "item", "items")}
-          </span>
-        )}
-      </div>
+      <TemplateGallery template={template} />
       <div className="p-3 flex flex-col gap-[2px]">
         <span className="font-bold text-base">{template.name}</span>
-        <span className="text-sm text-ink-soft">
-          {template.garment} · {plural(template.colour_count, "colour", "colours")} · {pricing}
-        </span>
-        <span className="text-sm text-ink-soft">
-          {plural(template.media.length, "gallery image", "gallery images")} ·{" "}
-          {template.batch_count === 0 ? (
-            "No batches yet"
-          ) : (
-            <Link
-              className="text-inherit underline [text-underline-offset:2px] [&:hover]:text-text"
-              to={`/batches?template=${encoded}`}
-            >
-              Used by {plural(template.batch_count, "batch", "batches")}
-            </Link>
-          )}
-        </span>
+        <TemplateFacts template={template} />
         <span className="text-xs text-ink-faint mt-1 phone:hidden">
           Drop PNGs or a ZIP here to start a batch
         </span>
       </div>
       <div className="flex items-center gap-1 py-2 px-3 border-t border-t-divider">
-        <Link
-          className="btn btn-secondary phone:min-h-[44px]"
-          to={`/batches/new?template=${encoded}`}
-        >
+        <Link className="btn btn-secondary phone:min-h-[44px]" to={newBatchPath(template.name)}>
           Start batch
         </Link>
         <Link className="btn btn-ghost phone:min-h-[44px]" to={`/listing-templates/${encoded}`}>
@@ -199,11 +232,77 @@ function TemplateCard({
   );
 }
 
+/** A template on a phone (spec R12): a phone list's card, a tap opening it in the editor, with
+ * Start batch, and Clone and Delete behind ⋯, a long press or a swipe. */
+function PhoneTemplateCard({
+  template,
+  onDelete,
+}: {
+  template: ListingTemplateSummary;
+  onDelete: () => void;
+}) {
+  const navigate = useNavigate();
+  // Where the ⋯ menu opens: by the card's ⋯, or where the card was held; null, closed.
+  const [menu, setMenu] = useState<MenuAnchor | null>(null);
+  const closeMore = useCallback(() => setMenu(null), []);
+  const clonePath = `/listing-templates/new?from_template=${encodeURIComponent(template.name)}`;
+  return (
+    <>
+      <ListCard
+        title={<span className={CARD_NAME}>{template.name}</span>}
+        tint="quiet"
+        open={`/listing-templates/${encodeURIComponent(template.name)}`}
+        openLabel={`Open ${template.name}`}
+        actions={[
+          {
+            label: "Clone",
+            icon: <CopySimpleIcon weight="bold" />,
+            tone: "plain",
+            onPress: () => navigate(clonePath),
+          },
+          { label: "Delete", icon: <TrashIcon weight="fill" />, tone: "bad", onPress: onDelete },
+        ]}
+        onHold={(x, y) => setMenu({ top: y, bottom: y, left: x, right: x })}
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+          <TemplateGallery template={template} className="mb-2 rounded-[10px]" />
+          <TemplateFacts template={template} />
+          <div className="mt-2 flex items-center gap-2">
+            <Link
+              className="btn btn-primary min-h-[44px] flex-1 gap-2"
+              to={newBatchPath(template.name)}
+            >
+              <StackPlusIcon weight="bold" aria-hidden="true" />
+              Start batch
+            </Link>
+            <IconButton
+              label="More actions"
+              aria-haspopup="dialog"
+              onClick={(event) => setMenu(event.currentTarget.getBoundingClientRect())}
+            >
+              <DotsThreeIcon weight="bold" aria-hidden="true" />
+            </IconButton>
+          </div>
+        </div>
+      </ListCard>
+      <MoreSheet open={menu !== null} title={template.name} onClose={closeMore} anchor={menu}>
+        <ActionLink
+          icon={<CopySimpleIcon aria-hidden="true" />}
+          onClick={() => navigate(clonePath)}
+        >
+          Clone
+        </ActionLink>
+        <ActionLink tone="danger" icon={<TrashIcon aria-hidden="true" />} onClick={onDelete}>
+          Delete
+        </ActionLink>
+      </MoreSheet>
+    </>
+  );
+}
+
 export function ListingTemplatesPage() {
-  const catalog = useData({
-    queryKey: ["listing-templates"],
-    queryFn: () => dataOf(client.GET("/api/listing-templates")),
-  });
+  const catalog = useData(listingTemplatesQuery);
+  const isPhone = useIsPhone();
   const templates = catalog.data ?? null;
   usePageUsable(templates !== null);
   const [actionError, setError] = useState("");
@@ -217,7 +316,7 @@ export function ListingTemplatesPage() {
       .DELETE("/api/listing-templates/{name}", templatePath(name))
       .then(() => {
         setError("");
-        queryClient.setQueryData(["listing-templates"], (rows: ListingTemplateSummary[] = []) =>
+        queryClient.setQueryData(listingTemplatesQuery.queryKey, (rows = []) =>
           rows.filter((row) => row.name !== name),
         );
       })
@@ -253,7 +352,19 @@ export function ListingTemplatesPage() {
         </p>
       )}
 
-      {rows.length > 0 && (
+      {rows.length > 0 && isPhone && (
+        <ListCards label="Listing templates">
+          {rows.map((template) => (
+            <PhoneTemplateCard
+              key={template.name}
+              template={template}
+              onDelete={() => setDeleting(template.name)}
+            />
+          ))}
+        </ListCards>
+      )}
+
+      {rows.length > 0 && !isPhone && (
         <div className="grid grid-cols-[repeat(auto-fill,_minmax(290px,_1fr))] gap-4">
           {rows.map((template) => (
             <TemplateCard
@@ -269,7 +380,9 @@ export function ListingTemplatesPage() {
       {templates !== null && (
         <p className={`text-sm text-ink-soft ${ROW} mt-3`}>
           <InfoIcon className={ICON} />
-          To make another template, open a finished listing and choose Create listing template.
+          {isPhone
+            ? "To make another template, open a finished listing, tap ⋯ and choose Create listing template."
+            : "To make another template, open a finished listing and choose Create listing template."}
         </p>
       )}
 

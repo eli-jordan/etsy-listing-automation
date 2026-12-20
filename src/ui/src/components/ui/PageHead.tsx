@@ -8,11 +8,13 @@ export type Crumb = { label: ReactNode; title?: string } & (
   { to: string } | { onClick: () => void }
 );
 
-/** A page's way back on a phone: a clear glass capsule pinned top left over the page. */
+/** A page's way back on a phone: a round clear glass ‹ pinned top left over the page, the size
+ * of the pinned ⋯ (`PIN_BUTTON`). The chevron is the crumb's own (phone/base.css). */
 const PINNED =
-  "glass-press phone:phone-pin-left phone:min-h-[36px] phone:rounded-pill phone:pr-[14px] phone:pl-3 phone:text-text phone:glass-clear";
+  "glass-press phone:phone-pin-left phone:size-[40px] phone:justify-center phone:gap-0 phone:rounded-pill phone:p-0 phone:text-text phone:glass-clear";
 
-/** The one back link: muted text that turns accent on hover; `pinned` for the page's own. */
+/** The one back link: muted text that turns accent on hover; `pinned` for the page's own, which a
+ * phone draws as a round ‹ named for where it goes. */
 export function BackLink({
   crumb,
   pinned = false,
@@ -22,20 +24,29 @@ export function BackLink({
   pinned?: boolean;
   className?: string;
 }) {
+  const round = useIsPhone() && pinned;
   const titled = crumb.title === undefined ? {} : { title: crumb.title };
+  const named = round ? { "aria-label": roundName(crumb) } : {};
+  const label = round ? null : crumb.label;
   const classes = `page-head__crumb ${pinned ? PINNED : ""} ${className}`;
   if ("to" in crumb) {
     return (
-      <Link className={classes} to={crumb.to} {...titled}>
-        {crumb.label}
+      <Link className={classes} to={crumb.to} {...titled} {...named}>
+        {label}
       </Link>
     );
   }
   return (
-    <button type="button" className={classes} onClick={crumb.onClick} {...titled}>
-      {crumb.label}
+    <button type="button" className={classes} onClick={crumb.onClick} {...titled} {...named}>
+      {label}
     </button>
   );
+}
+
+/** A round back's name: the crumb's title, else "Back to" where it goes. */
+function roundName(crumb: Crumb): string {
+  if (crumb.title !== undefined) return crumb.title;
+  return typeof crumb.label === "string" ? `Back to ${crumb.label}` : "Back";
 }
 
 /** The one page head: the trail back (oldest first), the title (a string becomes the h1), then

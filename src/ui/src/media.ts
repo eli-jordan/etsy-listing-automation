@@ -75,6 +75,22 @@ export function mediaLabel(entry: MediaEntry): string {
   return entry.colour ? `${entry.template} · ${entry.colour}` : entry.template;
 }
 
+/** Whether this entry's photo is the Etsy swatch of its colour: a coloured mockup of the
+ * listing's swatch template. */
+export function suppliesSwatch(entry: MediaEntry, swatchTemplate: string | null): boolean {
+  return (
+    isMockup(entry) &&
+    swatchTemplate !== null &&
+    entry.template === swatchTemplate &&
+    entry.colour !== null
+  );
+}
+
+/** How many of the gallery's images come from `template`. */
+export function templateEntries(media: readonly MediaEntry[], template: string): number {
+  return media.filter((m) => isMockup(m) && m.template === template).length;
+}
+
 export function isInMedia(
   media: readonly MediaEntry[],
   template: string,

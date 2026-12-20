@@ -84,6 +84,11 @@ def check_garment_profile_chosen(garment_profile: str) -> Blocked | None:
     return _refuse(rules.check_garment_profile_chosen(garment_profile))
 
 
+def check_colours_enabled(listing: Listing) -> Blocked | None:
+    """A new listing starts with no colours on sale: a product with no variants is refused."""
+    return _refuse(rules.check_colours_enabled(listing))
+
+
 def check_copy_is_concrete(*, title: str, lead: str) -> Blocked | None:
     return _refuse(rules.check_copy_is_concrete(title=title, lead=lead))
 

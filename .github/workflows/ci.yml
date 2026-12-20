@@ -317,8 +317,8 @@ jobs:
       - name: install (locked)
         run: uv sync --frozen
 
-      - name: install chromium
-        run: uv run playwright install --with-deps chromium
+      - name: install chromium and webkit
+        run: uv run playwright install --with-deps chromium webkit
 
       - name: install simulator development tools
         if: steps.spa.outputs.cache-hit == 'true'

@@ -26,6 +26,7 @@ const DESIGNS = [
 const PROFILE = {
   name: "bella-canvas-3001",
   sizes: ["S"],
+  color_hex: {},
   colors: {
     black: "dark",
     ivory: "light",

@@ -1,6 +1,7 @@
-/* — Phone: an image's Values sheet and its pickers —
+/* — Phone: an image page's Layers card and its pickers —
    The image editor's value controls (layers/editor/chrome.css) in the app's own look rather
-   than the editor's, each at a finger's size. `.layer-values` is on the sheets. */
+   than the editor's, each at a finger's size. `.layer-values` is on the card and the pickers'
+   sheets. */
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .layer-values {

@@ -12,6 +12,7 @@ function Pages({
   refuse = false,
   follow,
   apart = false,
+  pictures = false,
 }: {
   start: string;
   onPick?: (tab: string) => void;
@@ -19,6 +20,8 @@ function Pages({
   follow?: number;
   /** The finger on one element, another one moving. */
   apart?: boolean;
+  /** A picture on each page, and the pager waiting for it. */
+  pictures?: boolean;
 }) {
   const [current, setCurrent] = useState(start);
   const zone = useRef<HTMLDivElement>(null);
@@ -32,11 +35,13 @@ function Pages({
     },
     ...(apart ? { moves: page } : {}),
     ...(follow === undefined ? {} : { follow }),
+    ...(pictures ? { waitForPictures: true } : {}),
   });
   return (
     <div ref={zone} data-testid="zone">
       <div ref={page} data-testid="page">
         {current}
+        {pictures && <img src={`/${current}.png`} alt="" />}
       </div>
       <button type="button" onClick={() => setCurrent("details")}>
         Details
@@ -147,6 +152,55 @@ describe("usePager on a phone", () => {
     drag(zone(), [200, 100], [140, 100], { lift: false });
     expect(page().style.transform).toBe("translateX(-30px)");
     expect(zone().style.transform).toBe("");
+  });
+});
+
+describe("usePager waiting for its pictures", () => {
+  let decoded: () => void = () => undefined;
+  const decode = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        decoded = resolve;
+      }),
+  );
+
+  beforeEach(() => {
+    onPhone();
+    decode.mockClear();
+    HTMLImageElement.prototype.decode = decode;
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
+  });
+
+  it("keeps the old page out until the new picture can paint, then slides it in", async () => {
+    render(<Pages start="pricing" pictures />);
+    drag(zone(), [300, 100], [180, 100]);
+    act(() => vi.advanceTimersByTime(110));
+    expect(page()).toHaveTextContent("images");
+    expect(decode).toHaveBeenCalled();
+    expect(zone().style.transform).toBe("translateX(-28%)");
+
+    await act(async () => decoded());
+    expect(zone().style.transform).toBe("");
+    expect(zone().style.transition).toContain("200ms ease-out");
+  });
+
+  it("holds a page picked some other way where it is until its picture can paint", async () => {
+    render(<Pages start="pricing" pictures />);
+    act(() => screen.getByRole("button", { name: "Details" }).click());
+    expect(zone().style.transition).toBe("");
+
+    await act(async () => decoded());
+    expect(zone().style.transition).toContain("200ms ease-out");
+  });
+
+  it("slides in anyway once a picture has kept it waiting a second", async () => {
+    render(<Pages start="pricing" pictures />);
+    act(() => screen.getByRole("button", { name: "Details" }).click());
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(zone().style.transition).toContain("200ms ease-out");
   });
 });
 

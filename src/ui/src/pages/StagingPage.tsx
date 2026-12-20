@@ -36,6 +36,7 @@ import {
   STATUS_TEXT,
   Status,
 } from "./batches/ui";
+import { newBatchPath } from "./batches/batchIndex";
 import { usePageUsable } from "../telemetry/usable";
 
 function time(iso: string): string {
@@ -217,7 +218,7 @@ function StagingHead({
       ? { label: session.batch_label ?? session.label, to: `/batches/${encodeURIComponent(batch)}` }
       : {
           label: "New batch",
-          to: `/batches/new?template=${encodeURIComponent(session?.listing_template ?? "")}`,
+          to: newBatchPath(session?.listing_template ?? ""),
         },
   );
   return (
@@ -324,7 +325,7 @@ export function StagingPage() {
 
   function cancel() {
     const template = session?.listing_template ?? "";
-    const back = adding ? "/batches" : `/batches/new?template=${encodeURIComponent(template)}`;
+    const back = adding ? "/batches" : newBatchPath(template);
     client
       .DELETE("/api/staging/{session_id}", stagingPath(id))
       .then(() => navigate(back))

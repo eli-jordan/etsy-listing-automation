@@ -34,6 +34,12 @@ export const designLibraryQuery = queryOptions({
   staleTime: CATALOG_FRESH_MS,
 });
 
+/** The Listing templates page's cards, each with its batch count and design minimum. */
+export const listingTemplatesQuery = queryOptions({
+  queryKey: ["listing-templates"],
+  queryFn: () => dataOf(client.GET("/api/listing-templates")),
+});
+
 export const listingsQuery = queryOptions({
   queryKey: ["listings"],
   queryFn: () => dataOf(client.GET("/api/listings")),

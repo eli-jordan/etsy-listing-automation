@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from etsy_listings.core.application.mockup_templates import TemplateKind
 from etsy_listings.core.application.refusals import InvalidListing
 from etsy_listings.core.config.errors import format_validation_error
-from etsy_listings.core.config.media import MAX_IMAGES
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
@@ -30,19 +29,20 @@ def load_template_kind(workspace: Workspace, template: str) -> TemplateKind:
     return template_state(workspace, template).require().kind
 
 
-def build_media_entries(
-    *, template: str, kind: TemplateKind, colours: list[str]
-) -> list[dict[str, str]]:
+def build_media_entries(*, template: str, kind: TemplateKind) -> list[dict[str, str]]:
+    """A new listing sells no colour yet, so a ``colour-matrix`` template has no photo to
+    give it: the seller switches colours on in Variants, and colour swatches add theirs."""
     if kind == "colour-matrix":
-        return [{"template": template, "colour": colour} for colour in colours[:MAX_IMAGES]]
+        return []
     return [{"template": template}]
 
 
 @dataclass(frozen=True)
 class ListingStub:
+    """A new listing starts with every colour off: which to sell is the seller's choice."""
+
     garment_profile_slug: str
     design_ref: str
-    colours: list[str]
     pricing_plan_ref: str
     brief: str
     media: list[dict[str, str]]
@@ -51,7 +51,7 @@ class ListingStub:
         return {
             "garment_profile": self.garment_profile_slug,
             "design": {"default": self.design_ref},
-            "colors": self.colours,
+            "colors": [],
             "brief": self.brief,
             "pricing_plan": self.pricing_plan_ref,
             "prices": {},

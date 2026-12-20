@@ -268,7 +268,7 @@ def test_a_batch_from_choosing_files_to_a_renamed_reviewed_summary(
     # One way back, over the title, as on every phone page.
     crumbs = page.locator(".page-head__crumb")
     expect(crumbs).to_have_count(1)
-    expect(crumbs).to_have_text("New batch")
+    expect(crumbs).to_have_accessible_name("Back to New batch")
     _assert_over_the_title(page)
     cards = page.get_by_role("list", name="Staged designs").get_by_role("listitem")
     expect(cards).to_have_count(2)

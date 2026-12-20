@@ -525,6 +525,17 @@ class TestSupportingEndpoints:
         profiles = by_name(client.get("/api/garment-profiles").json())
         assert profiles["comfort-colors-1717"]["preview_template"] is None
 
+    def test_lists_each_garment_colours_dye(self, client: TestClient, workspace_root: Path) -> None:
+        assert (
+            by_name(client.get("/api/garment-profiles").json())["comfort-colors-1717"]["color_hex"]
+            == {}
+        )
+        colors = {"black": {"tone": "dark", "hex": "#000000"}, "ivory": "light"}
+        edit_garment_profile(workspace_root, "comfort-colors-1717", colors=colors)
+        profile = by_name(client.get("/api/garment-profiles").json())["comfort-colors-1717"]
+        assert profile["colors"] == {"black": "dark", "ivory": "light"}
+        assert profile["color_hex"] == {"black": "#000000"}
+
     def test_garment_profiles_are_listed_without_walking_the_templates(
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -552,6 +563,8 @@ class TestSupportingEndpoints:
         assert listed["other-garment"]["compatible"] is False
         # `ref` is what a PATCH writes straight into `pricing_plan:`.
         assert listed["tee-basic"]["ref"] == "pricing-plans/tee-basic.yaml"
+        # The phone's plan picker shows each plan's price range without loading it.
+        assert listed["tee-basic"]["prices"] == {"S": "349 NOK"}
 
     def test_lists_a_design_by_its_file(self, client: TestClient) -> None:
         listed = by_name(client.get("/api/listing-designs").json())

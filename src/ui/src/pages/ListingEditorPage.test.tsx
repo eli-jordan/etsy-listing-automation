@@ -36,6 +36,7 @@ function openAt(path: string) {
     "/listings/new": <ListingEditorPage />,
     "/listings/:name": <ListingEditorPage />,
     "/listings/:name/images/:entryId": <ListingEditorPage />,
+    "/listings/:name/:section": <ListingEditorPage />,
     "/listing-templates/new": <NewTemplateProbe />,
     "/batches/:id": <p>batch summary</p>,
   });
@@ -61,7 +62,13 @@ function designs(...names: string[]) {
 
 function garmentColours(colors: Record<string, "dark" | "light">) {
   fakeListings().listGarmentProfiles.mockResolvedValue([
-    { name: "comfort-colors-1717", sizes: ["S"], colors, preview_template: "flat-lay-01" },
+    {
+      name: "comfort-colors-1717",
+      sizes: ["S"],
+      colors,
+      color_hex: {},
+      preview_template: "flat-lay-01",
+    },
   ]);
 }
 
@@ -277,12 +284,12 @@ describe("ListingEditorPage", () => {
       expect(del).toHaveBeenCalledWith("take-a-hike");
     });
 
-    it("puts Mark reviewed beside Deploy on a phone, not behind ⋯", () =>
+    it("pins Mark reviewed beside Deploy on a phone, not behind ⋯", () =>
       onAPhone(async () => {
         const { container } = await openListing({}, "/listings/take-a-hike?batch=b1");
 
         const mark = await screen.findByRole("button", { name: "Mark reviewed" });
-        expect(mark.closest(".page-head__actions")).not.toBeNull();
+        expect(mark.closest("[aria-label='Listing actions']")).not.toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "More actions" }));
         const sheet = within(
           must(container.ownerDocument.querySelector<HTMLElement>(".head-more__list")),
@@ -392,6 +399,19 @@ describe("ListingEditorPage", () => {
     fireEvent.click(screen.getByText("Listing Details"));
     expect(screen.getByLabelText("Title")).toBeInTheDocument();
     expect(screen.queryByLabelText("Plan")).not.toBeInTheDocument();
+  });
+
+  it("opens on the tab a section's address names (phone listing editor, plan P3)", async () => {
+    await openListing({}, "/listings/take-a-hike/pricing");
+
+    expect(screen.getByRole("tab", { name: "Pricing" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByLabelText("Plan")).toBeInTheDocument();
+  });
+
+  it("shows the listing at a Design address, on the tab it was on", async () => {
+    await openListing({}, "/listings/take-a-hike/design");
+
+    expect(screen.getByRole("tab", { name: "Variants" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("shows pricing on its own tab, immediately after Variants, and a stock listing no more", async () => {

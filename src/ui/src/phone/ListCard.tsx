@@ -1,89 +1,16 @@
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useLongPress } from "./useLongPress";
-import { useSwipeReveal } from "./useSwipeReveal";
+import { type SwipeAction, SwipeReveal } from "./SwipeReveal";
 
-/** One round action behind a card: a button, or a link (in a new tab unless `newTab` is false,
- * as for an app's own URL scheme) that also runs `onPress` as it opens. */
-export type SwipeAction = {
-  label: string;
-  /** The word under the button, when `label` is too long for it. */
-  short?: string;
-  icon: ReactNode;
-  tone: "ok" | "undo" | "bad" | "link" | "plain";
-  onPress?: () => void;
-  href?: string;
-  newTab?: boolean;
-};
+export type { SwipeAction } from "./SwipeReveal";
 
 export type CardTint = "needs" | "warn" | "quiet";
-
-const SLOT = 64;
-const GAP = 6;
-
-const TONES: Record<SwipeAction["tone"], string> = {
-  ok: "bg-accent-2",
-  undo: "bg-neutral-500",
-  bad: "bg-danger",
-  link: "bg-accent",
-  plain: "bg-neutral-700",
-};
 
 const TINTS: Record<CardTint, string> = {
   needs: "bg-[color-mix(in_srgb,var(--color-accent)_9%,var(--color-bg))]",
   warn: "bg-[color-mix(in_srgb,var(--color-warning)_16%,var(--color-bg))]",
   quiet: "bg-ink-4",
 };
-
-const SLOT_CLASS =
-  "flex w-[64px] flex-none cursor-pointer flex-col items-center gap-[5px] p-0 text-text no-underline [border:0] [background:transparent] [font:inherit] [-webkit-tap-highlight-color:transparent] active:[&>span:first-child]:[transform:scale(0.95)]";
-
-function RoundAction({ action, onDone }: { action: SwipeAction; onDone: () => void }) {
-  const face = (
-    <>
-      <span
-        className={`grid size-[52px] place-items-center rounded-[50%] text-[#fff] [box-shadow:0_6px_18px_rgb(0_0_0/18%)] [&>svg]:size-[24px] ${TONES[action.tone]}`}
-      >
-        {action.icon}
-      </span>
-      <span
-        className="max-w-full text-center text-xs leading-[1.2] font-semibold text-ink-muted"
-        aria-hidden="true"
-      >
-        {action.short ?? action.label}
-      </span>
-    </>
-  );
-  if (action.href)
-    return (
-      <a
-        className={SLOT_CLASS}
-        aria-label={action.label}
-        href={action.href}
-        target={action.newTab === false ? undefined : "_blank"}
-        rel="noreferrer"
-        onClick={() => {
-          onDone();
-          action.onPress?.();
-        }}
-      >
-        {face}
-      </a>
-    );
-  return (
-    <button
-      type="button"
-      className={SLOT_CLASS}
-      aria-label={action.label}
-      onClick={() => {
-        onDone();
-        action.onPress?.();
-      }}
-    >
-      {face}
-    </button>
-  );
-}
 
 /** Covers the whole card, so a tap anywhere on it opens what it shows. */
 const STRETCHED =
@@ -139,30 +66,9 @@ export function ListCard({
   muted?: boolean;
   children: ReactNode;
 }) {
-  const width = actions.length === 0 ? 0 : actions.length * (SLOT + GAP) + GAP;
-  const slide = useRef<HTMLDivElement>(null);
-  const swipe = useSwipeReveal(slide, width);
-  const press = useLongPress(onHold);
   return (
     <li className="relative list-none">
-      {swipe.offset < 0 && (
-        <div
-          className="absolute inset-y-0 right-0 flex items-center justify-end pr-[4px]"
-          style={{ gap: GAP, width }}
-        >
-          {actions.map((action) => (
-            <RoundAction key={action.label} action={action} onDone={swipe.close} />
-          ))}
-        </div>
-      )}
-      <div
-        ref={slide}
-        className={`relative select-none [-webkit-touch-callout:none] ${swipe.dragging ? "" : "motion-safe:[transition:transform_0.3s_ease-out]"}`}
-        style={{ transform: `translateX(${swipe.offset}px)` }}
-        onPointerDownCapture={swipe.onPointerDownCapture}
-        onClickCapture={swipe.onClickCapture}
-        {...press}
-      >
+      <SwipeReveal actions={actions} {...(onHold === undefined ? {} : { onHold })}>
         <div
           className={`relative overflow-hidden rounded-[12px] border border-divider [-webkit-tap-highlight-color:transparent] has-[a:active,button:active]:bg-[color-mix(in_srgb,var(--color-text)_4%,var(--color-surface))] ${muted ? "bg-[color-mix(in_srgb,var(--color-neutral-200)_60%,var(--color-bg))]" : "bg-surface"}`}
         >
@@ -178,7 +84,7 @@ export function ListCard({
             {children}
           </div>
         </div>
-      </div>
+      </SwipeReveal>
     </li>
   );
 }

@@ -99,18 +99,7 @@ def test_an_existing_garment_profile_is_reused_as_edited(workspace_root: Path) -
     again = garment_profiles.ensure_garment_profile(workspace, TEE, PROVIDER, VARIANTS)
 
     assert not again.written
-    assert again.profile.colors == {"black": "dark"}
-
-
-def test_a_new_listing_sells_the_profile_colours_else_every_catalog_colour(
-    workspace_root: Path,
-) -> None:
-    workspace = Workspace.discover(root_override=workspace_root)
-    saved = garment_profiles.ensure_garment_profile(workspace, TEE, PROVIDER, VARIANTS)
-
-    assert garment_profiles.listing_colours(saved.profile, {"Black": "black"}) == ["black"]
-    hand_edited = saved.profile.model_copy(update={"colors": {"navy": "dark", "ash": "light"}})
-    assert garment_profiles.listing_colours(hand_edited, {"Black": "black"}) == ["ash", "navy"]
+    assert again.profile.tones == {"black": "dark"}
 
 
 # ---------------------------------------------------- starting pricing plan

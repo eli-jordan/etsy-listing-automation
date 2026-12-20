@@ -1,19 +1,23 @@
-import { isInMedia, isMockup, missingColours } from "../../media";
+import type { ReactNode } from "react";
+import { isInMedia, missingColours, templateEntries } from "../../media";
 import { TemplateRow } from "../../mockups/TemplateLocator";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import type { Focus } from "./focus";
 import { Switch } from "../../components/ui/Switch";
 import { Chip } from "../../components/ui/Chip";
 
-interface TemplateActions {
+export interface TemplateActions {
   onToggleTemplate: (template: string, colour: string | null) => void;
   onAddMissingColours: (template: string) => void;
   onToggleSwatchSource: (template: string) => void;
   onFocus: (focus: Focus) => void;
 }
 
-function entriesFor(detail: ListingDetail, template: string): number {
-  return detail.media.filter((m) => isMockup(m) && m.template === template).length;
+/** A phone image page's rendering (seller review): the image's own colour picker and its Adjust
+ * position button. */
+interface PhoneBody {
+  picker: ReactNode;
+  position: ReactNode;
 }
 
 function ColourChip({
@@ -61,6 +65,7 @@ function SwatchCoverage({ colours, uncovered }: { colours: number; uncovered: st
   );
 }
 
+/** The swatch switch, on a desktop: a phone chooses the swatch template from its images list. */
 function SwatchSource({
   template,
   swatchTemplate,
@@ -75,6 +80,14 @@ function SwatchSource({
   onToggleSwatchSource: (template: string) => void;
 }) {
   const on = swatchTemplate === template;
+  const toggle = (
+    <Switch
+      checked={on}
+      onChange={() => onToggleSwatchSource(template)}
+      labelledBy={`swatch-${template}`}
+    />
+  );
+  const coverage = on && <SwatchCoverage colours={colours} uncovered={missing} />;
   return (
     <div className="tmpl-swatch">
       <div className="tmpl-swatch__row">
@@ -82,13 +95,9 @@ function SwatchSource({
           Use for Etsy colour swatches
           <span className="tmpl-swatch__sub">{swatchSubtitle(template, swatchTemplate)}</span>
         </span>
-        <Switch
-          checked={on}
-          onChange={() => onToggleSwatchSource(template)}
-          labelledBy={`swatch-${template}`}
-        />
+        {toggle}
       </div>
-      {on && <SwatchCoverage colours={colours} uncovered={missing} />}
+      {coverage}
     </div>
   );
 }
@@ -99,14 +108,25 @@ function ColourMatrixBody({
   inCount,
   swatchTemplate,
   actions,
+  phone,
 }: {
   template: string;
   detail: ListingDetail;
   inCount: number;
   swatchTemplate: string | null;
   actions: TemplateActions;
+  phone: PhoneBody | undefined;
 }) {
   const missing = missingColours(detail.media, detail.colors, template);
+  if (phone !== undefined) {
+    return (
+      <>
+        {phone.picker}
+        <p className="hint m-0">Adjust position applies to every colour of this template.</p>
+        {phone.position}
+      </>
+    );
+  }
   return (
     <>
       <div className="chips">
@@ -179,18 +199,23 @@ function FixedTemplateBody({
   );
 }
 
-function TemplateBody({
+/** A template's colours, its add-all and its swatch switch: in the locator's row on a desktop, and
+ * on a phone's image page (plan P9), drawn there as `phone` says, its chips the image's own
+ * colour picker. */
+export function TemplateBody({
   template,
   detail,
   inCount,
   swatchTemplate,
   actions,
+  phone,
 }: {
   template: TemplateSummary;
   detail: ListingDetail;
   inCount: number;
   swatchTemplate: string | null;
   actions: TemplateActions;
+  phone?: PhoneBody;
 }) {
   if (template.kind !== "colour-matrix") {
     return (
@@ -202,7 +227,12 @@ function TemplateBody({
     );
   }
   if (detail.colors.length === 0) {
-    return <p className="loc-tmpl__note">Pick colours on Variants first.</p>;
+    return (
+      <>
+        <p className="loc-tmpl__note">Pick colours on Variants first.</p>
+        {phone?.position}
+      </>
+    );
   }
   return (
     <ColourMatrixBody
@@ -211,6 +241,7 @@ function TemplateBody({
       inCount={inCount}
       swatchTemplate={swatchTemplate}
       actions={actions}
+      phone={phone}
     />
   );
 }
@@ -230,7 +261,7 @@ export function LocatorTemplate({
   swatchTemplate: string | null;
   actions: TemplateActions;
 }) {
-  const inCount = entriesFor(detail, template.name);
+  const inCount = templateEntries(detail.media, template.name);
   const focusColour = template.kind === "colour-matrix" ? (detail.colors[0] ?? null) : null;
   return (
     <TemplateRow

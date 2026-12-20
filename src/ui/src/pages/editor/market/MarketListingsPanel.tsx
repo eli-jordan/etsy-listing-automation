@@ -4,6 +4,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { HeartIcon } from "@phosphor-icons/react/dist/csr/Heart";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
@@ -13,12 +14,26 @@ import { plural } from "../../../plural";
 import { useNow } from "../../../hooks/useNow";
 import { timeAgo } from "../../../components/ui/timeAgo";
 import { Segmented } from "../../../components/ui/Segmented";
+import { Chip } from "../../../components/ui/Chip";
+import { PhoneSheet } from "../../../phone/PhoneSheet";
+import { useIsPhone } from "../../../phone/usePhone";
+import { MAX_TAGS, tagRefusal } from "../aiSeo/aiSeoTags";
 
 export type MarketPanelState =
   | { kind: "loading"; queries: string[] | null }
   | { kind: "ready"; snapshot: MarketSnapshot }
   | { kind: "empty"; queries: string[] }
   | { kind: "failed"; reason: string };
+
+/** This listing's tags, and the tags field's own add (plan P10): given, a phone opens a
+ * listing in a sheet whose tags can be added. */
+export interface MarketTags {
+  current: readonly string[];
+  add: (tag: string) => void;
+}
+
+/** Where AI Mode's summary scrolls to on a phone. */
+export const RELATED_LISTINGS_ID = "details-related";
 
 const EXAMPLES = 8;
 
@@ -65,15 +80,24 @@ function Thumb({ url }: { url: string | null }) {
 function ListingRow({
   item,
   open,
+  sheet,
   onToggle,
 }: {
   item: ScoredListing;
   open: boolean;
+  /** Opens a sheet (a phone's) rather than unfolding in place. */
+  sheet: boolean;
   onToggle: () => void;
 }) {
   return (
-    <li className={open ? "mkt-row mkt-row--open" : "mkt-row"}>
-      <button className="mkt-row__main" type="button" aria-expanded={open} onClick={onToggle}>
+    <li className={open && !sheet ? "mkt-row mkt-row--open" : "mkt-row"}>
+      <button
+        className="mkt-row__main"
+        type="button"
+        aria-expanded={sheet ? undefined : open}
+        aria-haspopup={sheet ? "dialog" : undefined}
+        onClick={onToggle}
+      >
         <span className="text-ink-faint text-xs font-bold [font-variant-numeric:tabular-nums] text-right">
           {item.rank}
         </span>
@@ -127,11 +151,11 @@ function ListingRow({
         </span>
         <CaretDownIcon
           weight="bold"
-          className="size-[10px] text-ink-faint [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)]"
+          className="size-[10px] text-ink-faint [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)] phone:hidden"
           aria-hidden="true"
         />
       </button>
-      {open && (
+      {open && !sheet && (
         <div className="mkt-row__detail">
           {item.lead && <p className="mkt-row__lead">“{item.lead}”</p>}
           {item.tags.length > 0 && (
@@ -157,16 +181,91 @@ function ListingRow({
   );
 }
 
-function Listings({ snapshot }: { snapshot: MarketSnapshot }) {
+/** A listing's tags on a phone: the ones this listing shares are marked, and each of the
+ * others adds through the tags field, within Etsy's limits. */
+function ListingSheet({
+  item,
+  tags,
+  onClose,
+}: {
+  item: ScoredListing;
+  tags: MarketTags;
+  onClose: () => void;
+}) {
+  const shared = item.tags.filter((t) => tags.current.includes(t)).length;
+  const full = tags.current.length >= MAX_TAGS;
+  return (
+    <PhoneSheet title={`#${item.rank} on Etsy`} onClose={onClose}>
+      <div className="grid gap-3 pb-4">
+        <div className="flex items-center gap-3">
+          <Thumb url={item.thumbnail_url} />
+          <span className="grid min-w-0 gap-[2px]">
+            <b className="text-md leading-[1.3]">{item.title}</b>
+            <span className="text-sm text-ink-soft">
+              {item.own_shop ? "Your shop" : item.shop_name}
+            </span>
+          </span>
+        </div>
+        {item.lead && <p className="m-0 text-sm text-ink-soft">“{item.lead}”</p>}
+        {item.tags.length > 0 && (
+          <div className="grid gap-2">
+            <p className="m-0 flex items-baseline justify-between gap-2">
+              <b className="text-sm">Its tags</b>
+              <span className="text-xs text-ink-soft">{`${shared} shared with yours`}</span>
+            </p>
+            <div className="chips">
+              {item.tags.map((tag) => {
+                if (tags.current.includes(tag)) {
+                  return (
+                    <Chip key={tag} on title="Already one of your tags">
+                      <CheckIcon weight="bold" aria-hidden="true" /> {tag}
+                    </Chip>
+                  );
+                }
+                const refusal = tagRefusal(tags.current, tag);
+                return (
+                  <Chip
+                    key={tag}
+                    ariaLabel={`Add ${tag}`}
+                    disabled={refusal !== null}
+                    {...(refusal === null ? {} : { title: refusal })}
+                    onClick={() => tags.add(tag)}
+                  >
+                    <PlusIcon weight="bold" aria-hidden="true" /> {tag}
+                  </Chip>
+                );
+              })}
+            </div>
+            {full && (
+              <p className="hint m-0">{`You have ${MAX_TAGS} tags: remove one to add another.`}</p>
+            )}
+          </div>
+        )}
+        <a
+          className="btn btn-secondary"
+          href={`https://www.etsy.com/listing/${item.listing_id}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open on Etsy <ArrowSquareOutIcon weight="bold" aria-hidden="true" />
+        </a>
+      </div>
+    </PhoneSheet>
+  );
+}
+
+function Listings({ snapshot, tags }: { snapshot: MarketSnapshot; tags: MarketTags | null }) {
   const [open, setOpen] = useState<number | null>(null);
   const [all, setAll] = useState(false);
   const examples = snapshot.listings.slice(0, EXAMPLES);
   const rest = snapshot.listings.slice(EXAMPLES);
+  const opened = snapshot.listings.find((item) => item.listing_id === open);
   const row = (item: ScoredListing) => (
     <ListingRow
       item={item}
       key={item.listing_id}
       open={open === item.listing_id}
+      sheet={tags !== null}
       onToggle={() => setOpen(open === item.listing_id ? null : item.listing_id)}
     />
   );
@@ -185,6 +284,9 @@ function Listings({ snapshot }: { snapshot: MarketSnapshot }) {
             Show {plural(rest.length, "more scored listing")}
           </button>
         ))}
+      {tags !== null && opened !== undefined && (
+        <ListingSheet item={opened} tags={tags} onClose={() => setOpen(null)} />
+      )}
     </>
   );
 }
@@ -262,16 +364,26 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => 
 export function MarketListingsPanel({
   state,
   proposal,
+  tags = null,
 }: {
   state: MarketPanelState;
   proposal: Suggestions | null;
+  /** This listing's tags; a phone's listings add to them (spec R9). */
+  tags?: MarketTags | null;
 }) {
   const now = useNow();
+  const phone = useIsPhone();
   const [view, setView] = useState<View>("listings");
+  // A phone names it the way the prototype's section does (spec R9).
+  const name = phone ? "Related listings" : "Similar Etsy Listings";
   return (
-    <aside className="mkt-panel" aria-label="Similar Etsy Listings">
+    <aside
+      id={phone ? RELATED_LISTINGS_ID : undefined}
+      className="mkt-panel phone:scroll-mt-(--editor-under-pins)"
+      aria-label={name}
+    >
       <header className="grid gap-[2px]">
-        <h2 className="m-0 text-lg [text-wrap:balance]">Similar Etsy Listings</h2>
+        <h2 className="m-0 text-lg [text-wrap:balance]">{name}</h2>
         {state.kind === "ready" && (
           <span className="mkt-head__meta">
             {state.snapshot.scored} scored from {state.snapshot.found} found · searched{" "}
@@ -333,7 +445,7 @@ export function MarketListingsPanel({
           <Queries queries={state.snapshot.queries} />
           <ViewSwitch view={view} onChange={setView} />
           {view === "listings" ? (
-            <Listings snapshot={state.snapshot} />
+            <Listings snapshot={state.snapshot} tags={phone ? tags : null} />
           ) : (
             <Phrases phrases={state.snapshot.phrases} suggestions={proposal} />
           )}

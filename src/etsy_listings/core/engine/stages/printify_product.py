@@ -25,6 +25,7 @@ from etsy_listings.core.engine.lock import Lockfile, hash_file
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
 from etsy_listings.core.engine.stages.gates import (
     check_artwork,
+    check_colours_enabled,
     check_design_resolution,
     check_garment_profile_chosen,
     check_price_source,
@@ -93,17 +94,17 @@ class _ListingInputs:
 
 def _listing_inputs(workspace: Workspace, listing: str) -> _ListingInputs | Blocked:
     config = workspace.load_listing(listing)
-    blocked = check_garment_profile_chosen(config.garment_profile)
-    if blocked is not None:
-        return blocked
-    profile = workspace.load_garment_profile(config.garment_profile)
-
     # ADR-0043: an unpriced listing is written, and refused here. Before the
     # variants are built, because `resolved_price` raises `KeyError` rather
     # than refusing, and a `KeyError` ends a `--all` batch.
-    blocked = check_price_source(pricing_plan=config.pricing_plan, priced_sizes=bool(config.prices))
+    blocked = (
+        check_garment_profile_chosen(config.garment_profile)
+        or check_colours_enabled(config)
+        or check_price_source(pricing_plan=config.pricing_plan, priced_sizes=bool(config.prices))
+    )
     if blocked is not None:
         return blocked
+    profile = workspace.load_garment_profile(config.garment_profile)
 
     description = concrete_description(config.etsy, workspace.compose_description)
     if isinstance(description, Blocked):
@@ -158,7 +159,7 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
         groups = _group_by_design(
             config.design,
             config.printify_placement,
-            profile.colors,
+            profile.tones,
             [variant.colour_slug for variant in variants],
             paths,
         )
