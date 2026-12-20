@@ -46,7 +46,18 @@ export type ProtoPin = Pin & {
   /** Once posted: the pin's Pinterest page and its numbers so far. */
   url: string | null;
   stats: PinStats | null;
+  /** The scene prompt an AI pin was last made with, when the seller edited it. */
+  prompt?: ScenePrompt;
 };
+
+export type ScenePrompt = { setting: string; person: string; props: string; mood: string };
+
+export interface SceneStyle {
+  /** Added to every AI scene prompt. */
+  shop: string;
+  presets: { occasion: string; scene: string }[];
+  never: string[];
+}
 
 export type Phase = "review" | "week";
 
@@ -62,6 +73,47 @@ export interface Plan {
   /** Seasonal, new and best sellers, as shares of 100. */
   balance: Record<Reason, number>;
   note: string;
+}
+
+const STYLE: SceneStyle = {
+  shop: "Natural light, 35mm film look, true-to-life colours, no text in the frame.",
+  presets: [
+    { occasion: "New Year's Eve", scene: "Rooftop at midnight, city lights and bokeh" },
+    { occasion: "Valentine's Day", scene: "Café with red decor, late afternoon light" },
+    { occasion: "Black History Month", scene: "Sunlit city mural wall, warm tones" },
+    { occasion: "Any other listing", scene: "Bright apartment, plants, neutral wall" },
+  ],
+  never: ["Text or logos in the scene", "Children", "Alcohol brand labels"],
+};
+
+const SECTION_OCCASION: Record<string, string> = {
+  "New Years Eve": "New Year's Eve",
+  "Valentine's Day": "Valentine's Day",
+  "Black History Month": "Black History Month",
+};
+
+/** An AI scene's prompt from the occasion preset for the pin's section. */
+export function promptFor(
+  pin: Pick<ProtoPin, "section">,
+  choice: "model" | "flatlay",
+  style: SceneStyle,
+): ScenePrompt {
+  const occasion = SECTION_OCCASION[pin.section] ?? "Any other listing";
+  const preset = style.presets.find((p) => p.occasion === occasion) ?? style.presets.at(-1);
+  const scene = preset?.scene ?? "Bright apartment, plants, neutral wall";
+  if (choice === "flatlay")
+    return {
+      setting: `Flat lay on a wooden table, styled for: ${scene.toLowerCase()}`,
+      person: "None (flat lay)",
+      props: occasion === "New Year's Eve" ? "Party hat, gold confetti" : "One small prop",
+      mood: "Clean, tight crop",
+    };
+  return {
+    setting: scene,
+    person: "Woman in her 30s wearing the shirt, candid laugh",
+    props: occasion === "New Year's Eve" ? "Champagne coupe, sparkler" : "Coffee cup",
+    mood: "Warm, candid, festive",
+  };
 }
 
 const PLAN: Plan = {
@@ -91,6 +143,7 @@ export interface ProtoState {
   boards: SectionRow[];
   /** How the seller steers the next batch (the Plan tab). */
   plan: Plan;
+  style: SceneStyle;
   /** "Remake batch" is working, and what the last remake changed. */
   remaking: boolean;
   remade: string | null;
@@ -258,6 +311,7 @@ function fresh(perWeek = SETTINGS.perWeek, days = defaultDays(perWeek)): ProtoSt
     },
     boards: SECTIONS.map((s) => ({ ...s })),
     plan: PLAN,
+    style: STYLE,
     remaking: false,
     remade: null,
     round: 0,
@@ -371,7 +425,7 @@ function swapFree(pin: ProtoPin, choice: "mockup" | "artwork") {
 const SCENE_NAME = { model: "model shot", flatlay: "flat lay" } as const;
 
 /** A new AI model shot or flat lay: a moment's wait, then the next one; uses an AI scene. */
-function makeScene(pin: ProtoPin, choice: "model" | "flatlay") {
+function makeScene(pin: ProtoPin, choice: "model" | "flatlay", prompt?: ScenePrompt) {
   const id = pin.id;
   patchPin(id, { busy: choice }, `Making a new AI ${SCENE_NAME[choice]} for ${label(id)}…`, true);
   window.setTimeout(() => {
@@ -387,6 +441,7 @@ function makeScene(pin: ProtoPin, choice: "model" | "flatlay") {
       type: "scene",
       slides: [],
       busy: null,
+      ...(prompt ? { prompt } : {}),
     };
     set({
       ...state,
@@ -455,11 +510,11 @@ export const proto = {
   },
   /** Change image: a mockup or the art on a colour swaps at once; an AI scene takes a moment
    * (about a minute for real) and uses one of the month's AI scenes. */
-  changeImage(id: string, choice: ImageChoice) {
+  changeImage(id: string, choice: ImageChoice, prompt?: ScenePrompt) {
     const pin = pinById(id);
     if (!pin || pin.busy) return;
     if (choice === "mockup" || choice === "artwork") swapFree(pin, choice);
-    else if (scenesLeft(state.settings) > 0) makeScene(pin, choice);
+    else if (scenesLeft(state.settings) > 0) makeScene(pin, choice, prompt);
   },
   /** A video's other slides first: free, from the listing's photos. */
   newVideo(id: string) {
@@ -560,6 +615,9 @@ export const proto = {
       plan: state.plan,
       last: `Rebuilt next week: ${perWeek} pin${perWeek === 1 ? "" : "s"} to review`,
     });
+  },
+  style(patch: Partial<SceneStyle>) {
+    set({ ...state, style: { ...state.style, ...patch }, last: "Changed the AI scene style" });
   },
   plan(patch: Partial<Plan>) {
     set({ ...state, plan: { ...state.plan, ...patch }, last: "Changed the plan" });

@@ -46,6 +46,8 @@ import {
   mediaOf,
   proto,
   type ProtoPin,
+  promptFor,
+  type ScenePrompt,
   scenesLeft,
   useProto,
 } from "./store";
@@ -363,6 +365,19 @@ export function ChangeImageOptions({
 }) {
   const { settings } = useProto();
   const left = scenesLeft(settings);
+  const [prompting, setPrompting] = useState<"model" | "flatlay" | null>(null);
+  if (prompting)
+    return (
+      <PromptForm
+        pin={pin}
+        choice={prompting}
+        onBack={() => setPrompting(null)}
+        onGenerate={(prompt) => {
+          proto.changeImage(pin.id, prompting, prompt);
+          onPicked();
+        }}
+      />
+    );
   return (
     <>
       <p className="pp-change__head">
@@ -376,6 +391,7 @@ export function ChangeImageOptions({
           className="pp-change__opt"
           disabled={o.disabled}
           onClick={() => {
+            if (o.id === "model" || o.id === "flatlay") return setPrompting(o.id);
             if (o.id === "video") proto.newVideo(pin.id);
             else proto.changeImage(pin.id, o.id);
             onPicked();
@@ -403,6 +419,91 @@ export function ChangeImageOptions({
   );
 }
 
+const PROMPT_FIELDS: { key: keyof ScenePrompt; label: string }[] = [
+  { key: "setting", label: "Setting" },
+  { key: "person", label: "Model or person" },
+  { key: "props", label: "Props" },
+  { key: "mood", label: "Mood" },
+];
+
+/** The AI options' "Edit prompt" step: the scene prompt as fields, then Generate. */
+function PromptForm({
+  pin,
+  choice,
+  onBack,
+  onGenerate,
+}: {
+  pin: ProtoPin;
+  choice: "model" | "flatlay";
+  onBack: () => void;
+  onGenerate: (prompt: ScenePrompt) => void;
+}) {
+  const { style } = useProto();
+  const [prompt, setPrompt] = useState<ScenePrompt>(() => promptFor(pin, choice, style));
+  return (
+    <form
+      className="pp-prompt"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onGenerate(prompt);
+      }}
+    >
+      <p className="pp-change__head">
+        Edit prompt · new AI {choice === "model" ? "model shot" : "flat lay"}
+      </p>
+      {PROMPT_FIELDS.map((f) => (
+        <label key={f.key} className="ps-field">
+          {f.label}
+          <input
+            className="input"
+            value={prompt[f.key]}
+            onChange={(e) => setPrompt({ ...prompt, [f.key]: e.target.value })}
+          />
+        </label>
+      ))}
+      <p className="pp-prompt__fixed">
+        <PushPinIcon aria-hidden="true" />
+        The shirt print is placed from the listing's print file automatically.
+      </p>
+      <p className="pp-note">
+        Adds the shop style: {style.shop}
+        {style.never.length > 0 && ` Never: ${style.never.join(", ").toLowerCase()}.`}
+      </p>
+      <div className="pp-edit__row">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
+          Back
+        </button>
+        <button type="submit" className="btn btn-primary btn-sm">
+          <SparkleIcon weight="fill" aria-hidden="true" />
+          Generate
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The prompt an AI pin was made with, read-only. */
+export function PromptUsed({ pin }: { pin: ProtoPin }) {
+  const { style } = useProto();
+  if (pin.type !== "scene") return null;
+  const choice = pin.pattern === "flatlay" ? "flatlay" : "model";
+  const prompt = pin.prompt ?? promptFor(pin, choice, style);
+  return (
+    <div className="pp-used">
+      <p className="pp-label">Prompt used</p>
+      <dl className="pp-facts pp-facts--compact pp-prompt__used">
+        {PROMPT_FIELDS.map((f) => (
+          <div key={f.key}>
+            <dt>{f.label}</dt>
+            <dd>{prompt[f.key]}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="pp-note">Print placed from the listing's print file. Shop style added.</p>
+    </div>
+  );
+}
+
 /** Change image and Edit text (and, with Move day, a third) as tool buttons. On a desktop
  * Change image opens a popover; on a phone it calls `onChangeImage` for a sheet. */
 export function PinTools({
@@ -425,20 +526,23 @@ export function PinTools({
   const [place, setPlace] = useState<CSSProperties>({});
   const close = useCallback(() => setOpen(false), []);
   useMenuDismiss(open, root, close);
-  // Fixed to the window, at the tool row's width, so the side panel's own scrolling never
-  // clips it; above the row when there is no room below.
+  // Fixed to the window, at the tool row's width, above the row when there is no room below;
+  // placed again whenever the popover's content changes size (the Edit prompt step).
   useLayoutEffect(() => {
-    const box = row.current?.getBoundingClientRect();
-    if (!open || !box) return;
-    const height = menu.current?.offsetHeight ?? 0;
-    const below = box.bottom + 6 + height <= window.innerHeight - 8;
-    setPlace({
-      position: "fixed",
-      left: box.left,
-      width: box.width,
-      top: below ? box.bottom + 6 : Math.max(8, box.top - 6 - height),
-    });
-  }, [open, place.width]);
+    if (!open) return undefined;
+    const placeIt = () => {
+      const box = row.current?.getBoundingClientRect();
+      if (!box) return;
+      const height = menu.current?.offsetHeight ?? 0;
+      const below = box.bottom + 6 + height <= window.innerHeight - 8;
+      const top = below ? box.bottom + 6 : Math.max(8, box.top - 6 - height);
+      setPlace({ position: "fixed", left: box.left, width: box.width, top });
+    };
+    placeIt();
+    const watch = new ResizeObserver(placeIt);
+    if (menu.current) watch.observe(menu.current);
+    return () => watch.disconnect();
+  }, [open]);
   return (
     <div ref={row} className={className}>
       <div ref={root} className="pp-change">

@@ -13,6 +13,7 @@ import {
   PinFacts,
   PinImage,
   PinTools,
+  PromptUsed,
   ReasonTag,
   StatusTag,
   Variants,
@@ -167,6 +168,7 @@ export function PinDetails({
       {editable && !editing && <Variants pin={pin} />}
       {!editable && <UsedText pin={pin} />}
       <PinFacts pin={pin} />
+      <PromptUsed pin={pin} />
       {editable && moving && <DayChips pin={pin} />}
       {pin.status === "scheduled" && (
         <button
