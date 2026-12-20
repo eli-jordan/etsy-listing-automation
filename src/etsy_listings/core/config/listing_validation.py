@@ -207,7 +207,7 @@ def _check_media_present(listing: Production) -> list[Issue]:
     )
 
 
-def _check_colours_enabled(listing: Production) -> list[Issue]:
+def check_colours_enabled(listing: Production) -> list[Issue]:
     return _issue(
         "block",
         "variants",
@@ -994,7 +994,7 @@ def check_listing(
     issues: list[Issue] = []
     issues += _check_garment_profile_exists(listing, inputs.garment_profile_names)
     issues += check_artwork(listing, garment_profile, templates, inputs.samples)
-    issues += _check_colours_enabled(listing)
+    issues += check_colours_enabled(listing)
     issues += _check_price_source(listing)
     issues += _check_media_present(listing)
     issues += _check_copy(listing, description_ref_error=inputs.description_ref_error)
@@ -1031,7 +1031,7 @@ def check_listing_template(template: ListingTemplate, inputs: CheckInputs) -> li
     garment_profile = inputs.garment_profile
     issues: list[Issue] = []
     issues += _check_garment_profile_exists(template, inputs.garment_profile_names)
-    issues += _check_colours_enabled(template)
+    issues += check_colours_enabled(template)
     issues += _check_price_source(template)
     issues += _check_media_present(template)
     issues += check_description_ref(template.etsy.description.ref, inputs.description_ref_error)
