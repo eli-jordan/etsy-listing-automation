@@ -8,7 +8,6 @@ import {
   LIVE_PIN,
   MEDIA,
   type Media,
-  OCCASIONS,
   type Reason,
   VALENTINE_KISS,
   mixFor,
@@ -25,6 +24,14 @@ import {
   SETTINGS,
   WEEK,
 } from "./data";
+import {
+  isActive,
+  matchReason,
+  type Occasion,
+  SEED_OCCASIONS,
+  SHOP_LISTINGS,
+  windowOf,
+} from "./occasions";
 
 /** What "Change image" can do: two free and instant, two AI scenes made in Kittl. */
 export type ImageChoice = "mockup" | "artwork" | "model" | "flatlay";
@@ -61,19 +68,21 @@ export interface SceneStyle {
 
 export type Phase = "review" | "week";
 
-export type OccasionChoice = "focus" | "normal" | "skip";
-
 export interface Plan {
-  occasions: Record<string, OccasionChoice>;
-  lead: Record<string, number>;
-  /** Listing names pinned into the next batch. */
+  /** Listing names pinned into the next batch (the Remake sheet). */
   include: string[];
   /** Listing or section names kept out. */
   leaveOut: string[];
-  /** Seasonal, new and best sellers, as shares of 100. */
+  /** Seasonal, new and best sellers, as shares of 100, when set by hand. */
   balance: Record<Reason, number>;
+  /** Settings' "Adjust from clicks" for what to pin: on uses AUTO_BALANCE. */
+  balanceAuto: boolean;
   note: string;
 }
+
+/** What clicks have moved the balance to (fake). */
+export const AUTO_BALANCE: Record<Reason, number> = { seasonal: 55, new: 25, best: 20 };
+export const balanceOf = (plan: Plan) => (plan.balanceAuto ? AUTO_BALANCE : plan.balance);
 
 const STYLE: SceneStyle = {
   shop: "Natural light, 35mm film look, true-to-life colours, no text in the frame.",
@@ -117,11 +126,10 @@ export function promptFor(
 }
 
 const PLAN: Plan = {
-  occasions: Object.fromEntries(OCCASIONS.map((o) => [o.id, "normal"])),
-  lead: Object.fromEntries(OCCASIONS.map((o) => [o.id, o.lead])),
   include: [],
   leaveOut: [],
   balance: { seasonal: 60, new: 20, best: 20 },
+  balanceAuto: true,
   note: "",
 };
 
@@ -139,7 +147,11 @@ export interface ProtoState {
     shift: boolean;
     sceneBudget: number;
     scenesUsed: number;
+    /** The pin-type mix set by hand, when "Adjust from clicks" is off. */
+    mixHand: { scene: number; video: number };
   };
+  /** The year's occasions (This Year tab). */
+  occasions: Occasion[];
   boards: SectionRow[];
   /** How the seller steers the next batch (the Plan tab). */
   plan: Plan;
@@ -308,7 +320,9 @@ function fresh(perWeek = SETTINGS.perWeek, days = defaultDays(perWeek)): ProtoSt
       shift: true,
       sceneBudget: SETTINGS.sceneBudget,
       scenesUsed: SETTINGS.scenesUsed,
+      mixHand: { scene: 2, video: 1 },
     },
+    occasions: SEED_OCCASIONS,
     boards: SECTIONS.map((s) => ({ ...s })),
     plan: PLAN,
     style: STYLE,
@@ -460,7 +474,7 @@ const FAKE_STATS: PinStats[] = [
 
 export const proto = {
   reset() {
-    set(fresh(state.settings.perWeek, state.settings.days));
+    set({ ...fresh(state.settings.perWeek, state.settings.days), occasions: state.occasions });
   },
   approve(id: string, hold = false) {
     patchPin(
@@ -613,6 +627,7 @@ export const proto = {
       settings: { ...state.settings, perWeek, days },
       boards: state.boards,
       plan: state.plan,
+      occasions: state.occasions,
       last: `Rebuilt next week: ${perWeek} pin${perWeek === 1 ? "" : "s"} to review`,
     });
   },
@@ -620,7 +635,25 @@ export const proto = {
     set({ ...state, style: { ...state.style, ...patch }, last: "Changed the AI scene style" });
   },
   plan(patch: Partial<Plan>) {
-    set({ ...state, plan: { ...state.plan, ...patch }, last: "Changed the plan" });
+    set({ ...state, plan: { ...state.plan, ...patch }, last: "Changed what to pin" });
+  },
+  saveOccasion(o: Occasion) {
+    const known = state.occasions.some((x) => x.id === o.id);
+    set({
+      ...state,
+      occasions: known
+        ? state.occasions.map((x) => (x.id === o.id ? o : x))
+        : [...state.occasions, o],
+      last: `${known ? "Saved" : "Added"} ${o.name}`,
+    });
+  },
+  deleteOccasion(id: string) {
+    const o = state.occasions.find((x) => x.id === id);
+    set({
+      ...state,
+      occasions: state.occasions.filter((x) => x.id !== id),
+      last: `Deleted ${o?.name ?? id}`,
+    });
   },
   /** "Remake batch with these settings": a second's work, then a new week from the plan. */
   remake() {
@@ -629,7 +662,7 @@ export const proto = {
     window.setTimeout(() => {
       const before = new Set(state.pins.map((p) => `${p.listing}|${p.pattern}`));
       const round = state.round + 1;
-      const pins = remadeWeek(state.settings.days, state.plan, round);
+      const pins = remadeWeek(state.settings.days, state.plan, state.occasions, round);
       const changed = pins.filter((p) => !before.has(`${p.listing}|${p.pattern}`)).length;
       const read = state.plan.note.trim() ? ` The agent read your note.` : "";
       set({
@@ -666,35 +699,41 @@ export const LISTINGS = [...PINS, LIVE_PIN].map((p) => ({
   image: MEDIA[p.media]?.mockups[0] ?? p.image,
 }));
 
-/** The plan as the agent would read it: what is kept out, what leads, what it was asked for. */
-function planPool(plan: Plan): { pool: Pin[]; valentine: boolean } {
+/** The batch as the agent would read it: what is kept out, which active occasions lead, what
+ * the seller asked for in the Remake sheet. */
+function planPool(plan: Plan, occasions: Occasion[]): Pin[] {
   const note = plan.note.toLowerCase();
   const noGeek = /no (programmer|geek|devops|coding|tech)/.test(note);
-  const valentine = plan.occasions.valentines === "focus" || note.includes("valentine");
-  const nye = plan.occasions.nye ?? "normal";
+  const active = occasions.filter((o) => isActive(windowOf(o)));
+  const valentine = active.some((o) => o.id === "valentines") || note.includes("valentine");
+  const nye = active.some((o) => o.id === "nye");
+  const balance = balanceOf(plan);
   const out = new Set(plan.leaveOut);
+  const leads = (p: Pin) => {
+    const l = SHOP_LISTINGS.find((x) => x.listing === p.listing);
+    return l ? active.filter((o) => matchReason(o, l) !== null).length : 0;
+  };
   const kept = [...PINS, LIVE_PIN]
     .map((p) => (valentine && p.media === "midnight" ? { ...p, ...VALENTINE_KISS } : p))
     .filter((p) => !out.has(p.listing) && !out.has(p.section))
-    .filter((p) => !(noGeek && p.section === "Geek Humor"))
-    .filter((p) => !(nye === "skip" && p.section === "New Years Eve" && p.reason === "seasonal"));
+    .filter((p) => !(noGeek && p.section === "Geek Humor"));
   const score = (p: Pin) =>
     (plan.include.includes(p.listing) ? 1000 : 0) +
-    plan.balance[p.reason] +
-    (valentine && p.section === "Valentine's Day" ? 80 : 0) +
-    (nye === "focus" && p.section === "New Years Eve" ? 30 : 0);
-  const pool = kept
+    balance[p.reason] +
+    leads(p) * 30 +
+    (valentine && p.section === "Valentine's Day" ? 80 : 0) -
+    (!nye && p.section === "New Years Eve" && p.reason === "seasonal" ? 50 : 0);
+  return kept
     .map((p, i) => ({ p, i }))
     .sort(
       (a, b) =>
         score(b.p) - score(a.p) || PRIORITY.indexOf(a.p.id) - PRIORITY.indexOf(b.p.id) || a.i - b.i,
     )
     .map(({ p }) => p);
-  return { pool, valentine };
 }
 
-function remadeWeek(days: number[], plan: Plan, round: number): ProtoPin[] {
-  const { pool } = planPool(plan);
+function remadeWeek(days: number[], plan: Plan, occasions: Occasion[], round: number): ProtoPin[] {
+  const pool = planPool(plan, occasions);
   return buildWeek(days, pool).map((p) => {
     const asked = plan.include.includes(p.listing);
     // Another photo than last time, so a remake visibly changes the week.

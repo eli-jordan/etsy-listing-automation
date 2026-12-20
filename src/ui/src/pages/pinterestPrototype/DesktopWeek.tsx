@@ -10,7 +10,7 @@ import { PageHead } from "../../components/ui/PageHead";
 import { Tabs } from "../../components/ui/Tabs";
 import { describeDays, FAILED_REASON, REPLACEMENTS, WEEK } from "./data";
 import { PinDetails } from "./PinDetails";
-import { RemakeBar } from "./Plan";
+import { RemakeBar } from "./Remake";
 import {
   MixLine,
   PatternLabel,

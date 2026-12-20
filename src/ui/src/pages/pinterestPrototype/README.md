@@ -10,7 +10,7 @@ dashboard card. Each of those is marked `PROTOTYPE`.
 - **Phone:** `/pinterest` is the week as a list, `/pinterest/pin/<id>` a pin's full-screen page
   over it. `/pinterest/push` is a fake lock screen whose notification opens the first pin to
   review; the dashboard card opens the list. `/pinterest/review` redirects.
-- **Both layouts:** the week, `/pinterest/plan`, `/pinterest/stats` and `/pinterest/settings`
+- **Both layouts:** the week, `/pinterest/year` (This Year), `/pinterest/stats` and `/pinterest/settings`
   are tabs under the page head (the app's `Tabs`). Also `/pinterest/settings/boards` and
   `/pinterest/fill/<slot>`.
 
@@ -27,6 +27,28 @@ env -u ETSY_LISTINGS_ROOT PYTHONPATH=<worktree>/src <main venv python> -c "from 
   simulator --root <a stub folder with shop.yaml> --workspace <copy of the sim workspace> --port 8104 --static
 ```
 
+## What round 4 changed (2026-12-20)
+
+- **This Year** (`/pinterest/year`, `Year.tsx`, model in `occasions.ts`) replaces Plan and holds
+  only the occasions: the next 12 months on a timeline with today marked, in date order. Each
+  has a name, a fixed date or a yearly rule ("2nd Sunday in May", "All of June", Easter) shown
+  with this year's date, a lead time, how it matches listings, and a tappable "N listings match".
+  An occasion is active from its lead-time start to its day (or the month's end); active ones are
+  highlighted and lead the batch on their own. No Focus/Normal/Skip. Twelve are seeded. Add, edit
+  and delete in a form (`Dialog`: a centred card on desktop, a sheet on a phone).
+- **Matching listings**, the proposed answer: linked shop sections (default), keywords matched as
+  whole words against titles and tags, and Always / Never by hand from the matched-listings view.
+  "Suggest sections and keywords" fakes a second of AI. Counts update live, faked from the 8
+  listings plus the sections' totals and made-up hits per keyword (`matchCount`).
+- **Settings, "Adjusted from clicks"**: What to pin (seasonal / new / best sellers) and Pin types,
+  each with its own Adjust switch, default on. On shows the auto value and why; off gives
+  sliders or steppers. The hand-set pin-type mix is display only: the week still uses `mixFor`.
+  **Leave out** moved to Settings too.
+- **Remake batch…** on Next week opens a sheet: an optional note, an optional "Make sure these are
+  in it" picker, and Remake (`Remake.tsx`). A remake leads with listings matching active
+  occasions; a Valentine's Day made active (lead 60 days) or named in the note turns The Midnight
+  Kiss into a Valentine's pin ("Seasonal · Valentine's Day in 7 weeks").
+
 ## What round 3 changed (the seller's second feedback, 2026-12-20)
 
 - **Videos play** in the phone pin page, the desktop Pin tab and the details: muted, inline,
@@ -42,7 +64,7 @@ env -u ETSY_LISTINGS_ROOT PYTHONPATH=<worktree>/src <main venv python> -c "from 
   Skip stay at the bottom. The deck, the done screen and the grid are gone.
 - **Desktop panel** has Pin and Details tabs and no scrollbar of its own: the Pin tab fits the
   window, the Details tab lets the page scroll.
-- **Plan** (`Plan.tsx`): occasions on a timeline with lead times and Focus/Normal/Skip, Must
+- **Plan** (replaced in round 4): occasions on a timeline with lead times and Focus/Normal/Skip, Must
   include, Leave out, a seasonal/new/best balance and a note for the agent. "Remake batch with
   these settings" rebuilds next week after a second (`proto.remake`, `planPool` in `store.ts`):
   Valentine's focus or a note naming it turns The Midnight Kiss into a Valentine's pin, "no

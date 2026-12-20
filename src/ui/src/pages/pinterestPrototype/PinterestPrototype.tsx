@@ -1,6 +1,6 @@
 // PROTOTYPE (throwaway): the Pinterest pin review's routes. `/pinterest` is direction A (week
 // list) on a desktop; on a phone the week is a list whose rows open each pin's full-screen page
-// (/pinterest/pin/:id). The week, Plan, Pin stats and Settings are tabs on both. All data is fake and
+// (/pinterest/pin/:id). The week, This Year, Pin stats and Settings are tabs on both. All data is fake and
 // in memory (store.ts); nothing calls the server or Pinterest. See ./README.md.
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
@@ -8,22 +8,14 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type ReactNode, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { PageHead } from "../../components/ui/PageHead";
-import { Switch } from "../../components/ui/Switch";
 import { useIsPhone } from "../../phone/usePhone";
-import {
-  DAYS,
-  defaultDays,
-  describeDays,
-  describeMix,
-  mixFor,
-  type PinType,
-  REPLACEMENTS,
-} from "./data";
+import { DAYS, defaultDays, describeDays, REPLACEMENTS } from "./data";
 import { DesktopWeek } from "./DesktopWeek";
 import { PhonePinPage, PhoneWeekList } from "./PhoneWeek";
 import { PinStats } from "./PinStats";
-import { PlanPage } from "./Plan";
-import { type PinterestTab, PinterestTabs, PrototypeBar, Stepper, TypeTag } from "./pieces";
+import { SettingsSteering } from "./Remake";
+import { YearPage } from "./Year";
+import { type PinterestTab, PinterestTabs, PrototypeBar, Stepper } from "./pieces";
 import { firstToReview, longDay, proto, readyCopy, useProto } from "./store";
 import "./pinterestPrototype.css";
 
@@ -168,8 +160,6 @@ export function PinterestPushPage() {
 
 /* ——— /pinterest/settings and /pinterest/settings/boards ——— */
 
-const TYPES: PinType[] = ["app", "scene", "video"];
-
 /** The posting days as chips: tapping one adds or drops that day, and the count follows. A day
  * with two pins shows ×2. */
 const DAY_MARK = ["–", "✓", "×2"];
@@ -278,7 +268,6 @@ function SceneStyleSection() {
 export function PinterestSettingsPage() {
   const { settings: s } = useProto();
   const left = Math.max(0, s.sceneBudget - s.scenesUsed);
-  const mix = mixFor(s.perWeek);
   return (
     <WithBar>
       <PinterestHead tab="settings" />
@@ -340,38 +329,7 @@ export function PinterestSettingsPage() {
             </label>
           </div>
         </section>
-        <section className="pp-section">
-          <h2 className="pp-section__title">Weekly mix</h2>
-          <div className="pp-card py-0">
-            <div className="ps-row ps-row--mix">
-              {TYPES.map((t) => (
-                <span key={t} className="ps-mix">
-                  <b>{mix[t]}</b>
-                  <TypeTag type={t} />
-                </span>
-              ))}
-            </div>
-            <div className="ps-row">
-              <span className="ps-row__text">
-                <span className="ps-row__label">{describeMix(s.perWeek)}</span>
-                <span className="ps-row__hint">The mix follows pins per week.</span>
-              </span>
-            </div>
-            <div className="ps-row">
-              <span className="ps-row__text">
-                <span className="ps-row__label">Shift toward what gets clicks</span>
-                <span className="ps-row__hint">
-                  Waits until every type has 20+ clicks over 8 weeks
-                </span>
-              </span>
-              <Switch
-                checked={s.shift}
-                onChange={(v) => proto.settings({ shift: v })}
-                label="Shift toward what gets clicks"
-              />
-            </div>
-          </div>
-        </section>
+        <SettingsSteering />
         <section className="pp-section">
           <h2 className="pp-section__title">AI scenes</h2>
           <div className="pp-card">
@@ -488,13 +446,13 @@ export function PinterestStatsPage() {
   );
 }
 
-/* ——— /pinterest/plan ——— */
+/* ——— /pinterest/year ——— */
 
-export function PinterestPlanPage() {
+export function PinterestYearPage() {
   return (
     <WithBar>
-      <PinterestHead tab="plan" />
-      <PlanPage />
+      <PinterestHead tab="year" />
+      <YearPage />
     </WithBar>
   );
 }

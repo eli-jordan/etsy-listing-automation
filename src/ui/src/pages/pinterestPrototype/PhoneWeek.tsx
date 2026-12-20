@@ -22,7 +22,7 @@ import { useReorder } from "../../phone/useReorder";
 import { PinnedScreen } from "../editor/phone/PinnedScreen";
 import { describeDays, FAILED_REASON, WEEK } from "./data";
 import { PinDetails } from "./PinDetails";
-import { RemakeBar } from "./Plan";
+import { RemakeBar } from "./Remake";
 import { ChangeImageOptions, PatternLabel, PinImage, StatusTag } from "./pieces";
 import { counts, longDay, proto, type ProtoPin, useProto } from "./store";
 

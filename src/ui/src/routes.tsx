@@ -42,7 +42,7 @@ const PinterestFillPage = deferred(pinterest, "PinterestFillPage");
 const PinterestSettingsPage = deferred(pinterest, "PinterestSettingsPage");
 const PinterestBoardsPage = deferred(pinterest, "PinterestBoardsPage");
 const PinterestStatsPage = deferred(pinterest, "PinterestStatsPage");
-const PinterestPlanPage = deferred(pinterest, "PinterestPlanPage");
+const PinterestYearPage = deferred(pinterest, "PinterestYearPage");
 const PinterestPushPage = deferred(pinterest, "PinterestPushPage");
 const GraphicComponentsPage = deferred(
   () => import("./pages/GraphicComponentsPage"),
@@ -129,7 +129,7 @@ export const routes: RouteObject[] = [
         handle: "Boards and holidays",
       },
       { path: "/pinterest/stats", element: <PinterestStatsPage />, handle: "Pin stats" },
-      { path: "/pinterest/plan", element: <PinterestPlanPage />, handle: "Pinterest plan" },
+      { path: "/pinterest/year", element: <PinterestYearPage />, handle: "Pinterest year" },
       { path: "/batches", element: <BatchesPage />, handle: "Batches" },
       { path: "/batches/new", element: <NewBatchPage />, handle: "New batch" },
       { path: "/batches/staging/:id", element: <StagingPage />, handle: "Staged designs" },

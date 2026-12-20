@@ -2420,74 +2420,7 @@
   }
 }
 
-/* Plan: steering the weekly batch */
-.pn-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: var(--space-5, 20px);
-}
-.pn-occasions {
-  display: grid;
-  gap: var(--space-3);
-}
-.pn-scale {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--text-2xs);
-  color: var(--ink-muted);
-}
-.pn-occ {
-  display: grid;
-  gap: 6px;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-divider);
-}
-.pn-occ.is-skip {
-  opacity: 0.55;
-}
-.pn-occ__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.pn-track {
-  position: relative;
-  height: 10px;
-  border-radius: 5px;
-  background: var(--color-neutral-100);
-}
-.pn-track__bar {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 5px;
-  background: var(--color-accent);
-  opacity: 0.55;
-}
-.pn-occ.is-focus .pn-track__bar {
-  opacity: 1;
-}
-.pn-track__day {
-  position: absolute;
-  top: -3px;
-  width: 4px;
-  height: 16px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: var(--color-text);
-}
-.pn-occ__lead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.pn-occ__lead select {
-  min-height: 32px;
-  padding-block: 2px;
-}
+/* Steering the batch: Remake sheet, Settings' Adjusted from clicks and Leave out */
 .pn-pick {
   display: grid;
   gap: var(--space-2);
@@ -2597,9 +2530,6 @@
   gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-3);
 }
-.pn-page .pn-remake {
-  margin-top: var(--space-2);
-}
 .pn-progress {
   position: relative;
   overflow: hidden;
@@ -2638,12 +2568,6 @@
 .pp-why b {
   margin-right: 4px;
 }
-@media (max-width: 700px) {
-  .pn-cols {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-}
 
 /* AI prompt control */
 .pp-prompt {
@@ -2668,4 +2592,235 @@
 .ps-style {
   display: grid;
   gap: var(--space-2);
+}
+
+/* Round 4: This Year, the Remake sheet */
+.pn-sheet {
+  width: min(560px, 100%);
+}
+.pn-sheet__body {
+  display: grid;
+  gap: var(--space-3);
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  padding-bottom: var(--space-2);
+}
+.pn-sheet__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-divider);
+}
+.pn-mix {
+  display: flex;
+  gap: var(--space-4);
+}
+.py-page {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 1100px;
+}
+.py-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.py-top p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.py-year {
+  display: grid;
+  gap: var(--space-2);
+}
+.py-scale {
+  position: relative;
+  height: 38px;
+  font-size: var(--text-2xs);
+  color: var(--ink-muted);
+}
+.py-scale span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+.py-scale .py-scale__today {
+  top: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--color-text);
+  color: var(--color-surface, #fff);
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+.py-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.py-occ {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-2) 6px;
+  border-top: 1px solid var(--color-divider);
+  border-radius: 6px;
+}
+.py-occ.is-active {
+  background: var(--color-accent-100, var(--color-neutral-100));
+}
+.py-occ__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.py-occ__name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+.py-occ__name:hover b {
+  text-decoration: underline;
+}
+.py-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+}
+.py-count {
+  padding: 2px 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-surface, #fff);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.py-count:hover {
+  border-color: var(--color-accent);
+}
+.py-count--big {
+  justify-self: start;
+  font-size: var(--text-md);
+}
+.py-occ__meta {
+  margin: 0;
+}
+.py-track {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--color-neutral-100);
+}
+.py-track__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  background: var(--color-neutral-400, #999);
+}
+.py-occ.is-active .py-track__bar {
+  background: var(--color-accent);
+}
+.py-track__day {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 16px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--color-text);
+}
+.py-track__today {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 0;
+  border-left: 2px dashed var(--color-text);
+  opacity: 0.5;
+}
+.py-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.py-rule .input {
+  width: auto;
+  min-width: 0;
+}
+.py-rule input[type="number"] {
+  width: 72px;
+}
+.py-match {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: 10px;
+  background: var(--color-neutral-100);
+}
+.py-sec {
+  padding: 4px 10px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-surface, #fff);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.py-sec.is-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 600;
+}
+.py-delete {
+  margin-right: auto;
+  color: var(--color-danger, #b3261e);
+}
+.py-matched {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.py-matched li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.py-matched li.is-never {
+  opacity: 0.6;
+}
+.py-matched img {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.py-matched li > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
 }
