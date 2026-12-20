@@ -5,6 +5,7 @@ import { Segmented, type SegmentedOption } from "../../components/ui/Segmented";
 import { prefersReducedMotion } from "../../phone/motion";
 import { usePager } from "../../phone/usePager";
 import type { Tone } from "./artwork";
+import { ColourSwatch } from "./ColourSwatch";
 
 type Filter = "all" | Tone | "on";
 
@@ -213,48 +214,21 @@ function Rail({
       {colours.map((colour) => {
         const on = enabled.includes(colour);
         return (
-          <button
+          <ColourSwatch
             key={colour}
-            type="button"
+            shade={swatches[colour]}
+            ringed={colour === shown}
+            dim={!on}
+            {...(on
+              ? { badge: { icon: <CheckIcon weight="bold" />, tone: "accent" as const } }
+              : {})}
             aria-label={`${colour}, ${on ? "on sale" : "not on sale"}`}
             aria-pressed={on}
             aria-current={colour === shown ? "true" : undefined}
             onClick={() => (colour === shown ? onToggle(colour, !on) : onShow(colour))}
-            className="relative grid size-11 flex-none place-items-center rounded-[50%] aria-[current=true]:[box-shadow:inset_0_0_0_2px_var(--color-accent)]"
-          >
-            <Swatch
-              colour={swatches[colour] ?? "var(--color-divider)"}
-              off={!on}
-              size="size-[30px]"
-            />
-            {on && (
-              <span className="absolute right-[3px] bottom-[3px] grid size-[15px] place-items-center rounded-[50%] text-[9px] text-white [background:var(--color-accent)] [box-shadow:0_0_0_2px_var(--color-bg)]">
-                <CheckIcon weight="bold" aria-hidden="true" />
-              </span>
-            )}
-          </button>
+          />
         );
       })}
     </div>
-  );
-}
-
-/** The colour's sampled shade, as the desktop's colour rows draw it, at `size`. */
-function Swatch({
-  colour,
-  off = false,
-  size,
-}: {
-  colour: string | undefined;
-  off?: boolean;
-  size: "size-[30px]";
-}) {
-  if (colour === undefined) return null;
-  return (
-    <span
-      className={`color-row__swatch ${size}${off ? " opacity-45" : ""}`}
-      style={{ background: colour }}
-      aria-hidden="true"
-    />
   );
 }

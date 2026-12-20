@@ -19,6 +19,7 @@ export function AddTemplatePage({
   scene,
   listing,
   routed,
+  swatches,
   onClose,
   onAdd,
 }: {
@@ -27,6 +28,7 @@ export function AddTemplatePage({
   scene: Artwork | null;
   listing: MediaOwner | null;
   routed: boolean;
+  swatches: Readonly<Record<string, string>>;
   onClose: () => void;
   onAdd: (colour: string | null) => void;
 }) {
@@ -51,7 +53,13 @@ export function AddTemplatePage({
       >
         <Card title="Mockup template" aside={template.name}>
           {colours.length > 0 ? (
-            <ColourPicker colours={colours} value={colour} taken={taken} onPick={setPicked} />
+            <ColourPicker
+              colours={colours}
+              value={colour}
+              taken={taken}
+              swatches={swatches}
+              onPick={setPicked}
+            />
           ) : (
             <p className="hint m-0">
               {coloured ? "Pick colours on Variants first." : "One fixed photo, for every colour."}

@@ -16,6 +16,7 @@ import type { ListingDetail, MediaEntry, TemplateSummary } from "../../../types"
 import { imagesWithIssues } from "../entryLayers";
 import { type EditableImage, isEditable } from "../imageLayers";
 import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
+import { useShirtColours } from "../shirtColours";
 import * as edits from "../mediaEdits";
 import type { ImagePageEdits, ImagePageRoute } from "../useImageEditorRoute";
 import { type Adjusting, ImagePage } from "./ImagePage";
@@ -103,6 +104,7 @@ export function PhoneImages({
   const addFrom = templates.find((template) => template.name === added);
   const close = useClosePage(page, page.key !== undefined && pageIndex === null && added === null);
   const swatchTemplate = detail.etsy.variation_images ?? null;
+  const { swatches } = useShirtColours(detail.garment_profile, detail.colors);
   return (
     <div className="flex flex-col gap-3">
       <PhoneSheet
@@ -149,6 +151,7 @@ export function PhoneImages({
           scene={scene}
           listing={listing}
           routed={routed}
+          swatches={swatches}
           onClose={close}
           onAdd={(colour) => {
             const at = detail.media.length;
@@ -212,6 +215,7 @@ export function PhoneImages({
               templates={templates}
               swatchTemplate={swatchTemplate}
               actions={templateActions}
+              swatches={swatches}
               position={position}
               onRecolour={(colour) => apply(edits.recolour(detail, pageIndex, colour))}
             />
@@ -268,6 +272,7 @@ function TemplateCard({
   templates,
   swatchTemplate,
   actions,
+  swatches,
   position,
   onRecolour,
 }: {
@@ -276,6 +281,7 @@ function TemplateCard({
   templates: readonly TemplateSummary[];
   swatchTemplate: string | null;
   actions: TemplateActions;
+  swatches: Readonly<Record<string, string>>;
   position: ReactNode;
   onRecolour: (colour: string) => void;
 }) {
@@ -292,6 +298,7 @@ function TemplateCard({
             value={colour}
             locked={suppliesSwatch(entry, swatchTemplate)}
             taken={edits.takenColours(detail.media, summary.name, colour)}
+            swatches={swatches}
             onPick={onRecolour}
           />
         ),
