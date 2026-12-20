@@ -34,6 +34,16 @@ function deferred<K extends string>(
 const CalibratorPage = deferred(() => import("./App"), "CalibratorPage");
 const AdminPage = deferred(() => import("./pages/admin/AdminPage"), "AdminPage");
 const BatchDeployPage = deferred(() => import("./pages/BatchDeployPage"), "BatchDeployPage");
+// PROTOTYPE (throwaway): the Pinterest pin review, fake data in memory (pages/pinterestPrototype).
+const pinterest = () => import("./pages/pinterestPrototype/PinterestPrototype");
+const PinterestPage = deferred(pinterest, "PinterestPage");
+const PinterestReviewPage = deferred(pinterest, "PinterestReviewPage");
+const PinterestDonePage = deferred(pinterest, "PinterestDonePage");
+const PinterestFillPage = deferred(pinterest, "PinterestFillPage");
+const PinterestSettingsPage = deferred(pinterest, "PinterestSettingsPage");
+const PinterestBoardsPage = deferred(pinterest, "PinterestBoardsPage");
+const PinterestResultsPage = deferred(pinterest, "PinterestResultsPage");
+const PinterestPushPage = deferred(pinterest, "PinterestPushPage");
 const GraphicComponentsPage = deferred(
   () => import("./pages/GraphicComponentsPage"),
   "GraphicComponentsPage",
@@ -44,6 +54,7 @@ const byName: PageTitle = ({ name = "" }: Params) => name;
 
 /** Every page, each with its tab title as its `handle`. */
 export const routes: RouteObject[] = [
+  { path: "/pinterest/push", element: <PinterestPushPage />, handle: "Pinterest push" },
   {
     element: <AppShell />,
     children: [
@@ -85,6 +96,21 @@ export const routes: RouteObject[] = [
         handle: ({ receipt = "" }: Params) => `Order #${receipt}`,
       },
       { path: "/follow-ups", element: <Navigate to="/orders" replace /> },
+      { path: "/pinterest", element: <PinterestPage />, handle: "Pinterest" },
+      { path: "/pinterest/review", element: <PinterestReviewPage />, handle: "Review pins" },
+      { path: "/pinterest/done", element: <PinterestDonePage />, handle: "Pins approved" },
+      { path: "/pinterest/fill/:slot", element: <PinterestFillPage />, handle: "Fill a day" },
+      {
+        path: "/pinterest/settings",
+        element: <PinterestSettingsPage />,
+        handle: "Pinterest settings",
+      },
+      {
+        path: "/pinterest/settings/boards",
+        element: <PinterestBoardsPage />,
+        handle: "Boards and holidays",
+      },
+      { path: "/pinterest/results", element: <PinterestResultsPage />, handle: "Pin results" },
       { path: "/batches", element: <BatchesPage />, handle: "Batches" },
       { path: "/batches/new", element: <NewBatchPage />, handle: "New batch" },
       { path: "/batches/staging/:id", element: <StagingPage />, handle: "Staged designs" },

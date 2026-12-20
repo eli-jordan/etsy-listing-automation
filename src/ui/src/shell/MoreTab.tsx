@@ -1,5 +1,6 @@
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
+import { PinterestLogoIcon } from "@phosphor-icons/react/dist/csr/PinterestLogo";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -44,6 +45,13 @@ export function MoreTab({ warning }: { warning: boolean }) {
   useMenuDismiss(open, panel, close);
   const { pathname } = useLocation();
   const entries: Entry[] = [
+    // PROTOTYPE (throwaway): the Pinterest pin review.
+    {
+      to: "/pinterest",
+      label: "Pinterest",
+      hint: "Weekly pins to review",
+      icon: <PinterestLogoIcon />,
+    },
     { to: "/templates", label: "Mockups", hint: "Mockup templates", icon: <MockupsIcon /> },
     {
       to: "/listing-templates",
