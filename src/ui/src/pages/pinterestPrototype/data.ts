@@ -620,22 +620,7 @@ export const SECTIONS: SectionRow[] = [
   },
 ];
 
-/* — Results. Pinning started in September 2025; NYE listings joined Nov 25, 2026. — */
-
-export type Range = "30d" | "3m" | "12m" | "all";
-export const RANGES: Range[] = ["30d", "3m", "12m", "all"];
-export const RANGE_LABEL: Record<Range, string> = {
-  "30d": "Last 30 days",
-  "3m": "Last 3 months",
-  "12m": "Last 12 months",
-  all: "All time",
-};
-export const RANGE_SHORT: Record<Range, string> = {
-  "30d": "30 days",
-  "3m": "3 months",
-  "12m": "12 months",
-  all: "All time",
-};
+/* — Pin stats: the mix decision's 8 weeks and the top pins (PinStats.tsx makes the rest). — */
 
 export type Bar = { label: string; clicks: Record<PinType, number>; pins: Record<PinType, number> };
 
@@ -659,30 +644,6 @@ const WEEKLY: Record<PinType, number[]> = {
   scene: [0, 1, 0, 2, 1, 0, 2, 3, 2, 4, 3, 6, 9],
   video: [0, 1, 1, 0, 1, 1, 1, 2, 1, 3, 2, 2, 4],
 };
-const MONTH_LABELS = [
-  "Sep ’25",
-  "Oct",
-  "Nov",
-  "Dec",
-  "Jan ’26",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-const MONTHLY: Record<PinType, number[]> = {
-  app: [3, 4, 5, 9, 6, 5, 7, 8, 7, 9, 8, 10, 11, 12, 20, 52],
-  scene: [0, 1, 1, 2, 2, 1, 2, 3, 2, 3, 3, 4, 3, 4, 7, 22],
-  video: [1, 1, 2, 3, 2, 1, 1, 2, 2, 2, 3, 2, 3, 3, 5, 11],
-};
-
 const bars = (labels: string[], data: Record<PinType, number[]>, pins: Record<PinType, number>) =>
   labels.map((label, i) => ({
     label,
@@ -691,15 +652,6 @@ const bars = (labels: string[], data: Record<PinType, number[]>, pins: Record<Pi
   }));
 
 const weekly = bars(WEEK_LABELS, WEEKLY, { app: 4, scene: 2, video: 1 });
-const monthly = bars(MONTH_LABELS, MONTHLY, { app: 17, scene: 9, video: 4 });
-
-/** Weekly bars for 30 days and 3 months, monthly for 12 months and all time. */
-export const RESULTS: Record<Range, { bars: Bar[]; span: string; unit: "week" | "month" }> = {
-  "30d": { bars: weekly.slice(-4), span: "Nov 30 to Dec 27", unit: "week" },
-  "3m": { bars: weekly, span: "Sep 28 to Dec 27", unit: "week" },
-  "12m": { bars: monthly.slice(-12), span: "Jan to Dec 2026", unit: "month" },
-  all: { bars: monthly, span: "since Sep 2025", unit: "month" },
-};
 
 /** The mix decision's own window: the last 8 weeks, whatever range is shown. */
 export const DECISION_BARS = weekly.slice(-8);

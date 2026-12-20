@@ -4,34 +4,24 @@
 // in memory (store.ts); nothing calls the server or Pinterest. See ./README.md.
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { PageHead } from "../../components/ui/PageHead";
-import { Segmented } from "../../components/ui/Segmented";
 import { Switch } from "../../components/ui/Switch";
 import { useIsPhone } from "../../phone/usePhone";
 import {
-  type Bar,
   DAYS,
-  DECISION_BARS,
   defaultDays,
   describeDays,
   describeMix,
   mixFor,
   type PinType,
-  type Range,
-  RANGE_LABEL,
-  RANGE_SHORT,
-  RANGES,
   REPLACEMENTS,
-  RESULTS,
-  SAMPLE_GOAL,
-  TOP_PINS,
-  TYPE_LABEL,
 } from "./data";
 import { DesktopWeek } from "./DesktopWeek";
 import { PhonePinPage, PhoneWeekList } from "./PhoneWeek";
-import { PinterestTabs, PrototypeBar, Stepper, TypeTag } from "./pieces";
+import { PinStats } from "./PinStats";
+import { type PinterestTab, PinterestTabs, PrototypeBar, Stepper, TypeTag } from "./pieces";
 import { firstToReview, longDay, proto, readyCopy, useProto } from "./store";
 import "./pinterestPrototype.css";
 
@@ -46,8 +36,8 @@ function WithBar({ children }: { children: ReactNode }) {
   );
 }
 
-/** The Pinterest page head: one title, the three tabs under it. */
-function PinterestHead({ tab, meta }: { tab: "week" | "results" | "settings"; meta?: ReactNode }) {
+/** The Pinterest page head: one title, the tabs under it. */
+function PinterestHead({ tab, meta }: { tab: PinterestTab; meta?: ReactNode }) {
   return (
     <>
       <PageHead title="Pinterest" meta={meta} className="pp-tabbed-head" />
@@ -411,138 +401,24 @@ export function PinterestBoardsPage() {
   );
 }
 
-/* ——— /pinterest/results ——— */
+/* ——— /pinterest/stats ——— */
 
-const sumClicks = (bars: Bar[], t: PinType) => bars.reduce((n, b) => n + b.clicks[t], 0);
-const sumPins = (bars: Bar[], t: PinType) => bars.reduce((n, b) => n + b.pins[t], 0);
-
-function ClicksChart({ bars, range }: { bars: Bar[]; range: Range }) {
-  const totals = bars.map((b) => TYPES.reduce((n, t) => n + b.clicks[t], 0));
-  const max = Math.max(...totals, 1);
+export function PinterestStatsPage() {
   return (
-    <figure
-      className={bars.length > 8 ? "pp-chart pp-chart--dense" : "pp-chart"}
-      aria-label={`Clicks to Etsy by type, ${RANGE_LABEL[range].toLowerCase()}`}
-    >
-      <div className="pp-chart__legend">
-        {TYPES.map((t) => (
-          <span key={t}>
-            <i className={`pp-chart__key pp-chart__key--${t}`} />
-            {TYPE_LABEL[t]}
-          </span>
-        ))}
-      </div>
-      <div className="pp-chart__bars">
-        {bars.map((bar, i) => (
-          <div
-            key={bar.label}
-            className="pp-chart__col"
-            title={`${bar.label}: ${totals[i]} clicks`}
-          >
-            <div
-              className="pp-chart__stack"
-              style={{ height: `${((totals[i] ?? 0) / max) * 100}%` }}
-            >
-              {[...TYPES].reverse().map((t) => (
-                <span
-                  key={t}
-                  className={`pp-chart__seg pp-chart__seg--${t}`}
-                  style={{ flexGrow: bar.clicks[t] }}
-                />
-              ))}
-            </div>
-            <span className="pp-chart__x">{bar.label}</span>
-          </div>
-        ))}
-      </div>
-    </figure>
+    <WithBar>
+      <PinterestHead tab="stats" />
+      <PinStats />
+    </WithBar>
   );
 }
 
-export function PinterestResultsPage() {
-  const { settings } = useProto();
-  const [range, setRange] = useState<Range>("3m");
-  const { bars, span, unit } = RESULTS[range];
-  const clicks = TYPES.reduce((n, t) => n + sumClicks(bars, t), 0);
-  const posted = TYPES.reduce((n, t) => n + sumPins(bars, t), 0);
-  const perPin = (t: PinType) => sumClicks(bars, t) / Math.max(1, sumPins(bars, t));
-  const best = Math.max(...TYPES.map(perPin), 0.01);
-  const video8 = sumClicks(DECISION_BARS, "video");
-  const mix = mixFor(settings.perWeek);
-  const mixWords = [
-    `${mix.app} app-made`,
-    `${mix.scene} AI scene${mix.scene === 1 ? "" : "s"}`,
-    mix.video > 0 && `${mix.video} video`,
-    mix.video === 0 && mix.videoEveryOther && "a video every other week",
-  ].filter(Boolean);
+/* ——— /pinterest/plan ——— */
+
+export function PinterestPlanPage() {
   return (
     <WithBar>
-      <PinterestHead tab="results" meta={`${RANGE_LABEL[range]}, ${span}`} />
-      <Segmented
-        label="Time range"
-        soft
-        className="pp-range"
-        value={range}
-        options={RANGES.map((r) => ({ value: r, label: RANGE_SHORT[r] }))}
-        onChange={setRange}
-      />
-      <div className="ps-tiles pp-results__tiles">
-        <div className="ps-tile">
-          <b>{posted.toLocaleString("en-US")}</b>pins posted
-        </div>
-        <div className="ps-tile">
-          <b>{(clicks * 157).toLocaleString("en-US")}</b>impressions
-        </div>
-        <div className="ps-tile">
-          <b>{clicks.toLocaleString("en-US")}</b>clicks to Etsy
-        </div>
-        <div className="ps-tile">
-          <b>{Math.round(clicks * 2.7).toLocaleString("en-US")}</b>saves
-        </div>
-      </div>
-      <div className="pp-results">
-        <section className="pp-section">
-          <h2 className="pp-section__title">Clicks to Etsy by type · {RANGE_LABEL[range]}</h2>
-          <p className="pp-note mb-2">One bar a {unit}.</p>
-          <ClicksChart bars={bars} range={range} />
-        </section>
-        <section className="pp-section">
-          <h2 className="pp-section__title">Which type wins · {RANGE_SHORT[range]}</h2>
-          <div className="pp-card ps-race">
-            {TYPES.map((t) => (
-              <div key={t} className="ps-race__row">
-                <TypeTag type={t} />
-                <div className="ps-meter is-done">
-                  <span style={{ width: `${(perPin(t) / best) * 100}%` }} />
-                </div>
-                <span className="ps-race__num">{perPin(t).toFixed(1)}/pin</span>
-              </div>
-            ))}
-            <p className="pp-note">
-              The weekly mix only looks at the last 8 weeks, whatever range is shown. There, video
-              has {video8} of the {SAMPLE_GOAL} clicks it needs, so the mix stays{" "}
-              {mixWords.join(", ")}.
-            </p>
-          </div>
-        </section>
-      </div>
-      <h2 className="pp-section__title">Top pins</h2>
-      <div className="pp-top-pins">
-        {TOP_PINS.map((p) => (
-          <div key={p.title} className="ps-top pp-card">
-            <img src={p.image} alt="" />
-            <span>
-              <span className="ps-top__title">{p.title}</span>
-              <span className="pp-note">
-                {TYPE_LABEL[p.type]} · {p.saves} saves · posted {p.posted}
-              </span>
-            </span>
-            <span className="ps-top__num">
-              <b>{p.clicks}</b>clicks
-            </span>
-          </div>
-        ))}
-      </div>
+      <PinterestHead tab="plan" />
+      <p className="pp-note">Coming next.</p>
     </WithBar>
   );
 }

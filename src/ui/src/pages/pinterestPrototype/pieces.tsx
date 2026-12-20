@@ -599,15 +599,16 @@ export function MixLine({ pins }: { pins: ProtoPin[] }) {
   );
 }
 
-export type PinterestTab = "week" | "results" | "settings";
+export type PinterestTab = "week" | "plan" | "stats" | "settings";
 
-/** The Pinterest page's three tabs, under the page head: the week, Results and Settings. */
+/** The Pinterest page's tabs, under the page head: the week, Plan, Pin stats and Settings. */
 export function PinterestTabs({ value }: { value: PinterestTab }) {
   const { phase } = useProto();
   const navigate = useNavigate();
   const to: Record<PinterestTab, string> = {
     week: "/pinterest",
-    results: "/pinterest/results",
+    plan: "/pinterest/plan",
+    stats: "/pinterest/stats",
     settings: "/pinterest/settings",
   };
   return (
@@ -618,7 +619,8 @@ export function PinterestTabs({ value }: { value: PinterestTab }) {
       onChange={(tab) => navigate(to[tab], { replace: true })}
       tabs={[
         { id: "week", label: phase === "review" ? "Next week" : "This week" },
-        { id: "results", label: "Results" },
+        { id: "plan", label: "Plan" },
+        { id: "stats", label: "Pin stats" },
         { id: "settings", label: "Settings" },
       ]}
     />
