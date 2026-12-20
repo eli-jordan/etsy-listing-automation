@@ -1,6 +1,6 @@
 // PROTOTYPE (throwaway): steering the weekly batch outside the year's occasions. The Remake sheet
 // on Next week (an optional note and "Make sure these are in it"), and Settings' "Adjusted from
-// clicks" (what to pin, pin types) and "Leave out".
+// clicks" (what to pin, pin types).
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
@@ -133,7 +133,7 @@ function RemakeSheet({ onClose }: { onClose: () => void }) {
         />
         <p className="pp-note">
           Active now: {active.length ? active.join(", ") : "no occasions"} (
-          <Link to="/pinterest/year">This Year</Link>). What to pin and Leave out are in{" "}
+          <Link to="/pinterest/year">This Year</Link>). What to pin is in{" "}
           <Link to="/pinterest/settings">Settings</Link>.
         </p>
       </div>
@@ -188,7 +188,7 @@ export function RemakeBar() {
   );
 }
 
-/* ——— Settings: Adjusted from clicks, Leave out ——— */
+/* ——— Settings: Adjusted from clicks ——— */
 
 const REASONS: Reason[] = ["seasonal", "new", "best"];
 const reasonLabel = (r: Reason) => (r === "best" ? "Best sellers" : REASON_LABEL[r]);
@@ -330,7 +330,7 @@ function PinTypes() {
   );
 }
 
-/** Settings' "Adjusted from clicks" and "Leave out". */
+/** Settings' "Adjusted from clicks". */
 export function SettingsSteering() {
   return (
     <>
