@@ -13,15 +13,7 @@ import { Tabs } from "../../components/ui/Tabs";
 import { describeDays, FAILED_REASON, REPLACEMENTS, WEEK } from "./data";
 import { PinDetails } from "./PinDetails";
 import { RemakeBar } from "./Remake";
-import {
-  MixLine,
-  PatternLabel,
-  PinImage,
-  PinterestTabs,
-  StatusTag,
-  TypeChip,
-  WhyChip,
-} from "./pieces";
+import { PatternLabel, PinImage, PinterestTabs, StatusTag, TypeChip, WhyChip } from "./pieces";
 import { counts, longDay, proto, type ProtoPin, useProto } from "./store";
 
 function RowActions({ pin, onFill }: { pin: ProtoPin; onFill: () => void }) {
@@ -504,7 +496,6 @@ export function DesktopWeek() {
       <div className="pp-split">
         <div>
           <RemakeBar />
-          <MixLine pins={pins} />
           <ul className="pad-list">
             {pins.map((p, i) => (
               <Slot
