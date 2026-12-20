@@ -26,7 +26,7 @@ def run(j: Any) -> None:
     j.check(j.state.mode == "real", "a real run (launch without --fake)")
     page = j.page
     j.goto(f"/listings/{LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Listing Details").click()
+    page.locator(".tabs .line-tab", has_text="Listing Details").click()
     page.locator("#details-title").fill(TITLE)
     page.locator("#details-description-lead").fill(LEAD)
     page.locator("#details-description-lead").blur()

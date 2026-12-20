@@ -47,7 +47,7 @@ What still uses a test double in a real run: only Etsy pages in the browser (Chr
 | [order-tools](features/order-tools.md) print-file actions | Printify, T3 Code | Supply and Print anyway upload the print file for real, then the order guard refuses the create; Fix with an agent sends a print-file job into the order's thread | `real_print_file.py` |
 | [mockup-templates](features/mockup-templates.md) Marigold Prepare | Marigold worker | Real preparation on the seller's installed worker | `real_marigold.py` |
 | [admin-backup](features/admin-backup.md) | restic | A real backup into `<run>/backup-repo` and a restore into `<run>/restore-check`, both removed at cleanup | `real_backup.py` |
-| [custom-orders](features/custom-orders.md) Sync | none | The run's server takes in no receipts, so Sync shows the alert `This server doesn't sync custom orders.` and no real buyer's order enters a run | |
+| [custom-orders](features/custom-orders.md) Sync | none | The run's server takes in no receipts, so Sync shows the alert `This server doesn't sync orders.` and no real buyer's order enters a run | |
 
 A feature that would go further than the guards allow is driven up to that boundary. Its feature file names the boundary under Gotchas.
 
@@ -97,7 +97,7 @@ verify.py browser goto /orders/4271093384 --run NAME
 verify.py browser click --role button --name "Refine design" --within region "Next step" --run NAME
 verify.py browser fill --label "Notes for the agent" --fill "Make his ears bigger" --run NAME
 verify.py browser wait --role status --name "Design agent working" --run NAME
-verify.py browser select --label Kind --option "Custom designs" --run NAME
+verify.py browser select --label Renewal --exact --option Automatic --run NAME
 verify.py browser wait --text "Saving" --gone --run NAME
 verify.py browser upload --label "Design files" --file C:/path/a.png --run NAME
 verify.py browser press Escape --run NAME
@@ -123,7 +123,9 @@ verify.py journey .claude/skills/verify-etsy-listings/journeys/order_pick_a_proo
 - `j.check(cond, msg)` and `j.wait_until(fn, msg)`.
 - `j.shot(name)` and `j.snap(name)`: a screenshot and an ARIA snapshot.
 - `j.note(text)`.
-- `j.order(receipt)` and `j.listing(name)`: read-only views of `order.json` and `listing.yaml`.
+- `j.order(receipt)`: a read-only view of the order's custom part from `.state/state.db`.
+- `j.conversation(receipt)`: the receipt's stored conversation entries (messages, readings), read-only.
+- `j.listing(name)`: a read-only view of `listing.yaml`.
 - `with j.phone(landscape=False) as page`: a touch phone context. `j.swipe` is `tests.support.mobile.swipe`.
 - `j.etsy_fixture(context, url, file)`: answers one Etsy URL with a synthetic fixture.
 - `j.etsy_requests`: every Etsy request the journey blocked.
@@ -156,7 +158,7 @@ A proof meets these standards:
 
 - **The real user path.** Click what the seller clicks. Never call `/api/...` or a seeder to make the state change you are proving.
 - **The action and the result.** Capture the state before, the action, and the state after, not only the final screen.
-- **A second view of side effects.** Read back the file the app wrote: `order.json`, `events.jsonl`, `listing.yaml`, `template.yaml`, `settings.yaml`, `shop.yaml`, the rendered PNG. `j.order` and `j.listing` do this.
+- **A second view of side effects.** Read back what the app stored: the order record (`j.order`), the conversation (`j.conversation`), `listing.yaml`, `template.yaml`, `settings.yaml`, `shop.yaml`, the rendered PNG. `j.order`, `j.conversation` and `j.listing` do this.
 - **Report the entry point you used.** A path you could not reach is reported unreachable, with the attempt and the missing precondition, never as verified through another path.
 - **Name what answered.** Say whether a real service or a double answered, for example "the real T3 design run saved v3 for $0.04" or "the scripted T3 agent saved v3". For a real deploy, record the Printify product and Etsy draft ids and the cleanup lines that removed them.
 
