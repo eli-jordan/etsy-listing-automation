@@ -1,15 +1,19 @@
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { ImageIcon } from "@phosphor-icons/react/dist/csr/Image";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ZoomImage } from "../../components/ZoomImage";
+import { Segmented } from "../../components/ui/Segmented";
+import { KICKER, PANEL } from "../../phone/GlassDetail";
+import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
 import { questionCount, sampleCount, type SetupCounts } from "./perOrder";
 import { CARD, ROW_NAME, ROW_TITLE } from "./designRow";
 
 const OPT =
-  "inline-flex items-center gap-[6px] px-[14px] py-[7px] [border:0] [font:500_14px_var(--font-body)] [&+&]:[border-left:1px_solid_var(--color-divider)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-[-2px] phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center phone:px-2 phone:py-0 phone-landscape:min-h-[40px] phone-landscape:flex-none";
+  "inline-flex items-center gap-[6px] px-[14px] py-[7px] [border:0] [font:500_14px_var(--font-body)] [&+&]:[border-left:1px_solid_var(--color-divider)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-[-2px]";
 const OPT_ON = `${OPT} cursor-default text-[#fff] [background:var(--color-accent)]`;
 const OPT_OFF = `${OPT} cursor-pointer text-text [background:transparent] hover:not-disabled:[background:var(--color-accent-100)] disabled:cursor-not-allowed disabled:text-ink-faint`;
 const THUMB =
@@ -29,12 +33,22 @@ export function DesignSource({
   children,
 }: {
   kind: ListingDetail["kind"];
-  /** Why `kind` can't change any more; `null` while it can. */
+  /** Why `kind` can't change any more, the other option's tooltip on a desktop (a phone shows
+   * none); `null` while it can. */
   lockReason: string | null;
   onPick: (kind: ListingDetail["kind"]) => void;
   children: ReactNode;
 }) {
   const locked = lockReason !== null;
+  const phone = useIsPhone();
+  // On a phone, designing per order asks first (spec R6, plan PR 6); the desktop switches at
+  // once (P1).
+  const [asking, setAsking] = useState(false);
+  const pick = (value: ListingDetail["kind"]) => {
+    if (value === kind) return;
+    if (phone && value === "custom") setAsking(true);
+    else onPick(value);
+  };
   const option = (value: ListingDetail["kind"], icon: ReactNode, label: string) => {
     const on = kind === value;
     return (
@@ -45,38 +59,82 @@ export function DesignSource({
         disabled={locked && !on}
         title={locked && !on ? lockReason : undefined}
         className={on ? OPT_ON : OPT_OFF}
-        onClick={() => {
-          if (!on) onPick(value);
-        }}
+        onClick={() => pick(value)}
       >
         {icon}
         {label}
       </button>
     );
   };
+  const off = (value: ListingDetail["kind"]) => locked && kind !== value;
   return (
     <section
       className="design-source mb-4 flex flex-col gap-2 pb-3 [border-bottom:1px_solid_var(--color-divider)] [&_.design-select]:mb-0 [&_.design-select]:pb-0 [&_.design-select]:[border-bottom:0]"
       aria-label="Design"
     >
-      <div className="flex items-center gap-3 phone:flex-col phone:items-stretch phone:gap-1 phone-landscape:flex-row phone-landscape:items-center phone-landscape:gap-2">
-        <div
-          className="inline-flex flex-none overflow-hidden rounded-[4px] border border-divider bg-neutral-100 phone:flex phone-landscape:inline-flex"
-          role="radiogroup"
-          aria-label="Where the design comes from"
-        >
-          {option("stock", <ImageIcon weight="bold" aria-hidden="true" />, "One design file")}
-          {option(
-            "custom",
-            <UserFocusIcon weight="bold" aria-hidden="true" />,
-            "Designed per order",
-          )}
+      {phone ? (
+        // The prototype's quiet tabs (spec C1: the app's own control, drawn soft).
+        <Segmented
+          soft
+          label="Where the design comes from"
+          value={kind}
+          options={[
+            { value: "stock", label: "Design file", disabled: off("stock") },
+            { value: "custom", label: "Designed per order", disabled: off("custom") },
+          ]}
+          onChange={pick}
+          className="flex [&_.seg-opt]:flex-1"
+        />
+      ) : (
+        <div className="flex items-center gap-3">
+          <div
+            className="inline-flex flex-none overflow-hidden rounded-[4px] border border-divider bg-neutral-100"
+            role="radiogroup"
+            aria-label="Where the design comes from"
+          >
+            {option("stock", <ImageIcon weight="bold" aria-hidden="true" />, "One design file")}
+            {option(
+              "custom",
+              <UserFocusIcon weight="bold" aria-hidden="true" />,
+              "Designed per order",
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {children}
+      {asking && (
+        <ConfirmDialog
+          title="Design each order?"
+          confirmLabel="Design each order"
+          onConfirm={() => {
+            setAsking(false);
+            onPick("custom");
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          <p className="m-0">
+            Each order gets its own design, drawn from the buyer&rsquo;s answers (a photo, a name)
+            and approved by you before it prints. This listing becomes a custom listing.
+          </p>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm text-ink-muted">
+            {CUSTOM_CHANGES.map((change) => (
+              <li key={change} className="flex gap-2">
+                <CheckIcon weight="bold" className="mt-[3px] flex-none" aria-hidden="true" />
+                {change}
+              </li>
+            ))}
+          </ul>
+        </ConfirmDialog>
+      )}
     </section>
   );
 }
+
+const CUSTOM_CHANGES = [
+  "The current design becomes the style reference.",
+  "Customisation and Buyer messages join the sections: buyer questions, samples, the messages sent per order.",
+  "Mockups print a sample until you deploy; each order then gets its own proof.",
+];
 
 function StyleThumb({
   styleUrl,
@@ -136,15 +194,49 @@ export function CustomSummary({
 }) {
   const styled = styleReference !== null;
   const started = styled || counts.questions > 0;
+  const phone = useIsPhone();
+  const thumb = (
+    <StyleThumb
+      styleUrl={styleUrl}
+      stylePreviewUrl={stylePreviewUrl ?? null}
+      styleFullUrl={styleFullUrl ?? null}
+    />
+  );
+  const open = (
+    <button
+      type="button"
+      className={`${SUMMARY_BUTTON} ${started ? "btn-secondary" : "btn-primary"}`}
+      onClick={onOpen}
+    >
+      {started ? "Edit in Customisation" : "Set up in Customisation"}{" "}
+      <ArrowRightIcon weight="bold" aria-hidden="true" />
+    </button>
+  );
+  if (phone) {
+    // Style, questions and samples are all set up in Customisation, which the one button opens.
+    return (
+      <div className="design-source__summary flex flex-col gap-3">
+        <div className={PANEL}>
+          <div className="flex items-center gap-3">
+            {thumb}
+            <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+              <span className={KICKER}>For every order</span>
+              <b>A design made from the buyer&rsquo;s photo</b>
+              <span className="text-sm text-ink-muted">
+                Every order gets its own proof, drawn in this style.
+              </span>
+            </div>
+          </div>
+        </div>
+        {open}
+      </div>
+    );
+  }
   return (
     <div
-      className={`${CARD} design-source__summary border-divider flex-row items-center gap-3 py-2 pr-3 pl-2 phone:flex-wrap`}
+      className={`${CARD} design-source__summary border-divider flex-row items-center gap-3 py-2 pr-3 pl-2`}
     >
-      <StyleThumb
-        styleUrl={styleUrl}
-        stylePreviewUrl={stylePreviewUrl ?? null}
-        styleFullUrl={styleFullUrl ?? null}
-      />
+      {thumb}
       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
         <div className={ROW_TITLE}>For every order</div>
         <div className={ROW_NAME}>A design made from the buyer&rsquo;s photo</div>
@@ -156,14 +248,7 @@ export function CustomSummary({
           {counts.samples !== null && <li>{sampleCount(counts.samples)}</li>}
         </ul>
       </div>
-      <button
-        type="button"
-        className={`${SUMMARY_BUTTON} ${started ? "btn-secondary" : "btn-primary"}`}
-        onClick={onOpen}
-      >
-        {started ? "Edit in Customisation" : "Set up in Customisation"}{" "}
-        <ArrowRightIcon weight="bold" aria-hidden="true" />
-      </button>
+      {open}
     </div>
   );
 }

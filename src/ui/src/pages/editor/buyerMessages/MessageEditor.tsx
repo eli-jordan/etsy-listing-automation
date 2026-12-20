@@ -16,6 +16,8 @@ import {
   LINK,
   LIST,
   PANE,
+  PHONE_LIST,
+  PHONE_PANE,
   SOURCE,
   SOURCE_LABEL,
   SPLIT,
@@ -63,7 +65,7 @@ export function MessageEditor<K extends string>({
   if (current === undefined) return null;
   const detail = pane(current.kind, isPhone ? () => setPhoneDetail(false) : undefined);
   const list = (
-    <ol className={LIST} aria-label={label}>
+    <ol className={isPhone ? PHONE_LIST : LIST} aria-label={label}>
       {entries.map((entry, index) => (
         <MessageListItem
           key={entry.kind}
@@ -144,8 +146,9 @@ export function MessagePane({
   message: MessageText;
   preview: (label: string) => ReactNode;
 }) {
+  const isPhone = useIsPhone();
   return (
-    <div className={PANE}>
+    <div className={isPhone ? PHONE_PANE : PANE}>
       <MessageHead
         title={title}
         edited={edited}

@@ -2397,7 +2397,7 @@ with the same bytes; the ETag then still answers 304.
 `galleryPicture` in `src/ui/src/media.ts` is the one address of a saved gallery entry's picture. It
 puts the entry's token in `v`. The tokens arrive with the saved gallery they describe, so a page
 can't ask for a picture before the save it shows has landed. The Images tab, the image editor's
-strip, the phone's Values sheet, listing cards' slideshows and batch covers show layers; cards and
+strip, the phone's image page, listing cards' slideshows and batch covers show layers; cards and
 covers load lazily and fall back to the plain mockup when the layers can't be drawn. The image
 editor's background is bare, since the canvas draws the layers, and so are an order's pictures.
 

@@ -110,38 +110,35 @@ def _middle(box: dict) -> float:
     return box["y"] + box["height"] / 2
 
 
-def test_the_editor_head_is_one_row_and_the_shirt_sits_beside_its_colours(
+def test_the_pins_share_a_line_and_the_colour_slide_sits_beside_its_controls(
     phone_landscape_page,
 ) -> None:
     page = phone_landscape_page
-    page.goto(f"{_origin(page)}/listings/take-a-hike")
+    origin = _origin(page)
+    page.goto(f"{origin}/listings/take-a-hike")
     title = page.get_by_role("heading", name="take-a-hike")
     title.wait_for(state="visible")
 
-    # Back and "⋯" pinned on one line, then the title and Deploy on the next.
+    # Back, Deploy and "⋯" pinned on one line, the title under them.
     back = page.locator(".page-head--editor .page-head__crumb").bounding_box()
     more = page.get_by_role("button", name="More actions").bounding_box()
+    deploy = page.get_by_role("button", name="Deploy changes").bounding_box()
     assert abs(_middle(back) - _middle(more)) < 12
-    deploy = page.get_by_role("button", name="Deploy changes →").bounding_box()
-    assert abs(_middle(title.bounding_box()) - _middle(deploy)) < 16
+    assert abs(_middle(deploy) - _middle(more)) < 4
     assert title.bounding_box()["y"] >= back["y"] + back["height"] - 2
+    assert_mobile_page_fits(page)
 
-    # The tabs start on the first screen even under the issues banner (the
-    # pinned Back's line pushes their bottom edge just past it), and Variants
-    # puts the shirt beside its colours rather than over them.
+    # The Variants section puts the colour's slide beside the shirt, size and shade controls
+    # rather than over them, and the slide fits the screen's height.
+    page.goto(f"{origin}/listings/take-a-hike/variants")
+    page.get_by_role("heading", name="Variants").wait_for(state="visible")
     viewport = page.viewport_size
-    tabs = page.locator(".tabs").bounding_box()
-    assert tabs["y"] < viewport["height"]
-    shirt = page.locator(".layout--variants > .variants-preview")
-    colours = page.locator(".layout--variants > fieldset").bounding_box()
-    assert shirt.bounding_box()["x"] + shirt.bounding_box()["width"] <= colours["x"] + 1
-
-    # The shirt stays in view while the colours scroll.
-    page.mouse.wheel(0, 800)
-    page.wait_for_timeout(300)
-    held = shirt.bounding_box()
-    assert held["y"] >= 0
-    assert held["y"] + held["height"] <= viewport["height"] + 1
+    slide = page.get_by_role("group", name="black, 1 of 4")
+    slide.wait_for(state="visible")
+    controls = page.get_by_label("Shirt").bounding_box()
+    shirt = slide.bounding_box()
+    assert shirt["x"] + shirt["width"] <= controls["x"] + 1
+    assert shirt["height"] <= viewport["height"]
     assert_mobile_page_fits(page)
 
 
@@ -182,7 +179,7 @@ def test_the_editor_head_fits_one_row_with_ai_mode_running(
         title.wait_for(state="visible")
         page.locator(".aiflow").wait_for(state="visible")
 
-        # Left to right under the pinned Back and "⋯", nothing drawn over its
+        # Left to right in the sheet under the picture, nothing drawn over its
         # neighbour, and all of it on the screen: the title keeps its letters,
         # the AI steps keep to their nodes, and the save state gives way first.
         parts = [
@@ -190,7 +187,6 @@ def test_the_editor_head_fits_one_row_with_ai_mode_running(
             page.locator(".page-head--editor .status-tag"),
             page.locator(".page-head--editor > .page-head__meta"),
             page.locator(".page-head--editor > .aiflow"),
-            page.get_by_role("button", name="Deploy changes →"),
         ]
         boxes = [part.bounding_box() for part in parts]
         for left, right in pairwise(boxes):
@@ -199,5 +195,20 @@ def test_the_editor_head_fits_one_row_with_ai_mode_running(
         assert boxes[0]["width"] >= 80
         assert not page.locator(".aiflow__label").is_visible()
         assert_mobile_page_fits(page)
+
+        # The last step's hover card stays whole on the screen: the head clips sideways, so
+        # the card opens leftwards from its node, inside the clip, rather than off the screen.
+        page.locator(".aiflow__node").last.hover()
+        tip = page.locator(".aiflow__tip").last
+        tip.wait_for(state="visible")
+        card, clip = tip.evaluate(
+            """tip => {
+                let box = tip.parentElement;
+                while (getComputedStyle(box).overflowX !== "clip") box = box.parentElement;
+                return [tip, box].map((e) => e.getBoundingClientRect().toJSON());
+            }"""
+        )
+        assert card["left"] >= max(clip["left"], 0), (card, clip)
+        assert card["right"] <= min(clip["right"], 667), (card, clip)
     finally:
         context.close()

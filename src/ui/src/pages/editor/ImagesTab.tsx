@@ -1,39 +1,29 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import { type ReactNode, useCallback, useState } from "react";
+import { useState } from "react";
 import { templatePhotoUrl } from "../../api/calibrator";
 import { listingSceneArtworkUrl } from "../../api/listings";
 import { client, dataOf } from "../../api/client";
 import { maskUrl } from "../../api/preparation";
 import { templatesQuery } from "../../api/queries";
-import { Lightbox, type LightboxItem } from "../../components/Lightbox";
+import { Lightbox } from "../../components/Lightbox";
 import { useCheckedPicture } from "../../hooks/useCheckedPicture";
 import { LAYERS_FAILED, useLayersShown } from "../../hooks/useLayersShown";
 import type { Sample } from "../../api/samples";
-import {
-  type Artwork,
-  isMockup,
-  type MediaOwner,
-  type SceneSource,
-  mediaKind,
-  mediaLabel,
-  pictureFor,
-  sceneSource,
-} from "../../media";
+import { type Artwork, type MediaOwner, mediaKind, pictureFor, templateEntries } from "../../media";
 import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { imagesWithIssues, useLayerCounts } from "./entryLayers";
-import { defaultSample } from "./gallerySamples";
+import { type Gallery, useGallery } from "./gallery";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
-import { PhoneScreen } from "../../phone/PhoneScreen";
-import { PhoneSheet } from "../../phone/PhoneSheet";
-import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
+import { useIsPhone } from "../../phone/usePhone";
 import { useData } from "../../shell/query";
 import { isBoolean, isNullableNumber, useViewState, viewScope } from "./editorView";
 import {
   type Focus,
   type FocusRef,
   type FocusView,
+  entryFocus,
   firstFocus,
   focusRef,
   isFocusRef,
@@ -41,15 +31,13 @@ import {
   stillThere,
   viewFocus,
 } from "./focus";
-import * as edits from "./mediaEdits";
-import { type Positions, positionSignature } from "./positions/document";
+import type { TemplateActions } from "./LocatorTemplate";
+import { type GalleryEdits, galleryEdits } from "./mediaEdits";
+import { type Adjusting, PhoneImages } from "./phone/PhoneImages";
+import { useImagePage } from "./phone/phoneAddress";
 import type { LiveSource } from "./positions/useLiveScene";
-import {
-  type Positioning,
-  positionTarget,
-  usePositioning,
-  useSavedPositions,
-} from "./positions/usePositioning";
+import { type Positioning, positionTarget, usePositioning } from "./positions/usePositioning";
+import type { ImagePageEdits } from "./useImageEditorRoute";
 
 interface Props {
   detail: ListingDetail;
@@ -59,14 +47,13 @@ interface Props {
   onFlush?: () => void;
   /** A custom listing's samples, whose proofs its mockups print; `null` until they load. */
   samples?: Sample[] | null;
-  /** Opens the image editor (a phone's Values sheet) on a gallery mockup, by entry id; only a
+  /** Opens the image editor (a phone's image page) on a gallery mockup, by entry id; only a
    * saved listing's. */
   onEdit?: (entry: string) => void;
-}
-
-function mediaOwner(owner: MediaOwner | null | undefined, name: string): MediaOwner | null {
-  if (owner !== undefined) return owner;
-  return name ? { kind: "listing", name } : null;
+  /** What a phone's image page edits in a saved listing: its layers and its sample. */
+  pageEdits?: ImagePageEdits;
+  /** The listing's gallery as the editor's shell built it; the tab builds its own without. */
+  gallery?: Gallery;
 }
 
 /** A draft and an unsaved listing template (one with `copies`) have no
@@ -83,17 +70,41 @@ function failedLoad(loads: [{ error: Error | null }, string][]): string {
 }
 const NO_FILES: MediaFileSummary[] = [];
 
-export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, onEdit }: Props) {
+export function ImagesTab(props: Props) {
+  const { gallery } = props;
+  return gallery === undefined ? (
+    <OwnGallery {...props} />
+  ) : (
+    <Images {...props} gallery={gallery} />
+  );
+}
+
+/** The tab mounted alone, without the shell's gallery. */
+function OwnGallery(props: Props) {
+  return <Images {...props} gallery={useGallery(props.detail, props.artwork, props.owner)} />;
+}
+
+function Images({
+  detail,
+  onUpdate,
+  artwork,
+  owner,
+  onFlush,
+  samples,
+  onEdit,
+  pageEdits,
+  gallery,
+}: Props & { gallery: Gallery }) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
     queryKey: ["common-media"],
     queryFn: () => dataOf(client.GET("/api/common-media")),
   });
-  const landscape = useIsPhoneLandscape();
+  const phone = useIsPhone();
   const templates = templatesRead.data ?? NO_TEMPLATES;
   const shared = sharedRead.data ?? NO_FILES;
 
-  const listing = mediaOwner(owner, detail.name);
+  const { listing, saved, scene, items: lightboxItems } = gallery;
   const directory = ownDirectory(listing);
   const directoryKind = directory?.kind ?? null;
   const directoryName = directory?.name ?? null;
@@ -114,19 +125,10 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
   );
   const [actualSize, setActualSize] = useViewState(scope, "actual-size", false, isBoolean);
 
-  const { adjusting, startAdjusting, stopAdjusting } = useAdjustScreen();
-
   function pointAt(next: Focus) {
     setPointed(next);
     setRemembered(focusRef(next));
-    stopAdjusting();
   }
-
-  const letGo = useCallback(() => {
-    setPointed(null);
-    setRemembered(null);
-    stopAdjusting();
-  }, [setRemembered, stopAdjusting]);
 
   const localRead = useData({
     queryKey: ["media-files", directoryKind, directoryName],
@@ -151,34 +153,16 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
     [templatesRead, "failed to load templates"],
   ]);
 
-  const saved = useSavedPositions(detail);
   const layers = useLayerCounts(editedListing(onEdit, detail.name), detail.media);
   const perOrder = detail.kind === "custom" ? (samples ?? null) : undefined;
-  const scene: Artwork | null = artwork !== undefined ? artwork : listingScene(detail, saved);
-  const state: edits.MediaState = { ...detail, newSample: defaultSample(perOrder ?? null) };
-
-  function apply(patch: Record<string, unknown> | null) {
-    if (patch !== null) onUpdate(patch);
-  }
-
-  const lightboxItems: LightboxItem[] = detail.media.map((entry, index) => {
-    const kind = mediaKind(entry);
-    return {
-      id: `${mediaLabel(entry)}-${index}`,
-      label: mediaLabel(entry),
-      url: pictureFor(entry, scene, "editor", listing),
-      fullUrl: pictureFor(entry, scene, "full", listing),
-      ...(kind === "image" ? { placeholderUrl: pictureFor(entry, scene, "tile", listing) } : {}),
-      kind,
-    };
-  });
+  const edits = galleryEdits(detail, perOrder, onUpdate, onFlush);
 
   const files = directory === null ? shared : [...local, ...shared];
-  const phone = useIsPhone();
-  const upright = isUpright(phone, landscape);
+  const page = useImagePage(detail.media);
+  // A phone points at the image whose page is open, and at nothing else (plan P6).
   const focus =
-    stillThere(pointed ?? restoreFocus(remembered, templates, files), detail.media) ??
-    initialFocus(upright, detail, templates, files);
+    pageFocus(detail.media, page.index, templates, files) ??
+    pointedFocus(phone, pointed, remembered, detail.media, templates, files);
   const view = useCheckedView(
     focus === null ? null : viewFocus(focus, detail, templates, scene, listing),
   );
@@ -191,88 +175,91 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
   );
   const positioning = usePositioning({
     positions: detail.template_positions,
+    // A phone's template card says it already, under its colours.
     appliesTo: (template) =>
-      `Applies to all ${templateEntries(detail, template)} ${template} colours in this listing`,
+      phone
+        ? null
+        : `Applies to all ${templateEntries(detail.media, template)} ${template} colours in this listing`,
     ...target,
     summary: templates.find((t) => t.name === target.template),
     savedComposite: view?.picture ?? "",
     saved,
     onPositions: (positions) => onUpdate({ template_positions: positions }),
     onFlush,
-    adjustScreen: upright,
+    phone,
   });
-
-  const adjustable = adjustTarget(upright, selectedIndex, positioning);
-  const [adding, setAdding] = useState(false);
-  const closeAdding = useCallback(() => setAdding(false), []);
-  const locator = (
+  const source = liveSource(detail, focus, selectedIndex);
+  const adjusting = useAdjusting(
+    page.key,
+    phone && selectedIndex !== null ? positioning : null,
+    source,
+  );
+  const templateActions = actionsOf(edits, pointAt);
+  const locatorFor = (onPickTemplate?: (template: string) => void) => (
     <MediaLocator
       detail={detail}
       templates={templates}
       local={directory === null ? null : local}
       owner={listing}
       shared={shared}
-      onToggleTemplate={(template, colour) => apply(edits.toggleEntry(state, template, colour))}
-      onToggleFile={(ref) => apply(edits.toggleFile(detail, ref))}
-      onAddMissingColours={(template) => apply(edits.addEveryMissingColour(state, template))}
-      onToggleSwatchSource={(template) => apply(edits.toggleSwatchSource(state, template))}
-      {...canvasAdder(detail, onEdit, () => apply(edits.addCanvas(state)))}
+      {...templateActions}
+      onToggleFile={edits.toggleFile}
+      {...canvasAdder(detail, onEdit, edits.addCanvas)}
       onFocus={pointAt}
       scope={scope}
-    />
-  );
-
-  const pane = (
-    <PreviewPane
-      view={view}
-      placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
-      positioning={positioning}
-      source={liveSource(detail, focus, selectedIndex)}
-      opener={reelOpener(view, setLightboxIndex)}
-      emptyText={emptyStageText(phone)}
-      phone={phone}
-      adjustScreen={upright}
-      actions={
-        view === null ? null : (
-          <>
-            <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
-            <ToggleButton view={view} onToggle={toggleFocused} />
-          </>
-        )
-      }
+      {...(onPickTemplate === undefined ? {} : { onPickTemplate })}
     />
   );
 
   function toggleFocused() {
     if (focus === null) return;
     if (focus.kind === "canvas") {
-      if (selectedIndex !== null) apply(edits.removeAt(detail, selectedIndex));
-      return;
-    }
-    apply(
-      focus.kind === "file"
-        ? edits.toggleFile(detail, focus.asset.ref)
-        : edits.toggleEntry(state, focus.template, focus.colour),
+      if (selectedIndex !== null) edits.removeAt(selectedIndex);
+    } else if (focus.kind === "file") edits.toggleFile(focus.asset.ref);
+    else edits.toggleTemplate(focus.template, focus.colour);
+  }
+
+  if (phone) {
+    return (
+      <PhoneImages
+        detail={detail}
+        gallery={gallery}
+        layerCounts={layers}
+        status={status}
+        locator={locatorFor}
+        page={page}
+        edits={edits}
+        templates={templates}
+        templateActions={templateActions}
+        samples={perOrder}
+        pageEdits={pageEdits}
+        adjusting={adjusting}
+      />
     );
   }
 
   return (
-    <div className="images-tab phone:grid-cols-[minmax(0,1fr)]">
-      {phone ? (
-        <PhoneSheet
-          open={adding}
-          title="Add media"
-          onClose={closeAdding}
-          className="[&_.locator]:p-0 [&_.locator]:[border:none] [&_.locator]:[background:transparent] [&_.locator\_\_title]:hidden [&_.locator\_\_list]:min-h-0 [&_.locator\_\_list]:overflow-visible [&_.loc-tmpl\_\_head]:min-h-[52px] [&_.loc-tmpl_.btn-like]:min-h-[40px] [&_.locator\_\_modes_.seg-opt]:min-h-[44px]"
-        >
-          {locator}
-        </PhoneSheet>
-      ) : (
-        locator
-      )}
+    <div className="images-tab">
+      {locatorFor()}
 
-      <div className="images-right phone:[&>.reel]:-order-1 phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start] phone-landscape:[&>.preview-pane]:row-[1/span_2] phone-landscape:[&>.preview-pane]:col-[1] phone-landscape:[&>.preview-pane]:sticky phone-landscape:[&>.preview-pane]:top-(--editor-under-tabs) phone-landscape:[&>.preview-pane]:max-h-[calc(100dvh-var(--editor-under-tabs)-var(--space-2))] phone-landscape:[&>.preview-pane]:overflow-y-auto phone-landscape:[&>.preview-pane]:overscroll-contain phone-landscape:[&>.reel]:row-[1] phone-landscape:[&>.reel]:col-[2] phone-landscape:[&>.app\_\_status]:row-[2] phone-landscape:[&>.app\_\_status]:col-[2]">
-        {upright ? null : pane}
+      <div className="images-right">
+        <PreviewPane
+          view={view}
+          placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
+          positioning={positioning}
+          source={source}
+          opener={reelOpener(view, setLightboxIndex)}
+          emptyText="Point at something on the left"
+          phone={false}
+          actions={
+            view === null ? null : (
+              <>
+                <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
+                <ToggleButton view={view} onToggle={toggleFocused} />
+              </>
+            )
+          }
+        />
 
         <MediaReel
           media={detail.media}
@@ -281,30 +268,19 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
           selectedIndex={selectedIndex}
           listing={listing}
           files={files}
-          onRemove={(index) => apply(edits.removeAt(detail, index))}
-          onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
+          onRemove={edits.removeAt}
+          onReorder={edits.reorder}
           onFocus={pointAt}
           positioned={new Set(Object.keys(detail.template_positions ?? {}))}
           layerCounts={layers}
           withIssues={imagesWithIssues(detail.issues)}
           {...editing(onEdit)}
-          {...phoneReel(phone, {
-            onAdd: () => setAdding(true),
-            onView: setLightboxIndex,
-            onDeselect: letGo,
-            onAdjust: adjustHandler(adjustable, startAdjusting),
-            valuesOf: valuesButton(detail.kind, onEdit),
-          })}
         />
 
         <p role="status" className="app__status">
           {status}
         </p>
       </div>
-
-      <AdjustScreen open={adjusting} target={adjustable} view={view} onClose={stopAdjusting}>
-        {pane}
-      </AdjustScreen>
 
       {lightboxIndex !== null && lightboxItems[lightboxIndex] !== undefined && (
         <Lightbox
@@ -344,97 +320,69 @@ function useCheckedView(view: FocusView | null): FocusView | null {
   return { ...view, picture: src, notes };
 }
 
-/** Adjust, on an upright phone, opens straight into Position mode, since
- * adjusting is what it is for. */
-function useAdjustScreen() {
-  const [adjusting, setAdjusting] = useState(false);
-  const stopAdjusting = useCallback(() => setAdjusting(false), []);
-  const startAdjusting = useCallback((positioning: Positioning) => {
-    setAdjusting(true);
-    if (!positioning.on) positioning.toggle();
-  }, []);
-  return { adjusting, startAdjusting, stopAdjusting };
-}
-
-/** None on an upright phone, where there is no pane and a selection is only a
- * moves bar. */
-function initialFocus(
-  upright: boolean,
-  detail: ListingDetail,
-  templates: readonly TemplateSummary[],
-  files: readonly MediaFileSummary[],
-): Focus | null {
-  return upright ? null : firstFocus(detail.media, templates, files);
-}
-
-function isUpright(phone: boolean, landscape: boolean): boolean {
-  return phone && !landscape;
-}
-
-function adjustTarget(
-  upright: boolean,
-  selectedIndex: number | null,
+/**
+ * A phone's Adjust position, in place on the open image page: Position mode on from Adjust
+ * position until Done, for that page alone, so another page opens with its picture's swipe and
+ * tap.
+ */
+function useAdjusting(
+  pageKey: string | undefined,
   positioning: Positioning | null,
-): Positioning | null {
-  return upright && selectedIndex !== null ? positioning : null;
-}
-
-function phoneReel(
-  phone: boolean,
-  handlers: {
-    onAdd: () => void;
-    onView: (index: number) => void;
-    onDeselect: () => void;
-    onAdjust: (() => void) | undefined;
-    valuesOf: (entry: MediaEntry) => (() => void) | undefined;
-  },
-) {
-  if (!phone) return {};
-  const { onAdjust, ...rest } = handlers;
-  return onAdjust === undefined ? rest : { ...rest, onAdjust };
-}
-
-/** What a phone's image offers to change: the values in its layers, and on a custom listing its
- * sample, whether it has layers or not. */
-function valuesButton(kind: ListingDetail["kind"], onEdit: ((entry: string) => void) | undefined) {
-  return (entry: MediaEntry) => {
-    if (onEdit === undefined || typeof entry === "string") return undefined;
-    const { id, layers } = entry;
-    if (id === undefined || (kind !== "custom" && !layers)) return undefined;
-    return () => onEdit(id);
+  source: LiveSource | null,
+): Adjusting | null {
+  const [adjusted, setAdjusted] = useState<string | undefined>(undefined);
+  if (positioning === null || source === null || pageKey === undefined) return null;
+  return {
+    positioning,
+    source,
+    on: adjusted === pageKey,
+    start: () => {
+      setAdjusted(pageKey);
+      if (!positioning.on) positioning.toggle();
+    },
+    done: () => {
+      setAdjusted(undefined);
+      if (positioning.on) positioning.toggle();
+    },
   };
 }
 
-function adjustHandler(
-  target: Positioning | null,
-  start: (positioning: Positioning) => void,
-): (() => void) | undefined {
-  return target === null ? undefined : () => start(target);
+/** What the desktop's preview points at: the last thing pointed at, or the first image. A phone
+ * has no preview beside its list. */
+function pointedFocus(
+  phone: boolean,
+  pointed: Focus | null,
+  remembered: FocusRef | null,
+  media: readonly MediaEntry[],
+  templates: readonly TemplateSummary[],
+  files: readonly MediaFileSummary[],
+): Focus | null {
+  if (phone) return null;
+  return (
+    stillThere(pointed ?? restoreFocus(remembered, templates, files), media) ??
+    firstFocus(media, templates, files)
+  );
 }
 
-function AdjustScreen({
-  open,
-  target,
-  view,
-  onClose,
-  children,
-}: {
-  open: boolean;
-  target: Positioning | null;
-  view: FocusView | null;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  if (!open || target === null || view === null) return null;
-  return (
-    <PhoneScreen
-      title={view.title}
-      onClose={onClose}
-      className="adjust-screen phone:[&_.phone-screen\_\_body]:p-[var(--space-3)_var(--space-3)_calc(var(--space-3)+env(safe-area-inset-bottom,0px))]"
-    >
-      {children}
-    </PhoneScreen>
-  );
+/** What a phone's open image page points the preview at, for its Adjust position. */
+function pageFocus(
+  media: readonly MediaEntry[],
+  index: number | null,
+  templates: readonly TemplateSummary[],
+  files: readonly MediaFileSummary[],
+): Focus | null {
+  const entry = index === null ? undefined : media[index];
+  return entry === undefined ? null : restoreFocus(entryFocus(entry), templates, files);
+}
+
+/** The locator's template card's actions: the gallery's edits, and pointing the preview. */
+function actionsOf(edits: GalleryEdits, onFocus: (focus: Focus) => void): TemplateActions {
+  return {
+    onToggleTemplate: edits.toggleTemplate,
+    onAddMissingColours: edits.addMissingColours,
+    onToggleSwatchSource: edits.toggleSwatchSource,
+    onFocus,
+  };
 }
 
 /** A saved listing's gallery can take a canvas, which only the image editor can draw. */
@@ -455,19 +403,6 @@ function editing(onEdit: ((entry: string) => void) | undefined) {
   return onEdit === undefined ? {} : { onEdit };
 }
 
-/** A custom listing has no design file: outside the gallery its scenes print nothing. */
-function listingScene(
-  detail: ListingDetail,
-  saved: Positions | null | undefined,
-): SceneSource | null {
-  const signatures = Object.fromEntries(
-    Object.entries(saved ?? {}).map(([template, entry]) => [template, positionSignature(entry)]),
-  );
-  const design = detail.kind === "custom" ? "per-order" : detail.design_content_hash;
-  const source = sceneSource(detail.name, design, signatures);
-  return source && { ...source, gallery: detail };
-}
-
 function liveSource(
   detail: ListingDetail,
   focus: Focus | null,
@@ -485,10 +420,6 @@ function liveSource(
       listingSceneArtworkUrl(detail.name, template, colour, placement, version, id ?? null),
     mask: (placement) => maskUrl(template, placement),
   };
-}
-
-function emptyStageText(phone: boolean): string {
-  return phone ? "Tap an image in the gallery to see it here" : "Point at something on the left";
 }
 
 function reelOpener(view: FocusView | null, onOpen: (index: number) => void): PaneOpener {
@@ -517,8 +448,8 @@ function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => voi
 }
 
 /** Beside the preview of a gallery mockup: opens it in the image editor, where its sample
- * is chosen too (interactions.md, *Opening the editors*). A plain file has none, nor has a
- * phone, where the tile's Values button stands for it. */
+ * is chosen too (interactions.md, *Opening the editors*). A plain file has none. Only the desktop
+ * has it: a phone's image page holds the layers and sample. */
 function EditImage({
   media,
   index,
@@ -528,10 +459,8 @@ function EditImage({
   index: number | null;
   onEdit: ((entry: string) => void) | undefined;
 }) {
-  const phone = useIsPhone();
   const entry = index === null ? undefined : media[index];
-  if (phone || onEdit === undefined || typeof entry !== "object" || entry.id === undefined)
-    return null;
+  if (onEdit === undefined || typeof entry !== "object" || entry.id === undefined) return null;
   const id = entry.id;
   return (
     <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(id)}>
@@ -539,8 +468,4 @@ function EditImage({
       Edit image
     </button>
   );
-}
-
-function templateEntries(detail: ListingDetail, template: string): number {
-  return detail.media.filter((e) => isMockup(e) && e.template === template).length;
 }

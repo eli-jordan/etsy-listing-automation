@@ -6,7 +6,7 @@ import {
   type SampleOrder,
 } from "../../../api/listingMessages";
 import { type Shown, useFilled } from "./useFilled";
-import { MUTED, PREVIEW, PREVIEW_HEAD } from "./ui";
+import { MUTED, PREVIEW, PREVIEW_HEAD, SAMPLES } from "./ui";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { Segmented } from "../../../components/ui/Segmented";
 
@@ -44,6 +44,7 @@ export function MessagePreview({
         {samples.length > 0 && (
           <Segmented
             label="Sample order"
+            className={SAMPLES}
             value={sample}
             options={samples.map((s) => ({ value: s.id, label: s.label }))}
             onChange={onSample}

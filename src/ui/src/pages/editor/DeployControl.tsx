@@ -1,11 +1,41 @@
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
+import { CloudArrowUpIcon } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { latestRun } from "../../api/runs";
 import type { RunSummary } from "../../types";
 import type { Settled } from "../../hooks/writeLoop";
 import { useData } from "../../shell/query";
 import { useIsPhone } from "../../phone/usePhone";
+import { PIN_ACCENT, PIN_GLASS, ROUND_PIN } from "./phone/PinnedActions";
 
 type PageHeadState = "deploy" | "progress" | "deployed" | "failed";
+
+/** A phone's round pin for each state (plan P5): each opens the deploy screen. */
+const PIN: Record<PageHeadState, { label: string; icon: ReactNode; fill: string }> = {
+  deploy: {
+    label: "Deploy changes",
+    icon: <CloudArrowUpIcon weight="bold" aria-hidden="true" />,
+    fill: PIN_ACCENT,
+  },
+  progress: {
+    label: "Deploying, view progress",
+    icon: <CircleNotchIcon weight="bold" aria-hidden="true" />,
+    fill: PIN_GLASS,
+  },
+  deployed: {
+    label: "Deployed, view result",
+    icon: <CheckIcon weight="bold" aria-hidden="true" />,
+    fill: PIN_GLASS,
+  },
+  failed: {
+    label: "Deploy failed, view",
+    icon: <WarningIcon weight="bold" aria-hidden="true" />,
+    fill: "glass-clear text-danger-700",
+  },
+};
 
 function pageHeadState(run: RunSummary | null): PageHeadState {
   if (run === null || run.seen || run.phase === "cancelled") return "deploy";
@@ -30,17 +60,33 @@ export function DeployControl({ name, flush }: { name: string; flush: () => Prom
     if (settled.written) navigate(deployUrl);
   }
 
-  switch (pageHeadState(run)) {
+  const state = pageHeadState(run);
+  if (phone) {
+    const { label, icon, fill } = PIN[state];
+    return (
+      <button
+        type="button"
+        className={`${ROUND_PIN} ${fill}`}
+        aria-label={label}
+        aria-busy={state === "progress" || undefined}
+        onClick={() => (state === "deploy" ? void startDeploy() : navigate(deployUrl))}
+      >
+        {icon}
+      </button>
+    );
+  }
+
+  switch (state) {
     case "progress":
       return (
         <button type="button" className="btn btn-secondary" onClick={() => navigate(deployUrl)}>
-          {phone ? <>Deploying&hellip; &rarr;</> : <>Deploying&hellip; View progress &rarr;</>}
+          Deploying&hellip; View progress &rarr;
         </button>
       );
     case "deployed":
       return (
         <button type="button" className="btn btn-secondary" onClick={() => navigate(deployUrl)}>
-          {phone ? <>Deployed &#10003; &rarr;</> : <>Deployed &#10003; View result &rarr;</>}
+          Deployed &#10003; View result &rarr;
         </button>
       );
     case "failed":
@@ -51,13 +97,8 @@ export function DeployControl({ name, flush }: { name: string; flush: () => Prom
       );
     case "deploy":
       return (
-        <button
-          type="button"
-          className="btn btn-primary"
-          aria-label={phone ? "Deploy changes →" : undefined}
-          onClick={() => void startDeploy()}
-        >
-          {phone ? <>Deploy &rarr;</> : <>Deploy changes &rarr;</>}
+        <button type="button" className="btn btn-primary" onClick={() => void startDeploy()}>
+          Deploy changes &rarr;
         </button>
       );
   }

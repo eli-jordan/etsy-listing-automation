@@ -27,6 +27,11 @@ export function destination(entry: BatchIndexEntry): string {
 }
 
 /** Add designs reopens a batch's unfinished add, or starts an upload bound to the batch. */
+/** The new batch flow with `template` chosen. */
+export function newBatchPath(template: string): string {
+  return `/batches/new?template=${encodeURIComponent(template)}`;
+}
+
 export function addDesignsPath(batchId: string, pendingAdd: string | null | undefined): string {
   return pendingAdd
     ? `/batches/staging/${encodeURIComponent(pendingAdd)}`

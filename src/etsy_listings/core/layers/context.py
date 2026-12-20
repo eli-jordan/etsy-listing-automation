@@ -53,7 +53,7 @@ class SavedListing:
     @cached_property
     def tones(self) -> dict[str, Tone]:
         try:
-            return dict(self.workspace.load_garment_profile(self.config.garment_profile).colors)
+            return dict(self.workspace.load_garment_profile(self.config.garment_profile).tones)
         except (ConfigLoadError, OSError, ValueError):
             return {}
 

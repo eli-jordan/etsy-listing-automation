@@ -598,7 +598,11 @@ def check_scene_preview(
 def _scene_layers(
     target: Target, template: str, colour: str | None, entry: str | None
 ) -> SceneLayers:
-    """What ``template``'s scene paints for the *saved* listing."""
+    """What ``template``'s scene paints for the *saved* listing, in ``colour``.
+
+    ``entry`` names the gallery entry whose sample prints. It may be asked for in another colour
+    of its template: a phone recolours an image in place (keeping its id) before the save lands.
+    """
     try:
         listing = listing_scenes(target.workspace, target.name)
     except ConfigLoadError as exc:
@@ -608,8 +612,8 @@ def _scene_layers(
     selected = next((e for e in listing.entries if e.id == entry), None)
     if entry is not None and selected is None:
         raise HTTPException(status_code=404, detail=f"no gallery entry {entry!r}")
-    if selected is not None and (selected.template, selected.colour) != (template, colour):
-        raise HTTPException(status_code=422, detail="entry does not match template and colour")
+    if selected is not None and selected.template != template:
+        raise HTTPException(status_code=422, detail="entry does not match template")
     sample = selected.sample if selected is not None else None
     return SceneLayers(colour, listing.artwork(sample), listing.boxes(template))
 
@@ -669,7 +673,7 @@ def list_garment_profiles(request: Request) -> list[GarmentProfileSummary]:
         profile = facts.garment_profile(name)
         if profile is None:
             continue
-        result.append(from_object(GarmentProfileSummary, profile, name=name))
+        result.append(from_object(GarmentProfileSummary, profile, name=name, colors=profile.tones))
     return result
 
 
@@ -689,6 +693,7 @@ def list_pricing_plans(request: Request, garment_profile: str = "") -> list[Pric
             garment_profile=option.plan.garment_profile,
             compatible=option.compatible,
             ref=pricing_plan_ref(option.path, root=workspace.root),
+            prices={size: str(price) for size, price in option.plan.prices.items()},
         )
         for option in options
     ]

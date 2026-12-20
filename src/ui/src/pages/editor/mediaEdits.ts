@@ -1,6 +1,7 @@
-import { isInMedia, isMockup, mediaKind, missingColours } from "../../media";
-import type { CanvasMediaEntry, MediaEntry, TemplateMediaEntry } from "../../types";
-import type { SampleChoice } from "./gallerySamples";
+import { isInMedia, isMockup, mediaKind, missingColours, suppliesSwatch } from "../../media";
+import type { Sample } from "../../api/samples";
+import type { CanvasMediaEntry, ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
+import { defaultSample, type SampleChoice } from "./gallerySamples";
 
 /**
  * Pure patch builders for a listing's images: each returns the patch to send,
@@ -41,6 +42,40 @@ export function toggleEntry(
   }
   if (roomLeft(detail.media) === 0) return null;
   return { media: [...detail.media, newEntry(detail, template, colour)] };
+}
+
+/** One image of `template` in `colour` at the end of the gallery, which a phone's add screen
+ * adds; unlike `toggleEntry` it never removes the one already there. */
+export function addEntry(
+  detail: MediaState,
+  template: string,
+  colour: string | null,
+): Patch | null {
+  if (isInMedia(detail.media, template, colour) || roomLeft(detail.media) === 0) return null;
+  return { media: [...detail.media, newEntry(detail, template, colour)] };
+}
+
+/** The mockup at `index` in another colour of its template, in the same place and keeping its id,
+ * so its layers and its page stay its own. `null` for a colour the template already has an image
+ * in: the gallery holds one image per template and colour. */
+export function recolour(detail: MediaState, index: number, colour: string): Patch | null {
+  const entry = detail.media[index];
+  if (!isMockup(entry) || (entry.colour ?? null) === colour) return null;
+  if (isInMedia(detail.media, entry.template, colour)) return null;
+  return { media: detail.media.map((m, i) => (i === index ? { ...entry, colour } : m)) };
+}
+
+/** The colours `template` already has an image in, besides `except`. */
+export function takenColours(
+  media: readonly MediaEntry[],
+  template: string,
+  except: string | null,
+): string[] {
+  return media.flatMap((entry) =>
+    isMockup(entry) && entry.template === template && entry.colour && entry.colour !== except
+      ? [entry.colour]
+      : [],
+  );
 }
 
 function newEntry(detail: MediaState, template: string, colour: string | null): TemplateMediaEntry {
@@ -92,6 +127,41 @@ export function toggleSwatchSource(detail: MediaState, template: string): Patch 
   };
 }
 
+/** The phone's swatch picker's pick: `template` becomes the swatch template, with a photo for every
+ * colour it lacks. The old template's swatch photos go, apart from any with layers, which stay as
+ * ordinary images: removing them would lose the seller's work. `null` when it is already the
+ * template, or when its photos would not fit under Etsy's image limit (`swatchFit`). */
+export function chooseSwatchTemplate(detail: MediaState, template: string): Patch | null {
+  if (detail.etsy.variation_images === template) return null;
+  const fit = swatchFit(detail, template);
+  if (fit.needs > fit.left) return null;
+  const kept = settleGallery(withoutOldSwatches(detail)) ?? [];
+  const additions = entriesForMissing({ ...detail, media: kept }, template);
+  return { media: [...kept, ...additions], etsy: { variation_images: template } };
+}
+
+/** The places `template`'s missing colours need, and the places left once the old template's
+ * swatch photos have gone. */
+export function swatchFit(detail: MediaState, template: string): { needs: number; left: number } {
+  const kept = withoutOldSwatches(detail);
+  return {
+    needs: missingColours(kept, detail.colors, template).length,
+    left: roomLeft(kept),
+  };
+}
+
+/** Swatches off: the photos stay, as ordinary images. */
+export function turnOffSwatches(detail: MediaState): Patch | null {
+  return detail.etsy.variation_images ? { etsy: { variation_images: null } } : null;
+}
+
+function withoutOldSwatches(detail: MediaState): MediaEntry[] {
+  const old = detail.etsy.variation_images ?? null;
+  return detail.media.filter(
+    (entry) => !suppliesSwatch(entry, old) || (isMockup(entry) && Boolean(entry.layers)),
+  );
+}
+
 export function removeAt(detail: MediaState, index: number): Patch | null {
   return settled(detail.media.filter((_, i) => i !== index));
 }
@@ -105,36 +175,40 @@ export function canReorder(media: readonly MediaEntry[], from: number, to: numbe
   return moved(media, from, to) !== null;
 }
 
-function moved(media: readonly MediaEntry[], from: number, to: number): MediaEntry[] | null {
+/** The gallery after moving `from` to `to`, or `null` when the move is refused. */
+export function moved(media: readonly MediaEntry[], from: number, to: number): MediaEntry[] | null {
+  return movedOrder(media, from, to)?.map((index) => media[index] as MediaEntry) ?? null;
+}
+
+/** `moved` as each entry's index before the move (`[2, 0, 1]`), or `null` when the move is
+ * refused. By position, so a file the gallery holds twice keeps its own place. */
+export function movedOrder(
+  media: readonly MediaEntry[],
+  from: number,
+  to: number,
+): number[] | null {
   const entry = media[from];
   if (from === to || entry === undefined) return null;
   const featured = media[1];
   const pinned =
     featured !== undefined && mediaKind(featured) === "video" && mediaKind(entry) === "image";
-  if (!pinned || to === 1) {
-    const next = spliced(media, from, to);
-    return fitsGallery(next) ? next : null;
-  }
-  const next = movedAroundFeaturedVideo(media, featured, from, to);
-  return fitsGallery(next) ? next : null;
+  const order = media.map((_, index) => index);
+  const next =
+    !pinned || to === 1 ? spliced(order, from, to) : movedAroundFeaturedVideo(order, from, to);
+  return fitsGallery(next.map((index) => media[index] as MediaEntry)) ? next : null;
 }
 
-function movedAroundFeaturedVideo(
-  media: readonly MediaEntry[],
-  featured: MediaEntry,
-  from: number,
-  to: number,
-): MediaEntry[] {
-  const rest = media.filter((_, i) => i !== 1);
+function movedAroundFeaturedVideo(order: readonly number[], from: number, to: number): number[] {
+  const rest = order.filter((_, i) => i !== 1);
   const shift = (i: number) => (i > 1 ? i - 1 : i);
   const [thumbnail, ...after] = spliced(rest, shift(from), shift(to));
-  return [thumbnail as MediaEntry, featured, ...after];
+  return [thumbnail as number, order[1] as number, ...after];
 }
 
-function spliced(media: readonly MediaEntry[], from: number, to: number): MediaEntry[] {
-  const next = [...media];
-  const [entry] = next.splice(from, 1);
-  next.splice(to, 0, entry as MediaEntry);
+function spliced(order: readonly number[], from: number, to: number): number[] {
+  const next = [...order];
+  const [index] = next.splice(from, 1);
+  next.splice(to, 0, index as number);
   return next;
 }
 
@@ -170,4 +244,45 @@ export function settleGallery(media: readonly MediaEntry[]): MediaEntry[] | null
 function settled(media: readonly MediaEntry[]): Patch | null {
   const next = settleGallery(media);
   return next === null ? null : { media: next };
+}
+
+/**
+ * The gallery's edits bound to one listing: each applies its rule above to the listing as it is
+ * and hands the change to `update`, a rule's `null` changing nothing. The desktop's locator and
+ * reel and the phone's list, image page and template card all take this one object.
+ */
+export type GalleryEdits = ReturnType<typeof galleryEdits>;
+
+/** `detail`'s gallery edits. A custom listing's new mockups print its newest proof
+ * (`defaultSample`) of `samples`, once they load. */
+export function galleryEdits(
+  detail: ListingDetail,
+  samples: readonly Sample[] | null | undefined,
+  update: (patch: Record<string, unknown>) => void,
+  flush: () => void = () => undefined,
+) {
+  const state: MediaState = {
+    ...detail,
+    newSample: detail.kind === "custom" ? defaultSample(samples ?? null) : null,
+  };
+  const apply = (patch: Patch | null) => {
+    if (patch !== null) update(patch);
+  };
+  return {
+    toggleTemplate: (template: string, colour: string | null) =>
+      apply(toggleEntry(state, template, colour)),
+    addMissingColours: (template: string) => apply(addEveryMissingColour(state, template)),
+    toggleSwatchSource: (template: string) => apply(toggleSwatchSource(state, template)),
+    chooseSwatch: (template: string) => apply(chooseSwatchTemplate(state, template)),
+    turnOffSwatches: () => apply(turnOffSwatches(state)),
+    addEntry: (template: string, colour: string | null) => apply(addEntry(state, template, colour)),
+    recolour: (index: number, colour: string) => apply(recolour(state, index, colour)),
+    removeAt: (index: number) => apply(removeAt(state, index)),
+    reorder: (from: number, to: number) => apply(reorder(state, from, to)),
+    toggleFile: (ref: string) => apply(toggleFile(state, ref)),
+    addCanvas: () => apply(addCanvas(state)),
+    // Any other change to the listing, such as a mockup's sample, and settling it.
+    update,
+    flush,
+  };
 }

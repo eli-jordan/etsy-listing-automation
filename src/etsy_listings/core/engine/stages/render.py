@@ -718,7 +718,7 @@ class _DesignFiles:
 
     def __call__(self, colour: str | None, template: str) -> tuple[Path, str] | Blocked:
         ref = resolved_design(
-            self._listing_cfg.design, colour, self._profile.colors, where=f"template {template!r}"
+            self._listing_cfg.design, colour, self._profile.tones, where=f"template {template!r}"
         )
         if isinstance(ref, Blocked):
             return ref

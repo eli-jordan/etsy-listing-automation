@@ -60,21 +60,32 @@ def test_a_print_area_that_varies_by_garment_size_is_announced(capsys) -> None:
     assert "Recording the largest" in out
 
 
-def test_a_single_kind_template_says_one_image_covers_every_colour(capsys) -> None:
-    new._report_media_choice("lifestyle-01", "single", ["black", "white"], [{}])
-
-    assert "one image for the listing, covering all 2 colours" in capsys.readouterr().out
-
-
-def test_a_colour_matrix_over_etsys_image_limit_says_which_colours_get_photos(capsys) -> None:
-    colours = [f"colour-{n}" for n in range(new.MAX_IMAGES + 5)]
-    media = [{"colour": colour} for colour in colours[: new.MAX_IMAGES]]
-
-    new._report_media_choice("flat-lay-01", "colour-matrix", colours, media)
+def test_every_new_listing_is_told_its_colours_start_off(capsys) -> None:
+    new._report_starting_colours(
+        "lifestyle-01", "single", slug="gildan-5000", classified=True, offered=1
+    )
 
     out = capsys.readouterr().out
-    assert f"Etsy allows {new.MAX_IMAGES} images" in out
-    assert f"All {len(colours)} stay in colors:" in out
+    assert "starts with every colour off" in out
+    assert "lifestyle-01 is a single-kind template: one image for the listing." in out
+    assert "classifies none" not in out
+
+
+def test_a_colour_matrix_template_waits_for_colours_before_it_has_images(capsys) -> None:
+    new._report_starting_colours(
+        "flat-lay-01", "colour-matrix", slug="gildan-5000", classified=True, offered=1
+    )
+
+    assert "no images until colours are on" in capsys.readouterr().out
+
+
+def test_a_garment_that_classifies_no_colour_says_variants_has_none_to_offer(capsys) -> None:
+    new._report_starting_colours(
+        "flat-lay-01", "colour-matrix", slug="gildan-5000", classified=False, offered=3
+    )
+
+    out = capsys.readouterr().out
+    assert "garment-profiles/gildan-5000.yaml classifies none of its 3 colours yet" in out
 
 
 def test_a_design_saved_with_a_doubled_extension_is_a_warning_that_names_it(

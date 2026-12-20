@@ -52,7 +52,7 @@ interface Loaded {
 }
 
 export function ListingTemplateEditorPage() {
-  const { name } = useParams<{ name?: string }>();
+  const { name, section } = useParams<{ name?: string; section?: string }>();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const routeName = name ?? null;
@@ -96,7 +96,8 @@ export function ListingTemplateEditorPage() {
           owner,
           layeredImages: 0,
         });
-        navigate(`/listing-templates/${encodeURIComponent(next)}`, { replace: true });
+        const at = section === undefined ? "" : `/${section}`;
+        navigate(`/listing-templates/${encodeURIComponent(next)}${at}`, { replace: true });
       }}
     />
   );

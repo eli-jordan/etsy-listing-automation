@@ -24,6 +24,8 @@ import {
   listingPath,
   preferProof,
   preferredProof,
+  proofFile,
+  proofUrl,
   sampleFileUrl,
   saveSample,
 } from "../../../api/samples";
@@ -35,6 +37,8 @@ import { useIsPhone } from "../../../phone/usePhone";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import type { MediaEntry } from "../../../types";
 import { imagesUsing } from "../gallerySamples";
+import { photoOf } from "../phone/sampleFaces";
+import { words } from "../../../words";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
 import { LINK } from "./ui";
@@ -473,7 +477,7 @@ function SampleDetail({
                     onClick={() => onOpen(proof, "design")}
                     aria-label={`Open ${label} design`}
                   >
-                    <img src={designOf(listing, sample, proof, "editor")} alt="" />
+                    <img src={proofUrl(listing, sample, proof, "editor")} alt="" />
                   </button>
                   {mockup && (
                     <button
@@ -592,16 +596,7 @@ function SampleStrip({
                 .join(" ")}
             >
               {first ? (
-                <img
-                  src={sampleFileUrl(
-                    listing,
-                    s.id,
-                    `proofs/${first.id}.png`,
-                    first.made_at,
-                    "thumbnail",
-                  )}
-                  alt=""
-                />
+                <img src={proofUrl(listing, s, first, "thumbnail")} alt="" />
               ) : (
                 photo && (
                   <img
@@ -661,13 +656,14 @@ function lightboxItems(
       const design: LightboxItem = {
         id: itemId(s, proof, "design"),
         label: `${label} · design`,
-        url: designOf(listing, s, proof, "editor"),
-        fullUrl: designOf(listing, s, proof, "file"),
-        placeholderUrl: designOf(listing, s, proof, "thumbnail"),
+        url: proofUrl(listing, s, proof, "editor"),
+        fullUrl: proofUrl(listing, s, proof, "file"),
+        placeholderUrl: proofUrl(listing, s, proof, "thumbnail"),
+        transparent: true,
       };
       const mockup = mockupOf(listing, s, proof, custom, colour, "editor");
       if (mockup === null) return [design];
-      const on = colour ? ` on ${colourName(colour)}` : "";
+      const on = colour ? ` on ${words(colour)}` : "";
       const placeholderUrl = mockupOf(listing, s, proof, custom, colour, "tile");
       return [
         design,
@@ -693,17 +689,6 @@ const blankDraft = (count: number): SampleDraft => ({
 const itemId = (s: Sample, proof: SampleProof, kind: "design" | "mockup") =>
   `${s.id}-${proof.id}-${kind}`;
 
-const proofFile = (proof: SampleProof) => `proofs/${proof.id}.png`;
-
-function designOf(
-  listing: string,
-  s: Sample,
-  proof: SampleProof,
-  size: "file" | "thumbnail" | "editor" = "editor",
-): string {
-  return sampleFileUrl(listing, s.id, proofFile(proof), proof.made_at, size);
-}
-
 /** The proof on the listing's proof mockup in its first colour; none until one is chosen. */
 function mockupOf(
   listing: string,
@@ -715,21 +700,11 @@ function mockupOf(
 ): string | null {
   const choice = custom.proof_mockup;
   if (!choice) return null;
-  const design = listingDesign(listing, `samples/${s.id}/${proofFile(proof)}`);
+  const design = listingDesign(listing, `samples/${s.id}/${proofFile(proof.id)}`);
   return mockupPreviewUrl(design, choice.template, colour, choice.position ?? null, {
     scale,
     version: proof.made_at,
   });
-}
-
-/** A listing colour as the lightbox names it: `blue-jean` → "Blue Jean". */
-function colourName(colour: string): string {
-  return colour.replace(/-/g, " ").replace(/(^|\s)\S/g, (c) => c.toUpperCase());
-}
-
-function photoOf(s: Sample, custom: CustomListing): string | undefined {
-  const question = custom.questions.find((q) => q.type === "photo");
-  return question ? s.answers[question.id] : undefined;
 }
 
 function textAnswers(s: Sample, custom: CustomListing): Record<string, string> {

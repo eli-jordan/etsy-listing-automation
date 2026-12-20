@@ -106,15 +106,35 @@ describe("selectColours", () => {
   });
 });
 
+describe("selectColours with colour swatches on", () => {
+  const swatchOn = { etsy: { ...listingDetail().etsy, variation_images: "flat" } };
+
+  it("adds the swatch photo of a colour put on sale", () => {
+    const listing = detail({ ...swatchOn, media: [{ template: "flat", colour: "black" }] });
+    expect(selectColours(listing, ["black", "white", "navy"]).media).toEqual([
+      { template: "flat", colour: "black" },
+      { template: "flat", colour: "navy" },
+    ]);
+  });
+
+  it("leaves an older gap alone", () => {
+    const listing = detail({ ...swatchOn, media: [{ template: "flat", colour: "black" }] });
+    expect("media" in selectColours(listing, ["black", "white"])).toBe(false);
+  });
+
+  it("still puts the colour on sale when the gallery is full", () => {
+    const media = Array.from({ length: 20 }, (_, i) => `${i}.png`);
+    const patch = selectColours(detail({ ...swatchOn, media }), ["black", "white", "navy"]);
+    expect(patch).toEqual({ colors: ["black", "white", "navy"] });
+  });
+});
+
 describe("selectGarmentProfile", () => {
-  it("enables every colour the profile classifies", () => {
-    /* Picking a garment on a new listing (empty colors:) is the ordinary
-       case; the action is the same when switching garments. */
+  it("leaves every colour off on a new listing", () => {
+    /* Picking a garment on a new listing (empty colors:) is the ordinary case: which
+       colours to sell is the seller's choice, made in Variants. */
     expect(selectGarmentProfile(detail({ colors: [] }), "gildan-5000", ["black", "ivory"])).toEqual(
-      {
-        garment_profile: "gildan-5000",
-        colors: ["black", "ivory"],
-      },
+      { garment_profile: "gildan-5000", colors: [] },
     );
   });
 
@@ -148,7 +168,7 @@ describe("selectGarmentProfile", () => {
     });
     expect(selectGarmentProfile(listing, "gildan-5000", ["black", "ivory", "moss"])).toEqual({
       garment_profile: "gildan-5000",
-      colors: ["black", "ivory", "moss"],
+      colors: ["black", "moss"],
       design: {
         "on-light": "designs/dark-ink.png",
         "on-dark": "designs/light-ink.png",

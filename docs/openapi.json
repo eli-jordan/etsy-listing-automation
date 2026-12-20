@@ -7691,6 +7691,15 @@
       },
       "GarmentProfileSummary": {
         "properties": {
+          "color_hex": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "Each colour's dye as ``#rrggbb`` where the profile gives one; the editor samples the\nothers from ``preview_template``'s photo.",
+            "title": "Color Hex",
+            "type": "object"
+          },
           "colors": {
             "additionalProperties": {
               "enum": [
@@ -13520,6 +13529,14 @@
             "title": "Name",
             "type": "string"
           },
+          "prices": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Size to price, formatted as `Money` prints itself, e.g. ``{\"S\": \"349 NOK\"}``.",
+            "title": "Prices",
+            "type": "object"
+          },
           "ref": {
             "description": "Workspace-rooted, ready to PATCH into ``pricing_plan:`` unchanged.",
             "title": "Ref",
@@ -13530,7 +13547,8 @@
           "name",
           "garment_profile",
           "compatible",
-          "ref"
+          "ref",
+          "prices"
         ],
         "title": "PricingPlanSummary",
         "type": "object"

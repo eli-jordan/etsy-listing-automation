@@ -1,6 +1,7 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { PauseCircleIcon } from "@phosphor-icons/react/dist/csr/PauseCircle";
 import { PlayCircleIcon } from "@phosphor-icons/react/dist/csr/PlayCircle";
@@ -17,6 +18,7 @@ import { OpenInMenu } from "../../components/OpenInMenu";
 import { etsyListingUrl, hasOpenTargets, printifyProductUrl } from "../../components/openOn";
 import { useIsPhone } from "../../phone/usePhone";
 import { HeadAlert } from "./HeadAlert";
+import { PIN_ACCENT, PIN_GLASS, ROUND_PIN } from "./phone/PinnedActions";
 import type { Patch } from "../../hooks/listingAutosave";
 import type { Settled } from "../../hooks/writeLoop";
 import type { ListingDetail } from "../../types";
@@ -184,6 +186,13 @@ function useReview(
   };
 }
 
+/** A phone's round pin beside Deploy (plan P5), filled once reviewed; a desktop's button. */
+function reviewLooks(phone: boolean, reviewed: boolean): string {
+  if (phone) return `review-btn ${ROUND_PIN} ${reviewed ? PIN_ACCENT : PIN_GLASS}`;
+  const ink = reviewed ? "text-accent-2-700" : "";
+  return `btn btn-secondary review-btn inline-flex items-center justify-center gap-[6px] whitespace-nowrap [&_svg]:flex-none [&_svg]:size-[18px] ${ink}`;
+}
+
 export function ReviewButton({
   member,
   setMember,
@@ -194,19 +203,27 @@ export function ReviewButton({
   const [error, setError] = useState("");
   const review = useReview(member, setMember, setError);
   const label = member.reviewed ? "Reviewed" : "Mark reviewed";
+  const phone = useIsPhone();
+  const looks = reviewLooks(phone, member.reviewed);
   return (
     <>
       <button
         type="button"
-        className={`btn btn-secondary review-btn inline-flex items-center justify-center gap-[6px] whitespace-nowrap [&_svg]:flex-none [&_svg]:size-[18px] ${member.reviewed ? "text-accent-2-700" : ""}`}
+        className={looks}
         aria-label={label}
         aria-pressed={member.reviewed}
         title={reviewTitle(member)}
         disabled={!member.reviewable}
         onClick={() => review(!member.reviewed)}
       >
-        <CheckCircleIcon weight={member.reviewed ? "fill" : "regular"} aria-hidden="true" />
-        <span className="phone-landscape:hidden">{label}</span>
+        {phone ? (
+          <CheckIcon weight="bold" aria-hidden="true" />
+        ) : (
+          <>
+            <CheckCircleIcon weight={member.reviewed ? "fill" : "regular"} aria-hidden="true" />
+            <span>{label}</span>
+          </>
+        )}
       </button>
       {error && <HeadAlert>{error}</HeadAlert>}
     </>

@@ -229,7 +229,8 @@ def _sampled(entry: TemplateMediaEntry, sample: str, proof: str) -> TemplateMedi
 
 
 def _profile(**update: object) -> GarmentProfile:
-    return PROFILE.model_copy(update=update)
+    """Validated, so a bare tone in ``colors`` becomes a colour as it does in a file."""
+    return GarmentProfile.model_validate({**PROFILE.model_dump(), **update})
 
 
 def _hoodie(title: str) -> GarmentProfile:
