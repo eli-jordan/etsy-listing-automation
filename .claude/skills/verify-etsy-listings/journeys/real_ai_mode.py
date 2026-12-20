@@ -20,7 +20,7 @@ def run(j: Any) -> None:
     page = j.page
     before = j.listing(LISTING)["etsy"]
     j.goto(f"/listings/{LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Listing Details").click()
+    page.locator(".tabs .line-tab", has_text="Listing Details").click()
     ai = page.get_by_role("button", name="AI Mode")
     j.wait_until(ai.is_enabled, "AI Mode is ready (a sample and a ready provider)")
     ai.click()

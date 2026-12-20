@@ -34,11 +34,15 @@ def pick_a_candidate(j: Any) -> None:
     page = j.page
     page.get_by_role("radio", name="Candidate B").click()
     page.get_by_role("img", name="Candidate B", exact=True).wait_for()
-    j.wait_until(lambda: j.order(RECEIPT)["current_version"] == "v2", "order.json: v2 is current")
+    j.wait_until(
+        lambda: j.order(RECEIPT)["current_version"] == "v2", "the order record: v2 is current"
+    )
     j.check(page.get_by_text("Stray lettering in the lower corner").is_visible(), "v2's warning")
     j.shot("02-candidate-b")
     page.get_by_role("radio", name="Candidate A").click()
-    j.wait_until(lambda: j.order(RECEIPT)["current_version"] == "v1", "order.json: v1 is current")
+    j.wait_until(
+        lambda: j.order(RECEIPT)["current_version"] == "v1", "the order record: v1 is current"
+    )
 
 
 def refine_in_the_design_editor(j: Any) -> None:
@@ -53,7 +57,7 @@ def refine_in_the_design_editor(j: Any) -> None:
     j.shot("04-design-agent-working")
     j.wait_until(
         lambda: len(j.order(RECEIPT)["versions"]) >= before + 1,
-        "order.json: a new version",
+        "the order record: a new version",
         seconds=REAL_RUN_SECONDS if j.state.mode == "real" else 60,
     )
     editor.get_by_role("button", name="Run design agent").wait_for()
@@ -77,8 +81,8 @@ def adjust_the_mockup(j: Any) -> None:
     )
     for _ in range(3):
         handle.press("ArrowRight")
-    j.wait_until(lambda: j.order(RECEIPT).get("mockup"), "order.json: the order has a mockup")
-    j.note(f"order.json mockup: {j.order(RECEIPT)['mockup']}")
+    j.wait_until(lambda: j.order(RECEIPT).get("mockup"), "the order record: the order has a mockup")
+    j.note(f"the order record's mockup: {j.order(RECEIPT)['mockup']}")
     j.shot("06-mockup")
     dialog.get_by_role("button", name="Done").click()
 

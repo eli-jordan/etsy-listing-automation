@@ -11,6 +11,7 @@ to nothing, so no request reaches Etsy.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 RECEIPT = 4271093384
@@ -58,5 +59,8 @@ def run(j: Any) -> None:
 
 
 def _conversation(j: Any) -> str:
-    path = j.workspace / ".state" / "conversations" / f"{RECEIPT}.jsonl"
-    return path.read_text(encoding="utf-8") if path.exists() else ""
+    """The receipt's stored conversation as text, empty before anything is stored."""
+    try:
+        return json.dumps(j.conversation(RECEIPT))
+    except OSError:
+        return ""
