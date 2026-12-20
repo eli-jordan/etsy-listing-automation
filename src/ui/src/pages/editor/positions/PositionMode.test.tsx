@@ -688,12 +688,10 @@ describe("the gallery", () => {
   });
 });
 
-/** A phone adjusts in place, on the image page Adjust position is on (seller review 5). */
-describe.each([
-  ["upright", {}],
-  ["sideways", { sideways: true }],
-])("on a phone held %s", (_held, how) => {
-  beforeEach(() => onPhone({ ...how, reducedMotion: true }));
+/** A phone adjusts in place, on the image page Adjust position is on (seller review 5). Held
+ * sideways differs only in CSS, which the landscape browser tests cover. */
+describe("on a phone", () => {
+  beforeEach(() => onPhone({ reducedMotion: true }));
   afterEach(() => vi.unstubAllGlobals());
 
   const imagePage = () => screen.getByRole("dialog", { name: /^Image \d+ of \d+$/ });
