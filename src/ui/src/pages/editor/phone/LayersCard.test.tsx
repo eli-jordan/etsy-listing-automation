@@ -6,6 +6,7 @@ import type { Component, Copy, Field, Layer } from "../../../layers/core/types";
 import { fakeApi, refusal } from "../../../test/api";
 import { fakeCalibrator } from "../../../test/calibrator";
 import { fakeListings, listingDetail } from "../../../test/listings";
+import { WithPhoneAddress } from "../../../test/phoneAddress";
 import { renderAt } from "../../../test/router";
 import { must } from "../../../test/helpers";
 import { fakeSamples } from "../../../test/samples";
@@ -70,7 +71,7 @@ function Gallery({ initial }: { initial: ListingDetail }) {
     showImages: () => undefined,
   });
   return (
-    <>
+    <WithPhoneAddress media={detail.media}>
       <button type="button" onClick={() => editor.edit.onEdit?.("one")}>
         Edit one
       </button>
@@ -82,7 +83,7 @@ function Gallery({ initial }: { initial: ListingDetail }) {
         {...editor.edit}
       />
       {editor.dialog}
-    </>
+    </WithPhoneAddress>
   );
 }
 

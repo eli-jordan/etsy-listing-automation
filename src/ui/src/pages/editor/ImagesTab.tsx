@@ -34,11 +34,11 @@ import {
 } from "./focus";
 import type { TemplateActions } from "./LocatorTemplate";
 import * as edits from "./mediaEdits";
-import { imageIndex, useImagePage } from "./phone/imageAddress";
 import { type Adjusting, PhoneImages } from "./phone/PhoneImages";
+import { useImagePage } from "./phone/phoneAddress";
 import type { LiveSource } from "./positions/useLiveScene";
 import { type Positioning, positionTarget, usePositioning } from "./positions/usePositioning";
-import type { ImagePageEdits, ImagePageRoute } from "./useImageEditorRoute";
+import type { ImagePageEdits } from "./useImageEditorRoute";
 
 interface Props {
   detail: ListingDetail;
@@ -51,8 +51,6 @@ interface Props {
   /** Opens the image editor (a phone's image page) on a gallery mockup, by entry id; only a
    * saved listing's. */
   onEdit?: (entry: string) => void;
-  /** A phone's image page by address; without it the page is this tab's own state. */
-  imagePage?: ImagePageRoute;
   /** What a phone's image page edits in a saved listing: its layers and its sample. */
   pageEdits?: ImagePageEdits;
 }
@@ -79,7 +77,6 @@ export function ImagesTab({
   onFlush,
   samples,
   onEdit,
-  imagePage,
   pageEdits,
 }: Props) {
   const templatesRead = useData(templatesQuery);
@@ -149,11 +146,10 @@ export function ImagesTab({
   }
 
   const files = directory === null ? shared : [...local, ...shared];
-  const page = useImagePage(imagePage);
-  const pageIndex = phone ? imageIndex(detail.media, page.key) : null;
+  const page = useImagePage(detail.media);
   // A phone points at the image whose page is open, and at nothing else (plan P6).
   const focus =
-    pageFocus(detail.media, pageIndex, templates, files) ??
+    pageFocus(detail.media, page.index, templates, files) ??
     pointedFocus(phone, pointed, remembered, detail.media, templates, files);
   const view = useCheckedView(
     focus === null ? null : viewFocus(focus, detail, templates, scene, listing),
@@ -251,8 +247,6 @@ export function ImagesTab({
         status={status}
         locator={locatorFor}
         page={page}
-        routed={imagePage !== undefined}
-        pageIndex={pageIndex}
         apply={apply}
         templates={templates}
         templateActions={templateActions}

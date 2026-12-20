@@ -5,6 +5,7 @@ import type { UseAutosave } from "../../hooks/useAutosave";
 import { fakeCalibrator } from "../../test/calibrator";
 import { must } from "../../test/helpers";
 import { fakeListings, listingDetail } from "../../test/listings";
+import { WithPhoneAddress } from "../../test/phoneAddress";
 import { renderAt } from "../../test/router";
 import { drag, onPhone, swipeCardOpen } from "../../test/touch";
 import type { ListingDetail, MediaEntry, TemplateSummary } from "../../types";
@@ -398,7 +399,11 @@ function Routed({ initial }: { initial: ListingDetail }) {
     autosave: { save: vi.fn(), refresh: vi.fn() } as unknown as UseAutosave,
     showImages: () => undefined,
   });
-  return <ImagesTab detail={detail} onUpdate={update} {...editor.edit} />;
+  return (
+    <WithPhoneAddress media={detail.media}>
+      <ImagesTab detail={detail} onUpdate={update} {...editor.edit} />
+    </WithPhoneAddress>
+  );
 }
 
 describe("the image page's address", () => {

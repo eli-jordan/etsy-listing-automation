@@ -17,8 +17,7 @@ import type { ListingDetail, TemplateSummary } from "../../../types";
 import { OnePngPerListing } from "../DesignSelect";
 import { colourNamesOf, previewTemplate, useSwatches } from "../swatches";
 import { ListingHero } from "./ListingHero";
-import { useSectionAddress } from "./sectionAddress";
-import type { SlideshowEdit } from "./slideshow";
+import { usePhoneSection } from "./phoneAddress";
 import { VideoMark } from "./VideoMark";
 import {
   detailsTitle,
@@ -113,14 +112,15 @@ function SectionRow({
   issues: number;
   strip: ReactNode;
 }) {
-  const { to } = useSectionAddress();
+  const { link } = usePhoneSection();
+  const { to, state } = link(id);
   const Icon = ICON[id];
   return (
     <li className="border-b border-b-divider last:border-b-0">
       <Link
         className="section-row flex min-h-[72px] items-center gap-3 px-[14px] py-3 text-text no-underline"
-        to={to(id)}
-        state={{ fromList: true }}
+        to={to}
+        state={state}
       >
         <span className="section-row__icon grid size-[36px] flex-none place-items-center rounded-[12px] bg-accent-2-100 text-lg text-accent-2-700">
           <Icon weight="bold" aria-hidden />
@@ -150,7 +150,6 @@ export function SectionsPage({
   template,
   items,
   designs,
-  edit,
   samples,
   proposalWaiting,
   head,
@@ -161,8 +160,6 @@ export function SectionsPage({
   items: LightboxItem[];
   /** The Design row's pictures (`designPictures`). */
   designs: readonly string[];
-  /** The slideshow's Edit, where the listing has image addresses (plan P8). */
-  edit: SlideshowEdit | undefined;
   /** A custom listing's samples, once loaded (`usePerOrder`). */
   samples: readonly Sample[] | null;
   proposalWaiting: boolean;
@@ -205,7 +202,7 @@ export function SectionsPage({
   const ids = sectionsFor(template ? "stock" : detail.kind);
   const { ready, total } = readiness(detail.issues, ids);
   return (
-    <GlassDetail hero={items.length === 0 ? null : <ListingHero items={items} edit={edit} />}>
+    <GlassDetail hero={items.length === 0 ? null : <ListingHero items={items} />}>
       <HeadRow>{head}</HeadRow>
       <div className="flex flex-col gap-[6px]">
         <span className="text-sm text-ink-soft">{`${ready} of ${total} sections ready`}</span>
@@ -236,7 +233,7 @@ export function SectionsPage({
 /** A section on a screen of its own: the editor's head, which reads the section's name with a
  * way back to the list, over the section's desktop component. */
 export function SectionScreen({ head, children }: { head: ReactNode; children: ReactNode }) {
-  const { section } = useSectionAddress();
+  const { section } = usePhoneSection();
   // A section opens at its top, wherever the list was scrolled to.
   useEffect(() => {
     document.documentElement.scrollTop = 0;

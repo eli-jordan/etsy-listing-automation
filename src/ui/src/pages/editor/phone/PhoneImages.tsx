@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Sample } from "../../../api/samples";
 import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
 import type { LayerEditor } from "../../../layers/editor/store";
@@ -18,15 +18,15 @@ import { type EditableImage, isEditable } from "../imageLayers";
 import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
 import { useShirtColours } from "../shirtColours";
 import * as edits from "../mediaEdits";
-import type { ImagePageEdits, ImagePageRoute } from "../useImageEditorRoute";
+import type { ImagePageEdits } from "../useImageEditorRoute";
 import { type Adjusting, ImagePage } from "./ImagePage";
 import { ImagesList } from "./ImagesList";
 import { AddTemplatePage } from "./AddTemplatePage";
 import { ColourPicker } from "./ColourPicker";
-import { addedTemplate, addKey, imageKey } from "./imageAddress";
 import { LOCATOR_SHEET } from "./locatorSheet";
 import { LayerBoxes } from "./LayerBoxes";
 import { LayersCard } from "./LayersCard";
+import type { ImagePageAddress } from "./phoneAddress";
 import { SampleCard } from "./SampleCard";
 import { printedSample } from "./sampleFaces";
 import { SwatchEntry } from "./SwatchEntry";
@@ -46,9 +46,8 @@ interface Props {
   status: string;
   /** The add-media panel, the desktop's locator, a template picked in it opening the add screen. */
   locator: (onPickTemplate: (template: string) => void) => ReactNode;
-  page: ImagePageRoute;
-  routed: boolean;
-  pageIndex: number | null;
+  /** The open image's page or add screen (phoneAddress.tsx). */
+  page: ImagePageAddress;
   apply: (patch: Record<string, unknown> | null) => void;
   templates: readonly TemplateSummary[];
   templateActions: TemplateActions;
@@ -78,8 +77,6 @@ export function PhoneImages({
   status,
   locator,
   page,
-  routed,
-  pageIndex,
   apply,
   templates,
   templateActions,
@@ -98,11 +95,10 @@ export function PhoneImages({
   // The image page's picture tapped: the Lightbox at its image.
   const [shown, setShown] = useState<number | null>(null);
   const [actualSize, setActualSize] = useState(false);
+  const pageIndex = page.index;
   const entry = pageIndex === null ? undefined : detail.media[pageIndex];
   const layered = pageEdits !== undefined && entry !== undefined ? layeredImage(entry) : null;
-  const added = addedTemplate(page.key);
-  const addFrom = templates.find((template) => template.name === added);
-  const close = useClosePage(page, page.key !== undefined && pageIndex === null && added === null);
+  const addFrom = templates.find((template) => template.name === page.adding);
   const swatchTemplate = detail.etsy.variation_images ?? null;
   const { swatches } = useShirtColours(detail.garment_profile, detail.colors);
   return (
@@ -116,7 +112,7 @@ export function PhoneImages({
         {locator((template) => {
           // The sheet closes as the add screen opens over the list (sheetHistory.ts).
           setAdding(false);
-          page.open(addKey(template));
+          page.openAdd(template);
         })}
       </PhoneSheet>
       <ImagesList
@@ -136,7 +132,7 @@ export function PhoneImages({
         printed={detail.media.map((media) => printedSample(detail, samples, media))}
         withIssues={imagesWithIssues(detail.issues)}
         onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
-        onOpen={(index) => page.open(imageKey(detail.media, index))}
+        onOpen={page.open}
         onRemove={(index) => apply(edits.removeAt(detail, index))}
         onAdd={() => setAdding(true)}
       />
@@ -150,14 +146,13 @@ export function PhoneImages({
           template={addFrom}
           scene={scene}
           listing={listing}
-          routed={routed}
+          page={page}
           swatches={swatches}
-          onClose={close}
           onAdd={(colour) => {
             const at = detail.media.length;
             onAddEntry(addFrom.name, colour);
             // The new image's page, in place of the add screen: its Back goes to the list.
-            page.open(`@${at + 1}`, true);
+            page.step(at);
           }}
         />
       )}
@@ -166,13 +161,10 @@ export function PhoneImages({
           media={detail.media}
           index={pageIndex}
           picture={pictureFor(entry, scene, "editor", listing)}
-          routed={routed}
-          back={page.fromSlideshow === true ? "Slideshow" : "Images"}
-          onStep={(index) => page.open(imageKey(detail.media, index), true)}
-          onClose={close}
+          page={page}
           onRemove={(index) => {
             apply(edits.removeAt(detail, index));
-            close();
+            page.close();
           }}
           onSlideshow={() => setShown(pageIndex)}
           overlay={
@@ -235,27 +227,6 @@ export function PhoneImages({
       )}
     </div>
   );
-}
-
-/**
- * Closes the image's page once, however it closes: Images, Remove, or (when `gone`) its image
- * leaving the gallery another way, such as an undo. A closed page leaves no address.
- */
-function useClosePage(page: ImagePageRoute, gone: boolean): () => void {
-  const closed = useRef<string | undefined>(undefined);
-  const close = () => {
-    if (page.key === undefined || closed.current === page.key) return;
-    closed.current = page.key;
-    page.close();
-  };
-  useEffect(() => {
-    if (page.key === undefined) closed.current = undefined;
-    else if (gone && closed.current !== page.key) {
-      closed.current = page.key;
-      page.close();
-    }
-  });
-  return close;
 }
 
 /** A saved image with layers, whose values the Layers card edits: a canvas always has them. */

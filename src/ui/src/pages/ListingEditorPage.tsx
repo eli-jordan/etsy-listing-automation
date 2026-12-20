@@ -60,10 +60,13 @@ import { usePageUsable } from "../telemetry/usable";
 import { useGallery } from "./editor/gallery";
 import { PinnedActions } from "./editor/phone/PinnedActions";
 import { StartBatchPin } from "./editor/phone/StartBatchPin";
-import { useSectionAddress } from "./editor/phone/sectionAddress";
 import { designPictures, SECTION_LABEL, type SectionId, type Tab } from "./editor/phone/sections";
+import {
+  PhoneAddressProvider,
+  usePhoneEditorAddress,
+  usePhoneSection,
+} from "./editor/phone/phoneAddress";
 import { SectionScreen, SectionsPage } from "./editor/phone/SectionsPage";
-import { useSlideshowEdit } from "./editor/phone/slideshow";
 import { waitUntilQuiet } from "../telemetry/waits";
 
 const TABS: { id: Tab; desktopPrefix?: string; label: string }[] = [
@@ -335,7 +338,7 @@ export function EditorHead({
   const isPhone = useIsPhone();
   const inlineActions = isPhone ? null : actions;
   const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
-  const address = useSectionAddress();
+  const address = usePhoneSection();
   // A phone's section screen: the way back is to the listing, and the head names the section.
   const section = isPhone ? address.section : null;
   const crumb = headCrumb({ section, listing, back, onBack, close: address.close });
@@ -566,7 +569,18 @@ export function ListingEditorShell(props: ShellProps) {
   const tabs = tabsFor(detail);
   const [desktopTab, setTab] = useShownTab(scope, tabs);
   const isPhone = useIsPhone();
-  const address = useSectionAddress();
+  const [preview, setPreview] = useState<PreviewDesign>(DEFAULT_PREVIEW);
+  const artwork = template ? previewArtwork(preview) : undefined;
+  const owner = props.kind === "listing-template" ? props.owner : undefined;
+  const gallery = useGallery(detail, artwork, owner);
+  const autosave = autosaveOf(props);
+  const address = usePhoneEditorAddress({
+    media: detail.media,
+    items: gallery.items,
+    // Only a saved listing's images have addresses (useImageEditorRoute).
+    images: isPhone && autosave !== undefined && detail.name !== "",
+    flush,
+  });
   useAddressedTab(isPhone, address.section, tabs, setTab);
   const section = phoneSection(isPhone, address.section, tabs);
   const tab = shownTab(isPhone, section, desktopTab);
@@ -592,15 +606,10 @@ export function ListingEditorShell(props: ShellProps) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const [preview, setPreview] = useState<PreviewDesign>(DEFAULT_PREVIEW);
-  const artwork = template ? previewArtwork(preview) : undefined;
-  const owner = props.kind === "listing-template" ? props.owner : undefined;
-  const gallery = useGallery(detail, artwork, owner);
-
   function pickTab(next: Tab) {
     flush();
     if (next !== tab) waitUntilQuiet("switch tab");
-    if (isPhone) address.open(next);
+    if (isPhone) address.openSection(next);
     else setTab(next);
   }
 
@@ -615,7 +624,6 @@ export function ListingEditorShell(props: ShellProps) {
     commit,
     openCustomisation: () => pickTab("customisation"),
   });
-  const autosave = autosaveOf(props);
   usePictureChanges(perOrder.samples, autosave?.refresh);
   const galleryConflict = galleryConflictOf(autosave);
   const showImages = useCallback(() => setTab("images"), [setTab]);
@@ -629,12 +637,6 @@ export function ListingEditorShell(props: ShellProps) {
     showImages,
   });
   const shown = unlessCovered(tab, imageEditor.covering);
-  const slideshowEdit = useSlideshowEdit({
-    media: detail.media,
-    items: gallery.items,
-    page: imageEditor.edit.imagePage,
-    edit: imageEditor.editFromSlideshow,
-  });
 
   const issues = (
     <ShellIssues
@@ -726,68 +728,69 @@ export function ListingEditorShell(props: ShellProps) {
   }
 
   return (
-    <div className="editor">
-      {aiSeo !== null &&
-        aiSeo.run.autoNotice &&
-        aiSeo.run.busy &&
-        createPortal(
-          <div
-            className="ai-auto-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
-            role="status"
-          >
-            <p>AI Mode is writing a title, tags and a description from this design.</p>
-            <button type="button" aria-label="Dismiss" onClick={aiSeo.run.dismissAutoNotice}>
-              ×
-            </button>
-          </div>,
-          document.body,
-        )}
-      {isPhone ? (
-        <PhoneEditor
-          detail={detail}
-          template={template}
-          section={section}
-          items={gallery.items}
-          designs={designPictures(detail, template, perOrder.styleUrl)}
-          edit={slideshowEdit}
-          samples={perOrder.samples}
-          proposalWaiting={(aiSeo?.proposal ?? null) !== null}
-          head={head}
-          conflict={galleryConflict}
-          issues={issues}
-          body={section === "design" ? design : tabBody(shown)}
-        />
-      ) : (
-        <>
-          {head}
-          {galleryConflict}
-          {issues}
-          {design}
-          <Tabs
-            label="Listing sections"
-            className="tabs"
-            value={desktopTab}
-            onChange={pickTab}
-            tabs={tabs.map((t) => {
-              const count = issueCount(detail.issues, t.id);
-              return {
-                id: t.id,
-                label: (
-                  <>
-                    {tabLabel(t)}
-                    {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
-                    {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
-                  </>
-                ),
-              };
-            })}
+    <PhoneAddressProvider value={address}>
+      <div className="editor">
+        {aiSeo !== null &&
+          aiSeo.run.autoNotice &&
+          aiSeo.run.busy &&
+          createPortal(
+            <div
+              className="ai-auto-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
+              role="status"
+            >
+              <p>AI Mode is writing a title, tags and a description from this design.</p>
+              <button type="button" aria-label="Dismiss" onClick={aiSeo.run.dismissAutoNotice}>
+                ×
+              </button>
+            </div>,
+            document.body,
+          )}
+        {isPhone ? (
+          <PhoneEditor
+            detail={detail}
+            template={template}
+            section={section}
+            items={gallery.items}
+            designs={designPictures(detail, template, perOrder.styleUrl)}
+            samples={perOrder.samples}
+            proposalWaiting={(aiSeo?.proposal ?? null) !== null}
+            head={head}
+            conflict={galleryConflict}
+            issues={issues}
+            body={section === "design" ? design : tabBody(shown)}
           />
-          {tabBody(shown)}
-        </>
-      )}
-      {perOrder.dialog}
-      {imageEditor.dialog}
-    </div>
+        ) : (
+          <>
+            {head}
+            {galleryConflict}
+            {issues}
+            {design}
+            <Tabs
+              label="Listing sections"
+              className="tabs"
+              value={desktopTab}
+              onChange={pickTab}
+              tabs={tabs.map((t) => {
+                const count = issueCount(detail.issues, t.id);
+                return {
+                  id: t.id,
+                  label: (
+                    <>
+                      {tabLabel(t)}
+                      {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
+                      {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
+                    </>
+                  ),
+                };
+              })}
+            />
+            {tabBody(shown)}
+          </>
+        )}
+        {perOrder.dialog}
+        {imageEditor.dialog}
+      </div>
+    </PhoneAddressProvider>
   );
 }
 
@@ -805,7 +808,6 @@ function PhoneEditor({
   section: SectionId | null;
   items: ComponentProps<typeof SectionsPage>["items"];
   designs: readonly string[];
-  edit: ComponentProps<typeof SectionsPage>["edit"];
   samples: ComponentProps<typeof SectionsPage>["samples"];
   proposalWaiting: boolean;
   head: ReactNode;
