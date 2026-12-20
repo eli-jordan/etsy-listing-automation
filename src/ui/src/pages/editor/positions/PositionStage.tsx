@@ -42,6 +42,7 @@ const STEM_SCREEN_PX = 22;
  * It shows at once, and the composite fades back in over it, so the render's small differences
  * don't snap. */
 const LIVE = "tp-live pointer-events-none absolute block opacity-0";
+const LIVE_UNUSED = "tp-live hidden";
 const LIVE_ON = "tp-live tp-live--on pointer-events-none absolute block opacity-100";
 const COMPOSITE = "opacity-100 [transition:opacity_160ms_ease-out]";
 const COMPOSITE_HIDDEN = "opacity-0 [transition:none]";
@@ -104,7 +105,8 @@ export function PositionStage({
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const photo = photoBox(rect, size);
       setPhotoPxPerScreenPx(1 / photo.scale);
-      const parent = canvas.current?.offsetParent;
+      // The canvas's containing block: the stage's box, which places it (`relative`).
+      const parent = svg.current?.parentElement;
       if (!(parent instanceof HTMLElement)) return;
       const origin = parent.getBoundingClientRect();
       setOverPhoto({
@@ -174,18 +176,22 @@ export function PositionStage({
   });
 
   const shown = live && drawn;
+  // Until it first draws, the canvas stays out of the page and the SVG unpositioned, so the stage
+  // paints as it did with nothing moved: a WebGL layer under the SVG composites it too.
+  const [painted, setPainted] = useState(false);
+  if (shown && !painted) setPainted(true);
   return (
     <>
       <canvas
         ref={canvas}
-        className={shown ? LIVE_ON : LIVE}
+        className={liveLook(shown, painted)}
         style={overPhoto}
         aria-hidden="true"
       />
       <svg
         ref={svg}
         {...(phone ? { "data-swipe-ignore": "" } : {})}
-        className={`tp-stage relative block touch-none ${className}`}
+        className={`tp-stage ${painted ? "relative " : ""}block touch-none select-none [-webkit-tap-highlight-color:transparent] ${className}`}
         viewBox={`0 0 ${size.w} ${size.h}`}
         onPointerMove={(event) => positioning.move(photoPoint(event))}
         onPointerUp={positioning.end}
@@ -198,7 +204,7 @@ export function PositionStage({
           width={size.w}
           height={size.h}
           aria-label={title}
-          className={shown ? COMPOSITE_HIDDEN : COMPOSITE}
+          className={compositeLook(shown, painted)}
           onLoad={() => positioning.loaded(composite)}
           onError={positioning.recheck}
         />
@@ -234,6 +240,16 @@ export function PositionStage({
       </svg>
     </>
   );
+}
+
+function compositeLook(shown: boolean, painted: boolean): string | undefined {
+  if (shown) return COMPOSITE_HIDDEN;
+  return painted ? COMPOSITE : undefined;
+}
+
+function liveLook(shown: boolean, painted: boolean): string {
+  if (shown) return LIVE_ON;
+  return painted ? LIVE : LIVE_UNUSED;
 }
 
 /** The canvas's size for this stage: sharp on
@@ -333,9 +349,8 @@ function Selected({
         y2={stem.end.y}
       />
       {grip(stem.end.x, stem.end.y, "rotate")}
-      {corners.map((corner, index) => (
-        <g key={index}>{grip(corner.x, corner.y, "scale")}</g>
-      ))}
+      {touch &&
+        corners.map((corner, index) => <g key={index}>{grip(corner.x, corner.y, "scale")}</g>)}
       <circle
         className={`${HANDLE} cursor-grab`}
         cx={stem.end.x}

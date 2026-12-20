@@ -85,12 +85,13 @@ def test_webkit_draws_a_dragged_design_on_the_picture_where_it_was(webkit_phone_
     box = page.get_by_role("button", name=_BOX)
     box.wait_for(state="visible")
     page.wait_for_timeout(600)  # the pictures under the live scene load
-    stage = page.locator(".tp-stage").bounding_box()
+    photo = page.locator(".tp-stage image").first.bounding_box()
     design = box.bounding_box()
-    # The picture under the design's box, which a small move never reaches.
+    # The photo under the design's box, which a small move never reaches. (A mouse drag in
+    # WebKit tints the stage's empty sides as a selection, which a finger never does.)
     top = design["y"] + design["height"] + 30
-    clip = {"x": stage["x"], "y": top, "width": stage["width"], "height": 40}
-    assert top + 40 <= stage["y"] + stage["height"]
+    clip = {"x": photo["x"] + 2, "y": top, "width": photo["width"] - 4, "height": 40}
+    assert top + 40 <= photo["y"] + photo["height"]
     before = _shot(page, clip)
 
     centre = (design["x"] + design["width"] / 2, design["y"] + design["height"] / 2)
