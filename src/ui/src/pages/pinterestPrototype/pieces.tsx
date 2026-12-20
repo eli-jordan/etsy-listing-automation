@@ -271,6 +271,7 @@ export function EditText({ pin, onDone }: { pin: ProtoPin; onDone: () => void })
 export function DayChips({ pin }: { pin: ProtoPin }) {
   const { pins } = useProto();
   const here = pins.findIndex((p) => p.id === pin.id);
+  const posted = (i: number) => pins[i]?.status === "posted";
   return (
     <div>
       <p className="pp-label">Move to another day</p>
@@ -281,6 +282,8 @@ export function DayChips({ pin }: { pin: ProtoPin }) {
             type="button"
             className={i === here ? "pp-daychip is-on" : "pp-daychip is-taken"}
             aria-pressed={i === here}
+            disabled={posted(i)}
+            title={posted(i) ? "Already posted" : undefined}
             onClick={() => proto.move(pin.id, i)}
           >
             {slot.day}

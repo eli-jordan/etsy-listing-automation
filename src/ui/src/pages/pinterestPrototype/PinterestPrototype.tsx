@@ -166,16 +166,15 @@ function PhoneWeek() {
           </div>
         </div>
       </section>
-      <p className="pp-note">
-        Next week's deck arrives Saturday at 9 am.{" "}
-        <Link className="btn-link" to="/pinterest/results">
+      <p className="pp-note mb-3">Next week's deck arrives Saturday at 9 am.</p>
+      <div className="pp-links">
+        <Link className="btn btn-secondary" to="/pinterest/results">
           See results
-        </Link>{" "}
-        ·{" "}
-        <Link className="btn-link" to="/pinterest/settings">
+        </Link>
+        <Link className="btn btn-secondary" to="/pinterest/settings">
           Settings
         </Link>
-      </p>
+      </div>
     </div>
   );
 }
@@ -224,7 +223,11 @@ export function PinterestDonePage() {
   const approved = c.scheduled + c.posted + c.failed;
   return (
     <WithBar>
-      <PageHead crumbs={[back]} title={<h1 className="sr-only">Week approved</h1>} />
+      <PageHead
+        className="pp-headless"
+        crumbs={[back]}
+        title={<h1 className="sr-only">Week approved</h1>}
+      />
       <div className="pb-done">
         <div className="pb-done__fan" aria-hidden="true">
           {pins.map((p) =>

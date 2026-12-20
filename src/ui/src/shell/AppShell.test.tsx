@@ -108,6 +108,7 @@ describe("AppShell", () => {
       "Dashboard",
       "Listings",
       "Orders",
+      "Pinterest",
       "Batches",
       "Listing Templates",
       "Mockup Templates",

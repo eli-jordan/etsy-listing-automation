@@ -83,8 +83,10 @@ function RowActions({ pin, onFill }: { pin: ProtoPin; onFill: () => void }) {
           </button>
         </>
       );
+    case "posted":
+      return <span className="pp-note">3 clicks so far</span>;
     default:
-      return <StatusTag status={pin.status} />;
+      return <span className="pp-note">Posts 8 pm ET</span>;
   }
 }
 
@@ -240,17 +242,6 @@ function PinPanel({ pin }: { pin: ProtoPin }) {
           )}
           <DayChips pin={pin} />
         </>
-      )}
-      {pin.status === "pending" && (
-        <div className="pp-panel__decide">
-          <button type="button" className="btn btn-secondary" onClick={() => proto.skip(pin.id)}>
-            Skip {longDay(pin.day)}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => proto.approve(pin.id)}>
-            <CheckIcon weight="bold" aria-hidden="true" />
-            Approve {longDay(pin.day)}
-          </button>
-        </div>
       )}
     </aside>
   );

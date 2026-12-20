@@ -1288,7 +1288,6 @@
 /* The phone deck inside the real detail shell (Back pinned by PageHead). */
 .pb-deck {
   position: relative;
-  margin-top: calc(-1 * var(--space-6));
 }
 .pb-deck .page-head {
   min-height: 0;
@@ -1307,7 +1306,7 @@
   width: min(
     300px,
     calc(100% - 40px),
-    calc((100dvh - 350px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 1.5)
+    calc((100dvh - 390px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 1.5)
   );
   min-width: 180px;
 }
@@ -1625,4 +1624,94 @@
   .pp-sticky-head {
     position: static;
   }
+}
+
+/* Second pass after the screenshots. */
+.pa-pick {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  background: var(--color-bg);
+}
+.pa-pick img {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.pa-pick[aria-disabled="true"] {
+  opacity: 0.55;
+}
+.pp-panel {
+  top: 84px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}
+.pp-daychip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.page-head.pp-headless {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.pb-count {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 6px;
+  font-size: var(--text-md);
+}
+.pp-links {
+  display: flex;
+  gap: var(--space-2);
+}
+.pb-need .btn,
+.pp-links .btn {
+  min-height: 44px;
+}
+.proto-bar {
+  right: auto;
+  left: 50%;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .proto-bar {
+    top: auto;
+    bottom: calc(var(--phone-tabbar-h, 0px) + 150px);
+    left: 0;
+    align-items: flex-start;
+    flex-direction: column-reverse;
+    transform: none;
+  }
+  .proto-bar__toggle {
+    min-width: 30px;
+    min-height: 64px;
+    padding: 8px 6px;
+    border-radius: 0 12px 12px 0;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: var(--text-xs);
+    opacity: 0.8;
+  }
+  .proto-bar__panel {
+    margin-left: 8px;
+  }
+}
+
+.pb-sheet__pin {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+.pb-sheet__pin .pp-img {
+  border-radius: 10px;
 }

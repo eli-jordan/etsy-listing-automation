@@ -14,6 +14,7 @@ import { useSwipeDeck } from "../../phone/useSwipeDeck";
 import {
   DayChips,
   EditText,
+  PinFacts,
   PinImage,
   PinTools,
   ReasonTag,
@@ -95,6 +96,10 @@ function EditSheet({ pin, onClose }: { pin: ProtoPin; onClose: () => void }) {
   return (
     <PhoneSheet title={`${longDay(pin.day)}'s pin`} onClose={onClose} className="pb-sheet">
       <div className="pb-sheet__body">
+        <div className="pb-sheet__pin">
+          <PinImage pin={pin} />
+          <PinFacts pin={pin} compact />
+        </div>
         {mode === "text" ? (
           <EditText key={`${pin.id}-${pin.pick}`} pin={pin} onDone={() => setMode("main")} />
         ) : (
@@ -143,15 +148,19 @@ export function PhoneDeck() {
 
   return (
     <div className="pb-deck">
-      <PageHead crumbs={[back]} title={<h1 className="sr-only">Review next week's pins</h1>} />
-      <span className="pb-top phone-pin-right">
-        <span>
+      <PageHead
+        className="pp-headless"
+        crumbs={[back]}
+        title={<h1 className="sr-only">Review next week's pins</h1>}
+      />
+      <p className="pb-count">
+        <b>
           {at + 1} of {pins.length}
-        </span>
+        </b>
         <span className="pp-note">
-          {pin.day} {pin.date}, 8 pm
+          {longDay(pin.day)} {pin.date}, 8 pm ET
         </span>
-      </span>
+      </p>
       <WeekDots pins={pins} current={pin.id} />
       <span className="pb-hint pb-hint--l" aria-hidden="true">
         SWIPE TO SKIP

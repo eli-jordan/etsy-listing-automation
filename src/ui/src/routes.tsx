@@ -62,7 +62,6 @@ const sectionOf = (handle: PageTitle): RouteObject => ({
 
 /** Every page, each with its tab title as its `handle`. */
 export const routes: RouteObject[] = [
-  { path: "/pinterest/push", element: <PinterestPushPage />, handle: "Pinterest push" },
   {
     element: <AppShell />,
     children: [
@@ -149,4 +148,6 @@ export const routes: RouteObject[] = [
       },
     ],
   },
+  // PROTOTYPE (throwaway): the fake lock screen, outside the shell.
+  { path: "/pinterest/push", element: <PinterestPushPage />, handle: "Pinterest push" },
 ];
