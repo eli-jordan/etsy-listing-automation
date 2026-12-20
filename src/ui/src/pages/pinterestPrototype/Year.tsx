@@ -411,19 +411,15 @@ function OccasionRow({
   const w = windowOf(o);
   const active = isActive(w);
   const { count } = matchCount(o);
-  const how = [
-    o.sections.length ? `Sections: ${o.sections.join(", ")}` : "",
-    o.keywords.length ? `Keywords: ${o.keywords.join(", ")}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
   return (
     <li className={active ? "py-occ is-active" : "py-occ"}>
       <div className="py-occ__head">
         <button type="button" className="py-occ__name" onClick={onEdit}>
           <b>{o.name}</b>
           {active && <span className="py-badge">Active</span>}
-          <span className="pp-note">{dateLine(o)}</span>
+          <span className="pp-note">
+            {dateLine(o)} · {o.lead} days' lead
+          </span>
         </button>
         <button type="button" className="py-count" onClick={onView}>
           {listings(count)}
@@ -437,9 +433,6 @@ function OccasionRow({
         <span className="py-track__day" style={{ left: `${at(w.date)}%` }} />
         <span className="py-track__today" style={{ left: `${at(TODAY)}%` }} />
       </div>
-      <p className="pp-note py-occ__meta">
-        {whenText(o)} · {o.lead} days' lead{how ? ` · ${how}` : ""}
-      </p>
     </li>
   );
 }
