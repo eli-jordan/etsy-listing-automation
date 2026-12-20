@@ -122,6 +122,14 @@ describe("one design on a phone", () => {
     await waitFor(() => expect(tile(one)).toHaveStyle({ background: SWATCHES.ivory }));
   });
 
+  it("draws the design from its preview, not the small thumbnail, so it is sharp at full width", async () => {
+    renderStrip({ default: HIKE });
+    const one = await screen.findByRole("region", { name: "For all shirts" });
+    const picture = one.querySelector(".design-tile img");
+    expect(picture?.getAttribute("src")).toContain("preview=1");
+    expect(picture?.getAttribute("src")).not.toContain("thumbnail");
+  });
+
   it("suggests a design per shade when sold on light and dark shirts", async () => {
     renderStrip({ default: HIKE });
     expect(await screen.findByText(/Sold on light and dark shirts/)).toBeInTheDocument();
