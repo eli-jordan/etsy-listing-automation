@@ -1,19 +1,12 @@
 import { type ReactNode, useState } from "react";
 import type { Sample } from "../../../api/samples";
-import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
+import { Lightbox } from "../../../components/Lightbox";
 import type { LayerEditor } from "../../../layers/editor/store";
-import {
-  type Artwork,
-  isCanvas,
-  isMockup,
-  type MediaOwner,
-  pictureFor,
-  suppliesSwatch,
-  templateEntries,
-} from "../../../media";
+import { isCanvas, isMockup, pictureFor, suppliesSwatch, templateEntries } from "../../../media";
 import { PhoneSheet } from "../../../phone/PhoneSheet";
 import type { ListingDetail, MediaEntry, TemplateSummary } from "../../../types";
 import { imagesWithIssues } from "../entryLayers";
+import type { Gallery } from "../gallery";
 import { type EditableImage, isEditable } from "../imageLayers";
 import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
 import { useShirtColours } from "../shirtColours";
@@ -40,7 +33,7 @@ interface Props {
   detail: ListingDetail;
   /** What the gallery's mockups print, whose files they are, and its pictures as the Lightbox
    * shows them (`useGallery`). */
-  gallery: { scene: Artwork | null; listing: MediaOwner | null; items: LightboxItem[] };
+  gallery: Pick<Gallery, "scene" | "listing" | "items">;
   layerCounts: Readonly<Record<string, number>>;
   status: string;
   /** The add-media panel, the desktop's locator, a template picked in it opening the add screen. */

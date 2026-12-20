@@ -1,7 +1,9 @@
+import { useMemo } from "react";
 import type { LightboxItem } from "../../components/Lightbox";
 import {
   type Artwork,
   type MediaOwner,
+  type SavedGallery,
   type SceneSource,
   mediaKind,
   mediaLabel,
@@ -19,15 +21,23 @@ function mediaOwner(owner: MediaOwner | null | undefined, name: string): MediaOw
 
 /** A custom listing has no design file: outside the gallery its scenes print nothing. */
 function listingScene(
-  detail: ListingDetail,
+  {
+    name,
+    kind,
+    design_content_hash,
+    picture_versions,
+  }: SavedGallery & {
+    kind: ListingDetail["kind"];
+    design_content_hash: string | null | undefined;
+  },
   saved: Positions | null | undefined,
 ): SceneSource | null {
   const signatures = Object.fromEntries(
     Object.entries(saved ?? {}).map(([template, entry]) => [template, positionSignature(entry)]),
   );
-  const design = detail.kind === "custom" ? "per-order" : detail.design_content_hash;
-  const source = sceneSource(detail.name, design, signatures);
-  return source && { ...source, gallery: detail };
+  const design = kind === "custom" ? "per-order" : design_content_hash;
+  const source = sceneSource(name, design, signatures);
+  return source && { ...source, gallery: { name, picture_versions } };
 }
 
 /**
@@ -48,27 +58,45 @@ export function galleryIds(media: readonly MediaEntry[]): string[] {
 /**
  * A listing's gallery as pictures: whose files they are (`listing`), what its mockups print
  * (`scene`: `artwork` when the caller gives one, as the listing-template editor does) and each
- * item as the Lightbox shows it. The Listing images tab and the phone's hero both read it.
+ * item as the Lightbox shows it. The editor's shell builds it once for the Listing images tab and
+ * the phone's hero; it is worked out again only when the gallery, its saved pictures or what its
+ * mockups print change, so an edit elsewhere in the listing keeps the same items.
  */
 export function useGallery(
   detail: ListingDetail,
   artwork: Artwork | null | undefined,
   owner: MediaOwner | null | undefined,
-) {
-  const listing = mediaOwner(owner, detail.name);
+): Gallery {
+  const { name, kind, design_content_hash, picture_versions, media } = detail;
+  const listing = useMemo(() => mediaOwner(owner, name), [owner, name]);
   const saved = useSavedPositions(detail);
-  const scene: Artwork | null = artwork !== undefined ? artwork : listingScene(detail, saved);
-  const ids = galleryIds(detail.media);
-  const items: LightboxItem[] = detail.media.map((entry, index) => {
-    const kind = mediaKind(entry);
-    return {
-      id: ids[index] as string,
-      label: mediaLabel(entry),
-      url: pictureFor(entry, scene, "editor", listing),
-      fullUrl: pictureFor(entry, scene, "full", listing),
-      ...(kind === "image" ? { placeholderUrl: pictureFor(entry, scene, "tile", listing) } : {}),
-      kind,
-    };
-  });
+  const scene = useMemo(
+    () =>
+      artwork !== undefined
+        ? artwork
+        : listingScene({ name, kind, design_content_hash, picture_versions }, saved),
+    [artwork, name, kind, design_content_hash, picture_versions, saved],
+  );
+  const items = useMemo(() => {
+    const ids = galleryIds(media);
+    return media.map((entry, index): LightboxItem => {
+      const shown = mediaKind(entry);
+      return {
+        id: ids[index] as string,
+        label: mediaLabel(entry),
+        url: pictureFor(entry, scene, "editor", listing),
+        fullUrl: pictureFor(entry, scene, "full", listing),
+        ...(shown === "image" ? { placeholderUrl: pictureFor(entry, scene, "tile", listing) } : {}),
+        kind: shown,
+      };
+    });
+  }, [media, scene, listing]);
   return { listing, saved, scene, items };
+}
+
+export interface Gallery {
+  listing: MediaOwner | null;
+  saved: Positions | null | undefined;
+  scene: Artwork | null;
+  items: LightboxItem[];
 }

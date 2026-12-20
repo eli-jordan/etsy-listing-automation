@@ -2,6 +2,7 @@ import {
   type ComponentProps,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useCallback,
@@ -543,7 +544,10 @@ export function ListingEditorShell(props: ShellProps) {
   const [desktopTab, setTab] = useShownTab(scope, tabs);
   const isPhone = useIsPhone();
   const [preview, setPreview] = useState<PreviewDesign>(DEFAULT_PREVIEW);
-  const artwork = template ? previewArtwork(preview) : undefined;
+  const artwork = useMemo(
+    () => (template ? previewArtwork(preview) : undefined),
+    [template, preview],
+  );
   const owner = props.kind === "listing-template" ? props.owner : undefined;
   const gallery = useGallery(detail, artwork, owner);
   const autosave = autosaveOf(props);
@@ -664,6 +668,7 @@ export function ListingEditorShell(props: ShellProps) {
             onUpdate={update}
             onFlush={flush}
             samples={perOrder.samples}
+            gallery={gallery}
             {...imageEditor.edit}
             {...(artwork === undefined ? {} : { artwork })}
             {...(owner === undefined ? {} : { owner })}

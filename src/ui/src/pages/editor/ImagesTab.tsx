@@ -12,7 +12,7 @@ import type { Sample } from "../../api/samples";
 import { type Artwork, type MediaOwner, mediaKind, pictureFor, templateEntries } from "../../media";
 import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { imagesWithIssues, useLayerCounts } from "./entryLayers";
-import { useGallery } from "./gallery";
+import { type Gallery, useGallery } from "./gallery";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
@@ -52,6 +52,8 @@ interface Props {
   onEdit?: (entry: string) => void;
   /** What a phone's image page edits in a saved listing: its layers and its sample. */
   pageEdits?: ImagePageEdits;
+  /** The listing's gallery as the editor's shell built it; the tab builds its own without. */
+  gallery?: Gallery;
 }
 
 /** A draft and an unsaved listing template (one with `copies`) have no
@@ -68,7 +70,21 @@ function failedLoad(loads: [{ error: Error | null }, string][]): string {
 }
 const NO_FILES: MediaFileSummary[] = [];
 
-export function ImagesTab({
+export function ImagesTab(props: Props) {
+  const { gallery } = props;
+  return gallery === undefined ? (
+    <OwnGallery {...props} />
+  ) : (
+    <Images {...props} gallery={gallery} />
+  );
+}
+
+/** The tab mounted alone, without the shell's gallery. */
+function OwnGallery(props: Props) {
+  return <Images {...props} gallery={useGallery(props.detail, props.artwork, props.owner)} />;
+}
+
+function Images({
   detail,
   onUpdate,
   artwork,
@@ -77,7 +93,8 @@ export function ImagesTab({
   samples,
   onEdit,
   pageEdits,
-}: Props) {
+  gallery,
+}: Props & { gallery: Gallery }) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
     queryKey: ["common-media"],
@@ -87,7 +104,7 @@ export function ImagesTab({
   const templates = templatesRead.data ?? NO_TEMPLATES;
   const shared = sharedRead.data ?? NO_FILES;
 
-  const { listing, saved, scene, items: lightboxItems } = useGallery(detail, artwork, owner);
+  const { listing, saved, scene, items: lightboxItems } = gallery;
   const directory = ownDirectory(listing);
   const directoryKind = directory?.kind ?? null;
   const directoryName = directory?.name ?? null;
@@ -225,7 +242,7 @@ export function ImagesTab({
     return (
       <PhoneImages
         detail={detail}
-        gallery={{ scene, listing, items: lightboxItems }}
+        gallery={gallery}
         layerCounts={layers}
         status={status}
         locator={locatorFor}
