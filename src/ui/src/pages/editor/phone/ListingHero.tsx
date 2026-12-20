@@ -34,7 +34,14 @@ export function ListingHero({
   const count = items.length;
   const at = Math.min(current, count - 1);
   const positions = useMemo(() => items.map((_, index) => index), [items]);
-  usePager(zone, { items: positions, current: at, onPick: setCurrent, moves });
+  // Held still under the slideshow, which shares its picture: it changes without sliding.
+  usePager(zone, {
+    items: positions,
+    current: at,
+    onPick: setCurrent,
+    moves,
+    enabled: !slideshow.open,
+  });
   const item = items[at];
   if (item === undefined) return null;
 

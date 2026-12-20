@@ -107,10 +107,11 @@ export function Lightbox({
   if (swipesEnabled && index > 0) slides.unshift({ at: "previous", position: index - 1 });
   if (swipesEnabled && index < items.length - 1) slides.push({ at: "next", position: index + 1 });
 
+  // Solid on a phone: the page under a full-screen slideshow should not show through it.
   const box = (
     <div
       ref={root}
-      className="lightbox fixed inset-0 z-50 flex flex-col [background:color-mix(in_srgb,var(--color-neutral-900)_90%,transparent)] phone:z-70"
+      className="lightbox fixed inset-0 z-50 flex flex-col [background:color-mix(in_srgb,var(--color-neutral-900)_90%,transparent)] phone:z-70 phone:[background:var(--color-neutral-900)]"
       role="dialog"
       aria-modal="true"
       aria-label={`${item.label}, preview ${index + 1} of ${items.length}`}

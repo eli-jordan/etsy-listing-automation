@@ -78,6 +78,27 @@ def _assert_the_bar_names(page, section: str) -> None:
     assert head["y"] + head["height"] <= back["y"] + back["height"] + 60
 
 
+def _assert_the_slideshow_hides_the_hero(page) -> None:
+    """The slideshow is solid, so nothing under it shows through, and a step in it changes the
+    hero under it without sliding it. Closes it on its third picture."""
+    backdrop = page.locator(".lightbox").evaluate("el => getComputedStyle(el).backgroundColor")
+    assert backdrop.startswith("rgb("), backdrop
+    moved = page.evaluate(_STEP_AND_READ_THE_HERO)
+    assert page.locator(".lightbox__count").inner_text() == "3 / 4"
+    assert moved == "none"
+    page.keyboard.press("Escape")
+    page.locator(".lightbox").wait_for(state="detached")
+
+
+# Steps the slideshow and reads the hero's transform two frames on, inside its 200ms slide-in.
+_STEP_AND_READ_THE_HERO = """async () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const hero = document.querySelector("button[aria-label$='Open the slideshow']");
+    return getComputedStyle(hero).transform;
+}"""
+
+
 def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page) -> None:
     """Plan PR 1's walk: the hero swipes and opens the Lightbox, the pins sit on one line over
     it, every section opens at its address and comes back, and Deploy opens the deploy screen."""
@@ -95,8 +116,8 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
     count = page.locator(".lightbox__count")
     count.wait_for(state="visible")
     assert count.inner_text() == "2 / 4"
-    page.keyboard.press("Escape")
-    page.locator(".lightbox").wait_for(state="detached")
+    _assert_the_slideshow_hides_the_hero(page)
+    assert pill.inner_text() == "3/4"
 
     # Back, Deploy and "⋯" on one line over the picture; the title in the sheet under it.
     back = page.locator(".page-head--editor .page-head__crumb").bounding_box()
