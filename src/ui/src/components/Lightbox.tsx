@@ -36,8 +36,6 @@ interface Props {
   onClose: () => void;
   /** Opens the picture at `index` for editing (plan P8). Without it there is no Edit. */
   onEdit?: (index: number) => void;
-  /** Whether a picture can be edited; every one but a video when not given. */
-  editable?: (item: LightboxItem) => boolean;
 }
 
 export function Lightbox({
@@ -48,7 +46,6 @@ export function Lightbox({
   onIndexChange,
   onClose,
   onEdit,
-  editable,
 }: Props) {
   const item = items[index];
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -135,7 +132,7 @@ export function Lightbox({
           <span className="lightbox__count [color:color-mix(in_srgb,var(--color-bg)_65%,transparent)]">{`${index + 1} / ${items.length}`}</span>
         )}
         <div className="ml-auto flex gap-1 [&_button]:font-body [&_button]:text-sm [&_button]:py-[4px] [&_button]:px-[10px] [&_button]:rounded-sm [&_button]:[border:1px_solid_color-mix(in_srgb,var(--color-bg)_35%,transparent)] [&_button]:[background:transparent] [&_button]:text-bg [&_button]:cursor-pointer [&_button:hover]:[background:color-mix(in_srgb,var(--color-bg)_15%,transparent)] phone:[&_button]:min-w-[40px] phone:[&_button]:min-h-[40px]">
-          <EditButton item={item} index={index} onEdit={onEdit} editable={editable} />
+          <EditButton item={item} index={index} onEdit={onEdit} />
           {item.transparent && (
             <span role="group" aria-label="Design background" className="flex gap-1">
               {GROUNDS.map(({ value, label }) => (
@@ -223,14 +220,12 @@ function EditButton({
   item,
   index,
   onEdit,
-  editable = () => true,
 }: {
   item: LightboxItem;
   index: number;
   onEdit: Props["onEdit"];
-  editable: Props["editable"];
 }) {
-  if (onEdit === undefined || item.kind === "video" || !editable(item)) return null;
+  if (onEdit === undefined || item.kind === "video") return null;
   return (
     <button type="button" className="inline-flex items-center gap-1" onClick={() => onEdit(index)}>
       <PencilSimpleIcon weight="bold" aria-hidden="true" />
