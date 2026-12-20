@@ -1,6 +1,8 @@
 // PROTOTYPE (throwaway): the pin pieces both layouts share, ported from the design frames
 // (design/components/_pinterest.tsx) onto the app's real primitives and the in-memory store.
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
+import { ImageIcon } from "@phosphor-icons/react/dist/csr/Image";
+import { PaletteIcon } from "@phosphor-icons/react/dist/csr/Palette";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/csr/CalendarBlank";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
@@ -9,16 +11,42 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/dist/csr/PushPin";
+import { ShuffleIcon } from "@phosphor-icons/react/dist/csr/Shuffle";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { type ReactNode, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Segmented } from "../../components/ui/Segmented";
+import { Menu } from "../../components/ui/Menu";
 import { Spinner } from "../../components/ui/Spinner";
+import { Tabs } from "../../components/ui/Tabs";
+import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { useIsPhone } from "../../phone/usePhone";
-import { logo, type PinStatus, type PinType, REASON_LABEL, TYPE_LABEL } from "./data";
-import { counts, proto, type ProtoPin, SLOTS, useProto } from "./store";
+import {
+  logo,
+  mixFor,
+  PATTERN_LABEL,
+  type PinStatus,
+  type PinType,
+  REASON_LABEL,
+  TYPE_LABEL,
+} from "./data";
+import {
+  counts,
+  type ImageChoice,
+  mediaOf,
+  proto,
+  type ProtoPin,
+  scenesLeft,
+  useProto,
+} from "./store";
 
 const TYPE_ICON: Record<PinType, ReactNode> = {
   app: <PushPinIcon weight="fill" aria-hidden="true" />,
@@ -26,29 +54,29 @@ const TYPE_ICON: Record<PinType, ReactNode> = {
   video: <PlayIcon weight="fill" aria-hidden="true" />,
 };
 
-/** What "make another" is called for each pin type. */
-export const NEW_LABEL: Record<PinType, string> = {
-  app: "New image",
-  scene: "New scene",
-  video: "New video",
-};
-
-/** The pin as Pinterest will show it: 2:3 photo, the shop logo, the video badge and, with the
- * bottom-line layout, five words or fewer along the bottom. */
+/** The pin as Pinterest will show it: a 2:3 photo with only the small round shop logo top
+ * left (and the video badge). The artwork pattern is the print on a flat colour field. */
 export function PinImage({
   pin,
-  strip = pin.withStrip,
   badge = true,
   className,
 }: {
   pin: ProtoPin;
-  strip?: boolean;
   badge?: boolean;
   className?: string;
 }) {
+  const art = pin.pattern === "artwork";
   return (
-    <figure className={["pp-img", className].filter(Boolean).join(" ")}>
-      <img className="pp-img__photo" src={pin.image} alt={`${pin.listing} pin`} draggable={false} />
+    <figure
+      className={["pp-img", art && "pp-img--art", className].filter(Boolean).join(" ")}
+      style={art ? { background: pin.bg ?? "transparent" } : undefined}
+    >
+      <img
+        className={art ? "pp-img__art" : "pp-img__photo"}
+        src={pin.image}
+        alt={`${pin.listing} pin`}
+        draggable={false}
+      />
       <img className="pp-img__logo" src={logo} alt="" draggable={false} />
       {badge && pin.type === "video" && (
         <span className="pp-img__video">
@@ -56,13 +84,23 @@ export function PinImage({
           0:15
         </span>
       )}
-      {strip && <figcaption className="pp-img__strip">{pin.strip}</figcaption>}
       {pin.busy && (
         <span className="pp-img__busy">
           <Spinner />
+          <span>Making an AI {pin.busy === "model" ? "model shot" : "flat lay"} in Kittl…</span>
         </span>
       )}
     </figure>
+  );
+}
+
+/** The pattern, quietly, under or beside the image: "Model shot · AI scene". */
+export function PatternLabel({ pin, className = "" }: { pin: ProtoPin; className?: string }) {
+  return (
+    <p className={`pp-pattern ${className}`.trimEnd()}>
+      {TYPE_ICON[pin.type]}
+      {PATTERN_LABEL[pin.pattern]} · {TYPE_LABEL[pin.type]}
+    </p>
   );
 }
 
@@ -139,7 +177,7 @@ export function PinFacts({ pin, compact = false }: { pin: ProtoPin; compact?: bo
       <div>
         <dt>
           <CalendarBlankIcon aria-hidden="true" />
-          Posts
+          {pin.status === "posted" ? "Posted" : "Posts"}
         </dt>
         <dd>
           {pin.day} {pin.date}, {pin.time}
@@ -172,44 +210,189 @@ export function Variants({ pin }: { pin: ProtoPin }) {
   );
 }
 
-export function StripToggle({ pin }: { pin: ProtoPin }) {
+type ChangeOption = {
+  id: ImageChoice | "video";
+  icon: ReactNode;
+  title: string;
+  what: string;
+  cost: string;
+  disabled?: boolean;
+  swatch?: string;
+};
+
+function changeOptions(pin: ProtoPin, left: number): ChangeOption[] {
+  const m = mediaOf(pin);
+  const others = m.mockups.length - (pin.pattern === "mockup" ? 1 : 0);
+  const colour =
+    m.colours[(pin.pattern === "artwork" ? pin.colourAt + 1 : pin.colourAt) % m.colours.length];
+  const ai = left > 0 ? `Uses 1 of the ${left} AI scenes left this month · about a minute` : "";
+  const options: ChangeOption[] = [
+    {
+      id: "mockup",
+      icon: <ImageIcon aria-hidden="true" />,
+      title: "Another mockup photo",
+      what:
+        others > 0
+          ? `One of the listing's ${m.mockups.length} mockup photos, cropped to 2:3`
+          : "The listing has no other mockup photo",
+      cost: "Free · instant",
+      disabled: others === 0,
+    },
+    {
+      id: "artwork",
+      icon: <PaletteIcon aria-hidden="true" />,
+      title: "Artwork on a colour",
+      what: `The print file on ${colour?.name ?? "a colour"}, one of the listing's shirt colours`,
+      cost: "Free · instant",
+      ...(colour ? { swatch: colour.hex } : {}),
+    },
+    {
+      id: "model",
+      icon: <SparkleIcon weight="fill" aria-hidden="true" />,
+      title: "New AI model shot",
+      what: "The print on a person, made in Kittl",
+      cost: ai || "No AI scenes left this month",
+      disabled: left === 0,
+    },
+    {
+      id: "flatlay",
+      icon: <SparkleIcon weight="fill" aria-hidden="true" />,
+      title: "New AI flat lay",
+      what: "A tight flat lay with one prop, made in Kittl",
+      cost: ai || "No AI scenes left this month",
+      disabled: left === 0,
+    },
+  ];
+  if (pin.type !== "video") return options;
+  return [
+    {
+      id: "video",
+      icon: <ShuffleIcon aria-hidden="true" />,
+      title: "Another slideshow",
+      what: "The same video, the listing's photos in another order",
+      cost: "Free · instant",
+    },
+    ...options,
+  ];
+}
+
+/** The Change image choices: each says what it does and what it costs. Free ones swap at
+ * once; AI ones take a moment and use one of the month's AI scenes. */
+export function ChangeImageOptions({
+  pin,
+  onPicked,
+  item = false,
+}: {
+  pin: ProtoPin;
+  onPicked: () => void;
+  /** Menu items (desktop popover) rather than plain buttons (phone sheet). */
+  item?: boolean;
+}) {
+  const { settings } = useProto();
+  const left = scenesLeft(settings);
   return (
-    <Segmented
-      label="Pin layout"
-      className="pp-seg"
-      value={pin.withStrip ? "strip" : "photo"}
-      options={[
-        { value: "photo", label: "Photo only" },
-        { value: "strip", label: "With bottom line" },
-      ]}
-      onChange={(v) => proto.setStrip(pin.id, v === "strip")}
-    />
+    <>
+      <p className="pp-change__head">
+        {left} of {settings.sceneBudget} AI scenes left this month
+      </p>
+      {changeOptions(pin, left).map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role={item ? "menuitem" : undefined}
+          className="pp-change__opt"
+          disabled={o.disabled}
+          onClick={() => {
+            if (o.id === "video") proto.newVideo(pin.id);
+            else proto.changeImage(pin.id, o.id);
+            onPicked();
+          }}
+        >
+          <span className="pp-change__icon">
+            {o.swatch ? (
+              <i className="pp-change__swatch" style={{ background: o.swatch }} />
+            ) : (
+              o.icon
+            )}
+          </span>
+          <span className="pp-change__text">
+            <b>{o.title}</b>
+            <span>{o.what}</span>
+            <span
+              className={o.cost.startsWith("Free") ? "pp-change__cost is-free" : "pp-change__cost"}
+            >
+              {o.cost}
+            </span>
+          </span>
+        </button>
+      ))}
+    </>
   );
 }
 
-/** New image / scene / video and Edit text, as two (or with Move day, three) tool buttons. */
+/** Change image and Edit text (and, with Move day, a third) as tool buttons. On a desktop
+ * Change image opens a popover; on a phone it calls `onChangeImage` for a sheet. */
 export function PinTools({
   pin,
   onEdit,
   onMove,
+  onChangeImage,
   className = "pp-actions",
 }: {
   pin: ProtoPin;
   onEdit: () => void;
   onMove?: () => void;
+  onChangeImage?: () => void;
   className?: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<CSSProperties>({});
+  const close = useCallback(() => setOpen(false), []);
+  useMenuDismiss(open, root, close);
+  // Fixed to the window, at the tool row's width, so the side panel's own scrolling never
+  // clips it; above the row when there is no room below.
+  useLayoutEffect(() => {
+    const box = row.current?.getBoundingClientRect();
+    if (!open || !box) return;
+    const height = menu.current?.offsetHeight ?? 0;
+    const below = box.bottom + 6 + height <= window.innerHeight - 8;
+    setPlace({
+      position: "fixed",
+      left: box.left,
+      width: box.width,
+      top: below ? box.bottom + 6 : Math.max(8, box.top - 6 - height),
+    });
+  }, [open, place.width]);
   return (
-    <div className={className}>
-      <button
-        type="button"
-        className="pp-action"
-        disabled={pin.busy}
-        onClick={() => proto.newImage(pin.id)}
-      >
-        <ArrowsClockwiseIcon aria-hidden="true" />
-        {pin.busy ? "Making…" : NEW_LABEL[pin.type]}
-      </button>
+    <div ref={row} className={className}>
+      <div ref={root} className="pp-change">
+        <button
+          type="button"
+          className="pp-action w-full"
+          disabled={pin.busy !== null}
+          aria-haspopup={onChangeImage ? "dialog" : "menu"}
+          aria-expanded={onChangeImage ? undefined : open}
+          onClick={() => {
+            if (onChangeImage) return onChangeImage();
+            const width = row.current?.getBoundingClientRect().width ?? 0;
+            setPlace({ position: "fixed", visibility: "hidden", width });
+            setOpen((v) => !v);
+          }}
+        >
+          <ArrowsClockwiseIcon aria-hidden="true" />
+          {pin.busy ? "Making…" : "Change image"}
+        </button>
+        {open && (
+          <div ref={menu} className="pp-change__float" style={place}>
+            <Menu className="pp-change__menu" label="Change image" origin="top left">
+              <ChangeImageOptions pin={pin} item onPicked={close} />
+            </Menu>
+          </div>
+        )}
+      </div>
       <button type="button" className="pp-action" onClick={onEdit}>
         <PencilSimpleIcon aria-hidden="true" />
         Edit text
@@ -267,27 +450,27 @@ export function EditText({ pin, onDone }: { pin: ProtoPin; onDone: () => void })
   );
 }
 
-/** Seven day chips: picking another day swaps the two pins. */
+/** One chip per slot of the week: picking another slot swaps the two pins. */
 export function DayChips({ pin }: { pin: ProtoPin }) {
   const { pins } = useProto();
-  const here = pins.findIndex((p) => p.id === pin.id);
-  const posted = (i: number) => pins[i]?.status === "posted";
+  const twice = (p: ProtoPin) => pins.filter((q) => q.day === p.day).length > 1;
   return (
     <div>
       <p className="pp-label">Move to another day</p>
       <div className="pp-daychips">
-        {SLOTS.map((slot, i) => (
+        {pins.map((slot, i) => (
           <button
-            key={slot.day}
+            key={slot.id}
             type="button"
-            className={i === here ? "pp-daychip is-on" : "pp-daychip is-taken"}
-            aria-pressed={i === here}
-            disabled={posted(i)}
-            title={posted(i) ? "Already posted" : undefined}
+            className={slot.id === pin.id ? "pp-daychip is-on" : "pp-daychip is-taken"}
+            aria-pressed={slot.id === pin.id}
+            disabled={slot.status === "posted"}
+            title={slot.status === "posted" ? "Already posted" : undefined}
             onClick={() => proto.move(pin.id, i)}
           >
             {slot.day}
             <b>{slot.date.split(" ")[1]}</b>
+            {twice(slot) && <small>{slot.time.startsWith("12") ? "noon" : "8 pm"}</small>}
           </button>
         ))}
       </div>
@@ -315,6 +498,7 @@ export function WeekDots({ pins, current }: { pins: ProtoPin[]; current?: string
 
 export function MixLine({ pins }: { pins: ProtoPin[] }) {
   const n = (t: PinType) => pins.filter((p) => p.type === t && p.status !== "skipped").length;
+  const everyOther = mixFor(pins.length).videoEveryOther;
   return (
     <p className="pp-mix">
       <span>
@@ -323,13 +507,48 @@ export function MixLine({ pins }: { pins: ProtoPin[] }) {
       </span>
       <span>
         {TYPE_ICON.scene}
-        {n("scene")} AI scenes
+        {n("scene")} AI {n("scene") === 1 ? "scene" : "scenes"}
       </span>
-      <span>
-        {TYPE_ICON.video}
-        {n("video")} video
-      </span>
+      {n("video") > 0 ? (
+        <span>
+          {TYPE_ICON.video}
+          {n("video")} video
+        </span>
+      ) : (
+        everyOther && (
+          <span className="pp-mix__quiet">
+            {TYPE_ICON.video}
+            Video every other week, next Jan 4–10
+          </span>
+        )
+      )}
     </p>
+  );
+}
+
+export type PinterestTab = "week" | "results" | "settings";
+
+/** The Pinterest page's three tabs, under the page head: the week, Results and Settings. */
+export function PinterestTabs({ value }: { value: PinterestTab }) {
+  const { phase } = useProto();
+  const navigate = useNavigate();
+  const to: Record<PinterestTab, string> = {
+    week: "/pinterest",
+    results: "/pinterest/results",
+    settings: "/pinterest/settings",
+  };
+  return (
+    <Tabs
+      label="Pinterest"
+      className="pp-tabs"
+      value={value}
+      onChange={(tab) => navigate(to[tab], { replace: true })}
+      tabs={[
+        { id: "week", label: phase === "review" ? "Next week" : "This week" },
+        { id: "results", label: "Results" },
+        { id: "settings", label: "Settings" },
+      ]}
+    />
   );
 }
 

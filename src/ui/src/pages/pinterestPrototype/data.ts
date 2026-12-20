@@ -1,30 +1,175 @@
 // PROTOTYPE (throwaway): the Pinterest pin review's fake week, copied from the design
-// fixtures in design/components/_pinterestData.ts (src may not import from design/).
-import farout from "./assets/farout-kitchen.jpg";
+// fixtures in design/components/_pinterestData.ts (src may not import from design/). The
+// art-*.webp files are small copies of the listings' print files, mock-*.jpg are the listings'
+// own mockup renders, and model-*, desk-* and flatlay-* are fakes of AI scenes: the print pasted
+// onto the two AI scenes the design frames had.
+import artCluster from "./assets/art-cluster.webp";
+import artFabulous from "./assets/art-fabulous.webp";
+import artFarOut from "./assets/art-far-out.webp";
+import artKaboom from "./assets/art-kaboom.webp";
+import artLive from "./assets/art-live.webp";
+import artMidnight from "./assets/art-midnight-kiss.webp";
+import artStarry from "./assets/art-starry.webp";
+import artWild from "./assets/art-wildstyle.webp";
+import deskFabulous from "./assets/desk-fabulous.jpg";
+import deskFarOut from "./assets/desk-far-out.jpg";
+import deskKaboom from "./assets/desk-kaboom.jpg";
+import deskLive from "./assets/desk-live.jpg";
+import deskMidnight from "./assets/desk-midnight-kiss.jpg";
+import deskStarry from "./assets/desk-starry.jpg";
+import deskWild from "./assets/desk-wildstyle.jpg";
 import fab1 from "./assets/fab-1.jpg";
 import fab2 from "./assets/fab-2.jpg";
 import fab3 from "./assets/fab-3.jpg";
 import fabBag from "./assets/fab-bag.jpg";
+import farout from "./assets/farout-kitchen.jpg";
+import flatCluster from "./assets/flatlay-cluster.jpg";
+import flatFabulous from "./assets/flatlay-fabulous.jpg";
+import flatFarOut from "./assets/flatlay-far-out.jpg";
+import flatKaboom from "./assets/flatlay-kaboom.jpg";
+import flatLive from "./assets/flatlay-live.jpg";
+import flatMidnight from "./assets/flatlay-midnight-kiss.jpg";
+import flatWild from "./assets/flatlay-wildstyle.jpg";
 import kaboom from "./assets/kaboom-tattoos.jpg";
 import liveHat from "./assets/live-hat.jpg";
 import mkChampagne from "./assets/mk-champagne.jpg";
 import mkElevator from "./assets/mk-elevator.jpg";
+import mockCluster1 from "./assets/mock-cluster-1.jpg";
+import mockCluster2 from "./assets/mock-cluster-2.jpg";
+import mockFarOut1 from "./assets/mock-farout-1.jpg";
+import mockFarOut2 from "./assets/mock-farout-2.jpg";
+import mockKaboom1 from "./assets/mock-kaboom-1.jpg";
+import mockKaboom2 from "./assets/mock-kaboom-2.jpg";
+import mockLive1 from "./assets/mock-live-1.jpg";
+import mockLive2 from "./assets/mock-live-2.jpg";
+import mockStarry1 from "./assets/mock-starry-1.jpg";
+import mockStarry2 from "./assets/mock-starry-2.jpg";
+import mockWild1 from "./assets/mock-wild-1.jpg";
+import mockWild2 from "./assets/mock-wild-2.jpg";
+import modelCluster from "./assets/model-cluster.jpg";
+import modelFabulous from "./assets/model-fabulous.jpg";
+import modelFarOut from "./assets/model-far-out.jpg";
+import modelKaboom from "./assets/model-kaboom.jpg";
+import modelLive from "./assets/model-live.jpg";
+import modelMidnight from "./assets/model-midnight-kiss.jpg";
+import modelWild from "./assets/model-wildstyle.jpg";
 import desk from "./assets/scene-2.jpg";
 import flatlay from "./assets/scene-flatlay.jpg";
 import rooftop from "./assets/scene-rooftop.jpg";
 import logo from "./assets/shop-logo.jpg";
 import starryFence from "./assets/starry-fence.jpg";
-import valFoxes from "./assets/val-be-mine-foxes.png";
-import valFrogs from "./assets/val-kissed-a-lot-of-frogs.png";
-import valHeart from "./assets/val-stained-glass-heart.png";
 import videoPoster from "./assets/video-poster.jpg";
 import wild from "./assets/wild-folded.jpg";
 
-export { logo, valFoxes, valFrogs, valHeart, liveHat, starryFence, flatlay, mkElevator };
+export { logo, liveHat, starryFence, mkElevator };
 
 export type PinType = "app" | "scene" | "video";
 export type Reason = "seasonal" | "new" | "best";
 export type PinStatus = "pending" | "approved" | "skipped" | "scheduled" | "posted" | "failed";
+
+/** The four photo patterns from the research (no text on any of them), plus the slideshow. */
+export type Pattern = "model" | "flatlay" | "mockup" | "artwork" | "video";
+
+export const PATTERN_LABEL: Record<Pattern, string> = {
+  model: "Model shot",
+  flatlay: "Flat lay",
+  mockup: "Plain mockup",
+  artwork: "Artwork alone",
+  video: "Slideshow",
+};
+
+/** Model shots and flat lays are AI scenes (Kittl); a mockup crop or the art on a colour is
+ * made by the app. */
+export const patternType = (pattern: Pattern): PinType => {
+  if (pattern === "video") return "video";
+  return pattern === "model" || pattern === "flatlay" ? "scene" : "app";
+};
+
+export type Colour = { name: string; hex: string };
+
+const C = {
+  black: { name: "Black", hex: "#262626" },
+  navy: { name: "Navy", hex: "#2c3550" },
+  crimson: { name: "Crimson", hex: "#8a2c36" },
+  moss: { name: "Moss", hex: "#5f6b4a" },
+  pepper: { name: "Pepper", hex: "#4f4e4b" },
+  blueJean: { name: "Blue Jean", hex: "#5f7c99" },
+  espresso: { name: "Espresso", hex: "#4a3328" },
+  graphite: { name: "Graphite", hex: "#3d3e41" },
+  blueSpruce: { name: "Blue Spruce", hex: "#3f5b56" },
+  butter: { name: "Butter", hex: "#f2dc8c" },
+  ivory: { name: "Ivory", hex: "#eee6d3" },
+  grey: { name: "Grey", hex: "#a5a5a2" },
+} satisfies Record<string, Colour>;
+
+/** What "Change image" can pick from, per listing: its own mockup photos, its print file and
+ * shirt colours, and the (fake) AI scenes Kittl would make. */
+export type Media = {
+  mockups: string[];
+  model: string[];
+  flatlay: string[];
+  art: string;
+  colours: Colour[];
+};
+
+export const MEDIA: Record<string, Media> = {
+  midnight: {
+    mockups: [mkChampagne, mkElevator],
+    model: [modelMidnight, deskMidnight],
+    flatlay: [flatMidnight],
+    art: artMidnight,
+    colours: [C.navy, C.black, C.crimson, C.moss],
+  },
+  fabulous: {
+    mockups: [fabBag, fab1, fab2, fab3],
+    model: [modelFabulous, deskFabulous],
+    flatlay: [flatFabulous],
+    art: artFabulous,
+    colours: [C.black, C.pepper, C.crimson, C.blueJean],
+  },
+  kaboom: {
+    mockups: [kaboom, mockKaboom1, mockKaboom2],
+    model: [modelKaboom, deskKaboom],
+    flatlay: [flatKaboom],
+    art: artKaboom,
+    colours: [C.butter, C.ivory, C.moss, C.navy],
+  },
+  starry: {
+    mockups: [starryFence, mockStarry1, mockStarry2],
+    model: [rooftop, deskStarry],
+    flatlay: [flatlay],
+    art: artStarry,
+    colours: [C.navy, C.black, C.blueJean, C.crimson],
+  },
+  wild: {
+    mockups: [wild, mockWild1, mockWild2],
+    model: [modelWild, deskWild],
+    flatlay: [flatWild],
+    art: artWild,
+    colours: [C.black, C.graphite, C.blueSpruce, C.pepper],
+  },
+  farout: {
+    mockups: [farout, mockFarOut1, mockFarOut2],
+    model: [modelFarOut, deskFarOut],
+    flatlay: [flatFarOut],
+    art: artFarOut,
+    colours: [C.espresso, C.blueSpruce, C.ivory, C.black],
+  },
+  cluster: {
+    mockups: [mockCluster1, mockCluster2],
+    model: [desk, modelCluster],
+    flatlay: [flatCluster],
+    art: artCluster,
+    colours: [C.grey, C.navy, C.pepper, C.black],
+  },
+  live: {
+    mockups: [liveHat, mockLive1, mockLive2],
+    model: [modelLive, deskLive],
+    flatlay: [flatLive],
+    art: artLive,
+    colours: [C.navy, C.black, C.butter, C.moss],
+  },
+};
 
 export type Pin = {
   id: string;
@@ -33,6 +178,9 @@ export type Pin = {
   date: string;
   time: string;
   type: PinType;
+  pattern: Pattern;
+  /** The key into MEDIA. */
+  media: string;
   image: string;
   /** A video's other slides, after `image`. */
   slides?: string[];
@@ -43,8 +191,6 @@ export type Pin = {
   /** Why, in a few words: "New Years Eve in 3 days". */
   why: string;
   board: string;
-  /** The one bottom line the strip layout prints, five words or fewer. */
-  strip: string;
   titles: string[];
   descriptions: string[];
   /** Which variant is chosen, 0-based. */
@@ -53,8 +199,8 @@ export type Pin = {
 };
 
 export const WEEK = "Dec 28 – Jan 3";
-export const WEEK_LONG = "Monday, Dec 28 to Sunday, Jan 3";
 export const POST_TIME = "8:00 pm ET";
+export const SECOND_TIME = "12:00 pm ET";
 
 export const TYPE_LABEL: Record<PinType, string> = {
   app: "App-made",
@@ -67,6 +213,19 @@ export const REASON_LABEL: Record<Reason, string> = {
   best: "Best seller",
 };
 
+/** The seven days of the review week, Monday first. */
+export const DAYS = [
+  { day: "Mon", date: "Dec 28" },
+  { day: "Tue", date: "Dec 29" },
+  { day: "Wed", date: "Dec 30" },
+  { day: "Thu", date: "Dec 31" },
+  { day: "Fri", date: "Jan 1" },
+  { day: "Sat", date: "Jan 2" },
+  { day: "Sun", date: "Jan 3" },
+];
+
+/** The listings in the order the agent would pin them, with the pattern each starts on. Seven
+ * of them fill a pin-a-day week (Mon–Sun in this order); fewer a week take the first ones. */
 export const PINS: Pin[] = [
   {
     id: "mon",
@@ -74,6 +233,8 @@ export const PINS: Pin[] = [
     date: "Dec 28",
     time: POST_TIME,
     type: "app",
+    pattern: "mockup",
+    media: "midnight",
     image: mkChampagne,
     listing: "The Midnight Kiss",
     listingTitle: "New Years Eve Shirt, Klimt Shirt, The Midnight Kiss Art Nouveau Parody Tee",
@@ -81,7 +242,6 @@ export const PINS: Pin[] = [
     reason: "seasonal",
     why: "New Years Eve in 3 days",
     board: "New Years Eve Shirts",
-    strip: "The Midnight Kiss tee",
     titles: [
       "The Midnight Kiss: Klimt New Years Eve Shirt",
       "Klimt's The Kiss, Reimagined for NYE Couples",
@@ -103,6 +263,8 @@ export const PINS: Pin[] = [
     date: "Dec 29",
     time: POST_TIME,
     type: "video",
+    pattern: "video",
+    media: "fabulous",
     image: fabBag,
     slides: [fab1, fab2, fab3],
     listing: "Welcome to Fabulous 2027",
@@ -111,7 +273,6 @@ export const PINS: Pin[] = [
     reason: "seasonal",
     why: "New Years Eve in 2 days",
     board: "New Years Eve Shirts",
-    strip: "Vegas New Years Eve",
     titles: [
       "Welcome to Fabulous 2027 Vegas NYE Shirt",
       "Las Vegas New Years Eve Trip Outfit",
@@ -131,6 +292,8 @@ export const PINS: Pin[] = [
     date: "Dec 30",
     time: POST_TIME,
     type: "app",
+    pattern: "mockup",
+    media: "kaboom",
     image: kaboom,
     listing: "KA-BOOM New York",
     listingTitle: "Statue of Liberty Shirt, New Years Eve Shirt, KA-BOOM Pop Art NYC Fireworks Tee",
@@ -138,7 +301,6 @@ export const PINS: Pin[] = [
     reason: "seasonal",
     why: "New Years Eve tomorrow",
     board: "New Years Eve Shirts",
-    strip: "NYC fireworks, comic style",
     titles: [
       "KA-BOOM: Pop Art NYC New Years Eve Shirt",
       "Retro Comic Statue of Liberty Fireworks Tee",
@@ -160,6 +322,8 @@ export const PINS: Pin[] = [
     date: "Dec 31",
     time: POST_TIME,
     type: "scene",
+    pattern: "model",
+    media: "starry",
     image: rooftop,
     listing: "Starry New Year",
     listingTitle: "New Years Eve Shirt, Starry Night Shirt, Starry New Year Neon Van Gogh Art Tee",
@@ -167,7 +331,6 @@ export const PINS: Pin[] = [
     reason: "seasonal",
     why: "New Years Eve today",
     board: "New Years Eve Shirts",
-    strip: "Starry New Year",
     titles: [
       "Starry New Year: Van Gogh NYE Shirt",
       "Neon Starry Night Shirt for New Years Eve",
@@ -191,6 +354,8 @@ export const PINS: Pin[] = [
     date: "Jan 1",
     time: POST_TIME,
     type: "app",
+    pattern: "artwork",
+    media: "wild",
     image: wild,
     listing: "2027 Wildstyle",
     listingTitle: "New Years Eve Shirt, Graffiti Shirt, 2027 Wildstyle Street Art Tee",
@@ -198,7 +363,6 @@ export const PINS: Pin[] = [
     reason: "new",
     why: "Listed Nov 25, never pinned",
     board: "New Years Eve Shirts",
-    strip: "2027 in wildstyle",
     titles: [
       "2027 Wildstyle Graffiti New Year Shirt",
       "Neon Spray Paint 2027 Street Art Tee",
@@ -218,6 +382,8 @@ export const PINS: Pin[] = [
     date: "Jan 2",
     time: POST_TIME,
     type: "app",
+    pattern: "mockup",
+    media: "farout",
     image: farout,
     listing: "Far Out 2027",
     listingTitle: "Psychedelic Shirt, New Years Eve Shirt, Far Out 2027 Groovy Retro 70s Tee",
@@ -225,7 +391,6 @@ export const PINS: Pin[] = [
     reason: "best",
     why: "Top seller in December",
     board: "New Years Eve Shirts",
-    strip: "Groovy 70s 2027",
     titles: [
       "Far Out 2027: Groovy 70s New Year Shirt",
       "Psychedelic Retro Tee for 2027",
@@ -245,6 +410,8 @@ export const PINS: Pin[] = [
     date: "Jan 3",
     time: POST_TIME,
     type: "scene",
+    pattern: "model",
+    media: "cluster",
     image: desk,
     listing: "It Works On My Cluster",
     listingTitle: "Kubernetes Shirt, It Works On My Cluster Funny DevOps Tee, Cloud Engineer Gift",
@@ -252,7 +419,6 @@ export const PINS: Pin[] = [
     reason: "best",
     why: "Most-clicked listing on Etsy",
     board: "Funny DevOps Shirts",
-    strip: "It works on my cluster",
     titles: [
       "It Works On My Cluster: Funny Kubernetes Shirt",
       "DevOps Engineer Gift: Kubernetes Humor Tee",
@@ -270,8 +436,38 @@ export const PINS: Pin[] = [
   },
 ];
 
-/** The pending week with nothing chosen yet, as the push opens it. */
-export const pendingWeek = (): Pin[] => PINS.map((p) => ({ ...p }));
+/** An eighth listing, for the eighth pin of a busier week. */
+export const LIVE_PIN: Pin = {
+  id: "live",
+  day: "Mon",
+  date: "Dec 28",
+  time: POST_TIME,
+  type: "app",
+  pattern: "mockup",
+  media: "live",
+  image: liveHat,
+  listing: "Live At Midnight",
+  listingTitle: "New Years Eve Shirt, Live At Midnight Retro Concert Poster Tee",
+  section: "New Years Eve",
+  reason: "seasonal",
+  why: "New Years Eve · never pinned",
+  board: "New Years Eve Shirts",
+  titles: [
+    "Live At Midnight: New Years Eve Party Shirt",
+    "Live At Midnight Tee for NYE 2027",
+    "Countdown Party Outfit Idea",
+  ],
+  descriptions: [
+    "Live At Midnight in bold concert-poster type, for the countdown and the party after it.",
+    "A New Years Eve tee that reads from across the room.",
+    "Pair it with sequins or denim: the poster print pops on black.",
+  ],
+  pick: 0,
+  status: "pending",
+};
+
+/** Who gets a slot first when the week has fewer than seven: the seasonal pins, best first. */
+export const PRIORITY = ["mon", "thu", "wed", "tue", "fri", "sat", "sun", "live"];
 
 export const FAILED_REASON =
   "Pinterest didn't accept the upload: the board New Years Eve Shirts was renamed.";
@@ -296,19 +492,74 @@ export const REPLACEMENTS = [
 /* — Settings — */
 
 export const SETTINGS = {
-  perDay: 1,
-  batchDay: "Saturday",
-  batchTime: "9:00 am",
-  postTime: "8:00 pm",
-  timezone: "US Eastern",
-  mix: [
-    { type: "app" as PinType, count: 4 },
-    { type: "scene" as PinType, count: 2 },
-    { type: "video" as PinType, count: 1 },
-  ],
+  perWeek: 7,
   sceneBudget: 15,
   scenesUsed: 11,
 };
+
+/** Posting days for a count a week, as pins per day (Mon first). Seven or fewer spread out;
+ * above seven, Fri, Sun, Wed… get a second pin. */
+const SPREAD: Record<number, number[]> = {
+  1: [2],
+  2: [1, 4],
+  3: [0, 2, 4],
+  4: [0, 2, 4, 6],
+  5: [0, 1, 3, 4, 6],
+  6: [0, 1, 2, 4, 5, 6],
+  7: [0, 1, 2, 3, 4, 5, 6],
+};
+const SECOND_FIRST = [4, 6, 2, 0, 5, 1, 3];
+
+export function defaultDays(perWeek: number): number[] {
+  const days = [0, 0, 0, 0, 0, 0, 0];
+  for (const d of SPREAD[Math.min(7, perWeek)] ?? []) days[d] = 1;
+  for (const d of SECOND_FIRST.slice(0, Math.max(0, perWeek - 7))) days[d] = 2;
+  return days;
+}
+
+const list = (items: string[]) =>
+  items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+
+/** "Mon, Wed and Fri", "Every day", "Every day, two on Fri and Sun". */
+export function describeDays(days: number[]): string {
+  const on = DAYS.filter((_, i) => (days[i] ?? 0) > 0).map((d) => d.day);
+  const twice = DAYS.filter((_, i) => (days[i] ?? 0) > 1).map((d) => d.day);
+  if (on.length === 0) return "No days";
+  const base = on.length === 7 ? "Every day" : list(on);
+  return twice.length ? `${base}, two on ${list(twice)}` : base;
+}
+
+export type Mix = { app: number; scene: number; video: number; videoEveryOther: boolean };
+
+/** The weekly mix scales with the count: about 2 in 7 AI scenes, a video a week from 5 a
+ * week (two from 12), every other week below that. */
+export function mixFor(perWeek: number): Mix {
+  let video = 0;
+  if (perWeek >= 12) video = 2;
+  else if (perWeek >= 5) video = 1;
+  const scene = perWeek <= 1 ? 0 : Math.max(1, Math.round((perWeek * 2) / 7));
+  return {
+    app: perWeek - scene - video,
+    scene,
+    video,
+    videoEveryOther: perWeek >= 2 && perWeek < 5,
+  };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The mix in words: "2 app-made pins and 1 AI scene. …". */
+export function describeMix(perWeek: number): string {
+  const m = mixFor(perWeek);
+  const parts = [plural(m.app, "app-made pin", "app-made pins")];
+  if (m.scene) parts.push(plural(m.scene, "AI scene", "AI scenes"));
+  if (m.video) parts.push(plural(m.video, "video", "videos"));
+  const base = `${list(parts)} a week.`;
+  if (m.videoEveryOther)
+    return `${base} Every other week a video takes an app-made pin's place; the next is Jan 4–10.`;
+  if (!m.video) return `${base} No video at one pin a week.`;
+  return base;
+}
 
 export type SectionRow = {
   section: string;
@@ -365,15 +616,89 @@ export const SECTIONS: SectionRow[] = [
   },
 ];
 
-/* — Results (eight weeks, Nov 2 to Dec 27; NYE listings joined Nov 25) — */
+/* — Results. Pinning started in September 2025; NYE listings joined Nov 25, 2026. — */
 
-export const WEEKS = ["Nov 2", "Nov 9", "Nov 16", "Nov 23", "Nov 30", "Dec 7", "Dec 14", "Dec 21"];
-export const CLICKS: Record<PinType, number[]> = {
-  app: [3, 5, 4, 8, 9, 12, 14, 17],
-  scene: [0, 2, 3, 2, 4, 3, 6, 9],
-  video: [1, 1, 2, 1, 3, 2, 2, 4],
+export type Range = "30d" | "3m" | "12m" | "all";
+export const RANGES: Range[] = ["30d", "3m", "12m", "all"];
+export const RANGE_LABEL: Record<Range, string> = {
+  "30d": "Last 30 days",
+  "3m": "Last 3 months",
+  "12m": "Last 12 months",
+  all: "All time",
 };
-export const TOTALS = { impressions: 18420, saves: 312, clicks: 117 };
+export const RANGE_SHORT: Record<Range, string> = {
+  "30d": "30 days",
+  "3m": "3 months",
+  "12m": "12 months",
+  all: "All time",
+};
+
+export type Bar = { label: string; clicks: Record<PinType, number>; pins: Record<PinType, number> };
+
+const WEEK_LABELS = [
+  "Sep 28",
+  "Oct 5",
+  "Oct 12",
+  "Oct 19",
+  "Oct 26",
+  "Nov 2",
+  "Nov 9",
+  "Nov 16",
+  "Nov 23",
+  "Nov 30",
+  "Dec 7",
+  "Dec 14",
+  "Dec 21",
+];
+const WEEKLY: Record<PinType, number[]> = {
+  app: [2, 1, 3, 2, 4, 3, 5, 4, 8, 9, 12, 14, 17],
+  scene: [0, 1, 0, 2, 1, 0, 2, 3, 2, 4, 3, 6, 9],
+  video: [0, 1, 1, 0, 1, 1, 1, 2, 1, 3, 2, 2, 4],
+};
+const MONTH_LABELS = [
+  "Sep ’25",
+  "Oct",
+  "Nov",
+  "Dec",
+  "Jan ’26",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+const MONTHLY: Record<PinType, number[]> = {
+  app: [3, 4, 5, 9, 6, 5, 7, 8, 7, 9, 8, 10, 11, 12, 20, 52],
+  scene: [0, 1, 1, 2, 2, 1, 2, 3, 2, 3, 3, 4, 3, 4, 7, 22],
+  video: [1, 1, 2, 3, 2, 1, 1, 2, 2, 2, 3, 2, 3, 3, 5, 11],
+};
+
+const bars = (labels: string[], data: Record<PinType, number[]>, pins: Record<PinType, number>) =>
+  labels.map((label, i) => ({
+    label,
+    clicks: { app: data.app[i] ?? 0, scene: data.scene[i] ?? 0, video: data.video[i] ?? 0 },
+    pins,
+  }));
+
+const weekly = bars(WEEK_LABELS, WEEKLY, { app: 4, scene: 2, video: 1 });
+const monthly = bars(MONTH_LABELS, MONTHLY, { app: 17, scene: 9, video: 4 });
+
+/** Weekly bars for 30 days and 3 months, monthly for 12 months and all time. */
+export const RESULTS: Record<Range, { bars: Bar[]; span: string; unit: "week" | "month" }> = {
+  "30d": { bars: weekly.slice(-4), span: "Nov 30 to Dec 27", unit: "week" },
+  "3m": { bars: weekly, span: "Sep 28 to Dec 27", unit: "week" },
+  "12m": { bars: monthly.slice(-12), span: "Jan to Dec 2026", unit: "month" },
+  all: { bars: monthly, span: "since Sep 2025", unit: "month" },
+};
+
+/** The mix decision's own window: the last 8 weeks, whatever range is shown. */
+export const DECISION_BARS = weekly.slice(-8);
 export const SAMPLE_GOAL = 20;
 
 export const TOP_PINS = [
@@ -402,15 +727,3 @@ export const TOP_PINS = [
     posted: "Nov 28",
   },
 ];
-
-/** PROTOTYPE: the images "New image / New scene / New video" cycles through, per pin. */
-export const ALTERNATES: Record<string, string[]> = {
-  mon: [mkChampagne, mkElevator, flatlay],
-  tue: [fabBag, fab1, fab2, fab3],
-  wed: [kaboom, flatlay],
-  thu: [rooftop, starryFence, flatlay],
-  fri: [wild, flatlay],
-  sat: [farout, flatlay],
-  sun: [desk, flatlay],
-  live: [liveHat, flatlay],
-};

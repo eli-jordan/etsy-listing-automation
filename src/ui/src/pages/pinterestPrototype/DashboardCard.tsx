@@ -5,12 +5,12 @@ import { Link, useLocation } from "react-router-dom";
 import { useIsPhone } from "../../phone/usePhone";
 import { FAILED_REASON } from "./data";
 import { PinImage } from "./pieces";
-import { counts, useProto } from "./store";
+import { counts, readyCopy, useProto } from "./store";
 import "./pinterestPrototype.css";
 
 /** The dashboard's entry: next week's pins to review, or a pin that needs the seller. */
 export function PinterestDashboardCard() {
-  const { pins, phase } = useProto();
+  const { pins, phase, settings } = useProto();
   const isPhone = useIsPhone();
   const { pathname } = useLocation();
   const c = counts(pins);
@@ -27,14 +27,8 @@ export function PinterestDashboardCard() {
           ))}
         </span>
         <span>
-          <b className="block text-base">
-            {c.pending === 7
-              ? "Next week's 7 pins are ready"
-              : `${c.pending} of next week's pins left to review`}
-          </b>
-          <span className="pp-note">
-            Mon Dec 28 to Sun Jan 3, 8 pm ET. Nothing posts until you approve it.
-          </span>
+          <b className="block text-base">{readyCopy(pins, settings.days).title}</b>
+          <span className="pp-note">{readyCopy(pins, settings.days).body}</span>
         </span>
         <span className="btn btn-primary btn-sm flex-none phone:hidden">Review pins</span>
         <CaretRightIcon aria-hidden="true" className="hidden flex-none phone:block" />

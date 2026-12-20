@@ -4,23 +4,11 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type MouseEvent, useState } from "react";
-import { Link } from "react-router-dom";
 import { Alert } from "../../components/ui/Alert";
 import { PageHead } from "../../components/ui/PageHead";
-import { FAILED_REASON, REPLACEMENTS, WEEK, WEEK_LONG } from "./data";
-import {
-  DayChips,
-  EditText,
-  MixLine,
-  PinFacts,
-  PinImage,
-  PinTools,
-  ReasonTag,
-  StatusTag,
-  StripToggle,
-  TypeTag,
-  Variants,
-} from "./pieces";
+import { describeDays, FAILED_REASON, REPLACEMENTS, WEEK } from "./data";
+import { PinDetails } from "./PinDetails";
+import { MixLine, PinImage, PinterestTabs, ReasonTag, StatusTag, TypeTag } from "./pieces";
 import { counts, longDay, proto, type ProtoPin, useProto } from "./store";
 
 function RowActions({ pin, onFill }: { pin: ProtoPin; onFill: () => void }) {
@@ -84,7 +72,7 @@ function RowActions({ pin, onFill }: { pin: ProtoPin; onFill: () => void }) {
         </>
       );
     case "posted":
-      return <span className="pp-note">3 clicks so far</span>;
+      return <span className="pp-note">{pin.stats?.clicks ?? 0} clicks so far</span>;
     default:
       return <span className="pp-note">Posts 8 pm ET</span>;
   }
@@ -92,7 +80,8 @@ function RowActions({ pin, onFill }: { pin: ProtoPin; onFill: () => void }) {
 
 function rowNote(pin: ProtoPin): string {
   if (pin.status === "failed") return FAILED_REASON;
-  if (pin.status === "posted") return `Posted ${pin.day} 8:02 pm · 3 clicks so far`;
+  if (pin.status === "posted")
+    return `Posted ${pin.day} 8:02 pm · ${pin.stats?.clicks ?? 0} clicks so far`;
   return `${pin.listing} · ${pin.board}`;
 }
 
@@ -111,7 +100,7 @@ function RowBody({ pin, week }: { pin: ProtoPin; week: boolean }) {
   }
   return (
     <>
-      <PinImage pin={pin} badge={false} strip={false} />
+      <PinImage pin={pin} badge={false} />
       <span className="pad-main">
         <span className="pad-title">{pin.titles[pin.pick]}</span>
         <span className="pp-note">{rowNote(pin)}</span>
@@ -210,45 +199,8 @@ function FillPanel({ slot, pin, onDone }: { slot: number; pin: ProtoPin; onDone:
   );
 }
 
-function PinPanel({ pin }: { pin: ProtoPin }) {
-  const [editing, setEditing] = useState(false);
-  const locked = pin.status === "posted";
-  return (
-    <aside className="pp-panel" aria-label={`${longDay(pin.day)} pin`}>
-      <div className="pp-panel__top">
-        <PinImage pin={pin} />
-        <div>
-          <h2 className="pp-panel__title">
-            {pin.day} {pin.date}
-          </h2>
-          <div className="mb-2 flex flex-wrap gap-2">
-            <TypeTag type={pin.type} />
-            <ReasonTag pin={pin} />
-            {pin.status !== "pending" && <StatusTag status={pin.status} />}
-          </div>
-          <PinFacts pin={pin} compact />
-        </div>
-      </div>
-      {locked ? (
-        <p className="pp-note">Posted on Pinterest. Change it there, or wait for its next turn.</p>
-      ) : (
-        <>
-          <StripToggle pin={pin} />
-          <PinTools pin={pin} onEdit={() => setEditing(true)} />
-          {editing ? (
-            <EditText key={`${pin.id}-${pin.pick}`} pin={pin} onDone={() => setEditing(false)} />
-          ) : (
-            <Variants pin={pin} />
-          )}
-          <DayChips pin={pin} />
-        </>
-      )}
-    </aside>
-  );
-}
-
-function weekMeta(week: boolean, c: ReturnType<typeof counts>): string {
-  if (!week) return `${WEEK_LONG} · each at 8 pm ET · ${c.approved} of 7 approved`;
+function weekMeta(week: boolean, c: ReturnType<typeof counts>, days: string): string {
+  if (!week) return `${WEEK} · ${days}, 8 pm ET · ${c.approved} of ${c.total} approved`;
   const empty = c.skipped > 0 ? ` · ${c.skipped} empty` : "";
   return `${WEEK} · ${c.posted} posted · ${c.failed} failed · ${c.scheduled} scheduled${empty}`;
 }
@@ -266,7 +218,12 @@ function SidePanel({
   onFill: () => void;
   onFilled: () => void;
 }) {
-  if (pin.status !== "skipped") return <PinPanel key={pin.id} pin={pin} />;
+  if (pin.status !== "skipped")
+    return (
+      <aside key={pin.id} className="pp-panel" aria-label={`${longDay(pin.day)} pin`}>
+        <PinDetails pin={pin} />
+      </aside>
+    );
   if (filling) return <FillPanel slot={slot} pin={pin} onDone={onFilled} />;
   return (
     <aside className="pp-panel">
@@ -292,10 +249,12 @@ function WeekAlerts({
   week,
   thursday,
   c,
+  days,
 }: {
   week: boolean;
   thursday: boolean;
   c: ReturnType<typeof counts>;
+  days: string;
 }) {
   if (!week) return null;
   return (
@@ -303,7 +262,7 @@ function WeekAlerts({
       {!thursday && (
         <Alert tone="ok" className="mb-4">
           <span>
-            <strong>The week is scheduled.</strong> {c.scheduled} pins post at 8 pm ET, one a day.
+            <strong>The week is scheduled.</strong> {c.scheduled} pins post at 8 pm ET ({days}).
             Next week's pins arrive Saturday at 9 am.
           </span>
         </Alert>
@@ -332,22 +291,18 @@ export function DesktopWeek() {
   const slot = pins.indexOf(sel);
   const c = counts(pins);
   const week = phase === "week";
-  const approveLabel = c.pending === 7 ? "Approve all 7" : `Approve the other ${c.pending}`;
+  const approveLabel =
+    c.pending === c.total ? `Approve all ${c.total}` : `Approve the other ${c.pending}`;
+  const days = describeDays(state.settings.days);
 
   return (
     <div className="pp-page">
       <div className="pp-sticky-head">
         <PageHead
-          title={week ? "This week's pins" : "Next week's pins"}
-          meta={weekMeta(week, c)}
+          title="Pinterest"
+          meta={weekMeta(week, c, days)}
           actions={
             <>
-              <Link className="btn btn-secondary" to="/pinterest/results">
-                Results
-              </Link>
-              <Link className="btn btn-secondary" to="/pinterest/settings">
-                Settings
-              </Link>
               {!week && c.pending > 0 && (
                 <button
                   type="button"
@@ -361,8 +316,9 @@ export function DesktopWeek() {
             </>
           }
         />
+        <PinterestTabs value="week" />
       </div>
-      <WeekAlerts week={week} thursday={state.thursday} c={c} />
+      <WeekAlerts week={week} thursday={state.thursday} c={c} days={days} />
       <div className="pp-split">
         <div>
           <MixLine pins={pins} />

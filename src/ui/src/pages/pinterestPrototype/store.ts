@@ -2,22 +2,47 @@
 // and every page re-renders from it; a reload starts the week again.
 import { useSyncExternalStore } from "react";
 import {
-  ALTERNATES,
-  liveHat,
-  PINS,
+  DAYS,
+  defaultDays,
+  describeDays,
+  LIVE_PIN,
+  MEDIA,
+  type Media,
+  mixFor,
+  type Pattern,
   type Pin,
+  PINS,
   type PinStatus,
   type PinType,
+  POST_TIME,
+  PRIORITY,
+  SECOND_TIME,
   SECTIONS,
   type SectionRow,
   SETTINGS,
+  WEEK,
 } from "./data";
 
+/** What "Change image" can do: two free and instant, two AI scenes made in Kittl. */
+export type ImageChoice = "mockup" | "artwork" | "model" | "flatlay";
+
+export type PinStats = { impressions: number; saves: number; clicks: number };
+
 export type ProtoPin = Pin & {
-  images: string[];
-  imageAt: number;
-  withStrip: boolean;
-  busy: boolean;
+  /** Where the slot sits in the week: 0 is Monday. */
+  dayAt: number;
+  /** Which mockup, AI scene and shirt colour is showing; -1 is none made yet. */
+  mockupAt: number;
+  modelAt: number;
+  flatAt: number;
+  colourAt: number;
+  /** The colour field behind the art, for the artwork pattern. */
+  bg: string | null;
+  /** An AI scene being made. */
+  busy: ImageChoice | null;
+  /** Once posted: the pin's Pinterest page and its numbers so far. */
+  url: string | null;
+  stats: PinStats | null;
 };
 
 export type Phase = "review" | "week";
@@ -28,10 +53,11 @@ export interface ProtoState {
   thursday: boolean;
   pins: ProtoPin[];
   settings: {
-    perDay: number;
+    perWeek: number;
+    /** Pins per day, Monday first: 0, 1 or 2. */
+    days: number[];
     batch: string;
     postAt: string;
-    mix: Record<PinType, number>;
     shift: boolean;
     sceneBudget: number;
     scenesUsed: number;
@@ -40,9 +66,6 @@ export interface ProtoState {
   /** One line saying what the last action did, for the prototype bar. */
   last: string;
 }
-
-/** The seven slots: a pin moved to another day takes that day's date. */
-export const SLOTS = PINS.map((p) => ({ day: p.day, date: p.date }));
 
 const LONG_DAY: Record<string, string> = {
   Mon: "Monday",
@@ -55,30 +78,153 @@ const LONG_DAY: Record<string, string> = {
 };
 export const longDay = (day: string) => LONG_DAY[day] ?? day;
 
-function fresh(): ProtoState {
+export type Slot = { day: string; date: string; time: string; dayAt: number };
+
+/** The week's slots for the posting days: a day with two pins posts at noon and at 8 pm. */
+export function slotsFor(days: number[]): Slot[] {
+  return DAYS.flatMap((d, i) => {
+    const n = days[i] ?? 0;
+    const slot = { ...d, dayAt: i };
+    if (n === 0) return [];
+    if (n === 1) return [{ ...slot, time: POST_TIME }];
+    return [
+      { ...slot, time: SECOND_TIME },
+      { ...slot, time: POST_TIME },
+    ];
+  });
+}
+
+export const mediaOf = (pin: Pin): Media => MEDIA[pin.media] ?? (MEDIA.midnight as Media);
+
+/** A seasonal NYE pin says how far New Years Eve is from the day it posts. */
+function whyFor(pin: Pin, dayAt: number): string {
+  if (pin.section !== "New Years Eve" || pin.reason !== "seasonal") return pin.why;
+  const d = 3 - dayAt;
+  if (d > 1) return `New Years Eve in ${d} days`;
+  if (d === 1) return "New Years Eve tomorrow";
+  if (d === 0) return "New Years Eve today";
+  return "Still searched the first week of January";
+}
+
+const pickAt = (list: string[], i: number) => list[Math.max(0, i) % Math.max(1, list.length)];
+
+/** The pin's picture for a pattern and the indexes it holds. */
+function picture(pin: ProtoPin, pattern: Pattern): Pick<ProtoPin, "image" | "bg"> {
+  const m = mediaOf(pin);
+  const photo = (list: string[], i: number) => ({ image: pickAt(list, i) ?? pin.image, bg: null });
+  switch (pattern) {
+    case "mockup":
+      return photo(m.mockups, pin.mockupAt);
+    case "model":
+      return photo(m.model, pin.modelAt);
+    case "flatlay":
+      return photo(m.flatlay, pin.flatAt);
+    case "artwork":
+      return { image: m.art, bg: m.colours[pin.colourAt % m.colours.length]?.hex ?? null };
+    default:
+      return { image: pin.image, bg: null };
+  }
+}
+
+function toProto(pin: Pin, slot: Slot): ProtoPin {
+  const m = mediaOf(pin);
+  const base: ProtoPin = {
+    ...pin,
+    ...slot,
+    why: whyFor(pin, slot.dayAt),
+    titles: [...pin.titles],
+    descriptions: [...pin.descriptions],
+    mockupAt: Math.max(0, m.mockups.indexOf(pin.image)),
+    modelAt: pin.pattern === "model" ? Math.max(0, m.model.indexOf(pin.image)) : -1,
+    flatAt: pin.pattern === "flatlay" ? 0 : -1,
+    colourAt: 0,
+    bg: null,
+    busy: null,
+    url: null,
+    stats: null,
+  };
+  return { ...base, ...picture(base, pin.pattern) };
+}
+
+/** A pin moved onto another type to fill the mix: an AI scene becomes a model shot, anything
+ * else the listing's own mockup. */
+function convert(pin: Pin, type: PinType): Pin {
+  if (pin.type === type) return pin;
+  const pattern: Pattern = type === "scene" ? "model" : "mockup";
+  const m = MEDIA[pin.media];
+  const image = (type === "scene" ? m?.model[0] : m?.mockups[0]) ?? pin.image;
+  return { ...pin, type, pattern, image, slides: [] };
+}
+
+type Need = Record<PinType, number>;
+
+/** The type still most needed, counted off. */
+function takeType(need: Need): PinType {
+  const t = (["video", "scene", "app"] as const).find((k) => need[k] > 0) ?? "app";
+  need[t] -= 1;
+  return t;
+}
+
+/** A listing's second pin of the week, in a pattern its first doesn't use. */
+function secondPin(src: Pin, type: PinType): Pin {
+  const pin = convert(src, type);
+  const id = `${src.id}-2`;
+  if (type === "scene")
+    return { ...pin, id, pattern: "flatlay", image: MEDIA[src.media]?.flatlay[0] ?? pin.image };
+  if (type === "video") return { ...pin, id, slides: [...(src.slides ?? [])].reverse() };
+  return { ...pin, id, pattern: "artwork" };
+}
+
+const ORDER = [...PINS, LIVE_PIN].map((p) => p.id);
+const POOL = PRIORITY.map((id) => [...PINS, LIVE_PIN].find((p) => p.id === id)).filter(
+  (p): p is Pin => p !== undefined,
+);
+
+/** The best listings whose own pattern fits the mix, then others moved onto a needed type. */
+function pickListings(n: number, need: Need): Pin[] {
+  const picked: Pin[] = [];
+  for (const p of POOL) {
+    if (picked.length < n && need[p.type] > 0) {
+      picked.push(p);
+      need[p.type] -= 1;
+    }
+  }
+  const rest = POOL.filter((p) => !picked.includes(p) && p.type !== "video");
+  for (const p of rest.slice(0, Math.max(0, n - picked.length)))
+    picked.push(convert(p, takeType(need)));
+  return picked.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+}
+
+/** Next week's pins for the posting days: the mix for the count, the best listings first, in
+ * day order. Past eight a week a listing gets a second pin in another pattern. */
+export function buildWeek(days: number[]): ProtoPin[] {
+  const slots = slotsFor(days);
+  const mix = mixFor(slots.length);
+  const need: Need = { app: mix.app, scene: mix.scene, video: mix.video };
+  const picked = pickListings(slots.length, need);
+  const extra = Array.from({ length: Math.max(0, slots.length - picked.length) }, (_, k) => {
+    const type = takeType(need);
+    return secondPin((type === "video" ? PINS[1] : POOL[k % POOL.length]) as Pin, type);
+  });
+  return [...picked, ...extra].map((p, i) => toProto(p, slots[i] as Slot));
+}
+
+function fresh(perWeek = SETTINGS.perWeek, days = defaultDays(perWeek)): ProtoState {
   return {
     phase: "review",
     thursday: false,
-    pins: PINS.map((p) => ({
-      ...p,
-      titles: [...p.titles],
-      descriptions: [...p.descriptions],
-      images: ALTERNATES[p.id] ?? [p.image],
-      imageAt: 0,
-      withStrip: false,
-      busy: false,
-    })),
+    pins: buildWeek(days),
     settings: {
-      perDay: SETTINGS.perDay,
+      perWeek,
+      days,
       batch: "sat",
       postAt: "20",
-      mix: { app: 4, scene: 2, video: 1 },
       shift: true,
       sceneBudget: SETTINGS.sceneBudget,
       scenesUsed: SETTINGS.scenesUsed,
     },
     boards: SECTIONS.map((s) => ({ ...s })),
-    last: "Fresh week: 7 pins to review",
+    last: `Fresh week: ${perWeek} pins to review`,
   };
 }
 
@@ -102,6 +248,7 @@ export function useProto(): ProtoState {
 export const counts = (pins: ProtoPin[]) => {
   const n = (s: PinStatus) => pins.filter((p) => p.status === s).length;
   return {
+    total: pins.length,
     pending: n("pending"),
     approved: n("approved"),
     skipped: n("skipped"),
@@ -111,9 +258,8 @@ export const counts = (pins: ProtoPin[]) => {
   };
 };
 
-/** Once nothing is left to review the week is handed to Pinterest: approved pins are scheduled. */
-function settle(next: ProtoState): ProtoState {
-  if (next.phase !== "review" || next.pins.some((p) => p.status === "pending")) return next;
+/** Approved pins are handed to Pinterest: they become scheduled. */
+function schedule(next: ProtoState): ProtoState {
   return {
     ...next,
     phase: "week",
@@ -121,13 +267,23 @@ function settle(next: ProtoState): ProtoState {
   };
 }
 
-function patchPin(id: string, patch: Partial<ProtoPin>, last: string) {
+/** On a desktop the week is handed over once nothing is left to review. The phone deck holds
+ * it until the seller taps Schedule, so the last decision can still be swiped back to. */
+function settle(next: ProtoState, hold = false): ProtoState {
+  if (hold || next.phase !== "review" || next.pins.some((p) => p.status === "pending")) return next;
+  return schedule(next);
+}
+
+function patchPin(id: string, patch: Partial<ProtoPin>, last: string, hold = false) {
   set(
-    settle({
-      ...state,
-      pins: state.pins.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-      last,
-    }),
+    settle(
+      {
+        ...state,
+        pins: state.pins.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+        last,
+      },
+      hold,
+    ),
   );
 }
 
@@ -137,65 +293,149 @@ const label = (id: string) => {
   return pin ? `${pin.day} ${pin.listing}` : id;
 };
 
+/** "Next week's 3 pins are ready" and the days they post, for the push, the dashboard card
+ * and the phone's week page. */
+export function readyCopy(pins: ProtoPin[], days: number[]) {
+  const c = counts(pins);
+  const ready =
+    c.total === 1 ? "Next week's pin is ready" : `Next week's ${c.total} pins are ready`;
+  let title = `${c.pending} of next week's pins left to review`;
+  if (c.pending === c.total) title = ready;
+  else if (c.pending === 0) title = "Next week's pins are decided";
+  return {
+    title,
+    body: `${describeDays(days)}, ${WEEK}, 8 pm ET. Nothing posts until you approve it.`,
+  };
+}
+
+/** How many AI scenes are left this month. */
+export const scenesLeft = (s: ProtoState["settings"]) => Math.max(0, s.sceneBudget - s.scenesUsed);
+
+/** Another mockup photo, or the art on the next shirt colour: free and instant. */
+function swapFree(pin: ProtoPin, choice: "mockup" | "artwork") {
+  const m = mediaOf(pin);
+  const again = pin.pattern === choice;
+  const changed: ProtoPin = {
+    ...pin,
+    mockupAt: choice === "mockup" && again ? (pin.mockupAt + 1) % m.mockups.length : pin.mockupAt,
+    colourAt: choice === "artwork" && again ? (pin.colourAt + 1) % m.colours.length : pin.colourAt,
+    pattern: choice,
+    type: "app",
+    slides: [],
+  };
+  const colour = m.colours[changed.colourAt % m.colours.length]?.name ?? "";
+  const last =
+    choice === "mockup"
+      ? `${label(pin.id)}: mockup photo ${changed.mockupAt + 1} of ${m.mockups.length}`
+      : `${label(pin.id)}: artwork on ${colour}`;
+  patchPin(pin.id, { ...changed, ...picture(changed, choice) }, last, true);
+}
+
+const SCENE_NAME = { model: "model shot", flatlay: "flat lay" } as const;
+
+/** A new AI model shot or flat lay: a moment's wait, then the next one; uses an AI scene. */
+function makeScene(pin: ProtoPin, choice: "model" | "flatlay") {
+  const id = pin.id;
+  patchPin(id, { busy: choice }, `Making a new AI ${SCENE_NAME[choice]} for ${label(id)}…`, true);
+  window.setTimeout(() => {
+    const now = pinById(id);
+    if (!now) return;
+    const m = mediaOf(now);
+    const count = Math.max(1, (choice === "model" ? m.model : m.flatlay).length);
+    const changed: ProtoPin = {
+      ...now,
+      modelAt: choice === "model" ? (now.modelAt + 1) % count : now.modelAt,
+      flatAt: choice === "flatlay" ? (now.flatAt + 1) % count : now.flatAt,
+      pattern: choice,
+      type: "scene",
+      slides: [],
+      busy: null,
+    };
+    set({
+      ...state,
+      settings: { ...state.settings, scenesUsed: state.settings.scenesUsed + 1 },
+      pins: state.pins.map((p) => (p.id === id ? { ...changed, ...picture(changed, choice) } : p)),
+      last: `New AI ${SCENE_NAME[choice]} for ${label(id)} (1 AI scene used)`,
+    });
+  }, 1100);
+}
+
+const FAKE_STATS: PinStats[] = [
+  { impressions: 412, saves: 9, clicks: 3 },
+  { impressions: 288, saves: 6, clicks: 2 },
+  { impressions: 171, saves: 4, clicks: 1 },
+];
+
 export const proto = {
   reset() {
-    set(fresh());
+    set(fresh(state.settings.perWeek, state.settings.days));
   },
-  approve(id: string) {
+  approve(id: string, hold = false) {
     patchPin(
       id,
       { status: state.phase === "week" ? "scheduled" : "approved" },
       `Approved ${label(id)}`,
+      hold,
     );
   },
-  skip(id: string) {
-    patchPin(id, { status: "skipped" }, `Skipped ${label(id)}`);
+  skip(id: string, hold = false) {
+    patchPin(id, { status: "skipped" }, `Skipped ${label(id)}`, hold);
   },
-  undo(id: string) {
-    patchPin(id, { status: "pending" }, `Undid ${label(id)}`);
+  undo(id: string, hold = false) {
+    patchPin(
+      id,
+      { status: state.phase === "week" ? "scheduled" : "pending" },
+      `Undid ${label(id)}`,
+      hold,
+    );
   },
-  approveRest() {
+  approveRest(hold = false) {
     const left = state.pins.filter((p) => p.status === "pending").length;
     set(
-      settle({
-        ...state,
-        pins: state.pins.map((p) => (p.status === "pending" ? { ...p, status: "approved" } : p)),
-        last: `Approved the other ${left}`,
-      }),
+      settle(
+        {
+          ...state,
+          pins: state.pins.map((p) => (p.status === "pending" ? { ...p, status: "approved" } : p)),
+          last: `Approved the other ${left}`,
+        },
+        hold,
+      ),
     );
   },
+  /** The phone deck's Schedule: every pin is decided, hand the approved ones over. */
+  finish() {
+    set({ ...schedule(state), last: "Scheduled the week" });
+  },
   pick(id: string, at: number) {
-    patchPin(id, { pick: at }, `${label(id)}: wording ${at + 1}`);
+    patchPin(id, { pick: at }, `${label(id)}: wording ${at + 1}`, true);
   },
   editText(id: string, title: string, description: string) {
     const pin = pinById(id);
     if (!pin) return;
     const titles = pin.titles.map((t, i) => (i === pin.pick ? title : t));
     const descriptions = pin.descriptions.map((d, i) => (i === pin.pick ? description : d));
-    patchPin(id, { titles, descriptions }, `Edited ${label(id)}'s text`);
+    patchPin(id, { titles, descriptions }, `Edited ${label(id)}'s text`, true);
   },
-  setStrip(id: string, withStrip: boolean) {
-    patchPin(id, { withStrip }, `${label(id)}: ${withStrip ? "with bottom line" : "photo only"}`);
-  },
-  /** A fake regeneration: a moment's wait, then the next image. A new AI scene uses the budget. */
-  newImage(id: string) {
+  /** Change image: a mockup or the art on a colour swaps at once; an AI scene takes a moment
+   * (about a minute for real) and uses one of the month's AI scenes. */
+  changeImage(id: string, choice: ImageChoice) {
     const pin = pinById(id);
     if (!pin || pin.busy) return;
-    patchPin(id, { busy: true }, `Making a new image for ${label(id)}…`);
-    window.setTimeout(() => {
-      const now = pinById(id);
-      if (!now) return;
-      const imageAt = (now.imageAt + 1) % now.images.length;
-      const scenes = now.type === "scene" ? 1 : 0;
-      set({
-        ...state,
-        settings: { ...state.settings, scenesUsed: state.settings.scenesUsed + scenes },
-        pins: state.pins.map((p) =>
-          p.id === id ? { ...p, busy: false, imageAt, image: p.images[imageAt] ?? p.image } : p,
-        ),
-        last: `New image for ${label(id)} (${imageAt + 1} of ${now.images.length})`,
-      });
-    }, 900);
+    if (choice === "mockup" || choice === "artwork") swapFree(pin, choice);
+    else if (scenesLeft(state.settings) > 0) makeScene(pin, choice);
+  },
+  /** A video's other slides first: free, from the listing's photos. */
+  newVideo(id: string) {
+    const pin = pinById(id);
+    if (!pin || pin.type !== "video") return;
+    const all = [pin.image, ...(pin.slides ?? [])];
+    const [first, ...rest] = [...all.slice(1), all[0] as string];
+    patchPin(
+      id,
+      { image: first ?? pin.image, slides: rest },
+      `New slide order for ${label(id)}`,
+      true,
+    );
   },
   /** Moves a pin to another slot; the pin there takes this one's day. */
   move(id: string, toSlot: number) {
@@ -204,15 +444,19 @@ export const proto = {
     const pins = [...state.pins];
     const a = pins[from];
     const b = pins[toSlot];
-    const slotA = SLOTS[from];
-    const slotB = SLOTS[toSlot];
-    if (!a || !b || !slotA || !slotB) return;
-    pins[from] = { ...b, ...slotA };
-    pins[toSlot] = { ...a, ...slotB };
+    if (!a || !b) return;
+    const slotOf = (p: ProtoPin): Slot => ({
+      day: p.day,
+      date: p.date,
+      time: p.time,
+      dayAt: p.dayAt,
+    });
+    pins[from] = { ...b, ...slotOf(a), why: whyFor(b, a.dayAt) };
+    pins[toSlot] = { ...a, ...slotOf(b), why: whyFor(a, b.dayAt) };
     set({
       ...state,
       pins,
-      last: `Moved ${a.listing} to ${slotB.day}, ${b.listing} to ${slotA.day}`,
+      last: `Moved ${a.listing} to ${b.day}, ${b.listing} to ${a.day}`,
     });
   },
   /** Fills a skipped slot with an app-made pin for the listing picked. */
@@ -220,51 +464,44 @@ export const proto = {
     const old = state.pins[slot];
     if (!old) return;
     const pin: ProtoPin = {
-      ...old,
+      ...toProto(LIVE_PIN, { day: old.day, date: old.date, time: old.time, dayAt: old.dayAt }),
       id: `live-${slot}`,
-      type: "app",
-      image: liveHat,
-      images: ALTERNATES.live ?? [liveHat],
-      imageAt: 0,
       listing,
-      listingTitle: `New Years Eve Shirt, ${listing} Tee`,
-      section: "New Years Eve",
-      reason: "seasonal",
-      why: "New Years Eve · never pinned",
-      board: "New Years Eve Shirts",
-      strip: listing,
-      titles: [
-        `${listing}: New Years Eve Party Shirt`,
-        `${listing} Tee for NYE 2027`,
-        "Countdown Party Outfit Idea",
-      ],
-      descriptions: [
-        `${listing} in bold neon, for the countdown and the party after it.`,
-        "A New Years Eve tee that reads from across the room.",
-        "Pair it with sequins or denim: the neon print pops on black.",
-      ],
-      pick: 0,
       status: state.phase === "week" ? "scheduled" : "pending",
-      withStrip: false,
-      busy: false,
     };
     const pins = state.pins.map((p, i) => (i === slot ? pin : p));
-    set(settle({ ...state, pins, last: `Pulled ${listing} into ${old.day}` }));
+    set(settle({ ...state, pins, last: `Pulled ${listing} into ${old.day}` }, true));
   },
   retry(id: string) {
     patchPin(id, { status: "scheduled" }, `Retrying ${label(id)} tonight`);
   },
+  /** Thursday morning: Mon–Wed have gone out, the last of them failed. */
   jumpToThursday() {
-    const pins = state.pins.map((p, i): ProtoPin => {
-      if (p.status !== "scheduled") return p;
-      if (i < 2) return { ...p, status: "posted" };
-      if (i === 2) return { ...p, status: "failed" };
-      return p;
+    const gone = state.pins.filter((p) => p.status === "scheduled" && p.dayAt < 3);
+    const lastGone = gone.at(-1);
+    let n = 0;
+    const pins = state.pins.map((p): ProtoPin => {
+      if (!gone.includes(p)) return p;
+      if (p === lastGone && gone.length > 1) return { ...p, status: "failed" };
+      const stats = FAKE_STATS[n % FAKE_STATS.length] ?? null;
+      const url = `https://www.pinterest.com/pin/10952895719157507${39 + n}/`;
+      n += 1;
+      return { ...p, status: "posted", url, stats };
     });
     set({ ...state, phase: "week", thursday: true, pins, last: "Jumped to Thursday morning" });
   },
   settings(patch: Partial<ProtoState["settings"]>) {
     set({ ...state, settings: { ...state.settings, ...patch }, last: "Changed a setting" });
+  },
+  /** A new count or new days rebuild next week's review from scratch. */
+  schedule(perWeek: number, days: number[]) {
+    const next = fresh(perWeek, days);
+    set({
+      ...next,
+      settings: { ...state.settings, perWeek, days },
+      boards: state.boards,
+      last: `Rebuilt next week: ${perWeek} pin${perWeek === 1 ? "" : "s"} to review`,
+    });
   },
   board(section: string, patch: Partial<SectionRow>) {
     set({

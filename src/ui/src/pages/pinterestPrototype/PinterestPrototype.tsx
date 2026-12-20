@@ -1,33 +1,43 @@
 // PROTOTYPE (throwaway): the Pinterest pin review's routes. `/pinterest` is direction A (week
-// list) on a desktop and the week page on a phone, whose review is direction B (the swipe deck
-// at /pinterest/review). Settings and Results serve both. All data is fake and in memory
-// (store.ts); nothing calls the server or Pinterest. See ./README.md.
+// list) on a desktop and the week page on a phone, whose review is direction B (the paged deck
+// at /pinterest/review). The week, Results and Settings are tabs on both. All data is fake and
+// in memory (store.ts); nothing calls the server or Pinterest. See ./README.md.
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
-import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHead } from "../../components/ui/PageHead";
+import { Segmented } from "../../components/ui/Segmented";
 import { Switch } from "../../components/ui/Switch";
+import { PhoneSheet } from "../../phone/PhoneSheet";
 import { useIsPhone } from "../../phone/usePhone";
 import {
-  CLICKS,
+  type Bar,
+  DAYS,
+  DECISION_BARS,
+  defaultDays,
+  describeDays,
+  describeMix,
   FAILED_REASON,
+  mixFor,
   type PinType,
+  type Range,
+  RANGE_LABEL,
+  RANGE_SHORT,
+  RANGES,
   REPLACEMENTS,
+  RESULTS,
   SAMPLE_GOAL,
   TOP_PINS,
-  TOTALS,
   TYPE_LABEL,
   WEEK,
-  WEEKS,
 } from "./data";
 import { DesktopWeek } from "./DesktopWeek";
-import { PhoneDeck, useBackCrumb } from "./PhoneDeck";
-import { PinImage, PrototypeBar, StatusTag, Stepper, TypeTag } from "./pieces";
-import { counts, longDay, proto, useProto } from "./store";
+import { ChangeImageSheet, PhoneDeck, useBackCrumb } from "./PhoneDeck";
+import { PinDetails } from "./PinDetails";
+import { PinImage, PinterestTabs, PrototypeBar, StatusTag, Stepper, TypeTag } from "./pieces";
+import { counts, longDay, proto, type ProtoPin, readyCopy, useProto } from "./store";
 import "./pinterestPrototype.css";
 
 const appIcon = "/apple-touch-icon.png";
@@ -41,30 +51,121 @@ function WithBar({ children }: { children: ReactNode }) {
   );
 }
 
-/* ——— /pinterest ——— */
+/** The Pinterest page head: one title, the three tabs under it. */
+function PinterestHead({ tab, meta }: { tab: "week" | "results" | "settings"; meta?: ReactNode }) {
+  return (
+    <>
+      <PageHead title="Pinterest" meta={meta} className="pp-tabbed-head" />
+      <PinterestTabs value={tab} />
+    </>
+  );
+}
+
+/* ——— /pinterest on a phone: the week as a grid of pins ——— */
+
+/** A pin's details in a sheet; Change image swaps it for the Change image sheet. */
+function PinSheet({ pin, onClose }: { pin: ProtoPin; onClose: () => void }) {
+  const [picking, setPicking] = useState(false);
+  return (
+    <>
+      <PhoneSheet
+        open={!picking}
+        title={`${longDay(pin.day)}'s pin`}
+        onClose={onClose}
+        className="pb-sheet"
+      >
+        <div className="pb-sheet__body">
+          <PinDetails pin={pin} phone onChangeImage={() => setPicking(true)} />
+        </div>
+      </PhoneSheet>
+      {picking && <ChangeImageSheet pin={pin} onClose={() => setPicking(false)} />}
+    </>
+  );
+}
+
+function PinGrid({ onOpen }: { onOpen: (id: string) => void }) {
+  const { pins } = useProto();
+  return (
+    <ul className="pg-grid">
+      {pins.map((p, i) => (
+        <li key={p.id} className={`pg-tile is-${p.status}`}>
+          {p.status === "skipped" ? (
+            <Link className="pg-tile__gap" to={`/pinterest/fill/${i}`}>
+              <b>No pin</b>
+              <span>Tap to fill</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="pg-tile__pin"
+              aria-label={`${longDay(p.day)} ${p.date}: ${p.listing}`}
+              onClick={() => onOpen(p.id)}
+            >
+              <PinImage pin={p} badge={false} />
+              <StatusTag status={p.status} />
+            </button>
+          )}
+          <span className="pg-tile__day">
+            <b>{p.day}</b> {p.date}
+            {pins.filter((q) => q.day === p.day).length > 1 && (
+              <span> · {p.time.startsWith("12") ? "noon" : "8 pm"}</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function NeedsYou({ pins }: { pins: ProtoPin[] }) {
+  const failed = pins.filter((p) => p.status === "failed");
+  if (failed.length === 0) return null;
+  return (
+    <section className="pp-section">
+      <h2 className="pp-label">Needs you</h2>
+      <div className="grid gap-2">
+        {failed.map((p) => (
+          <div key={p.id} className="pb-need">
+            <PinImage pin={p} badge={false} />
+            <div className="grid content-start gap-[6px]">
+              <StatusTag status="failed" />
+              <b className="text-md">
+                {p.day} {p.date} · {p.listing}
+              </b>
+              <span className="pp-note pp-note--danger">{FAILED_REASON}</span>
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-primary" onClick={() => proto.retry(p.id)}>
+                  <ArrowCounterClockwiseIcon weight="bold" aria-hidden="true" />
+                  Retry tonight
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => proto.skip(p.id)}
+                >
+                  Skip
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function PhoneWeek() {
   const state = useProto();
   const { pins, phase } = state;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = pins.find((p) => p.id === openId);
   const c = counts(pins);
-  const failed = pins.filter((p) => p.status === "failed");
-  const skipped = pins.filter((p) => p.status === "skipped");
-  const more = (
-    <>
-      <Link className="btn-quiet action-link" to="/pinterest/results">
-        <ChartBarIcon aria-hidden="true" />
-        Results
-      </Link>
-      <Link className="btn-quiet action-link" to="/pinterest/settings">
-        <GearIcon aria-hidden="true" />
-        Settings
-      </Link>
-    </>
-  );
+  const ready = readyCopy(pins, state.settings.days);
+  const sheet = open && <PinSheet key={open.id} pin={open} onClose={() => setOpenId(null)} />;
   if (phase === "review") {
     return (
       <div>
-        <PageHead title="Pinterest" moreTitle="Pinterest" more={more} />
+        <PinterestHead tab="week" />
         <Link className="pp-ready" to="/pinterest/review">
           <span className="pp-ready__fan" aria-hidden="true">
             {pins.slice(0, 4).map((p) => (
@@ -72,132 +173,39 @@ function PhoneWeek() {
             ))}
           </span>
           <span>
-            <b className="block text-base">
-              {c.pending === 7
-                ? "Next week's 7 pins are ready"
-                : `${c.pending} of next week's pins to review`}
-            </b>
-            <span className="pp-note">
-              Mon Dec 28 to Sun Jan 3, 8 pm ET. Nothing posts until you approve it.
-            </span>
+            <b className="block text-base">{ready.title}</b>
+            <span className="pp-note">{ready.body}</span>
           </span>
           <CaretRightIcon aria-hidden="true" className="flex-none" />
         </Link>
         <section className="pp-section mt-6">
-          <h2 className="pp-label">Next week</h2>
-          <WeekStrip />
+          <h2 className="pp-label">Next week · {describeDays(state.settings.days)}</h2>
+          <PinGrid onOpen={setOpenId} />
         </section>
+        {sheet}
       </div>
     );
   }
   return (
     <div>
-      <PageHead title="This week's pins" moreTitle="Pinterest" more={more} />
-      <p className="pp-head__meta -mt-2 mb-4">
-        {WEEK} · {c.posted} posted · {c.scheduled} to come
-      </p>
+      <PinterestHead
+        tab="week"
+        meta={[
+          WEEK,
+          `${c.posted} posted`,
+          `${c.scheduled} to come`,
+          c.failed && `${c.failed} failed`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      />
+      <NeedsYou pins={pins} />
       <section className="pp-section">
-        <h2 className="pp-label">Needs you</h2>
-        {failed.length === 0 && skipped.length === 0 && (
-          <p className="pp-note">Nothing. Every pin is scheduled; they post at 8 pm ET.</p>
-        )}
-        <div className="grid gap-2">
-          {failed.map((p) => (
-            <div key={p.id} className="pb-need">
-              <PinImage pin={p} badge={false} />
-              <div className="grid content-start gap-[6px]">
-                <StatusTag status="failed" />
-                <b className="text-md">
-                  {p.day} {p.date} · {p.listing}
-                </b>
-                <span className="pp-note pp-note--danger">{FAILED_REASON}</span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => proto.retry(p.id)}
-                  >
-                    <ArrowCounterClockwiseIcon weight="bold" aria-hidden="true" />
-                    Retry tonight
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => proto.skip(p.id)}
-                  >
-                    Skip
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-          {skipped.map((p) => (
-            <div key={p.id} className="pb-need pb-need--quiet">
-              <div className="pb-tile__gap">{p.day}</div>
-              <div className="grid content-start gap-[6px]">
-                <b className="text-md">No pin on {longDay(p.day)}</b>
-                <span className="pp-note">You skipped {p.listing}.</span>
-                <Link
-                  className="btn btn-secondary justify-self-start"
-                  to={`/pinterest/fill/${pins.indexOf(p)}`}
-                >
-                  Pull in a listing
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
+        <h2 className="pp-label">This week · {describeDays(state.settings.days)}, 8 pm ET</h2>
+        <PinGrid onOpen={setOpenId} />
       </section>
-      <section className="pp-section">
-        <h2 className="pp-label">The week</h2>
-        <WeekStrip />
-      </section>
-      <section className="pp-section">
-        <h2 className="pp-label">So far this week</h2>
-        <div className="pb-sofar">
-          <div>
-            <b>{state.thursday ? "1,240" : "0"}</b>impressions
-          </div>
-          <div>
-            <b>{state.thursday ? "23" : "0"}</b>saves
-          </div>
-          <div>
-            <b>{state.thursday ? "6" : "0"}</b>clicks to Etsy
-          </div>
-        </div>
-      </section>
-      <p className="pp-note mb-3">Next week's deck arrives Saturday at 9 am.</p>
-      <div className="pp-links">
-        <Link className="btn btn-secondary" to="/pinterest/results">
-          See results
-        </Link>
-        <Link className="btn btn-secondary" to="/pinterest/settings">
-          Settings
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function WeekStrip() {
-  const { pins } = useProto();
-  return (
-    <div className="pb-strip">
-      {pins.map((p, i) => (
-        <div key={p.id} className={p.status === "posted" ? "pb-tile is-dim" : "pb-tile"}>
-          {p.status === "skipped" ? (
-            <Link className="pb-tile__gap" to={`/pinterest/fill/${i}`}>
-              Skipped · tap to fill
-            </Link>
-          ) : (
-            <PinImage pin={p} badge={false} />
-          )}
-          <span className="pb-tile__day">
-            {p.day} {p.date}
-          </span>
-          <StatusTag status={p.status} />
-        </div>
-      ))}
+      <p className="pp-note mb-3">Next week's pins arrive Saturday at 9 am, with a push.</p>
+      {sheet}
     </div>
   );
 }
@@ -221,6 +229,7 @@ export function PinterestDonePage() {
   const c = counts(pins);
   const skipped = pins.find((p) => p.status === "skipped");
   const approved = c.scheduled + c.posted + c.failed;
+  const first = pins.find((p) => p.status === "scheduled");
   return (
     <WithBar>
       <PageHead
@@ -244,7 +253,7 @@ export function PinterestDonePage() {
           {approved} pin{approved === 1 ? "" : "s"} approved
         </h2>
         <p className="pp-head__meta">
-          The first posts Monday, Dec 28 at 8 pm ET.
+          {first ? `The first posts ${longDay(first.day)}, ${first.date} at ${first.time}.` : ""}
           {skipped ? ` ${longDay(skipped.day)} stays empty.` : ""}
         </p>
         {skipped && (
@@ -314,6 +323,8 @@ export function PinterestFillPage() {
 
 export function PinterestPushPage() {
   const navigate = useNavigate();
+  const { pins, settings } = useProto();
+  const ready = readyCopy(pins, settings.days);
   return (
     <div className="ios ios--wallpaper pp-lock">
       <div className="ios-lock__date">Saturday, December 26</div>
@@ -327,12 +338,10 @@ export function PinterestPushPage() {
           <img className="ios-note__icon" src={appIcon} alt="" />
           <span className="ios-note__text">
             <span className="ios-note__top">
-              <span className="ios-note__title">Next week's 7 pins are ready</span>
+              <span className="ios-note__title">{ready.title}</span>
               <span className="ios-note__when">now</span>
             </span>
-            <span className="ios-note__body">
-              Mon Dec 28 to Sun Jan 3, 8 pm ET. Nothing posts until you approve it.
-            </span>
+            <span className="ios-note__body">{ready.body}</span>
           </span>
         </button>
         <div className="ios-lock__group">Yesterday</div>
@@ -356,29 +365,70 @@ export function PinterestPushPage() {
 
 const TYPES: PinType[] = ["app", "scene", "video"];
 
+/** The posting days as chips: tapping one adds or drops that day, and the count follows. A day
+ * with two pins shows ×2. */
+const DAY_MARK = ["–", "✓", "×2"];
+
+function PostingDays({ days, perWeek }: { days: number[]; perWeek: number }) {
+  return (
+    <div className="ps-days" role="group" aria-label="Posting days">
+      {DAYS.map((d, i) => {
+        const n = days[i] ?? 0;
+        return (
+          <button
+            key={d.day}
+            type="button"
+            className={n > 0 ? "pp-daychip is-on" : "pp-daychip"}
+            aria-pressed={n > 0}
+            onClick={() => {
+              const toggled = n > 0 ? 0 : 1;
+              const next = days.map((v, j) => (j === i ? toggled : v));
+              const total = next.reduce((a, b) => a + b, 0);
+              if (total > 0) proto.schedule(total, next);
+            }}
+          >
+            {d.day}
+            <b>{DAY_MARK[Math.min(2, n)]}</b>
+          </button>
+        );
+      })}
+      <span className="sr-only">{perWeek} a week</span>
+    </div>
+  );
+}
+
 export function PinterestSettingsPage() {
   const { settings: s } = useProto();
   const left = Math.max(0, s.sceneBudget - s.scenesUsed);
-  const weekly = TYPES.reduce((n, t) => n + s.mix[t], 0);
+  const mix = mixFor(s.perWeek);
   return (
     <WithBar>
-      <PageHead crumbs={[{ label: "Pinterest", to: "/pinterest" }]} title="Pinterest settings" />
+      <PinterestHead tab="settings" />
       <div className="pp-settings">
         <section className="pp-section">
           <h2 className="pp-section__title">Schedule</h2>
           <div className="pp-card py-0">
             <div className="ps-row">
               <span className="ps-row__text">
-                <span className="ps-row__label">Pins per day</span>
-                <span className="ps-row__hint">{s.perDay * 7} a week to review</span>
+                <span className="ps-row__label">Pins per week</span>
+                <span className="ps-row__hint">{describeDays(s.days)}</span>
               </span>
               <Stepper
-                value={s.perDay}
+                value={s.perWeek}
                 min={1}
-                max={3}
-                label="pins per day"
-                onChange={(v) => proto.settings({ perDay: v })}
+                max={14}
+                label="pins per week"
+                onChange={(v) => proto.schedule(v, defaultDays(v))}
               />
+            </div>
+            <div className="ps-row ps-row--stack">
+              <span className="ps-row__text">
+                <span className="ps-row__label">Posting days</span>
+                <span className="ps-row__hint">
+                  Tap a day to add or drop it. Above 7 a week, some days get a second pin at noon.
+                </span>
+              </span>
+              <PostingDays days={s.days} perWeek={s.perWeek} />
             </div>
             <label className="ps-row">
               <span className="ps-row__text">
@@ -415,24 +465,18 @@ export function PinterestSettingsPage() {
         <section className="pp-section">
           <h2 className="pp-section__title">Weekly mix</h2>
           <div className="pp-card py-0">
-            {TYPES.map((t) => (
-              <div key={t} className="ps-row">
-                <TypeTag type={t} />
-                <Stepper
-                  value={s.mix[t]}
-                  label={`${TYPE_LABEL[t]} pins`}
-                  onChange={(v) => proto.settings({ mix: { ...s.mix, [t]: v } })}
-                />
-              </div>
-            ))}
+            <div className="ps-row ps-row--mix">
+              {TYPES.map((t) => (
+                <span key={t} className="ps-mix">
+                  <b>{mix[t]}</b>
+                  <TypeTag type={t} />
+                </span>
+              ))}
+            </div>
             <div className="ps-row">
               <span className="ps-row__text">
-                <span className="ps-row__label">
-                  {weekly === s.perDay * 7
-                    ? "Adds up to the week"
-                    : `${weekly} of ${s.perDay * 7} a week`}
-                </span>
-                <span className="ps-row__hint">The mix fills the week's slots</span>
+                <span className="ps-row__label">{describeMix(s.perWeek)}</span>
+                <span className="ps-row__hint">The mix follows pins per week.</span>
               </span>
             </div>
             <div className="ps-row">
@@ -475,8 +519,8 @@ export function PinterestSettingsPage() {
               />
             </div>
             <p className="pp-note">
-              {s.scenesUsed} used in December, {left} left. New scenes and regenerations both count.
-              Resets January 1.
+              {s.scenesUsed} used in December, {left} left. Model shots and flat lays, new or
+              changed, each use one. Resets January 1.
             </p>
           </div>
         </section>
@@ -556,14 +600,17 @@ export function PinterestBoardsPage() {
 
 /* ——— /pinterest/results ——— */
 
-const sum = (t: PinType) => CLICKS[t].reduce((a, b) => a + b, 0);
-const PER_WEEK: Record<PinType, number> = { app: 4, scene: 2, video: 1 };
+const sumClicks = (bars: Bar[], t: PinType) => bars.reduce((n, b) => n + b.clicks[t], 0);
+const sumPins = (bars: Bar[], t: PinType) => bars.reduce((n, b) => n + b.pins[t], 0);
 
-function ClicksChart() {
-  const totals = WEEKS.map((_, i) => TYPES.reduce((n, t) => n + (CLICKS[t][i] ?? 0), 0));
+function ClicksChart({ bars, range }: { bars: Bar[]; range: Range }) {
+  const totals = bars.map((b) => TYPES.reduce((n, t) => n + b.clicks[t], 0));
   const max = Math.max(...totals, 1);
   return (
-    <figure className="pp-chart" aria-label="Clicks to Etsy by type, last 8 weeks">
+    <figure
+      className={bars.length > 8 ? "pp-chart pp-chart--dense" : "pp-chart"}
+      aria-label={`Clicks to Etsy by type, ${RANGE_LABEL[range].toLowerCase()}`}
+    >
       <div className="pp-chart__legend">
         {TYPES.map((t) => (
           <span key={t}>
@@ -573,8 +620,12 @@ function ClicksChart() {
         ))}
       </div>
       <div className="pp-chart__bars">
-        {WEEKS.map((week, i) => (
-          <div key={week} className="pp-chart__col" title={`${week}: ${totals[i]} clicks`}>
+        {bars.map((bar, i) => (
+          <div
+            key={bar.label}
+            className="pp-chart__col"
+            title={`${bar.label}: ${totals[i]} clicks`}
+          >
             <div
               className="pp-chart__stack"
               style={{ height: `${((totals[i] ?? 0) / max) * 100}%` }}
@@ -583,11 +634,11 @@ function ClicksChart() {
                 <span
                   key={t}
                   className={`pp-chart__seg pp-chart__seg--${t}`}
-                  style={{ flexGrow: CLICKS[t][i] ?? 0 }}
+                  style={{ flexGrow: bar.clicks[t] }}
                 />
               ))}
             </div>
-            <span className="pp-chart__x">{week}</span>
+            <span className="pp-chart__x">{bar.label}</span>
           </div>
         ))}
       </div>
@@ -596,55 +647,68 @@ function ClicksChart() {
 }
 
 export function PinterestResultsPage() {
+  const { settings } = useProto();
+  const [range, setRange] = useState<Range>("3m");
+  const { bars, span, unit } = RESULTS[range];
+  const clicks = TYPES.reduce((n, t) => n + sumClicks(bars, t), 0);
+  const posted = TYPES.reduce((n, t) => n + sumPins(bars, t), 0);
+  const perPin = (t: PinType) => sumClicks(bars, t) / Math.max(1, sumPins(bars, t));
+  const best = Math.max(...TYPES.map(perPin), 0.01);
+  const video8 = sumClicks(DECISION_BARS, "video");
+  const mix = mixFor(settings.perWeek);
+  const mixWords = [
+    `${mix.app} app-made`,
+    `${mix.scene} AI scene${mix.scene === 1 ? "" : "s"}`,
+    mix.video > 0 && `${mix.video} video`,
+    mix.video === 0 && mix.videoEveryOther && "a video every other week",
+  ].filter(Boolean);
   return (
     <WithBar>
-      <PageHead
-        crumbs={[{ label: "Pinterest", to: "/pinterest" }]}
-        title="Pin results"
-        meta="Last 8 weeks, Nov 2 to Dec 27"
-        actions={
-          <Link className="btn btn-secondary phone:hidden" to="/pinterest/settings">
-            Settings
-          </Link>
-        }
+      <PinterestHead tab="results" meta={`${RANGE_LABEL[range]}, ${span}`} />
+      <Segmented
+        label="Time range"
+        soft
+        className="pp-range"
+        value={range}
+        options={RANGES.map((r) => ({ value: r, label: RANGE_SHORT[r] }))}
+        onChange={setRange}
       />
       <div className="ps-tiles pp-results__tiles">
         <div className="ps-tile">
-          <b>{TOTALS.clicks}</b>clicks to Etsy
+          <b>{posted.toLocaleString("en-US")}</b>pins posted
         </div>
         <div className="ps-tile">
-          <b>{TOTALS.impressions.toLocaleString("en-US")}</b>impressions
+          <b>{(clicks * 157).toLocaleString("en-US")}</b>impressions
         </div>
         <div className="ps-tile">
-          <b>{TOTALS.saves}</b>saves
+          <b>{clicks.toLocaleString("en-US")}</b>clicks to Etsy
         </div>
         <div className="ps-tile">
-          <b>56</b>pins posted
+          <b>{Math.round(clicks * 2.7).toLocaleString("en-US")}</b>saves
         </div>
       </div>
       <div className="pp-results">
         <section className="pp-section">
-          <h2 className="pp-section__title">Clicks to Etsy by type</h2>
-          <ClicksChart />
+          <h2 className="pp-section__title">Clicks to Etsy by type · {RANGE_LABEL[range]}</h2>
+          <p className="pp-note mb-2">One bar a {unit}.</p>
+          <ClicksChart bars={bars} range={range} />
         </section>
         <section className="pp-section">
-          <h2 className="pp-section__title">Which type wins</h2>
+          <h2 className="pp-section__title">Which type wins · {RANGE_SHORT[range]}</h2>
           <div className="pp-card ps-race">
-            {TYPES.map((t) => {
-              const n = sum(t);
-              return (
-                <div key={t} className="ps-race__row">
-                  <TypeTag type={t} />
-                  <div className={n >= SAMPLE_GOAL ? "ps-meter is-done" : "ps-meter is-short"}>
-                    <span style={{ width: `${Math.min(100, (n / SAMPLE_GOAL) * 100)}%` }} />
-                  </div>
-                  <span className="ps-race__num">{(n / (PER_WEEK[t] * 8)).toFixed(1)}/pin</span>
+            {TYPES.map((t) => (
+              <div key={t} className="ps-race__row">
+                <TypeTag type={t} />
+                <div className="ps-meter is-done">
+                  <span style={{ width: `${(perPin(t) / best) * 100}%` }} />
                 </div>
-              );
-            })}
+                <span className="ps-race__num">{perPin(t).toFixed(1)}/pin</span>
+              </div>
+            ))}
             <p className="pp-note">
-              Video has {sum("video")} of the {SAMPLE_GOAL} clicks it needs. Until then the mix
-              stays 4 app-made, 2 AI scenes, 1 video.
+              The weekly mix only looks at the last 8 weeks, whatever range is shown. There, video
+              has {video8} of the {SAMPLE_GOAL} clicks it needs, so the mix stays{" "}
+              {mixWords.join(", ")}.
             </p>
           </div>
         </section>
