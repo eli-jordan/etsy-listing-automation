@@ -1,5 +1,5 @@
 """The Pricing section on a phone, as the seller's review of the prototype asked: a plan picker
-by readable name and price range, over a row per size."""
+by file name and price range, over a row per size."""
 
 from __future__ import annotations
 
@@ -43,8 +43,8 @@ def test_pricing_picks_a_plan_by_name_over_a_row_per_size(
     page.get_by_role("heading", name="Pricing").wait_for(state="visible")
 
     plan = page.get_by_label("Pricing plan")
-    assert plan.locator("option:checked").inner_text() == "Medium profit · 349–402 NOK"
-    assert "Break even · 282–336 NOK" in plan.inner_text()
+    assert plan.locator("option:checked").inner_text() == f"medium-profit-{GARMENT} · 349–402 NOK"
+    assert f"break-even-{GARMENT} · 282–336 NOK" in plan.inner_text()
 
     prices = page.get_by_role("group", name="Prices")
     assert "from Medium profit" in prices.inner_text()

@@ -32,26 +32,16 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
     }).data ?? NO_PLANS;
   const phone = useIsPhone();
   const garment = detail.garment_profile;
-  /** A plan's name as the picker shows it: its file name on a desktop, its words and price
-   * range on a phone. */
+  /** A plan's name as the picker shows it: its file name, and on a phone its price range
+   * after it. */
   const planName = (name: string, prices: Record<string, string>) => {
-    if (!phone) return name;
-    const range = priceRange(Object.values(prices));
-    return range === null ? planLabel(name, garment) : `${planLabel(name, garment)} · ${range}`;
+    const range = phone ? priceRange(Object.values(prices)) : null;
+    return range === null ? name : `${name} · ${range}`;
   };
 
   const planSelect = (label: string) => (
     <div className="field">
-      {phone ? (
-        <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor="details-pricing-plan">{label}</label>
-          <span className="hint">
-            {priceRange(detail.resolved_prices.map((price) => price.amount))}
-          </span>
-        </div>
-      ) : (
-        <label htmlFor="details-pricing-plan">{label}</label>
-      )}
+      <label htmlFor="details-pricing-plan">{label}</label>
       <select
         id="details-pricing-plan"
         className="input"

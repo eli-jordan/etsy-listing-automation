@@ -122,16 +122,20 @@ describe("PricingTab", () => {
       ],
     });
 
-    it("picks a plan by its readable name and price range", async () => {
+    it("picks a plan by its file name and price range", async () => {
       onPhone();
       const onUpdate = vi.fn();
       fakeListings().listPricingPlans.mockResolvedValue(PLANS);
       try {
         render(<PricingTab detail={phoneDetail} onUpdate={onUpdate} onFlush={vi.fn()} />);
         const plan = screen.getByLabelText("Pricing plan");
-        await screen.findByRole("option", { name: "Medium profit · 349–402 NOK" });
+        await screen.findByRole("option", {
+          name: "medium-profit-comfort-colors-1717 · 349–402 NOK",
+        });
         expect(plan).toHaveValue("pricing-plans/medium-profit-comfort-colors-1717.yaml");
-        expect(screen.getByRole("option", { name: "Break even · 282–336 NOK" })).toBeVisible();
+        expect(
+          screen.getByRole("option", { name: "break-even-comfort-colors-1717 · 282–336 NOK" }),
+        ).toBeVisible();
         fireEvent.change(plan, {
           target: { value: "pricing-plans/break-even-comfort-colors-1717.yaml" },
         });
