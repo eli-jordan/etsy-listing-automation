@@ -142,9 +142,3 @@ def ensure_garment_profile(
     written = write_garment_profile_if_absent(workspace, slug, built)
     profile = built if written else workspace.load_garment_profile(slug)
     return SavedGarmentProfile(slug=slug, profile=profile, written=written)
-
-
-def listing_colours(profile: GarmentProfile, colour_slugs: dict[str, str]) -> list[str]:
-    if profile.colors:
-        return sorted(profile.colors)
-    return sorted(colour_slugs.values())
