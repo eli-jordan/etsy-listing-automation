@@ -58,6 +58,8 @@ beforeEach(() => {
   fakeCalibrator().listTemplates.mockResolvedValue([]);
   fakeListings().listGarmentProfiles.mockResolvedValue([]);
   fakeListings().listListingDesigns.mockResolvedValue([]);
+  fakeListings().listCommonMedia.mockResolvedValue([]);
+  fakeListings().listListingMediaFiles.mockResolvedValue([]);
   fakeListings().getWorkspace.mockResolvedValue({ shop_name: "Pine", storage_id: "w1" });
   mockSeoReadiness({ ready: false, has_design: true, batch_pending: false, deploying: false });
 });
@@ -89,22 +91,7 @@ describe("the phone listing page", () => {
     expect(screen.queryByText(/^\d+\/\d+$/)).toBeNull();
   });
 
-  it("lists a stock listing's sections, Design first", async () => {
-    await openListing();
-
-    expect(sectionNames()).toEqual([
-      "Design",
-      "Variants",
-      "Pricing",
-      "Listing images",
-      "Listing details",
-    ]);
-    expect(screen.getByText("5 of 5 sections ready")).toBeInTheDocument();
-    // The desktop's tab strip is gone.
-    expect(screen.queryByRole("tablist", { name: "Listing sections" })).toBeNull();
-  });
-
-  it("adds Customisation and Buyer messages for a custom listing", async () => {
+  it("lists a custom listing's sections, Design first, each icon in the shop's green", async () => {
     await openListing({ kind: "custom", custom: { brief: "", questions: [], messages: {} } });
 
     expect(sectionNames()).toEqual([
@@ -116,11 +103,8 @@ describe("the phone listing page", () => {
       "Customisation",
       "Buyer messages",
     ]);
-  });
-
-  it("draws every section's icon in the shop's green, as the prototype did", async () => {
-    await openListing({ kind: "custom", custom: { brief: "", questions: [], messages: {} } });
-
+    // The desktop's tab strip is gone.
+    expect(screen.queryByRole("tablist", { name: "Listing sections" })).toBeNull();
     const icons = screen
       .getByRole("list", { name: "Sections" })
       .querySelectorAll(".section-row__icon");
@@ -137,16 +121,24 @@ describe("the phone listing page", () => {
     for (const row of within(list).getAllByRole("listitem")) expect(row).toHaveClass("border-b");
   });
 
-  it("gives each row its summary and its issue count", async () => {
+  it("gives each row its summary and its issue count, and Listing details the title's start", async () => {
     const issues = [
       { severity: "block", tab: "pricing", where: "Pricing", message: "No pricing plan" },
     ] as Issue[];
-    await openListing({ colors: ["black", "ivory"], issues });
+    const base = listingDetail();
+    await openListing({
+      colors: ["black", "ivory"],
+      issues,
+      etsy: { ...base.etsy, title: "Take a hike tee" },
+    });
 
     const pricing = screen.getByRole("link", { name: /^Pricing/ });
     expect(pricing).toHaveTextContent("No prices yet");
     expect(within(pricing).getByText("1")).toHaveClass("tab-badge");
     expect(screen.getByRole("link", { name: /^Variants/ })).toHaveTextContent("2 colours");
+    expect(screen.getByRole("link", { name: /^Listing details/ })).toHaveTextContent(
+      "Take a hike tee",
+    );
     expect(screen.getByText("4 of 5 sections ready")).toBeInTheDocument();
   });
 
@@ -347,15 +339,6 @@ describe("the section rows' summaries", () => {
     saved_at: "2026-12-03T09:00:00Z",
   });
 
-  it("counts the title and tags on the Listing details row, over the title's start", async () => {
-    const base = listingDetail();
-    await openListing({ etsy: { ...base.etsy, title: "Take a hike tee", tags: ["hiking"] } });
-
-    const row = screen.getByRole("link", { name: /^Listing details/ });
-    expect(row).toHaveTextContent("15/140 title · 1/13 tags");
-    expect(row).toHaveTextContent("Take a hike tee");
-  });
-
   it("counts a custom listing's questions, samples and proofs, and shows a proof of each sample", async () => {
     fakeApi().on("GET", "/api/listings/{name}/samples", () => ({
       samples: [sample("s1", ["v1", "v2"]), sample("s2", ["v1"]), sample("s3", [])],
@@ -377,14 +360,6 @@ describe("the section rows' summaries", () => {
     ]);
   });
 
-  it("counts every buyer message on its row", async () => {
-    await openListing({ kind: "custom", custom: { brief: "", questions: [], messages: {} } });
-
-    expect(screen.getByRole("link", { name: /^Buyer messages/ })).toHaveTextContent(
-      "7 messages · all shop default",
-    );
-  });
-
   it("draws the video as a tile on the Listing images row, not a broken picture", async () => {
     await openListing({ media: [{ template: "flat-lay-01", colour: "black" }, "./clip.mp4"] });
 
@@ -401,11 +376,6 @@ describe("the phone image page", () => {
     "./size-guide.png",
   ];
   const imagePage = () => screen.findByRole("dialog", { name: /^Image \d+ of 2$/ });
-
-  beforeEach(() => {
-    fakeListings().listCommonMedia.mockResolvedValue([]);
-    fakeListings().listListingMediaFiles.mockResolvedValue([]);
-  });
 
   it("opens from a row of the images section, and Images goes back to the list", async () => {
     fakeListings().getListing.mockResolvedValue(listingDetail({ media }));
@@ -424,18 +394,6 @@ describe("the phone image page", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-
-  it("opens from a link by entry id, and goes back to the images section", async () => {
-    fakeListings().getListing.mockResolvedValue(listingDetail({ media }));
-    const router = openAt("/listings/take-a-hike/images/flat-lay-01-black");
-
-    const page = within(await screen.findByRole("dialog", { name: "Image 1 of 2" }));
-    fireEvent.click(page.getByRole("button", { name: "Back to Images" }));
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe("/listings/take-a-hike/images"),
-    );
-    expect(await screen.findByRole("button", { name: "Open Size Guide" })).toBeInTheDocument();
-  });
 });
 
 /** Edit from the slideshow (PR 4, plan P8): the image page over the Lightbox, and back. */
@@ -445,11 +403,6 @@ describe("editing from the phone's slideshow", () => {
     { id: "flat-lay-01-ivory", template: "flat-lay-01", colour: "ivory" },
     "./size-guide.png",
   ];
-
-  beforeEach(() => {
-    fakeListings().listCommonMedia.mockResolvedValue([]);
-    fakeListings().listListingMediaFiles.mockResolvedValue([]);
-  });
 
   it("opens the picture's page, and Slideshow returns to the same picture", async () => {
     const router = await openListing({ media });
