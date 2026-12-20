@@ -4,9 +4,12 @@ import type { Issue } from "../../../types";
 import {
   detailsTitle,
   readiness,
+  sectionIssues,
   sectionsFor,
   sectionSummary,
   type SummaryFacts,
+  tabLabel,
+  tabsFor,
 } from "./sections";
 
 /** The phone listing page's section rows (interactions, *The listing page*). */
@@ -31,6 +34,33 @@ describe("the sections of a listing", () => {
       "customisation",
       "messages",
     ]);
+  });
+
+  it("are the desktop's tabs but Design, named as the desktop names them", () => {
+    expect(tabsFor("stock").map(tabLabel)).toEqual([
+      "Variants",
+      "Pricing",
+      "Listing Images",
+      "Listing Details",
+    ]);
+    expect(tabsFor("custom").map(tabLabel)).toEqual([
+      "Variants",
+      "Pricing",
+      "Listing Images",
+      "Listing Details",
+      "Customisation",
+      "Buyer messages",
+    ]);
+  });
+
+  it("badge their warnings and blocks, never notes", () => {
+    const issues = [
+      { severity: "block", tab: "pricing", where: "", message: "" },
+      { severity: "warn", tab: "pricing", where: "", message: "" },
+      { severity: "info", tab: "pricing", where: "", message: "" },
+    ] as Issue[];
+    expect(sectionIssues(issues, "pricing")).toBe(2);
+    expect(sectionIssues(issues, "details")).toBe(0);
   });
 
   it("count as ready while no issue blocks them", () => {

@@ -14,6 +14,7 @@ import { PositionStage } from "../positions/PositionStage";
 import type { LiveSource } from "../positions/useLiveScene";
 import type { Positioning } from "../positions/usePositioning";
 import { imageNames } from "./imageNames";
+import type { ImagePageAddress } from "./phoneAddress";
 import { PinnedScreen } from "./PinnedScreen";
 
 /**
@@ -38,12 +39,8 @@ interface Props {
   media: readonly MediaEntry[];
   index: number;
   picture: string;
-  /** Has an address of its own (`/listings/:name/images/:key`), so Back is the router's. */
-  routed: boolean;
-  /** What the back control returns to: the images list, or the slideshow (plan P8). */
-  back: "Images" | "Slideshow";
-  onStep: (index: number) => void;
-  onClose: () => void;
+  /** Its address: a step pages to another image, and the back control closes it. */
+  page: Pick<ImagePageAddress, "routed" | "back" | "step" | "close">;
   onRemove: (index: number) => void;
   /** Opens the Lightbox at this image. */
   onSlideshow: () => void;
@@ -64,10 +61,7 @@ export function ImagePage({
   media,
   index,
   picture,
-  routed,
-  back,
-  onStep,
-  onClose,
+  page,
   onRemove,
   onSlideshow,
   overlay,
@@ -95,9 +89,9 @@ export function ImagePage({
   return (
     <PinnedScreen
       title={`Image ${index + 1} of ${count}`}
-      back={back}
-      onClose={onClose}
-      routed={routed}
+      back={page.back}
+      onClose={page.close}
+      routed={page.routed}
       more={
         <ActionLink
           tone="danger"
@@ -116,7 +110,7 @@ export function ImagePage({
         name={name}
         stage={stage !== null}
         {...(positioning === null
-          ? { paging: { count, at: index, onStep, onOpen: onSlideshow } }
+          ? { paging: { count, at: index, onStep: page.step, onOpen: onSlideshow } }
           : {})}
       >
         {sample}

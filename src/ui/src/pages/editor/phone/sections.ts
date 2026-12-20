@@ -9,11 +9,16 @@ import { MAX_TITLE_LENGTH } from "../DetailsTab";
 import { imagesWithIssues } from "../entryLayers";
 import { planLabel, priceRange } from "../pricing";
 
+/**
+ * The Listing sections module: the parts of a listing, in order, which of them a kind of listing
+ * has, and their names. A phone opens each on a screen of its own (spec R2); the desktop draws
+ * Design in the strip above its tabs, and the rest as the tabs.
+ */
+
 /** The editor's tabs: the issue tabs, and Buyer messages, which no issue points at. */
 export type Tab = IssueTab | "messages";
 
-/** A part of the listing a phone opens on a screen of its own (spec R2): the desktop's tabs, and
- * Design, which the desktop keeps in the strip above them. */
+/** A part of the listing: the desktop's tabs, and Design. */
 export type SectionId = "design" | Tab;
 
 export const SECTION_LABEL: Record<SectionId, string> = {
@@ -26,7 +31,14 @@ export const SECTION_LABEL: Record<SectionId, string> = {
   messages: "Buyer messages",
 };
 
+/** The desktop's tab names, where they are cased otherwise than the phone's. */
+const TAB_LABEL: Partial<Record<Tab, string>> = {
+  images: "Listing Images",
+  details: "Listing Details",
+};
+
 const STOCK: readonly SectionId[] = ["design", "variants", "pricing", "images", "details"];
+/** A custom listing's end with Customisation and Buyer messages; a stock listing never has them. */
 const CUSTOM: readonly SectionId[] = [...STOCK, "customisation", "messages"];
 
 export function sectionsFor(kind: ListingDetail["kind"]): readonly SectionId[] {
@@ -35,6 +47,19 @@ export function sectionsFor(kind: ListingDetail["kind"]): readonly SectionId[] {
 
 export function isSection(value: unknown): value is SectionId {
   return typeof value === "string" && value in SECTION_LABEL;
+}
+
+export function isTab(value: unknown): value is Tab {
+  return isSection(value) && value !== "design";
+}
+
+/** The desktop's tabs: the sections but Design, in order. */
+export function tabsFor(kind: ListingDetail["kind"]): readonly Tab[] {
+  return sectionsFor(kind).filter(isTab);
+}
+
+export function tabLabel(id: Tab): string {
+  return TAB_LABEL[id] ?? SECTION_LABEL[id];
 }
 
 /** The issues a section shows its badge for: warnings and blocks, never notes. */
