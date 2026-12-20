@@ -180,6 +180,7 @@ export function PhoneImages({
                 detail={detail}
                 entry={layered}
                 onSaved={pageEdits.onSaved}
+                editor={editor}
                 onEditor={setEditor}
                 galleryConflict={pageEdits.galleryConflict}
               />
