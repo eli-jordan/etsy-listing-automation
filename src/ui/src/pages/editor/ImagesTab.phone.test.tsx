@@ -3,12 +3,13 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UseAutosave } from "../../hooks/useAutosave";
 import { fakeCalibrator } from "../../test/calibrator";
+import { summary } from "../../test/calibratorServer";
 import { must } from "../../test/helpers";
 import { fakeListings, listingDetail } from "../../test/listings";
 import { WithPhoneAddress } from "../../test/phoneAddress";
 import { renderAt } from "../../test/router";
 import { drag, onPhone, swipeCardOpen } from "../../test/touch";
-import type { ListingDetail, MediaEntry, TemplateSummary } from "../../types";
+import type { ListingDetail, MediaEntry } from "../../types";
 import { ImagesTab } from "./ImagesTab";
 import * as edits from "./mediaEdits";
 import { useImageEditorRoute } from "./useImageEditorRoute";
@@ -22,21 +23,14 @@ const SPIN = "./spin.mp4";
 const SIZES = "./sizes.png";
 const MEDIA: MediaEntry[] = [BLACK, SPIN, IVORY, SIZES];
 
-function summary(name: string): TemplateSummary {
-  return {
+const template = (name: string) =>
+  summary({
     name,
-    kind: "colour-matrix",
     colours: ["black", "ivory", "white"],
-    photos: [],
-    has_config: true,
-    labels: [],
-    status: "calibrated",
-    status_reason: null,
     width: 400,
     height: 400,
     renderer: "photo-warp",
-  } as TemplateSummary;
-}
+  });
 
 function entriesOf(onUpdate: ReturnType<typeof vi.fn>): MediaEntry[] {
   return (onUpdate.mock.lastCall?.[0] as { media: MediaEntry[] }).media;
@@ -86,7 +80,7 @@ function layRowsOut() {
 
 beforeEach(() => {
   onPhone();
-  fakeCalibrator().listTemplates.mockResolvedValue([summary("flat-lay-01"), summary("fence-01")]);
+  fakeCalibrator().listTemplates.mockResolvedValue([template("flat-lay-01"), template("fence-01")]);
   fakeListings().listCommonMedia.mockResolvedValue([]);
   fakeListings().listListingMediaFiles.mockResolvedValue([]);
 });
@@ -514,9 +508,9 @@ describe("colour swatches on a phone", () => {
 
   beforeEach(() => {
     fakeCalibrator().listTemplates.mockResolvedValue([
-      summary("flat-lay-01"),
-      summary("fence-01"),
-      { ...summary("group-01"), kind: "multiple" },
+      template("flat-lay-01"),
+      template("fence-01"),
+      { ...template("group-01"), kind: "multiple" },
     ]);
   });
 

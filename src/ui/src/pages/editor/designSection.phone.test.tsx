@@ -3,9 +3,10 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../../test/api";
 import { fakeCalibrator } from "../../test/calibrator";
+import { summary } from "../../test/calibratorServer";
 import { fakeListings } from "../../test/listings";
 import { onPhone } from "../../test/touch";
-import type { DesignMap, TemplateSummary } from "../../types";
+import type { DesignMap } from "../../types";
 import { ArtworkStrip } from "./ArtworkStrip";
 import type { SlotTarget } from "./artwork";
 import { DesignSelect } from "./DesignSelect";
@@ -38,18 +39,12 @@ const SWATCHES: Record<string, string> = {
   natural: "#d9ccb0",
 };
 
-const FLAT_LAY: TemplateSummary = {
+const FLAT_LAY = summary({
   name: "flat-lay-01",
-  kind: "colour-matrix",
   colours: Object.keys(SWATCHES),
-  photos: [],
-  has_config: true,
-  labels: [],
-  status: "calibrated",
-  status_reason: null,
   width: 480,
   height: 576,
-};
+});
 
 const ALL = ["black", "ivory", "moss", "natural", "navy"];
 const SPLIT = "Different designs on light & dark shirts";

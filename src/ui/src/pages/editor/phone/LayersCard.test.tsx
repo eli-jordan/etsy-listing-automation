@@ -4,6 +4,7 @@ import type { Sample, SamplesPage } from "../../../api/samples";
 import { useAutosave } from "../../../hooks/useAutosave";
 import type { Component, Copy, Field, Layer } from "../../../layers/core/types";
 import { fakeApi, refusal } from "../../../test/api";
+import { fakeLayerFiles } from "../../../test/layerFiles";
 import { fakeCalibrator } from "../../../test/calibrator";
 import { fakeListings, listingDetail } from "../../../test/listings";
 import { WithPhoneAddress } from "../../../test/phoneAddress";
@@ -88,11 +89,8 @@ function Gallery({ initial }: { initial: ListingDetail }) {
 }
 
 function openGallery(over: Partial<ListingDetail> = {}) {
-  const disk = {
-    layers: LAYERS,
-    version: 1,
+  const disk = Object.assign(fakeLayerFiles({ one: LAYERS }), {
     fields: FIELDS,
-    refuse: null as Response | null,
     detail: listingDetail({
       media: [
         {
@@ -106,8 +104,7 @@ function openGallery(over: Partial<ListingDetail> = {}) {
       fields: Object.fromEntries(FIELDS.map(({ name, ...rest }) => [name, rest])),
       ...over,
     } as Partial<ListingDetail>),
-  };
-  const file = () => ({ layers: disk.layers, version: `${disk.version}` });
+  });
   fakeCalibrator().listTemplates.mockResolvedValue([]);
   fakeListings().getListing.mockImplementation(async () => disk.detail);
   fakeListings().patchListing.mockImplementation(async (_name, patch) => {
@@ -117,15 +114,6 @@ function openGallery(over: Partial<ListingDetail> = {}) {
   });
   fakeApi()
     .on("GET", "/api/graphic-components", () => [{ component: BADGE, version: "1" }])
-    .on("GET", "/api/listings/{name}/layers/{entry}", file)
-    .on("PUT", "/api/listings/{name}/layers/{entry}", ({ body }) => {
-      if (disk.refuse) return disk.refuse.clone();
-      const sent = body as { layers: Layer[]; version: string };
-      if (sent.version !== `${disk.version}`) return refusal(412, "stale");
-      disk.layers = sent.layers;
-      disk.version += 1;
-      return file();
-    })
     .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({
       context: {
         listing: {
@@ -228,7 +216,7 @@ it("opens a copy's row to its variables, Size and Tilt, references read-only", a
   fireEvent.change(values.getByRole("slider", { name: "Tilt" }), { target: { value: "-12" } });
   back();
   await waitFor(() =>
-    expect(disk.layers[0]).toMatchObject({ scale: 1.5, rotation: -12 } satisfies Partial<Copy>),
+    expect(disk.files.one[0]).toMatchObject({ scale: 1.5, rotation: -12 } satisfies Partial<Copy>),
   );
 });
 
@@ -262,7 +250,7 @@ it("saves an edit still waiting when the page closes, a typed brace staying a br
   type(values, "Say {hi}");
   back();
 
-  await waitFor(() => expect(topOf(disk.layers)).toBe("Say {{hi}"));
+  await waitFor(() => expect(topOf(disk.files.one)).toBe("Say {{hi}"));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 
@@ -278,13 +266,13 @@ it("stays with a save that failed, keeps the edit, and retries", async () => {
   expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("Royal pet");
   disk.refuse = null;
   fireEvent.click(values.getByRole("button", { name: "Retry save" }));
-  await waitFor(() => expect(topOf(disk.layers)).toBe("Royal pet"));
+  await waitFor(() => expect(topOf(disk.files.one)).toBe("Royal pet"));
 });
 
 it("shows a conflict, and Use theirs loads what is on disk", async () => {
   const disk = openGallery();
   const values = await openCard();
-  disk.layers = [{ ...LAYERS[0], values: { top: "Theirs" } } as Layer];
+  disk.files.one = [{ ...LAYERS[0], values: { top: "Theirs" } } as Layer];
   disk.version = 7;
   type(values, "Mine");
   back();
@@ -295,13 +283,13 @@ it("shows a conflict, and Use theirs loads what is on disk", async () => {
   await waitFor(() =>
     expect(values.getByRole("textbox", { name: "Top line" })).toHaveValue("Theirs"),
   );
-  expect(topOf(disk.layers)).toBe("Theirs");
+  expect(topOf(disk.files.one)).toBe("Theirs");
 });
 
 it("starts from the file as it is now, not as the gallery first read it", async () => {
   const disk = openGallery();
   await screen.findByText("2 layers");
-  disk.layers = [{ ...LAYERS[0], values: { top: "From the desktop" } } as Layer];
+  disk.files.one = [{ ...LAYERS[0], values: { top: "From the desktop" } } as Layer];
   disk.version = 2;
 
   const values = await openCard();
@@ -344,7 +332,7 @@ it("moves a copy dragged on the photo, saving its new place", async () => {
   back();
 
   await waitFor(() =>
-    expect(disk.layers[0]).toMatchObject({ x: 600, y: 400 } satisfies Partial<Copy>),
+    expect(disk.files.one[0]).toMatchObject({ x: 600, y: 400 } satisfies Partial<Copy>),
   );
 });
 
