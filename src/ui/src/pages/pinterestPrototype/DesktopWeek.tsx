@@ -121,6 +121,7 @@ function CardBody({ pin }: { pin: ProtoPin }) {
 type Drag = {
   dragId: string | null;
   over: number | null;
+  landed: string[];
   start: (id: string) => void;
   enter: (slot: number) => void;
   drop: (slot: number) => void;
@@ -147,25 +148,29 @@ function Slot({
 }) {
   const movable = !locked(pin) && pin.status !== "skipped";
   const target = drag.dragId !== null && drag.dragId !== pin.id && !locked(pin);
+  const leaving = target && drag.over === slot;
   const cls = [
     "pad-row",
     selected && "is-sel",
     `is-${pin.status}`,
     movable && "is-movable",
     drag.dragId === pin.id && "is-dragging",
+    leaving && "is-leaving",
+    drag.landed.includes(pin.id) && "is-landed",
   ]
     .filter(Boolean)
     .join(" ");
   return (
     <li
-      className={["pad-slot", target && drag.over === slot && "is-target"]
-        .filter(Boolean)
-        .join(" ")}
+      className={["pad-slot", leaving && "is-target"].filter(Boolean).join(" ")}
       onDragOver={(e) => {
         if (!target) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         if (drag.over !== slot) drag.enter(slot);
+      }}
+      onDragLeave={(e) => {
+        if (target && !e.currentTarget.contains(e.relatedTarget as Node | null)) drag.enter(-1);
       }}
       onDrop={(e) => {
         if (!target) return;
@@ -212,6 +217,7 @@ function Slot({
 function useDrag(pins: ProtoPin[]): Drag {
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [landed, setLanded] = useState<string[]>([]);
   const end = () => {
     setDragId(null);
     setOver(null);
@@ -219,11 +225,16 @@ function useDrag(pins: ProtoPin[]): Drag {
   return {
     dragId,
     over,
+    landed,
     start: setDragId,
     enter: setOver,
     drop: (slot) => {
       const to = pins[slot];
-      if (dragId && to && !locked(to)) proto.move(dragId, slot);
+      if (dragId && to && !locked(to)) {
+        proto.move(dragId, slot);
+        setLanded([dragId, to.id]);
+        window.setTimeout(() => setLanded([]), 400);
+      }
       end();
     },
     end,
@@ -337,8 +348,17 @@ function PinPanel({ pin }: { pin: ProtoPin }) {
       className={tab === "pin" ? "pp-panel pp-panel--fit" : "pp-panel pp-panel--grow"}
       aria-label={`${longDay(pin.day)} pin`}
     >
-      <div className="pp-panel__head">
-        <span className="pp-panel__name">{pin.titles[pin.pick]}</span>
+      <div className="pp-panel__tabrow">
+        <Tabs<PanelTab>
+          label="Pin"
+          className="pp-panel__tabs"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: "pin", label: "Pin" },
+            { id: "details", label: "Details" },
+          ]}
+        />
         <StatusTag status={pin.status} pin={pin} />
         {!locked(pin) && (
           <button
@@ -351,16 +371,6 @@ function PinPanel({ pin }: { pin: ProtoPin }) {
           </button>
         )}
       </div>
-      <Tabs<PanelTab>
-        label="Pin"
-        className="pp-panel__tabs"
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: "pin", label: "Pin" },
-          { id: "details", label: "Details" },
-        ]}
-      />
       {tab === "pin" ? (
         <div className="pp-pane">
           <PinImage pin={pin} play className="pp-pane__pic" />

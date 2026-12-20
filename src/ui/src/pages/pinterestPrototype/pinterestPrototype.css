@@ -2916,3 +2916,45 @@
 .pad-slot {
   padding: 3px 3px 3px 8px;
 }
+
+/* Round 6: the card on the drop target slides out while you hover; both cards pop in on drop.
+   The panel's status and Remove sit on the tab row. */
+.pad-row.is-leaving {
+  opacity: 0.35;
+  transform: translateX(28px) scale(0.97);
+  transition:
+    transform 0.18s ease-out,
+    opacity 0.18s ease-out;
+}
+@keyframes pad-land {
+  from {
+    transform: scale(0.96);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.pad-row.is-landed {
+  animation: pad-land 0.25s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pad-row.is-leaving,
+  .pad-row.is-landed {
+    transition: none;
+    animation: none;
+    transform: none;
+  }
+}
+.pp-panel__tabrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-divider);
+}
+.pp-panel__tabrow .pp-panel__tabs {
+  flex: 1;
+  margin: 0;
+  border-bottom: 0;
+}
