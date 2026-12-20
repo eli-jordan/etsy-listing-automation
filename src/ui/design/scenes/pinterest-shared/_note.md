@@ -1,0 +1,1 @@
+**Shared by all three directions.** Settings, the section → board and holiday mapping, and Results. Posting runs through a CSV upload today and the Pinterest API later; these screens only show Scheduled, Posted or Failed, so neither changes them.

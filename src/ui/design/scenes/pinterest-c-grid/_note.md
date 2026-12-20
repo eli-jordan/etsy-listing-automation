@@ -1,0 +1,1 @@
+**C · Board preview.** The week as a Pinterest profile: two staggered columns, every pin ticked, so you untick what you don't want. The layout toggle flips the whole week to [the bottom-line version](goto:pinterest-c-grid/review-strip). Tap a pin for the [details sheet](goto:pinterest-c-grid/sheet).

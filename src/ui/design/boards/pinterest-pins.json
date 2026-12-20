@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "name": "pinterest-pins",
+  "auto": false,
+  "order": 30,
+  "title": "Pinterest pins: three directions",
+  "description": "Weekly Pinterest pin review, three hi-fi directions (A week list, B swipe deck, C board preview), phone and desktop, to compare; none picked yet.",
+  "layout": {
+    "rows": [
+      [
+        "pinterest-compare",
+        {
+          "space": 3
+        },
+        "pinterest-a-week",
+        {
+          "space": 3
+        },
+        "pinterest-b-deck",
+        {
+          "space": 3
+        },
+        "pinterest-c-grid"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "pinterest-shared",
+        {
+          "space": 3
+        },
+        "pinterest-pins-lofi"
+      ]
+    ],
+    "scenes": {
+      "pinterest-a-week": {
+        "rows": [
+          [
+            "push",
+            "review",
+            "edit",
+            "edit-strip",
+            "after",
+            "fill",
+            "desktop"
+          ]
+        ]
+      },
+      "pinterest-b-deck": {
+        "rows": [
+          [
+            "push",
+            "review",
+            "edit",
+            "done",
+            "after",
+            "desktop"
+          ]
+        ]
+      },
+      "pinterest-c-grid": {
+        "rows": [
+          [
+            "push",
+            "review",
+            "review-strip",
+            "sheet",
+            "after",
+            "desktop"
+          ]
+        ]
+      },
+      "pinterest-shared": {
+        "rows": [
+          [
+            "settings",
+            "boards",
+            "results",
+            "results-desktop"
+          ]
+        ]
+      },
+      "pinterest-pins-lofi": {
+        "rows": [
+          [
+            "flow",
+            "a-week-list",
+            "b-swipe-deck",
+            "c-board-grid"
+          ]
+        ]
+      },
+      "pinterest-compare": {
+        "rows": [
+          [
+            "compare"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": []
+}

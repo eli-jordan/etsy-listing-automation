@@ -1,0 +1,149 @@
+/* Direction A: the week as day rows. */
+.pa-days {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pa-day {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 8px;
+}
+.pa-date {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding-top: 10px;
+  line-height: 1.1;
+}
+.pa-date__dow {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.pa-date__num {
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+}
+.pa-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: 14px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.pa-card:hover {
+  background: color-mix(in srgb, var(--color-text) 4%, var(--color-surface));
+}
+.pa-card.is-approved {
+  background: color-mix(in srgb, var(--color-accent-2) 12%, var(--color-bg));
+}
+.pa-card.is-failed {
+  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 7%, var(--color-bg));
+}
+.pa-card .pp-img {
+  border-radius: 9px;
+}
+.pa-card__body {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.pa-card__tags {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pa-card__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pa-card__meta {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pa-card__buttons {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.pa-card__buttons .btn {
+  flex: 1;
+  min-height: 34px;
+  justify-content: center;
+}
+.pa-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-accent-2-700);
+}
+.pa-done svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+.pa-empty {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  border: 1.5px dashed var(--color-divider);
+  border-radius: 14px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.pa-edit-img {
+  width: 62%;
+  margin: 0 auto var(--space-3);
+  box-shadow: 0 8px 24px rgb(32 30 29 / 18%);
+}
+.pa-pick {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  background: var(--color-bg);
+  cursor: pointer;
+}
+.pa-pick:hover {
+  background: color-mix(in srgb, var(--color-text) 4%, var(--color-bg));
+}
+.pa-pick img {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.pa-pick[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

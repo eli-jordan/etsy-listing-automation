@@ -1,0 +1,1 @@
+**A · Week list.** Seven day rows, one per slot. Approve or Skip right on the row; the sticky bar approves the rest. Tap a row for the pin page ([one pin](goto:pinterest-a-week/edit)). A skipped day stays empty until you [pull in a listing](goto:pinterest-a-week/fill).

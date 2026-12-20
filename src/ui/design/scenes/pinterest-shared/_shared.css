@@ -1,0 +1,222 @@
+/* Settings and Results for Pinterest pins. */
+.ps-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+.ps-row:last-child {
+  border-bottom: 0;
+}
+.ps-row__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ps-row__label {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.ps-row__hint {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.ps-stepper {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-bg);
+}
+.ps-stepper button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+  border-radius: 999px;
+}
+.ps-stepper button:hover {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+.ps-stepper output {
+  min-width: 22px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ps-stepper svg {
+  width: 14px;
+  height: 14px;
+}
+.ps-select {
+  flex: none;
+  max-width: 52%;
+}
+.ps-meter {
+  height: 8px;
+  margin: 8px 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-text) 12%, transparent);
+  overflow: hidden;
+}
+.ps-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--color-accent);
+}
+.ps-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 14px var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: 14px;
+  background: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+.ps-link:hover {
+  background: color-mix(in srgb, var(--color-text) 4%, var(--color-surface));
+}
+.ps-link svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-muted);
+}
+.ps-sec {
+  display: grid;
+  gap: 10px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.ps-sec__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.ps-sec__name {
+  font-family: var(--font-heading);
+  font-size: var(--text-base);
+}
+.ps-field {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.ps-field input,
+.ps-field select {
+  width: 100%;
+  color: var(--color-text);
+}
+.ps-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-accent-700);
+}
+.ps-ai svg {
+  width: 12px;
+  height: 12px;
+}
+.ps-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ps-tile {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.ps-tile b {
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+.ps-race {
+  display: grid;
+  gap: 10px;
+}
+.ps-race__row {
+  display: grid;
+  grid-template-columns: 92px 1fr 64px;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.ps-race__row .ps-meter {
+  margin: 0;
+}
+.ps-race__row .is-short > span {
+  background: var(--color-warning);
+}
+.ps-race__row .is-done > span {
+  background: var(--color-accent-2);
+}
+.ps-race__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.ps-top {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+.ps-top:last-child {
+  border-bottom: 0;
+}
+.ps-top img {
+  width: 52px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.ps-top__title {
+  display: block;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ps-top__num {
+  text-align: right;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ps-top__num b {
+  display: block;
+  font-size: var(--text-base);
+  color: var(--color-text);
+}
+.ps-chart {
+  margin: 0 calc(-1 * var(--space-2));
+}

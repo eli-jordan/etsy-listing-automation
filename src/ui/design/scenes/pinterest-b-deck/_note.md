@@ -1,0 +1,1 @@
+**B · Swipe deck.** One pin at a time, at full size. Swipe right to approve, left to skip, tap the card for the [edit sheet](goto:pinterest-b-deck/edit). The dots across the top show the week. On desktop the arrow keys do the swiping.

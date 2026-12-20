@@ -80,6 +80,11 @@
       "description": "Customizable designs as clickable prototypes: desktop, phone upright, phone on its side, and the Etsy extension, plus the order status proposal."
     },
     {
+      "name": "pinterest-pins",
+      "title": "Pinterest pins: three directions",
+      "description": "Weekly Pinterest pin review, three hi-fi directions (A week list, B swipe deck, C board preview), phone and desktop, to compare; none picked yet."
+    },
+    {
       "name": "buyer-simulator",
       "title": "Buyer simulator",
       "description": "Buyer simulator: one clickable hi-fi prototype (first) plus the lo-fi wireframes it grew from (2026-12-04)."
@@ -667,6 +672,52 @@
       "brief": "design/scenes/orders-follow-ups/_brief.md",
       "description": "Orders with follow-ups - one Orders page for every Etsy order: regular orders get the shipped, delivered and review messages; custom orders get their proof steps, then the same follow-ups",
       "note": "### Orders with follow-ups\n\nOne **Orders** page replaces *Custom orders* and *Follow-ups*.\n\n- **Regular orders** get the three follow-up messages: shipped, delivered check-in, review request.\n- **Custom orders** go through their proof steps, then get the same follow-ups once they ship ([Luis](goto:orders-follow-ups/custom-shipped)).\n- A due message puts the order under **Needs you**, and **Send** on its row opens Etsy with the message filled in, so you never have to open the order.\n- Thumbnails: the pet photo for a custom order, the shirt for a regular one. The *Custom* tag says which is which.\n- **Done** shows the latest few, with the rest folded away.\n- **Phone:** *Copy & open in Etsy* copies the message and opens the conversation in the Sell on Etsy app ([phone](goto:orders-follow-ups/phone-order)).\n- The message wording is a **Follow-up messages** tab on the Orders page ([tab](goto:orders-follow-ups/messages-tab)).\n\nDecided: Send works from the list and from the order page; the wording is a tab on Orders."
+    },
+    {
+      "name": "pinterest-a-week",
+      "frames": 7,
+      "brief": "design/scenes/pinterest-a-week/_brief.md",
+      "title": "A · Week list",
+      "description": "Direction A - the week as seven day rows with inline Approve and Skip and a sticky Approve-all bar (hi-fi, awaiting the seller's pick)",
+      "note": "**A · Week list.** Seven day rows, one per slot. Approve or Skip right on the row; the sticky bar approves the rest. Tap a row for the pin page ([one pin](goto:pinterest-a-week/edit)). A skipped day stays empty until you [pull in a listing](goto:pinterest-a-week/fill)."
+    },
+    {
+      "name": "pinterest-b-deck",
+      "frames": 6,
+      "brief": "design/scenes/pinterest-b-deck/_brief.md",
+      "title": "B · Swipe deck",
+      "description": "Direction B - one pin full screen at a time: swipe right to approve, left to skip, tap to edit (hi-fi, awaiting the seller's pick)",
+      "note": "**B · Swipe deck.** One pin at a time, at full size. Swipe right to approve, left to skip, tap the card for the [edit sheet](goto:pinterest-b-deck/edit). The dots across the top show the week. On desktop the arrow keys do the swiping."
+    },
+    {
+      "name": "pinterest-c-grid",
+      "frames": 6,
+      "brief": "design/scenes/pinterest-c-grid/_brief.md",
+      "title": "C · Board preview",
+      "description": "Direction C - the week as a Pinterest-style masonry preview, every pin ticked by default, details in a bottom sheet (hi-fi, awaiting the seller's pick)",
+      "note": "**C · Board preview.** The week as a Pinterest profile: two staggered columns, every pin ticked, so you untick what you don't want. The layout toggle flips the whole week to [the bottom-line version](goto:pinterest-c-grid/review-strip). Tap a pin for the [details sheet](goto:pinterest-c-grid/sheet)."
+    },
+    {
+      "name": "pinterest-compare",
+      "frames": 1,
+      "brief": "design/scenes/pinterest-compare/_brief.md",
+      "title": "Compare the directions",
+      "description": "Side-by-side comparison of the three pin-review directions, with tap counts, to help the seller pick or mix"
+    },
+    {
+      "name": "pinterest-pins-lofi",
+      "frames": 4,
+      "brief": "design/scenes/pinterest-pins-lofi/_brief.md",
+      "title": "Pinterest pins · brief and wireframes",
+      "description": "Pinterest pins - brief and lo-fi structure for the weekly pin review (three directions, UNCONFIRMED: brief self-answered from the agreed spec)"
+    },
+    {
+      "name": "pinterest-shared",
+      "frames": 4,
+      "brief": "design/scenes/pinterest-shared/_brief.md",
+      "title": "Pins · Settings and Results",
+      "description": "Settings and Results for Pinterest pins, shared by all three directions (hi-fi)",
+      "note": "**Shared by all three directions.** Settings, the section → board and holiday mapping, and Results. Posting runs through a CSV upload today and the Pinterest API later; these screens only show Scheduled, Posted or Failed, so neither changes them."
     },
     {
       "name": "proof-mockup",
@@ -6185,6 +6236,266 @@
       "title": "Regular order · unhappy reply",
       "viewport": "laptop",
       "description": "A regular order whose buyer answered the check-in unhappily: the order closes with no review request; the seller can say they're happy after all."
+    },
+    {
+      "id": "pinterest-a-week/after",
+      "file": "design/scenes/pinterest-a-week/after.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-a-week",
+      "title": "A · After approval",
+      "viewport": "mobile",
+      "description": "Thursday morning of the approved week: Mon and Tue posted, Wed failed with Retry, Sat left empty after a skip, the rest scheduled."
+    },
+    {
+      "id": "pinterest-a-week/desktop",
+      "file": "design/scenes/pinterest-a-week/desktop.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-a-week",
+      "title": "A · Desktop",
+      "viewport": "laptop",
+      "description": "Direction A on a laptop: the seven days as a list with inline Skip and Approve, the selected day's pin open in a side panel."
+    },
+    {
+      "id": "pinterest-a-week/edit",
+      "file": "design/scenes/pinterest-a-week/edit.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-a-week",
+      "title": "A · One pin",
+      "viewport": "mobile",
+      "description": "Monday's pin on its own page: photo-only preview, facts, new image, edit text, move day, and the four title/description versions."
+    },
+    {
+      "id": "pinterest-a-week/edit-strip",
+      "file": "design/scenes/pinterest-a-week/edit-strip.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-a-week",
+      "title": "A · One pin, with bottom line",
+      "viewport": "mobile",
+      "description": "The same pin page with the layout toggle on 'With bottom line': one line of five words or fewer over the photo."
+    },
+    {
+      "id": "pinterest-a-week/fill",
+      "file": "design/scenes/pinterest-a-week/fill.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-a-week",
+      "title": "A · Fill an empty day",
+      "viewport": "mobile",
+      "description": "Saturday was skipped: pick a listing to pull in. Listings pinned in the last 4 weeks are shown but can't be picked yet."
+    },
+    {
+      "id": "pinterest-a-week/push",
+      "file": "design/scenes/pinterest-a-week/push.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-a-week",
+      "title": "A · Push",
+      "viewport": "mobile",
+      "description": "Saturday's push on the lock screen; tapping it opens direction A's week list."
+    },
+    {
+      "id": "pinterest-a-week/review",
+      "file": "design/scenes/pinterest-a-week/review.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-a-week",
+      "title": "A · Review the week",
+      "viewport": "mobile",
+      "description": "Pending week as seven day rows; Monday already approved, the rest wait with inline Skip and Approve, and a sticky Approve-all bar."
+    },
+    {
+      "id": "pinterest-b-deck/after",
+      "file": "design/scenes/pinterest-b-deck/after.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-b-deck",
+      "title": "B · After approval",
+      "viewport": "mobile",
+      "description": "Thursday of the approved week: what needs you (the failed Wednesday pin) on top, then the week as a sideways strip of tiles with statuses."
+    },
+    {
+      "id": "pinterest-b-deck/desktop",
+      "file": "design/scenes/pinterest-b-deck/desktop.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-b-deck",
+      "title": "B · Desktop",
+      "viewport": "laptop",
+      "description": "Direction B on a laptop: one pin at a time with its wordings beside it; arrow keys skip and approve, the rest of the week waits on the right."
+    },
+    {
+      "id": "pinterest-b-deck/done",
+      "file": "design/scenes/pinterest-b-deck/done.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-b-deck",
+      "title": "B · Week approved",
+      "viewport": "mobile",
+      "description": "End of the deck: six pins approved, Saturday skipped and left empty, with the option to pull in a listing for it."
+    },
+    {
+      "id": "pinterest-b-deck/edit",
+      "file": "design/scenes/pinterest-b-deck/edit.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-b-deck",
+      "title": "B · Edit sheet",
+      "viewport": "mobile",
+      "description": "Tapping the card raises a sheet over the deck: swipe sideways through the three wordings, new image, edit text, move day, and the layout toggle."
+    },
+    {
+      "id": "pinterest-b-deck/push",
+      "file": "design/scenes/pinterest-b-deck/push.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-b-deck",
+      "title": "B · Push",
+      "viewport": "mobile",
+      "description": "Saturday's push on the lock screen; tapping it opens direction B's deck at the first pin."
+    },
+    {
+      "id": "pinterest-b-deck/review",
+      "file": "design/scenes/pinterest-b-deck/review.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-b-deck",
+      "title": "B · Review, one pin at a time",
+      "viewport": "mobile",
+      "description": "Pin 2 of 7 (Tuesday's video) as a card: swipe right or tap the check to approve, left to skip, tap the card to edit. Monday is already approved."
+    },
+    {
+      "id": "pinterest-c-grid/after",
+      "file": "design/scenes/pinterest-c-grid/after.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-c-grid",
+      "title": "C · After approval",
+      "viewport": "mobile",
+      "description": "Thursday of the approved week in the same preview: posted, failed (outlined, tap to retry) and scheduled pins, Saturday an empty slot."
+    },
+    {
+      "id": "pinterest-c-grid/desktop",
+      "file": "design/scenes/pinterest-c-grid/desktop.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-c-grid",
+      "title": "C · Desktop",
+      "viewport": "laptop",
+      "description": "Direction C on a laptop: the week as a four-column Pinterest preview, ticked by default, with the selected pin's details in a side panel."
+    },
+    {
+      "id": "pinterest-c-grid/push",
+      "file": "design/scenes/pinterest-c-grid/push.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-c-grid",
+      "title": "C · Push",
+      "viewport": "mobile",
+      "description": "Saturday's push on the lock screen; tapping it opens direction C's board preview."
+    },
+    {
+      "id": "pinterest-c-grid/review",
+      "file": "design/scenes/pinterest-c-grid/review.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-c-grid",
+      "title": "C · Board preview",
+      "viewport": "mobile",
+      "description": "The pending week as a two-column Pinterest preview: every pin ticked by default, Saturday unticked, one Approve button for the ticked ones."
+    },
+    {
+      "id": "pinterest-c-grid/review-strip",
+      "file": "design/scenes/pinterest-c-grid/review-strip.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-c-grid",
+      "title": "C · Board preview, with bottom line",
+      "viewport": "mobile",
+      "description": "The same preview with the layout toggle on: every pin shows its one bottom line, so the seller can judge the strip version across the week."
+    },
+    {
+      "id": "pinterest-c-grid/sheet",
+      "file": "design/scenes/pinterest-c-grid/sheet.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-c-grid",
+      "title": "C · Pin details sheet",
+      "viewport": "mobile",
+      "description": "Tapping Thursday's AI-scene pin raises a sheet over the preview: facts, new image, edit, move day, leave out, and the five wordings."
+    },
+    {
+      "id": "pinterest-compare/compare",
+      "file": "design/scenes/pinterest-compare/compare.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-compare",
+      "title": "Compare the three directions",
+      "description": "Side-by-side comparison of A week list, B swipe deck and C board preview: best idea, taps per week, and what to borrow.",
+      "intent": "notes",
+      "contentWidth": 760
+    },
+    {
+      "id": "pinterest-pins-lofi/a-week-list",
+      "file": "design/scenes/pinterest-pins-lofi/a-week-list.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-pins-lofi",
+      "title": "A · Week list (wireframe)",
+      "viewport": "mobile",
+      "description": "Wireframe: seven day rows, each with thumbnail, title, reason and inline Approve/Skip; sticky Approve-all bar.",
+      "variantGroup": "pinterest-pins-lofi",
+      "variant": "a"
+    },
+    {
+      "id": "pinterest-pins-lofi/b-swipe-deck",
+      "file": "design/scenes/pinterest-pins-lofi/b-swipe-deck.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-pins-lofi",
+      "title": "B · Swipe deck (wireframe)",
+      "viewport": "mobile",
+      "description": "Wireframe: one pin at a time, nearly full screen; swipe right approves, left skips, tap opens edit.",
+      "variantGroup": "pinterest-pins-lofi",
+      "variant": "b"
+    },
+    {
+      "id": "pinterest-pins-lofi/c-board-grid",
+      "file": "design/scenes/pinterest-pins-lofi/c-board-grid.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-pins-lofi",
+      "title": "C · Board preview (wireframe)",
+      "viewport": "mobile",
+      "description": "Wireframe: the week as a two-column masonry preview, every pin ticked by default; tap one for a bottom sheet.",
+      "variantGroup": "pinterest-pins-lofi",
+      "variant": "c"
+    },
+    {
+      "id": "pinterest-pins-lofi/flow",
+      "file": "design/scenes/pinterest-pins-lofi/flow.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-pins-lofi",
+      "title": "Pin review flow",
+      "description": "The weekly pin loop every direction follows: batch, push, review, approve, post, results.",
+      "intent": "diagram",
+      "contentWidth": 760
+    },
+    {
+      "id": "pinterest-shared/boards",
+      "file": "design/scenes/pinterest-shared/boards.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-shared",
+      "title": "Pins · Boards and holidays",
+      "viewport": "mobile",
+      "description": "Each Etsy shop section becomes a board with an optional search-friendly name, and AI maps it to a holiday the seller can change."
+    },
+    {
+      "id": "pinterest-shared/results",
+      "file": "design/scenes/pinterest-shared/results.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-shared",
+      "title": "Pins · Results",
+      "viewport": "mobile",
+      "description": "Eight weeks of results: outbound clicks to Etsy by pin type, impressions and saves, the 20-click test that decides the mix, and the top pins."
+    },
+    {
+      "id": "pinterest-shared/results-desktop",
+      "file": "design/scenes/pinterest-shared/results-desktop.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-shared",
+      "title": "Pins · Results, desktop",
+      "viewport": "laptop",
+      "description": "Results on a laptop: totals, clicks to Etsy by pin type over 8 weeks beside the 20-click test, and the top pins."
+    },
+    {
+      "id": "pinterest-shared/settings",
+      "file": "design/scenes/pinterest-shared/settings.tsx",
+      "kind": "tsx",
+      "scene": "pinterest-shared",
+      "title": "Pins · Settings",
+      "viewport": "mobile",
+      "description": "Pin settings shared by every direction: pins per day, batch day and time, posting time, the weekly mix and the 15-a-month AI scene budget."
     },
     {
       "id": "proof-mockup/a-dialog",
