@@ -8,8 +8,8 @@ import { SheetGrabber } from "./SheetGrabber";
  * side panel or an inline row of actions: `ConfirmDialog`'s sheet, with a grab
  * bar and title row that drag it away, and Done unless `done` is false.
  *
- * On `document.body`: the editor's tab content swipes sideways, and a sheet's
- * drag must not read as a swipe of the tab under it. `open` hides it rather
+ * On `document.body`, so a sheet's drag never reads as a swipe of the page
+ * under it (a hero or image pager, a `SwipeReveal` row). `open` hides it rather
  * than unmounting it, so what is inside keeps its state while it is closed.
  */
 export function PhoneSheet({
