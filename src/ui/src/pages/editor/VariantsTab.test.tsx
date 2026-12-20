@@ -391,7 +391,7 @@ describe("VariantsTab", () => {
     });
   });
 
-  it("picking a garment profile enables every colour it classifies", async () => {
+  it("picking a garment profile on a new listing leaves every colour off", async () => {
     const { onUpdate } = renderTab(
       { garment_profile: "", colors: [] },
       { profiles: [...BLACK, profile({ black: "dark", white: "light" }, { name: "gildan-5000" })] },
@@ -403,10 +403,22 @@ describe("VariantsTab", () => {
     fireEvent.change(screen.getByLabelText("Garment profile"), {
       target: { value: "gildan-5000" },
     });
-    expect(onUpdate).toHaveBeenCalledWith({
-      garment_profile: "gildan-5000",
-      colors: ["black", "white"],
+    expect(onUpdate).toHaveBeenCalledWith({ garment_profile: "gildan-5000", colors: [] });
+  });
+
+  it("switching garment profile keeps on the colours the new one also offers", async () => {
+    const { onUpdate } = renderTab(
+      { garment_profile: "bella-canvas-3001", colors: ["black", "navy"] },
+      { profiles: [...BLACK, profile({ black: "dark", white: "light" }, { name: "gildan-5000" })] },
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: "gildan-5000" })).toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByLabelText("Garment profile"), {
+      target: { value: "gildan-5000" },
     });
+    expect(onUpdate).toHaveBeenCalledWith({ garment_profile: "gildan-5000", colors: ["black"] });
   });
 
   it("labels the empty garment option instead of rendering a blank one", async () => {

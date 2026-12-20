@@ -1154,3 +1154,34 @@ def test_edit_from_the_slideshow_comes_back_to_the_picture_it_was_swiped_to(
     page.locator(".lightbox").wait_for(state="detached")
     assert page.url.endswith("/listings/take-a-hike")
     page.get_by_role("list", name="Sections").wait_for(state="visible")
+
+
+def test_a_new_listing_starts_with_every_colour_off(phone_page, workspace_root: Path) -> None:
+    """The seller's fourth round: "a new listing should start with all colors off". Picking
+    its shirt switches none on: Variants shows every colour, none of them on sale."""
+    page = phone_page
+    page.goto(f"{page.url.rstrip('/')}/listings")
+    page.get_by_role("heading", name="Listings").wait_for(state="visible")
+    page.get_by_role("button", name="More actions").click()
+    page.get_by_role("dialog", name="Listings").get_by_text("New listing").click()
+    page.get_by_label("Listing name").fill("wildflower-crew")
+    page.get_by_label("Listing name").press("Enter")
+    page.wait_for_url("**/listings/wildflower-crew")
+
+    page.get_by_role("link", name=re.compile("^Variants")).click()
+    page.wait_for_url("**/listings/wildflower-crew/variants")
+    page.get_by_label("Shirt").select_option("comfort-colors-1717")
+    written = wait_for_listing(
+        page,
+        workspace_root,
+        lambda d: d.get("garment_profile") == "comfort-colors-1717",
+        "wildflower-crew",
+    )
+
+    assert written["colors"] == []
+    assert written["media"] == []
+    rail = page.get_by_role("group", name="Every colour")
+    rail.get_by_role("button", name="black, not on sale").wait_for(state="visible")
+    assert rail.get_by_role("button", name=re.compile(", on sale$")).count() == 0
+    assert rail.get_by_role("button", name=re.compile(", not on sale$")).count() > 1
+    assert_mobile_page_fits(page)

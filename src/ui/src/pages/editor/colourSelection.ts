@@ -45,12 +45,19 @@ function swatchPhotosFor(
   return patch === null ? null : (patch.media as MediaEntry[]);
 }
 
+/** The colours still on after switching to a garment that offers `offered`: those already on
+ * that it also offers. A new listing has none on, so it starts with every colour off. */
+export function coloursKeptOn(detail: ListingDetail, offered: readonly string[]): string[] {
+  const kept = new Set(offered);
+  return detail.colors.filter((colour) => kept.has(colour));
+}
+
 export function selectGarmentProfile(
   detail: ListingDetail,
   name: string,
-  colours: string[],
+  offered: readonly string[],
 ): Record<string, unknown> {
-  return { garment_profile: name, ...selectColours(detail, colours) };
+  return { garment_profile: name, ...selectColours(detail, coloursKeptOn(detail, offered)) };
 }
 
 function withoutKeys<T>(

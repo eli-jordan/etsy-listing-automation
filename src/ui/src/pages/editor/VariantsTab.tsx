@@ -25,6 +25,7 @@ import {
   type Tone,
 } from "./artwork";
 import {
+  coloursKeptOn,
   layeredImagesLostBy,
   mediaLostBy,
   selectColours,
@@ -133,10 +134,11 @@ export function VariantsTab({
 
   function pickProfile(name: string) {
     const chosen = profiles.find((p) => p.name === name);
-    const colours = chosen === undefined ? [] : Object.keys(chosen.colors).sort();
+    const offered = chosen === undefined ? [] : Object.keys(chosen.colors);
+    const colours = coloursKeptOn(detail, offered);
     confirmLosing(colours, () => {
       setStatus(lostMediaStatus(mediaLostBy(detail, colours)));
-      onUpdate(selectGarmentProfile(detail, name, colours));
+      onUpdate(selectGarmentProfile(detail, name, offered));
     });
   }
 

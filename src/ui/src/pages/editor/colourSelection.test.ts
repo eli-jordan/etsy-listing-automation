@@ -130,14 +130,11 @@ describe("selectColours with colour swatches on", () => {
 });
 
 describe("selectGarmentProfile", () => {
-  it("enables every colour the profile classifies", () => {
-    /* Picking a garment on a new listing (empty colors:) is the ordinary
-       case; the action is the same when switching garments. */
+  it("leaves every colour off on a new listing", () => {
+    /* Picking a garment on a new listing (empty colors:) is the ordinary case: which
+       colours to sell is the seller's choice, made in Variants. */
     expect(selectGarmentProfile(detail({ colors: [] }), "gildan-5000", ["black", "ivory"])).toEqual(
-      {
-        garment_profile: "gildan-5000",
-        colors: ["black", "ivory"],
-      },
+      { garment_profile: "gildan-5000", colors: [] },
     );
   });
 
@@ -171,7 +168,7 @@ describe("selectGarmentProfile", () => {
     });
     expect(selectGarmentProfile(listing, "gildan-5000", ["black", "ivory", "moss"])).toEqual({
       garment_profile: "gildan-5000",
-      colors: ["black", "ivory", "moss"],
+      colors: ["black", "moss"],
       design: {
         "on-light": "designs/dark-ink.png",
         "on-dark": "designs/light-ink.png",
