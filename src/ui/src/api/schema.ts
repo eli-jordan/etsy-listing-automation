@@ -7297,6 +7297,15 @@ export interface components {
     };
     /** GarmentProfileSummary */
     GarmentProfileSummary: {
+      /**
+       * Color Hex
+       * @description Each colour's dye as ``#rrggbb`` where the profile gives one; the editor samples the
+       *     others from ``preview_template``'s photo.
+       * @default {}
+       */
+      color_hex: {
+        [key: string]: string;
+      };
       /** Colors */
       colors: {
         [key: string]: "light" | "dark";

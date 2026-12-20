@@ -319,6 +319,7 @@ describe("the image page on a phone", () => {
         name: "comfort-colors-1717",
         sizes: ["S"],
         colors: { black: "dark", ivory: "light" },
+        color_hex: {},
         preview_template: "flat-lay-01",
       },
     ]);

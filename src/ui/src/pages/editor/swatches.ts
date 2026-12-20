@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { client, dataOf } from "../../api/client";
 import { keepWhile, useData } from "../../shell/query";
 import type { GarmentProfileSummary, TemplateSummary } from "../../types";
@@ -25,26 +26,32 @@ export function colourNamesOf(
   return Array.from(new Set([...(profile ? Object.keys(profile.colors) : []), ...colors])).sort();
 }
 
-/** Each colour's swatch hex from `template`'s photo, read once for the Variants tab and the
- * phone's Variants row alike; none while it loads or when the template can't say. */
+/** Each colour's swatch hex, for the Variants tab and the phone's colour circles alike: the
+ * garment profile's dye (`dyes`) where it gives one, else sampled from `template`'s photo; none
+ * while a sample loads or when the template can't say. */
 export function useSwatches(
   template: string | null,
   colourNames: readonly string[],
-): Record<string, string> {
-  return (
+  dyes: Readonly<Record<string, string>> = NO_SWATCHES,
+): Readonly<Record<string, string>> {
+  const unsampled = useMemo(
+    () => colourNames.filter((colour) => dyes[colour] === undefined),
+    [colourNames, dyes],
+  );
+  const sampled =
     useData({
-      queryKey: ["swatches", template, colourNames],
+      queryKey: ["swatches", template, unsampled],
       queryFn: () =>
         dataOf(
           client.GET("/api/templates/{name}/swatches", {
             params: {
               path: { name: template ?? "" },
-              query: { colours: colourNames.join(",") },
+              query: { colours: unsampled.join(",") },
             },
           }),
         ).catch(() => NO_SWATCHES),
-      enabled: template !== null && colourNames.length > 0,
+      enabled: template !== null && unsampled.length > 0,
       placeholderData: keepWhile(["swatches", template]),
-    }).data ?? NO_SWATCHES
-  );
+    }).data ?? NO_SWATCHES;
+  return useMemo(() => ({ ...sampled, ...dyes }), [sampled, dyes]);
 }

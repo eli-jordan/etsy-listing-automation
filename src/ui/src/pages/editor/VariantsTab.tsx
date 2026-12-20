@@ -104,7 +104,7 @@ export function VariantsTab({
     ),
   );
 
-  const swatches = useSwatches(template, colourNames);
+  const swatches = useSwatches(template, colourNames, profile?.color_hex);
 
   /** Reports what else the edit took with it: a bulk switch can drop a reel
    * somebody spent a while building, on a different tab. */

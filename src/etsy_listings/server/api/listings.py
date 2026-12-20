@@ -673,7 +673,7 @@ def list_garment_profiles(request: Request) -> list[GarmentProfileSummary]:
         profile = facts.garment_profile(name)
         if profile is None:
             continue
-        result.append(from_object(GarmentProfileSummary, profile, name=name))
+        result.append(from_object(GarmentProfileSummary, profile, name=name, colors=profile.tones))
     return result
 
 

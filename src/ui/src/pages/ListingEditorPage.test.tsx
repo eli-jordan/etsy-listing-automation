@@ -62,7 +62,13 @@ function designs(...names: string[]) {
 
 function garmentColours(colors: Record<string, "dark" | "light">) {
   fakeListings().listGarmentProfiles.mockResolvedValue([
-    { name: "comfort-colors-1717", sizes: ["S"], colors, preview_template: "flat-lay-01" },
+    {
+      name: "comfort-colors-1717",
+      sizes: ["S"],
+      colors,
+      color_hex: {},
+      preview_template: "flat-lay-01",
+    },
   ]);
 }
 

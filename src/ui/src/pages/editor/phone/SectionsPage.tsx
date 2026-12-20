@@ -176,6 +176,7 @@ export function SectionsPage({
   const swatches = useSwatches(
     previewTemplate(profile, templates),
     colourNamesOf(profile, detail.colors),
+    profile?.color_hex,
   );
   const strips: Partial<Record<SectionId, ReactNode>> = {
     design: template ? <OnePngPerListing /> : <Thumbs thumbs={pictures(designs)} fit="contain" />,

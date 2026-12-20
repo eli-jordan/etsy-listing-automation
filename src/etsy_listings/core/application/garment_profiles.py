@@ -9,7 +9,12 @@ from pydantic import ValidationError
 from etsy_listings.core.clients.printify.models import Blueprint, PrintProvider, VariantSet
 from etsy_listings.core.clients.printify.resolve import normalise
 from etsy_listings.core.config.errors import ConfigLoadError
-from etsy_listings.core.config.garment_profile import BlueprintRef, GarmentProfile, PrintArea
+from etsy_listings.core.config.garment_profile import (
+    BlueprintRef,
+    GarmentColour,
+    GarmentProfile,
+    PrintArea,
+)
 from etsy_listings.core.config.slug import ColourExceptions, slug_map, slugify
 from etsy_listings.core.garment_shape.facts import known_attributes
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
@@ -98,7 +103,7 @@ def build_garment_profile(
         placeholder=placeholder,
         print_area=PrintArea(width=area.width, height=area.height),
         sizes=sizes,
-        colors=colors or {},
+        colors={name: GarmentColour(tone=tone) for name, tone in (colors or {}).items()},
         etsy_attributes=list(known_attributes(ref)),
     )
 

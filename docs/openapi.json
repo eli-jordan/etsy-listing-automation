@@ -7691,6 +7691,15 @@
       },
       "GarmentProfileSummary": {
         "properties": {
+          "color_hex": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "Each colour's dye as ``#rrggbb`` where the profile gives one; the editor samples the\nothers from ``preview_template``'s photo.",
+            "title": "Color Hex",
+            "type": "object"
+          },
           "colors": {
             "additionalProperties": {
               "enum": [

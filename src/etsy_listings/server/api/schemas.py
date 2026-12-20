@@ -353,6 +353,9 @@ class GarmentProfileSummary(ApiModel):
     sizes: list[str]
     materials: list[str] | None = None
     colors: dict[str, Literal["light", "dark"]]
+    color_hex: dict[str, str] = {}
+    """Each colour's dye as ``#rrggbb`` where the profile gives one; the editor samples the
+    others from ``preview_template``'s photo."""
     preview_template: str | None = None
     """The ``colour-matrix`` template the Variants tab judges colours on;
     ``None`` when the garment profile names none."""

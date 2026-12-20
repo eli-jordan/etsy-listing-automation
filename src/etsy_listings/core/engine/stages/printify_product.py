@@ -159,7 +159,7 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
         groups = _group_by_design(
             config.design,
             config.printify_placement,
-            profile.colors,
+            profile.tones,
             [variant.colour_slug for variant in variants],
             paths,
         )

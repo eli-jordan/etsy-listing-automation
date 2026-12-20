@@ -259,18 +259,28 @@ describe("the phone listing page", () => {
 describe("the section rows' pictures", () => {
   const COLOURS = Array.from({ length: 12 }, (_, at) => `colour-${String(at).padStart(2, "0")}`);
 
-  function garment() {
+  /** The colours the editor asked the template to sample, per request. */
+  function garment(colorHex: Record<string, string> = {}): string[][] {
+    const sampled: string[][] = [];
     fakeListings().listGarmentProfiles.mockResolvedValue([
       {
         name: "comfort-colors-1717",
         sizes: ["S", "3XL"],
         colors: Object.fromEntries(COLOURS.map((colour) => [colour, "light"])),
+        color_hex: colorHex,
         preview_template: "flat-lay-01",
       },
     ] as never);
-    fakeApi().on("GET", "/api/templates/{name}/swatches", () =>
-      Object.fromEntries(COLOURS.map((colour, at) => [colour, `#0000${at + 10}`])),
-    );
+    fakeApi().on("GET", "/api/templates/{name}/swatches", ({ query }) => {
+      const asked = (query.get("colours") ?? "").split(",");
+      sampled.push(asked);
+      return Object.fromEntries(
+        COLOURS.map((colour, at) => [colour, `#0000${at + 10}`]).filter(([colour]) =>
+          asked.includes(colour as string),
+        ),
+      );
+    });
+    return sampled;
   }
 
   it("dots the Variants row with the colours on sale, ten at most", async () => {
@@ -281,6 +291,19 @@ describe("the section rows' pictures", () => {
     await waitFor(() => expect(row.querySelectorAll(".section-row__dot")).toHaveLength(10));
     expect(row.querySelector(".section-row__dot")).toHaveStyle({ background: "#000010" });
     expect(row).toHaveTextContent("+2");
+  });
+
+  it("dots a colour in its garment profile's dye, sampling only the colours without one", async () => {
+    const sampled = garment({ "colour-00": "#e1d0a6" });
+    await openListing({ colors: COLOURS });
+
+    const row = screen.getByRole("link", { name: /^Variants/ });
+    await waitFor(() => expect(row.querySelectorAll(".section-row__dot")).toHaveLength(10));
+    const dots = row.querySelectorAll(".section-row__dot");
+    expect(dots[0]).toHaveStyle({ background: "#e1d0a6" });
+    expect(dots[1]).toHaveStyle({ background: "#000011" });
+    expect(sampled.length).toBeGreaterThan(0);
+    expect(sampled.flat()).not.toContain("colour-00");
   });
 
   it("shows the design's thumbnail on the Design row, both of a light and dark pair", async () => {

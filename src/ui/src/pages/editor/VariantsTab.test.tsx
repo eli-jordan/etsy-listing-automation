@@ -45,7 +45,7 @@ function profile(
   colors: GarmentProfileSummary["colors"],
   over: Partial<GarmentProfileSummary> = {},
 ): GarmentProfileSummary {
-  return { name: "comfort-colors-1717", sizes: ["S"], colors, ...over };
+  return { name: "comfort-colors-1717", sizes: ["S"], colors, color_hex: {}, ...over };
 }
 
 function detail(over: Partial<ListingDetail> = {}): ListingDetail {

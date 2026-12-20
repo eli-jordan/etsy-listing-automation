@@ -22,6 +22,7 @@ export function useShirtColours(
   const swatches = useSwatches(
     previewTemplate(profile, templates),
     colourNamesOf(profile, colours),
+    profile?.color_hex,
   );
   return { tones: profile?.colors ?? NO_TONES, swatches };
 }

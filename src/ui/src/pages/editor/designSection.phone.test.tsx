@@ -61,6 +61,7 @@ beforeEach(() => {
     {
       name: "bella-canvas-3001",
       sizes: ["S"],
+      color_hex: {},
       preview_template: "flat-lay-01",
       colors: { black: "dark", ivory: "light", moss: "dark", natural: "light", navy: "dark" },
     },

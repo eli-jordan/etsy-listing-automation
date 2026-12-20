@@ -531,7 +531,7 @@ def check_artwork(
     if profile is None:
         return []
 
-    tones = profile.colors
+    tones = profile.tones
     depicted, colourless = _depicted(listing, templates)
     unclassified = [colour for colour in listing.colors if colour not in tones]
     empty: dict[Tone, list[str]] = {"light": [], "dark": []}

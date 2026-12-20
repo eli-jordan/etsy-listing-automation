@@ -99,7 +99,7 @@ def test_an_existing_garment_profile_is_reused_as_edited(workspace_root: Path) -
     again = garment_profiles.ensure_garment_profile(workspace, TEE, PROVIDER, VARIANTS)
 
     assert not again.written
-    assert again.profile.colors == {"black": "dark"}
+    assert again.profile.tones == {"black": "dark"}
 
 
 # ---------------------------------------------------- starting pricing plan
