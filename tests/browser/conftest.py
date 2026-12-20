@@ -57,20 +57,35 @@ def _launch(chromium):
 
 
 @pytest.fixture(scope="session")
-def browser_type(prerequisite_missing):
+def _playwright(prerequisite_missing):
+    """The one Playwright every browser of the session launches from."""
     try:
         from playwright import sync_api as playwright
     except ImportError:
         prerequisite_missing("playwright not installed; run `uv sync`")
     with playwright.sync_playwright() as p:
-        try:
-            browser = _launch(p.chromium)
-        except Exception as exc:  # noqa: BLE001 -- missing chromium skips the browser layer  # pragma: no cover
-            prerequisite_missing(
-                f"no chromium available (`uv run playwright install chromium`): {exc}"
-            )
-        yield browser
-        browser.close()
+        yield p
+
+
+@pytest.fixture(scope="session")
+def browser_type(_playwright, prerequisite_missing):
+    try:
+        browser = _launch(_playwright.chromium)
+    except Exception as exc:  # noqa: BLE001 -- missing chromium skips the browser layer  # pragma: no cover
+        prerequisite_missing(f"no chromium available (`uv run playwright install chromium`): {exc}")
+    yield browser
+    browser.close()
+
+
+@pytest.fixture(scope="session")
+def webkit_browser(_playwright, prerequisite_missing):
+    """WebKit, Safari's engine, for what an iPhone draws differently from Chromium."""
+    try:
+        browser = _playwright.webkit.launch()
+    except Exception as exc:  # noqa: BLE001 -- missing webkit skips its tests  # pragma: no cover
+        prerequisite_missing(f"no webkit available (`uv run playwright install webkit`): {exc}")
+    yield browser
+    browser.close()
 
 
 @pytest.fixture
@@ -167,6 +182,12 @@ def phone_page(browser_type, calibrator_server: str):
     """``page`` on a phone: touch input, the mobile viewport, at the Dashboard.
     Swipe on it with ``tests.support.mobile.swipe``."""
     yield from _phone_page(browser_type, calibrator_server, PHONE_CONTEXT)
+
+
+@pytest.fixture
+def webkit_phone_page(webkit_browser, calibrator_server: str):
+    """``phone_page`` in WebKit. It has no touch drag, so drag with the mouse."""
+    yield from _phone_page(webkit_browser, calibrator_server, PHONE_CONTEXT)
 
 
 @pytest.fixture

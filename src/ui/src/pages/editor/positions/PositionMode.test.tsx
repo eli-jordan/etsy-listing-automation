@@ -487,9 +487,22 @@ describe("the live scene", () => {
     drag(box, [200, 250], [210, 250]);
 
     expect(stageImages().some((href) => href.includes("/api/files/templates/folded/"))).toBe(true);
-    const artwork = document.querySelector(".tp-overlay img")?.getAttribute("src");
+    const artwork = document.querySelector(".tp-overlay image:last-child")?.getAttribute("href");
     expect(artwork).toContain("/scene-artwork?");
     expect(artwork).toContain("colour=black");
+  });
+
+  it("draws the live scene under the stage's SVG, never inside it, where Safari misplaces it", async () => {
+    const drawn = gpu();
+    mount();
+    const box = await adjustLive(drawn, "folded · black");
+    drag(box, [200, 250], [210, 250]);
+
+    const stage = must(document.querySelector(".tp-stage"));
+    expect(stage.querySelector("foreignObject")).toBeNull();
+    const live = must(document.querySelector(".tp-live--on"));
+    expect(live.tagName).toBe("CANVAS");
+    expect(live.nextElementSibling).toBe(stage);
   });
 
   it("draws every move at once, and only once a position differs", async () => {

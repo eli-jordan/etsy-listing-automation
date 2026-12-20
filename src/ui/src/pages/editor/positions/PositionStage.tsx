@@ -1,6 +1,13 @@
-import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useIsPhone } from "../../../phone/usePhone";
-import { type Point, compose, homography, toPhoto } from "./pose";
+import { type Point, compose, toPhoto } from "./pose";
 import type { BackingPx, PhotoPoint, PhotoQuad } from "../../../pixels";
 import { type LiveSource, useLiveScene } from "./useLiveScene";
 import type { Gesture, Layer, Positioning } from "./usePositioning";
@@ -10,17 +17,34 @@ interface Props {
   composite: string;
   title: string;
   source: LiveSource;
+  /** The stage's size in its box: by default as tall as the box and as wide as the photo. */
+  className?: string;
+}
+
+/** Where the photo sits, letterboxed, in a box of `rect`'s size: `preserveAspectRatio`'s meet. */
+function photoBox(rect: DOMRect, size: { w: number; h: number }) {
+  const scale = Math.min(rect.width / size.w, rect.height / size.h);
+  return {
+    scale,
+    left: rect.left + (rect.width - size.w * scale) / 2,
+    top: rect.top + (rect.height - size.h * scale) / 2,
+  };
 }
 
 const HANDLE_HALF_SCREEN_PX = 5;
+/** A finger's reach around a handle on a phone, where a 10px square can't be hit. */
+const TOUCH_HALF_SCREEN_PX = 22;
 const STEM_SCREEN_PX = 22;
 
-/** The scene drawn live while the position is ahead of the composite: it appears at once and
- * fades, so the render's small differences don't snap. */
-const LIVE =
-  "tp-live pointer-events-none opacity-0 [transition:opacity_160ms_ease-out] [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full";
-const LIVE_ON =
-  "tp-live tp-live--on pointer-events-none opacity-100 [transition:none] [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full";
+/** The scene drawn live while the position is ahead of the composite. It lies under the stage's
+ * SVG, over the photo's place in it, never inside the SVG: Safari paints a WebGL canvas in a
+ * `foreignObject` unscaled, a zoomed crop over the picture and the handles (seller review 5).
+ * It shows at once, and the composite fades back in over it, so the render's small differences
+ * don't snap. */
+const LIVE = "tp-live pointer-events-none absolute block opacity-0";
+const LIVE_ON = "tp-live tp-live--on pointer-events-none absolute block opacity-100";
+const COMPOSITE = "opacity-100 [transition:opacity_160ms_ease-out]";
+const COMPOSITE_HIDDEN = "opacity-0 [transition:none]";
 /** A light band under the dashed outlines, so they read on a dark garment as well as a light. */
 const HALO =
   "pointer-events-none [fill:none] [stroke:var(--color-bg)] [stroke-opacity:0.7] [stroke-width:3.5] [vector-effect:non-scaling-stroke]";
@@ -37,13 +61,6 @@ function safeCompose(layer: Layer): PhotoQuad {
   } catch {
     return layer.templateBox;
   }
-}
-
-/** CSS `matrix3d` taking a `w` x `h` element onto `quad`. */
-function warp(quad: PhotoQuad, w: number, h: number): string {
-  const [a, b, c, d, e, f, g, i, j] = homography(quad);
-  const m = [a / w, d / w, 0, g / w, b / h, e / h, 0, i / h, 0, 0, 1, 0, c, f, 0, j];
-  return `matrix3d(${m.join(",")})`;
 }
 
 function stemOf(layer: Layer, corners: PhotoQuad, photoPxPerScreenPx: number) {
@@ -67,38 +84,73 @@ function stemOf(layer: Layer, corners: PhotoQuad, photoPxPerScreenPx: number) {
   };
 }
 
-export function PositionStage({ positioning, composite, title, source }: Props) {
+export function PositionStage({
+  positioning,
+  composite,
+  title,
+  source,
+  className = "h-full w-auto max-w-full rounded-md",
+}: Props) {
   const { size, layers, selected, aheadOfComposite: live } = positioning;
   const svg = useRef<SVGSVGElement>(null);
   const phone = useIsPhone();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [photoPxPerScreenPx, setPhotoPxPerScreenPx] = useState(size.w / 480);
+  const [overPhoto, setOverPhoto] = useState<CSSProperties>({});
 
   useLayoutEffect(() => {
     const measure = () => {
       const rect = svg.current?.getBoundingClientRect();
-      if (rect && rect.width > 0 && rect.height > 0) {
-        setPhotoPxPerScreenPx(1 / Math.min(rect.width / size.w, rect.height / size.h));
-      }
+      if (!rect || rect.width <= 0 || rect.height <= 0) return;
+      const photo = photoBox(rect, size);
+      setPhotoPxPerScreenPx(1 / photo.scale);
+      const parent = canvas.current?.offsetParent;
+      if (!(parent instanceof HTMLElement)) return;
+      const origin = parent.getBoundingClientRect();
+      setOverPhoto({
+        left: photo.left - origin.left - parent.clientLeft,
+        top: photo.top - origin.top - parent.clientTop,
+        width: size.w * photo.scale,
+        height: size.h * photo.scale,
+      });
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [size.w, size.h]);
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    if (svg.current !== null) resized?.observe(svg.current);
+    return () => {
+      window.removeEventListener("resize", measure);
+      resized?.disconnect();
+    };
+  }, [size]);
 
-  /** Through `preserveAspectRatio`'s default meet. */
+  // A finger on the stage is the design's, never the page's scroll: Safari can start a scroll
+  // that `touch-action` alone doesn't hold off, and cancels the drag.
+  useLayoutEffect(() => {
+    const element = svg.current;
+    if (!phone || element === null) return;
+    const hold = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault();
+    };
+    element.addEventListener("touchmove", hold, { passive: false });
+    return () => element.removeEventListener("touchmove", hold);
+  }, [phone]);
+
   function photoPoint(event: PointerEvent): PhotoPoint {
     const rect = svg.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
-    const scale = Math.min(rect.width / size.w, rect.height / size.h);
-    const left = rect.left + (rect.width - size.w * scale) / 2;
-    const top = rect.top + (rect.height - size.h * scale) / 2;
+    const { scale, left, top } = photoBox(rect, size);
     return { x: (event.clientX - left) / scale, y: (event.clientY - top) / scale };
   }
 
   function start(event: PointerEvent, gesture: Gesture, id: string) {
     event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
+    // A pointer already gone (a cancelled touch) can't be captured; the drag still starts.
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Moves still reach the stage, which tracks the drag.
+    }
     positioning.begin(gesture, id, photoPoint(event));
   }
 
@@ -121,64 +173,66 @@ export function PositionStage({ positioning, composite, title, source }: Props) 
     visible: live,
   });
 
+  const shown = live && drawn;
   return (
-    <svg
-      ref={svg}
-      {...(phone ? { "data-swipe-ignore": "" } : {})}
-      className="tp-stage block h-full w-auto max-w-full touch-none rounded-md phone:[.adjust-screen_.preview-stage--large>&]:absolute phone:[.adjust-screen_.preview-stage--large>&]:top-2 phone:[.adjust-screen_.preview-stage--large>&]:left-2 phone:[.adjust-screen_.preview-stage--large>&]:w-[calc(100%-2*var(--space-2))] phone:[.adjust-screen_.preview-stage--large>&]:h-[calc(100%-2*var(--space-2))] phone:[.adjust-screen_.preview-stage--large>&]:max-w-none"
-      viewBox={`0 0 ${size.w} ${size.h}`}
-      onPointerMove={(event) => positioning.move(photoPoint(event))}
-      onPointerUp={positioning.end}
-      onPointerCancel={positioning.end}
-      role="group"
-      aria-label={`${title} — position`}
-    >
-      <image
-        href={composite}
-        width={size.w}
-        height={size.h}
-        aria-label={title}
-        onLoad={() => positioning.loaded(composite)}
-        onError={positioning.recheck}
+    <>
+      <canvas
+        ref={canvas}
+        className={shown ? LIVE_ON : LIVE}
+        style={overPhoto}
+        aria-hidden="true"
       />
-      {live && !drawn && <Flat layers={layers} source={source} size={size} />}
-      <foreignObject
-        x={0}
-        y={0}
-        width={size.w}
-        height={size.h}
-        className={live && drawn ? LIVE_ON : LIVE}
+      <svg
+        ref={svg}
+        {...(phone ? { "data-swipe-ignore": "" } : {})}
+        className={`tp-stage relative block touch-none ${className}`}
+        viewBox={`0 0 ${size.w} ${size.h}`}
+        onPointerMove={(event) => positioning.move(photoPoint(event))}
+        onPointerUp={positioning.end}
+        onPointerCancel={positioning.end}
+        role="group"
+        aria-label={`${title} — position`}
       >
-        <canvas ref={canvas} />
-      </foreignObject>
-      {positioning.ghost && active !== undefined && (
-        <>
-          <polygon className={HALO} points={points(active.templateBox)} />
-          <polygon
-            className="tp-ghost pointer-events-none [fill:none] [stroke:var(--color-text)] [stroke-dasharray:4_4] [stroke-opacity:0.45] [stroke-width:1.25] [vector-effect:non-scaling-stroke]"
-            points={points(active.templateBox)}
-          />
-        </>
-      )}
-      {layers.map((layer) =>
-        layer.id === selected ? (
-          <Selected
-            key={layer.id}
-            layer={layer}
-            photoPxPerScreenPx={photoPxPerScreenPx}
-            onStart={start}
-            onKey={key}
-          />
-        ) : (
-          <Other
-            key={layer.id}
-            layer={layer}
-            photoPxPerScreenPx={photoPxPerScreenPx}
-            onSelect={positioning.select}
-          />
-        ),
-      )}
-    </svg>
+        <image
+          href={composite}
+          width={size.w}
+          height={size.h}
+          aria-label={title}
+          className={shown ? COMPOSITE_HIDDEN : COMPOSITE}
+          onLoad={() => positioning.loaded(composite)}
+          onError={positioning.recheck}
+        />
+        {live && !drawn && <Flat layers={layers} source={source} size={size} />}
+        {positioning.ghost && active !== undefined && (
+          <>
+            <polygon className={HALO} points={points(active.templateBox)} />
+            <polygon
+              className="tp-ghost pointer-events-none [fill:none] [stroke:var(--color-text)] [stroke-dasharray:4_4] [stroke-opacity:0.45] [stroke-width:1.25] [vector-effect:non-scaling-stroke]"
+              points={points(active.templateBox)}
+            />
+          </>
+        )}
+        {layers.map((layer) =>
+          layer.id === selected ? (
+            <Selected
+              key={layer.id}
+              layer={layer}
+              photoPxPerScreenPx={photoPxPerScreenPx}
+              touch={phone}
+              onStart={start}
+              onKey={key}
+            />
+          ) : (
+            <Other
+              key={layer.id}
+              layer={layer}
+              photoPxPerScreenPx={photoPxPerScreenPx}
+              onSelect={positioning.select}
+            />
+          ),
+        )}
+      </svg>
+    </>
   );
 }
 
@@ -202,70 +256,41 @@ function Flat({
   size: { w: number; h: number };
 }) {
   return (
-    <>
+    <g className="tp-overlay pointer-events-none">
       <image href={source.photo} width={size.w} height={size.h} />
       {layers.map((layer) => (
-        <FlatPrint
-          key={layer.id}
-          layer={layer}
-          artwork={source.artwork(layer.placement)}
-          size={size}
-        />
+        <FlatPrint key={layer.id} layer={layer} artwork={source.artwork(layer.placement)} />
       ))}
-    </>
+    </g>
   );
 }
 
-function FlatPrint({
-  layer,
-  artwork,
-  size,
-}: {
-  layer: Layer;
-  artwork: string;
-  size: { w: number; h: number };
-}) {
-  const corners = safeCompose(layer);
-  const w =
-    Math.hypot(
-      layer.templateBox[1].x - layer.templateBox[0].x,
-      layer.templateBox[1].y - layer.templateBox[0].y,
-    ) || 1;
-  const h =
-    Math.hypot(
-      layer.templateBox[3].x - layer.templateBox[0].x,
-      layer.templateBox[3].y - layer.templateBox[0].y,
-    ) || 1;
+/** The artwork laid on the layer's box by the affine map of three of its corners: close enough
+ * to the render for the moment the live scene takes to load. */
+function FlatPrint({ layer, artwork }: { layer: Layer; artwork: string }) {
+  const [a, b, , d] = safeCompose(layer);
   return (
-    <foreignObject
-      x={0}
-      y={0}
-      width={size.w}
-      height={size.h}
-      className="tp-overlay pointer-events-none [&_img]:block [&_img]:h-full [&_img]:w-full"
-    >
-      <div
-        style={{
-          width: w,
-          height: h,
-          transformOrigin: "0 0",
-          transform: warp(corners, w, h),
-        }}
-      >
-        <img src={artwork} alt="" />
-      </div>
-    </foreignObject>
+    <image
+      href={artwork}
+      width={1}
+      height={1}
+      preserveAspectRatio="none"
+      transform={`matrix(${b.x - a.x},${b.y - a.y},${d.x - a.x},${d.y - a.y},${a.x},${a.y})`}
+    />
   );
 }
 
 function Selected({
   layer,
   photoPxPerScreenPx,
+  touch,
   onStart,
   onKey,
 }: {
   layer: Layer;
   photoPxPerScreenPx: number;
+  /** A phone's: each handle takes a finger anywhere near it. */
+  touch: boolean;
   onStart: (event: PointerEvent, gesture: Gesture, id: string) => void;
   onKey: (event: KeyboardEvent) => void;
 }) {
@@ -273,6 +298,18 @@ function Selected({
   const outline = layer.refusal !== null && layer.stored !== null ? layer.stored : corners;
   const stem = stemOf(layer, corners, photoPxPerScreenPx);
   const half = HANDLE_HALF_SCREEN_PX * photoPxPerScreenPx;
+  const reach = TOUCH_HALF_SCREEN_PX * photoPxPerScreenPx;
+  const grip = (x: number, y: number, gesture: Gesture) =>
+    touch && (
+      <circle
+        className="tp-reach [fill:transparent]"
+        cx={x}
+        cy={y}
+        r={reach}
+        aria-hidden="true"
+        onPointerDown={(event) => onStart(event, gesture, layer.id)}
+      />
+    );
   return (
     <g>
       <polygon
@@ -295,6 +332,10 @@ function Selected({
         x2={stem.end.x}
         y2={stem.end.y}
       />
+      {grip(stem.end.x, stem.end.y, "rotate")}
+      {corners.map((corner, index) => (
+        <g key={index}>{grip(corner.x, corner.y, "scale")}</g>
+      ))}
       <circle
         className={`${HANDLE} cursor-grab`}
         cx={stem.end.x}
