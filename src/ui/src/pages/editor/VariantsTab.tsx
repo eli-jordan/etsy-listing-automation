@@ -181,7 +181,7 @@ export function VariantsTab({
     </div>
   );
   const shadePicker = hasShades && (
-    <div className="shade-picker phone:[&_.btn]:min-h-[36px]">
+    <div className="shade-picker">
       <button type="button" className="btn btn-secondary btn-sm" onClick={() => onlyShade("dark")}>
         Dark
       </button>
