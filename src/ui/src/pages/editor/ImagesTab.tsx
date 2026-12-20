@@ -188,10 +188,11 @@ function Images({
     onFlush,
     phone,
   });
+  const source = liveSource(detail, focus, selectedIndex);
   const adjusting = useAdjusting(
     page.key,
     phone && selectedIndex !== null ? positioning : null,
-    liveSource(detail, focus, selectedIndex),
+    source,
   );
   const templateActions = actionsOf(edits, pointAt);
   const locatorFor = (onPickTemplate?: (template: string) => void) => (
@@ -207,26 +208,6 @@ function Images({
       onFocus={pointAt}
       scope={scope}
       {...(onPickTemplate === undefined ? {} : { onPickTemplate })}
-    />
-  );
-
-  const pane = (
-    <PreviewPane
-      view={view}
-      placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
-      positioning={positioning}
-      source={liveSource(detail, focus, selectedIndex)}
-      opener={reelOpener(view, setLightboxIndex)}
-      emptyText={emptyStageText(phone)}
-      phone={phone}
-      actions={
-        view === null ? null : (
-          <>
-            <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
-            <ToggleButton view={view} onToggle={toggleFocused} />
-          </>
-        )
-      }
     />
   );
 
@@ -262,7 +243,23 @@ function Images({
       {locatorFor()}
 
       <div className="images-right">
-        {pane}
+        <PreviewPane
+          view={view}
+          placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
+          positioning={positioning}
+          source={source}
+          opener={reelOpener(view, setLightboxIndex)}
+          emptyText="Point at something on the left"
+          phone={false}
+          actions={
+            view === null ? null : (
+              <>
+                <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
+                <ToggleButton view={view} onToggle={toggleFocused} />
+              </>
+            )
+          }
+        />
 
         <MediaReel
           media={detail.media}
@@ -425,10 +422,6 @@ function liveSource(
   };
 }
 
-function emptyStageText(phone: boolean): string {
-  return phone ? "Tap an image in the gallery to see it here" : "Point at something on the left";
-}
-
 function reelOpener(view: FocusView | null, onOpen: (index: number) => void): PaneOpener {
   const reelIndex = view?.reelIndex ?? null;
   return {
@@ -455,8 +448,8 @@ function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => voi
 }
 
 /** Beside the preview of a gallery mockup: opens it in the image editor, where its sample
- * is chosen too (interactions.md, *Opening the editors*). A plain file has none, nor has a
- * phone, whose image page holds its layers and sample. */
+ * is chosen too (interactions.md, *Opening the editors*). A plain file has none. Only the desktop
+ * has it: a phone's image page holds the layers and sample. */
 function EditImage({
   media,
   index,
@@ -466,10 +459,8 @@ function EditImage({
   index: number | null;
   onEdit: ((entry: string) => void) | undefined;
 }) {
-  const phone = useIsPhone();
   const entry = index === null ? undefined : media[index];
-  if (phone || onEdit === undefined || typeof entry !== "object" || entry.id === undefined)
-    return null;
+  if (onEdit === undefined || typeof entry !== "object" || entry.id === undefined) return null;
   const id = entry.id;
   return (
     <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(id)}>
