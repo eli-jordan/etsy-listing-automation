@@ -100,5 +100,90 @@
       }
     }
   },
-  "nodes": []
+  "nodes": [
+    {
+      "frame": "pinterest-compare/compare"
+    },
+    {
+      "frame": "pinterest-a-week/after"
+    },
+    {
+      "frame": "pinterest-a-week/desktop"
+    },
+    {
+      "frame": "pinterest-a-week/edit"
+    },
+    {
+      "frame": "pinterest-a-week/edit-strip"
+    },
+    {
+      "frame": "pinterest-a-week/fill"
+    },
+    {
+      "frame": "pinterest-a-week/push"
+    },
+    {
+      "frame": "pinterest-a-week/review"
+    },
+    {
+      "frame": "pinterest-b-deck/after"
+    },
+    {
+      "frame": "pinterest-b-deck/desktop"
+    },
+    {
+      "frame": "pinterest-b-deck/done"
+    },
+    {
+      "frame": "pinterest-b-deck/edit"
+    },
+    {
+      "frame": "pinterest-b-deck/push"
+    },
+    {
+      "frame": "pinterest-b-deck/review"
+    },
+    {
+      "frame": "pinterest-c-grid/after"
+    },
+    {
+      "frame": "pinterest-c-grid/desktop"
+    },
+    {
+      "frame": "pinterest-c-grid/push"
+    },
+    {
+      "frame": "pinterest-c-grid/review"
+    },
+    {
+      "frame": "pinterest-c-grid/review-strip"
+    },
+    {
+      "frame": "pinterest-c-grid/sheet"
+    },
+    {
+      "frame": "pinterest-shared/boards"
+    },
+    {
+      "frame": "pinterest-shared/results"
+    },
+    {
+      "frame": "pinterest-shared/results-desktop"
+    },
+    {
+      "frame": "pinterest-shared/settings"
+    },
+    {
+      "frame": "pinterest-pins-lofi/a-week-list"
+    },
+    {
+      "frame": "pinterest-pins-lofi/b-swipe-deck"
+    },
+    {
+      "frame": "pinterest-pins-lofi/c-board-grid"
+    },
+    {
+      "frame": "pinterest-pins-lofi/flow"
+    }
+  ]
 }
