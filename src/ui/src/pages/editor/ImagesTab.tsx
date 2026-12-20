@@ -12,7 +12,6 @@ import type { Sample } from "../../api/samples";
 import { type Artwork, type MediaOwner, mediaKind, pictureFor, templateEntries } from "../../media";
 import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { imagesWithIssues, useLayerCounts } from "./entryLayers";
-import { defaultSample } from "./gallerySamples";
 import { useGallery } from "./gallery";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
@@ -33,7 +32,7 @@ import {
   viewFocus,
 } from "./focus";
 import type { TemplateActions } from "./LocatorTemplate";
-import * as edits from "./mediaEdits";
+import { type GalleryEdits, galleryEdits } from "./mediaEdits";
 import { type Adjusting, PhoneImages } from "./phone/PhoneImages";
 import { useImagePage } from "./phone/phoneAddress";
 import type { LiveSource } from "./positions/useLiveScene";
@@ -139,11 +138,7 @@ export function ImagesTab({
 
   const layers = useLayerCounts(editedListing(onEdit, detail.name), detail.media);
   const perOrder = detail.kind === "custom" ? (samples ?? null) : undefined;
-  const state: edits.MediaState = { ...detail, newSample: defaultSample(perOrder ?? null) };
-
-  function apply(patch: Record<string, unknown> | null) {
-    if (patch !== null) onUpdate(patch);
-  }
+  const edits = galleryEdits(detail, perOrder, onUpdate, onFlush);
 
   const files = directory === null ? shared : [...local, ...shared];
   const page = useImagePage(detail.media);
@@ -181,12 +176,7 @@ export function ImagesTab({
     phone && selectedIndex !== null ? positioning : null,
     liveSource(detail, focus, selectedIndex),
   );
-  const templateActions: TemplateActions = {
-    onToggleTemplate: (template, colour) => apply(edits.toggleEntry(state, template, colour)),
-    onAddMissingColours: (template) => apply(edits.addEveryMissingColour(state, template)),
-    onToggleSwatchSource: (template) => apply(edits.toggleSwatchSource(state, template)),
-    onFocus: pointAt,
-  };
+  const templateActions = actionsOf(edits, pointAt);
   const locatorFor = (onPickTemplate?: (template: string) => void) => (
     <MediaLocator
       detail={detail}
@@ -195,8 +185,8 @@ export function ImagesTab({
       owner={listing}
       shared={shared}
       {...templateActions}
-      onToggleFile={(ref) => apply(edits.toggleFile(detail, ref))}
-      {...canvasAdder(detail, onEdit, () => apply(edits.addCanvas(state)))}
+      onToggleFile={edits.toggleFile}
+      {...canvasAdder(detail, onEdit, edits.addCanvas)}
       onFocus={pointAt}
       scope={scope}
       {...(onPickTemplate === undefined ? {} : { onPickTemplate })}
@@ -226,36 +216,24 @@ export function ImagesTab({
   function toggleFocused() {
     if (focus === null) return;
     if (focus.kind === "canvas") {
-      if (selectedIndex !== null) apply(edits.removeAt(detail, selectedIndex));
-      return;
-    }
-    apply(
-      focus.kind === "file"
-        ? edits.toggleFile(detail, focus.asset.ref)
-        : edits.toggleEntry(state, focus.template, focus.colour),
-    );
+      if (selectedIndex !== null) edits.removeAt(selectedIndex);
+    } else if (focus.kind === "file") edits.toggleFile(focus.asset.ref);
+    else edits.toggleTemplate(focus.template, focus.colour);
   }
 
   if (phone) {
     return (
       <PhoneImages
         detail={detail}
-        scene={scene}
-        listing={listing}
+        gallery={{ scene, listing, items: lightboxItems }}
         layerCounts={layers}
-        items={lightboxItems}
         status={status}
         locator={locatorFor}
         page={page}
-        apply={apply}
+        edits={edits}
         templates={templates}
         templateActions={templateActions}
-        onChooseSwatch={(template) => apply(edits.chooseSwatchTemplate(state, template))}
-        onTurnOffSwatches={() => apply(edits.turnOffSwatches(state))}
-        onAddEntry={(template, colour) => apply(edits.addEntry(state, template, colour))}
         samples={perOrder}
-        onUpdate={onUpdate}
-        onFlush={onFlush}
         pageEdits={pageEdits}
         adjusting={adjusting}
       />
@@ -276,8 +254,8 @@ export function ImagesTab({
           selectedIndex={selectedIndex}
           listing={listing}
           files={files}
-          onRemove={(index) => apply(edits.removeAt(detail, index))}
-          onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
+          onRemove={edits.removeAt}
+          onReorder={edits.reorder}
           onFocus={pointAt}
           positioned={new Set(Object.keys(detail.template_positions ?? {}))}
           layerCounts={layers}
@@ -381,6 +359,16 @@ function pageFocus(
 ): Focus | null {
   const entry = index === null ? undefined : media[index];
   return entry === undefined ? null : restoreFocus(entryFocus(entry), templates, files);
+}
+
+/** The locator's template card's actions: the gallery's edits, and pointing the preview. */
+function actionsOf(edits: GalleryEdits, onFocus: (focus: Focus) => void): TemplateActions {
+  return {
+    onToggleTemplate: edits.toggleTemplate,
+    onAddMissingColours: edits.addMissingColours,
+    onToggleSwatchSource: edits.toggleSwatchSource,
+    onFocus,
+  };
 }
 
 /** A saved listing's gallery can take a canvas, which only the image editor can draw. */

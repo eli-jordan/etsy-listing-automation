@@ -1,6 +1,7 @@
 import { isInMedia, isMockup, mediaKind, missingColours, suppliesSwatch } from "../../media";
-import type { CanvasMediaEntry, MediaEntry, TemplateMediaEntry } from "../../types";
-import type { SampleChoice } from "./gallerySamples";
+import type { Sample } from "../../api/samples";
+import type { CanvasMediaEntry, ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
+import { defaultSample, type SampleChoice } from "./gallerySamples";
 
 /**
  * Pure patch builders for a listing's images: each returns the patch to send,
@@ -240,4 +241,45 @@ export function settleGallery(media: readonly MediaEntry[]): MediaEntry[] | null
 function settled(media: readonly MediaEntry[]): Patch | null {
   const next = settleGallery(media);
   return next === null ? null : { media: next };
+}
+
+/**
+ * The gallery's edits bound to one listing: each applies its rule above to the listing as it is
+ * and hands the change to `update`, a rule's `null` changing nothing. The desktop's locator and
+ * reel and the phone's list, image page and template card all take this one object.
+ */
+export type GalleryEdits = ReturnType<typeof galleryEdits>;
+
+/** `detail`'s gallery edits. A custom listing's new mockups print its newest proof
+ * (`defaultSample`) of `samples`, once they load. */
+export function galleryEdits(
+  detail: ListingDetail,
+  samples: readonly Sample[] | null | undefined,
+  update: (patch: Record<string, unknown>) => void,
+  flush: () => void = () => undefined,
+) {
+  const state: MediaState = {
+    ...detail,
+    newSample: detail.kind === "custom" ? defaultSample(samples ?? null) : null,
+  };
+  const apply = (patch: Patch | null) => {
+    if (patch !== null) update(patch);
+  };
+  return {
+    toggleTemplate: (template: string, colour: string | null) =>
+      apply(toggleEntry(state, template, colour)),
+    addMissingColours: (template: string) => apply(addEveryMissingColour(state, template)),
+    toggleSwatchSource: (template: string) => apply(toggleSwatchSource(state, template)),
+    chooseSwatch: (template: string) => apply(chooseSwatchTemplate(state, template)),
+    turnOffSwatches: () => apply(turnOffSwatches(state)),
+    addEntry: (template: string, colour: string | null) => apply(addEntry(state, template, colour)),
+    recolour: (index: number, colour: string) => apply(recolour(state, index, colour)),
+    removeAt: (index: number) => apply(removeAt(state, index)),
+    reorder: (from: number, to: number) => apply(reorder(state, from, to)),
+    toggleFile: (ref: string) => apply(toggleFile(state, ref)),
+    addCanvas: () => apply(addCanvas(state)),
+    // Any other change to the listing, such as a mockup's sample, and settling it.
+    update,
+    flush,
+  };
 }

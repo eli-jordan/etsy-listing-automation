@@ -17,7 +17,7 @@ import { imagesWithIssues } from "../entryLayers";
 import { type EditableImage, isEditable } from "../imageLayers";
 import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
 import { useShirtColours } from "../shirtColours";
-import * as edits from "../mediaEdits";
+import { type GalleryEdits, takenColours } from "../mediaEdits";
 import type { ImagePageEdits } from "../useImageEditorRoute";
 import { type Adjusting, ImagePage } from "./ImagePage";
 import { ImagesList } from "./ImagesList";
@@ -38,28 +38,21 @@ import { SwatchEntry } from "./SwatchEntry";
 
 interface Props {
   detail: ListingDetail;
-  scene: Artwork | null;
-  listing: MediaOwner | null;
+  /** What the gallery's mockups print, whose files they are, and its pictures as the Lightbox
+   * shows them (`useGallery`). */
+  gallery: { scene: Artwork | null; listing: MediaOwner | null; items: LightboxItem[] };
   layerCounts: Readonly<Record<string, number>>;
-  /** The gallery as the Lightbox shows it, one item per image. */
-  items: LightboxItem[];
   status: string;
   /** The add-media panel, the desktop's locator, a template picked in it opening the add screen. */
   locator: (onPickTemplate: (template: string) => void) => ReactNode;
   /** The open image's page or add screen (phoneAddress.tsx). */
   page: ImagePageAddress;
-  apply: (patch: Record<string, unknown> | null) => void;
+  edits: GalleryEdits;
   templates: readonly TemplateSummary[];
+  /** The template card's actions, the locator's own. */
   templateActions: TemplateActions;
-  /** Makes a template the swatch template, the swatch picker's tap. */
-  onChooseSwatch: (template: string) => void;
-  onTurnOffSwatches: () => void;
-  /** Adds one image of a template in a colour, the add screen's Add to gallery. */
-  onAddEntry: (template: string, colour: string | null) => void;
   /** A custom listing's samples, `null` until they load. */
   samples: readonly Sample[] | null | undefined;
-  onUpdate: (patch: Record<string, unknown>) => void;
-  onFlush: (() => void) | undefined;
   /** A saved listing's: what the page edits besides the gallery. */
   pageEdits: ImagePageEdits | undefined;
   /** The open image's Adjust position, for a mockup whose design can be positioned. */
@@ -70,22 +63,15 @@ export type { Adjusting };
 
 export function PhoneImages({
   detail,
-  scene,
-  listing,
+  gallery: { scene, listing, items },
   layerCounts,
-  items,
   status,
   locator,
   page,
-  apply,
+  edits,
   templates,
   templateActions,
-  onChooseSwatch,
-  onTurnOffSwatches,
-  onAddEntry,
   samples,
-  onUpdate,
-  onFlush,
   pageEdits,
   adjusting,
 }: Props) {
@@ -124,16 +110,16 @@ export function PhoneImages({
           <SwatchEntry
             detail={detail}
             templates={templates}
-            onChoose={onChooseSwatch}
-            onTurnOff={onTurnOffSwatches}
+            onChoose={edits.chooseSwatch}
+            onTurnOff={edits.turnOffSwatches}
           />
         }
         layerCounts={layerCounts}
         printed={detail.media.map((media) => printedSample(detail, samples, media))}
         withIssues={imagesWithIssues(detail.issues)}
-        onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
+        onReorder={edits.reorder}
         onOpen={page.open}
-        onRemove={(index) => apply(edits.removeAt(detail, index))}
+        onRemove={edits.removeAt}
         onAdd={() => setAdding(true)}
       />
       <p role="status" className="app__status">
@@ -150,7 +136,7 @@ export function PhoneImages({
           swatches={swatches}
           onAdd={(colour) => {
             const at = detail.media.length;
-            onAddEntry(addFrom.name, colour);
+            edits.addEntry(addFrom.name, colour);
             // The new image's page, in place of the add screen: its Back goes to the list.
             page.step(at);
           }}
@@ -163,7 +149,7 @@ export function PhoneImages({
           picture={pictureFor(entry, scene, "editor", listing)}
           page={page}
           onRemove={(index) => {
-            apply(edits.removeAt(detail, index));
+            edits.removeAt(index);
             page.close();
           }}
           onSlideshow={() => setShown(pageIndex)}
@@ -180,8 +166,8 @@ export function PhoneImages({
                 entry={entry}
                 samples={samples ?? null}
                 save={pageEdits.save}
-                onUpdate={onUpdate}
-                onFlush={() => onFlush?.()}
+                onUpdate={edits.update}
+                onFlush={edits.flush}
                 onPrefer={pageEdits.prefer}
               />
             )
@@ -209,7 +195,7 @@ export function PhoneImages({
               actions={templateActions}
               swatches={swatches}
               position={position}
-              onRecolour={(colour) => apply(edits.recolour(detail, pageIndex, colour))}
+              onRecolour={(colour) => edits.recolour(pageIndex, colour)}
             />
           )}
           adjusting={adjusting}
@@ -268,7 +254,7 @@ function TemplateCard({
             colours={detail.colors}
             value={colour}
             locked={suppliesSwatch(entry, swatchTemplate)}
-            taken={edits.takenColours(detail.media, summary.name, colour)}
+            taken={takenColours(detail.media, summary.name, colour)}
             swatches={swatches}
             onPick={onRecolour}
           />
