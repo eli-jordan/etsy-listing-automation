@@ -6,6 +6,7 @@ import { LAYERS_FAILED, useLayersShown } from "../hooks/useLayersShown";
 import { useCarousel } from "../phone/useCarousel";
 import { useIsPhone } from "../phone/usePhone";
 import { useSheetDrag } from "../phone/useSheetDrag";
+import { store, stored } from "../stored";
 import { useWait } from "../telemetry/waits";
 import { ErrorText } from "./ui/ErrorText";
 
@@ -21,8 +22,8 @@ export interface LightboxItem {
   /** Already-cached tile preview shown behind the image until it finishes decoding. */
   placeholderUrl?: string;
   kind?: "image" | "video";
-  /** A bare design, transparent round its ink: drawn on the light checkerboard its tile uses,
-   * so dark ink doesn't vanish into the backdrop. */
+  /** A bare design, transparent round its ink: drawn on a white or dark grey ground, the
+   * seller's choice, as neither suits every design. */
   transparent?: boolean;
 }
 
@@ -75,6 +76,12 @@ export function Lightbox({
   useEffect(() => {
     closeRef.current?.focus();
   }, []);
+
+  const [ground, setGround] = useState<Ground>(storedGround);
+  const chooseGround = (choice: Ground) => {
+    setGround(choice);
+    store(GROUND_KEY, choice);
+  };
 
   const isPhone = useIsPhone();
   const root = useRef<HTMLDivElement>(null);
@@ -129,6 +136,21 @@ export function Lightbox({
         )}
         <div className="ml-auto flex gap-1 [&_button]:font-body [&_button]:text-sm [&_button]:py-[4px] [&_button]:px-[10px] [&_button]:rounded-sm [&_button]:[border:1px_solid_color-mix(in_srgb,var(--color-bg)_35%,transparent)] [&_button]:[background:transparent] [&_button]:text-bg [&_button]:cursor-pointer [&_button:hover]:[background:color-mix(in_srgb,var(--color-bg)_15%,transparent)] phone:[&_button]:min-w-[40px] phone:[&_button]:min-h-[40px]">
           <EditButton item={item} index={index} onEdit={onEdit} editable={editable} />
+          {item.transparent && (
+            <span role="group" aria-label="Design background" className="flex gap-1">
+              {GROUNDS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={ground === value ? "seg-opt seg-opt--on" : "seg-opt"}
+                  aria-pressed={ground === value}
+                  onClick={() => chooseGround(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
+          )}
           {items.length > 1 && (
             <>
               <button type="button" onClick={() => step(-1)} aria-label="Previous preview">
@@ -172,6 +194,7 @@ export function Lightbox({
                     item={slide}
                     actualSize={actualSize}
                     active={at === "current"}
+                    ground={ground}
                     onReady={markReady}
                   />
                 </div>
@@ -179,7 +202,14 @@ export function Lightbox({
             })}
           </div>
         ) : (
-          <Picture key={item.id} item={item} actualSize={actualSize} active onReady={markReady} />
+          <Picture
+            key={item.id}
+            item={item}
+            actualSize={actualSize}
+            active
+            ground={ground}
+            onReady={markReady}
+          />
         )}
       </div>
     </div>
@@ -233,9 +263,22 @@ function stageClass(actualSize: boolean, swipesEnabled: boolean): string {
   return `lightbox__stage flex-1 min-h-0 flex pt-0 px-3 pb-3 ${actualSize ? ACTUAL : "items-center justify-center"} ${overflow} phone-landscape:p-[0_max(var(--space-3),env(safe-area-inset-right,0px))_max(var(--space-2),env(safe-area-inset-bottom,0px))_max(var(--space-3),env(safe-area-inset-left,0px))]`;
 }
 
-/** The light checkerboard a transparent picture sits on, as its tile does. */
-const CHECKS =
-  "[background:repeating-conic-gradient(var(--color-neutral-200)_0_25%,var(--color-neutral-100)_0_50%)_0_0/16px_16px]";
+/** What a bare design is drawn on: white for dark ink, dark grey for light ink. The browser
+ * remembers the last choice, so a run of designs keeps it. */
+type Ground = "white" | "grey";
+const GROUND_KEY = "lightbox-design-background";
+const GROUNDS: { value: Ground; label: string }[] = [
+  { value: "white", label: "White" },
+  { value: "grey", label: "Grey" },
+];
+const GROUND_CLASS: Record<Ground, string> = {
+  white: "[background:#ffffff]",
+  grey: "[background:#444444]",
+};
+
+function storedGround(): Ground {
+  return stored(GROUND_KEY) === "grey" ? "grey" : "white";
+}
 
 const DECODED_URLS = new Set<string>();
 const MAX_DECODED_URLS = 200;
@@ -267,11 +310,13 @@ function Picture({
   item,
   actualSize,
   active,
+  ground,
   onReady,
 }: {
   item: LightboxItem;
   actualSize: boolean;
   active: boolean;
+  ground: Ground;
   onReady: (url: string) => void;
 }) {
   const targetUrl = itemUrl(item, actualSize);
@@ -334,7 +379,7 @@ function Picture({
         fetchPriority={active ? "high" : "low"}
         onLoad={(event) => revealDecoded(event.currentTarget, () => onReady(src))}
         onError={() => setFailedUrl(src)}
-        className={`lightbox__image max-w-full max-h-full object-contain transition-opacity duration-150 ${shown ? "opacity-100" : "opacity-0"} ${item.transparent ? CHECKS : ""}`.trimEnd()}
+        className={`lightbox__image max-w-full max-h-full object-contain transition-opacity duration-150 ${shown ? "opacity-100" : "opacity-0"} ${item.transparent ? GROUND_CLASS[ground] : ""}`.trimEnd()}
       />
       {failed && (
         <ErrorText className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-sm bg-bg px-3 py-2">

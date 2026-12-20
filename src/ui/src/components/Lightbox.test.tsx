@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Lightbox, type LightboxItem } from "./Lightbox";
 
@@ -33,30 +33,31 @@ describe("Lightbox", () => {
     expect(screen.getByText("2 / 3")).toBeInTheDocument();
   });
 
-  it("draws a transparent picture on a light checkerboard, and any other on the backdrop", () => {
+  it("draws a design on the white or grey chosen for it, and remembers the choice", () => {
+    localStorage.removeItem("lightbox-design-background");
     const design = { id: "design", label: "design", url: "blob:design", transparent: true };
-    const { rerender } = render(
-      <Lightbox
-        items={[design, ITEMS[0] as LightboxItem]}
-        index={0}
-        actualSize={false}
-        onActualSizeChange={vi.fn()}
-        onIndexChange={vi.fn()}
-        onClose={vi.fn()}
-      />,
+    const items = [design, ITEMS[0] as LightboxItem];
+    const { unmount } = setup({ items, index: 0 });
+    const ground = screen.getByRole("group", { name: "Design background" });
+    expect(within(ground).getByRole("button", { name: "White" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
-    expect(screen.getByAltText("design").className).toContain("repeating-conic-gradient");
-    rerender(
-      <Lightbox
-        items={[design, ITEMS[0] as LightboxItem]}
-        index={1}
-        actualSize={false}
-        onActualSizeChange={vi.fn()}
-        onIndexChange={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
-    expect(screen.getByAltText("black").className).not.toContain("repeating-conic-gradient");
+    expect(screen.getByAltText("design").className).toContain("[background:#ffffff]");
+
+    fireEvent.click(within(ground).getByRole("button", { name: "Grey" }));
+    expect(screen.getByAltText("design").className).toContain("[background:#444444]");
+    unmount();
+
+    // Open again: the grey is kept.
+    setup({ items, index: 0 });
+    expect(screen.getByAltText("design").className).toContain("[background:#444444]");
+  });
+
+  it("offers no background choice on a picture that isn't a bare design", () => {
+    setup();
+    expect(screen.queryByRole("group", { name: "Design background" })).toBeNull();
+    expect(screen.getByAltText("ivory").className).not.toContain("[background:");
   });
 
   it("arrow keys walk the set and wrap", () => {
