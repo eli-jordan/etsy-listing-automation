@@ -25,13 +25,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu } from "../../components/ui/Menu";
 import { Spinner } from "../../components/ui/Spinner";
 import { Tabs } from "../../components/ui/Tabs";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { useIsPhone } from "../../phone/usePhone";
 import {
+  listingLink,
   logo,
   mixFor,
   PATTERN_LABEL,
@@ -174,8 +175,36 @@ export function PatternLabel({ pin, className = "" }: { pin: ProtoPin; className
   return (
     <p className={`pp-pattern ${className}`.trimEnd()}>
       {TYPE_ICON[pin.type]}
-      {PATTERN_LABEL[pin.pattern]} · {TYPE_LABEL[pin.type]}
+      {PATTERN_LABEL[pin.pattern]} · {TYPE_LABEL[pin.type]} · {whyLine(pin)}
     </p>
+  );
+}
+
+/** Why the pin was picked, for the pattern line: "Seasonal: New Years Eve in 3 days". */
+function whyLine(pin: ProtoPin): string {
+  if (pin.reason === "seasonal") return `Seasonal: ${pin.why}`;
+  return pin.reason === "new" ? "New listing" : "Best seller";
+}
+
+/** The row card's why chip: "Seasonal · New Years Eve", "New" or "Best seller". */
+export function WhyChip({ pin }: { pin: ProtoPin }) {
+  const text = pin.reason === "seasonal" ? `Seasonal · ${pin.section}` : REASON_LABEL[pin.reason];
+  return <span className={REASON_CLASS[pin.reason]}>{text}</span>;
+}
+
+const CHIP_TYPE: Record<PinType, string> = {
+  app: "App-made",
+  scene: "AI scene",
+  video: "App-made video",
+};
+
+/** The row card's type chip: "App-made", "AI scene" or "App-made video". */
+export function TypeChip({ type }: { type: PinType }) {
+  return (
+    <span className={`pp-type pp-type--${type}`}>
+      {TYPE_ICON[type]}
+      {CHIP_TYPE[type]}
+    </span>
   );
 }
 
@@ -219,12 +248,13 @@ const STATUS: Record<PinStatus, [string, string, ReactNode]> = {
   ],
 };
 
-export function StatusTag({ status }: { status: PinStatus }) {
+/** The status chip; with a pin, its day too: "Scheduled · Mon Dec 28". */
+export function StatusTag({ status, pin }: { status: PinStatus; pin?: ProtoPin }) {
   const [text, cls, icon] = STATUS[status];
   return (
     <span className={`${cls} pp-status`}>
       {icon}
-      {text}
+      {pin ? `${text} · ${pin.day} ${pin.date}` : text}
     </span>
   );
 }
@@ -237,9 +267,16 @@ export function PinFacts({ pin, compact = false }: { pin: ProtoPin; compact?: bo
           <StorefrontIcon aria-hidden="true" />
           Links to
         </dt>
-        <dd>
-          {pin.listing}
-          {!compact && <span className="pp-facts__why">{pin.why}</span>}
+        <dd className="pp-facts__link">
+          <Link to={`/listings/${listingLink(pin.listing).slug}`}>{pin.listing}</Link>
+          <a
+            className="pp-facts__etsy"
+            href={`https://www.etsy.com/listing/${listingLink(pin.listing).etsyId}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Etsy ↗
+          </a>
         </dd>
       </div>
       <div>
@@ -651,7 +688,6 @@ export function DayChips({ pin }: { pin: ProtoPin }) {
           </button>
         ))}
       </div>
-      <p className="pp-note mt-[6px]">Moving onto a taken day swaps the two pins.</p>
     </div>
   );
 }

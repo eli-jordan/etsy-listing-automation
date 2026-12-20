@@ -202,6 +202,31 @@ export type Pin = {
   status: PinStatus;
 };
 
+/** Each sample listing's folder in the sim workspace (its `/listings/<slug>` page) and its
+ * Etsy listing id. */
+const LISTING_LINKS: Record<string, { slug: string; etsyId: number }> = {
+  "The Midnight Kiss": { slug: "new-year-2027-the-midnight-kiss", etsyId: 4625814432 },
+  "Welcome to Fabulous 2027": {
+    slug: "new-year-2027-welcome-to-fabulous-2027",
+    etsyId: 4625808115,
+  },
+  "KA-BOOM New York": { slug: "new-year-2027-new-york-ka-boom", etsyId: 4625797635 },
+  "Starry New Year": { slug: "new-year-2027-starry-new-year", etsyId: 4625812958 },
+  "2027 Wildstyle": { slug: "new-year-2027-wildstyle-2027", etsyId: 4625809059 },
+  "Far Out 2027": { slug: "new-year-2027-far-out-2027", etsyId: 4625801432 },
+  "It Works On My Cluster": { slug: "it-works-on-my-cluster", etsyId: 4604984221 },
+  "Live At Midnight": { slug: "new-year-2027-live-at-midnight", etsyId: 4625803720 },
+};
+
+export function listingLink(listing: string): { slug: string; etsyId: number } {
+  return (
+    LISTING_LINKS[listing] ?? {
+      slug: listing.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      etsyId: 0,
+    }
+  );
+}
+
 export const WEEK = "Dec 28 – Jan 3";
 export const POST_TIME = "8:00 pm ET";
 export const SECOND_TIME = "12:00 pm ET";

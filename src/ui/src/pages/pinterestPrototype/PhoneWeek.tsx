@@ -251,11 +251,12 @@ export function PhoneWeekList() {
           />
         ))}
       </ol>
-      <p className="pp-note mt-3 mb-3">
-        {review
-          ? "Drag ⋮⋮ to move a pin to another day. Swipe left to take one out. Nothing posts until you approve it."
-          : "Next week's pins arrive Saturday at 9 am, with a push."}
-      </p>
+      {review && (
+        <p className="pp-note mt-3 mb-3">
+          Drag ⋮⋮ to move a pin to another day. Swipe left to take one out. Nothing posts until you
+          approve it.
+        </p>
+      )}
     </div>
   );
 }

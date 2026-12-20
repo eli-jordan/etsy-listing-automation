@@ -3,6 +3,8 @@
 // becomes "This week's pins" with each pin's status.
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type MouseEvent, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert } from "../../components/ui/Alert";
@@ -16,9 +18,9 @@ import {
   PatternLabel,
   PinImage,
   PinterestTabs,
-  ReasonTag,
   StatusTag,
-  TypeTag,
+  TypeChip,
+  WhyChip,
 } from "./pieces";
 import { counts, longDay, proto, type ProtoPin, useProto } from "./store";
 
@@ -49,12 +51,9 @@ function RowActions({ pin, onFill }: { pin: ProtoPin; onFill: () => void }) {
       );
     case "approved":
       return (
-        <>
-          <StatusTag status="approved" />
-          <button type="button" className="btn-quiet" onClick={stop(() => proto.undo(pin.id))}>
-            Undo
-          </button>
-        </>
+        <button type="button" className="btn-quiet" onClick={stop(() => proto.undo(pin.id))}>
+          Undo
+        </button>
       );
     case "skipped":
       return (
@@ -85,27 +84,21 @@ function RowActions({ pin, onFill }: { pin: ProtoPin; onFill: () => void }) {
     case "posted":
       return <span className="pp-note">{pin.stats?.clicks ?? 0} clicks so far</span>;
     default:
-      return <span className="pp-note">Posts 8 pm ET</span>;
+      return null;
   }
 }
 
-function rowNote(pin: ProtoPin): string {
-  if (pin.status === "failed") return FAILED_REASON;
-  if (pin.status === "posted")
-    return `Posted ${pin.day} 8:02 pm · ${pin.stats?.clicks ?? 0} clicks so far`;
-  return `${pin.listing} · ${pin.board}`;
-}
+const locked = (pin: ProtoPin) => pin.status === "posted" || pin.status === "failed";
 
-function RowBody({ pin, week }: { pin: ProtoPin; week: boolean }) {
+function CardBody({ pin }: { pin: ProtoPin }) {
   if (pin.status === "skipped") {
     return (
       <>
         <span className="pad-gap" aria-hidden="true" />
         <span className="pad-main">
-          <span className="pad-title">No pin on {longDay(pin.day)}</span>
+          <span className="pad-title">No pin</span>
           <span className="pp-note">You skipped {pin.listing}.</span>
         </span>
-        <span className="pad-tags" />
       </>
     );
   }
@@ -114,53 +107,127 @@ function RowBody({ pin, week }: { pin: ProtoPin; week: boolean }) {
       <PinImage pin={pin} badge={false} />
       <span className="pad-main">
         <span className="pad-title">{pin.titles[pin.pick]}</span>
-        <span className="pp-note">{rowNote(pin)}</span>
-      </span>
-      <span className="pad-tags">
-        <TypeTag type={pin.type} />
-        {week ? <StatusTag status={pin.status} /> : <ReasonTag pin={pin} />}
+        <span className="pad-chips">
+          {pin.status !== "pending" && <StatusTag status={pin.status} />}
+          <WhyChip pin={pin} />
+          <TypeChip type={pin.type} />
+        </span>
+        {pin.status === "failed" && <span className="pp-note">{FAILED_REASON}</span>}
       </span>
     </>
   );
 }
 
-function Row({
+type Drag = {
+  dragId: string | null;
+  over: number | null;
+  start: (id: string) => void;
+  enter: (slot: number) => void;
+  drop: (slot: number) => void;
+  end: () => void;
+};
+
+/** One fixed day slot: the day label stays put, the pin card in it is what moves. Dragging a
+ * card onto another day swaps the two pins (an empty day just takes it); posted and failed pins
+ * stay put and take no drops. */
+function Slot({
   pin,
+  slot,
   selected,
-  week,
+  drag,
   onSelect,
   onFill,
 }: {
   pin: ProtoPin;
+  slot: number;
   selected: boolean;
-  week: boolean;
+  drag: Drag;
   onSelect: () => void;
   onFill: () => void;
 }) {
-  const cls = ["pad-row", selected && "is-sel", `is-${pin.status}`].filter(Boolean).join(" ");
+  const movable = !locked(pin) && pin.status !== "skipped";
+  const target = drag.dragId !== null && drag.dragId !== pin.id && !locked(pin);
+  const cls = [
+    "pad-row",
+    selected && "is-sel",
+    `is-${pin.status}`,
+    movable && "is-movable",
+    drag.dragId === pin.id && "is-dragging",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <li
-      className={cls}
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect();
-        }
+      className={["pad-slot", target && drag.over === slot && "is-target"]
+        .filter(Boolean)
+        .join(" ")}
+      onDragOver={(e) => {
+        if (!target) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (drag.over !== slot) drag.enter(slot);
       }}
-      tabIndex={0}
-      aria-label={`${longDay(pin.day)} ${pin.date}: ${pin.listing}`}
-      aria-current={selected || undefined}
+      onDrop={(e) => {
+        if (!target) return;
+        e.preventDefault();
+        drag.drop(slot);
+      }}
     >
       <span className="pad-date">
         <b>{pin.day}</b> {pin.date}
       </span>
-      <RowBody pin={pin} week={week} />
-      <span className="pad-act">
-        <RowActions pin={pin} onFill={onFill} />
-      </span>
+      <div
+        className={cls}
+        role="button"
+        draggable={movable}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", pin.id);
+          drag.start(pin.id);
+        }}
+        onDragEnd={drag.end}
+        onClick={onSelect}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        tabIndex={0}
+        aria-label={`${longDay(pin.day)} ${pin.date}: ${pin.listing}`}
+        aria-current={selected || undefined}
+      >
+        <span className="pad-grip" aria-hidden="true">
+          {movable && <DotsSixVerticalIcon weight="bold" />}
+        </span>
+        <CardBody pin={pin} />
+        <span className="pad-act">
+          <RowActions pin={pin} onFill={onFill} />
+        </span>
+      </div>
     </li>
   );
+}
+
+function useDrag(pins: ProtoPin[]): Drag {
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const end = () => {
+    setDragId(null);
+    setOver(null);
+  };
+  return {
+    dragId,
+    over,
+    start: setDragId,
+    enter: setOver,
+    drop: (slot) => {
+      const to = pins[slot];
+      if (dragId && to && !locked(to)) proto.move(dragId, slot);
+      end();
+    },
+    end,
+  };
 }
 
 function FillPanel({ slot, pin, onDone }: { slot: number; pin: ProtoPin; onDone: () => void }) {
@@ -254,11 +321,7 @@ function PinPaneActions({ pin }: { pin: ProtoPin }) {
         </p>
       );
     default:
-      return (
-        <p className="pp-note">
-          Posts {longDay(pin.day)}, {pin.date} at {pin.time}. Change it under Details.
-        </p>
-      );
+      return null;
   }
 }
 
@@ -274,6 +337,20 @@ function PinPanel({ pin }: { pin: ProtoPin }) {
       className={tab === "pin" ? "pp-panel pp-panel--fit" : "pp-panel pp-panel--grow"}
       aria-label={`${longDay(pin.day)} pin`}
     >
+      <div className="pp-panel__head">
+        <span className="pp-panel__name">{pin.titles[pin.pick]}</span>
+        <StatusTag status={pin.status} pin={pin} />
+        {!locked(pin) && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => proto.skip(pin.id)}
+          >
+            <TrashIcon aria-hidden="true" />
+            Remove
+          </button>
+        )}
+      </div>
       <Tabs<PanelTab>
         label="Pin"
         className="pp-panel__tabs"
@@ -287,20 +364,11 @@ function PinPanel({ pin }: { pin: ProtoPin }) {
       {tab === "pin" ? (
         <div className="pp-pane">
           <PinImage pin={pin} play className="pp-pane__pic" />
-          <div className="pp-pane__line">
-            <span>
-              <b>
-                {longDay(pin.day)}, {pin.date}
-              </b>{" "}
-              · {pin.titles[pin.pick]}
-            </span>
-            {pin.status !== "pending" && <StatusTag status={pin.status} />}
-          </div>
           <PatternLabel pin={pin} />
           <PinPaneActions pin={pin} />
         </div>
       ) : (
-        <PinDetails pin={pin} picture={false} />
+        <PinDetails pin={pin} picture={false} head={false} />
       )}
     </aside>
   );
@@ -389,6 +457,7 @@ export function DesktopWeek() {
   const { id } = useParams();
   const [selId, setSelId] = useState(id ?? pins[0]?.id ?? "");
   const [fillId, setFillId] = useState<string | null>(null);
+  const drag = useDrag(pins);
   const sel = pins.find((p) => p.id === selId) ?? pins[0];
   if (!sel) return null;
   const slot = pins.indexOf(sel);
@@ -427,11 +496,12 @@ export function DesktopWeek() {
           <RemakeBar />
           <MixLine pins={pins} />
           <ul className="pad-list">
-            {pins.map((p) => (
-              <Row
+            {pins.map((p, i) => (
+              <Slot
                 key={p.id}
                 pin={p}
-                week={week}
+                slot={i}
+                drag={drag}
                 selected={p.id === sel.id}
                 onSelect={() => setSelId(p.id)}
                 onFill={() => {
@@ -441,11 +511,12 @@ export function DesktopWeek() {
               />
             ))}
           </ul>
-          <p className="pp-note mt-4">
-            {week
-              ? "Next week's pins arrive Saturday at 9 am, with a push."
-              : "Nothing posts until you approve it. Days you skip stay empty unless you pull in a listing."}
-          </p>
+          {!week && (
+            <p className="pp-note mt-4">
+              Nothing posts until you approve it. Days you skip stay empty unless you pull in a
+              listing.
+            </p>
+          )}
         </div>
         <SidePanel
           pin={sel}

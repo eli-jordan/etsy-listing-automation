@@ -84,12 +84,6 @@ function StatusBlock({ pin }: { pin: ProtoPin }) {
           </div>
         </div>
       );
-    case "scheduled":
-      return (
-        <p className="pp-note">
-          Posts {longDay(pin.day)}, {pin.date} at {pin.time}. You can still change it until then.
-        </p>
-      );
     case "approved":
       return (
         <p className="pp-note">
@@ -119,6 +113,7 @@ export function PinDetails({
   pin,
   phone = false,
   picture = !phone,
+  head = true,
   onChangeImage,
 }: {
   pin: ProtoPin;
@@ -126,6 +121,8 @@ export function PinDetails({
   phone?: boolean;
   /** The picture first: the phone's pin page draws its own. */
   picture?: boolean;
+  /** The status and reason chips: the desktop panel shows the status in its own header. */
+  head?: boolean;
   onChangeImage?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -140,15 +137,14 @@ export function PinDetails({
           <PatternLabel pin={pin} />
         </div>
       )}
-      <div className="pp-details__head">
-        <h2 className="pp-panel__title">
-          {longDay(pin.day)}, {pin.date}
-        </h2>
-        <span className="flex flex-wrap gap-2">
-          <ReasonTag pin={pin} />
-          {pin.status !== "pending" && <StatusTag status={pin.status} />}
-        </span>
-      </div>
+      {head && (
+        <div className="pp-details__head">
+          <span className="flex flex-wrap gap-2">
+            <StatusTag status={pin.status} pin={pin} />
+            <ReasonTag pin={pin} />
+          </span>
+        </div>
+      )}
       <p className="pp-why">
         <b>Why this pin</b> {REASON_LABEL[pin.reason]} · {pin.why}
       </p>
@@ -170,15 +166,6 @@ export function PinDetails({
       <PinFacts pin={pin} />
       <PromptUsed pin={pin} />
       {editable && moving && <DayChips pin={pin} />}
-      {pin.status === "scheduled" && (
-        <button
-          type="button"
-          className="btn-quiet justify-self-start"
-          onClick={() => proto.skip(pin.id)}
-        >
-          Take it out of the week
-        </button>
-      )}
     </div>
   );
 }
