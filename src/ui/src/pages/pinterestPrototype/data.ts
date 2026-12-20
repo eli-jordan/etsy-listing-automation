@@ -195,6 +195,8 @@ export type Pin = {
   /** Why, in a few words: "New Years Eve in 3 days". */
   why: string;
   board: string;
+  /** The agent found no board that fits and proposes this new one; it's made when the pin posts. */
+  newBoard?: boolean;
   titles: string[];
   descriptions: string[];
   /** Which variant is chosen, 0-based. */
@@ -359,7 +361,8 @@ export const PINS: Pin[] = [
     section: "New Years Eve",
     reason: "seasonal",
     why: "New Years Eve today",
-    board: "New Years Eve Shirts",
+    board: "Famous Art Parody Shirts",
+    newBoard: true,
     titles: [
       "Starry New Year: Van Gogh NYE Shirt",
       "Neon Starry Night Shirt for New Years Eve",
@@ -447,7 +450,7 @@ export const PINS: Pin[] = [
     section: "Geek Humor",
     reason: "best",
     why: "Most-clicked listing on Etsy",
-    board: "Funny DevOps Shirts",
+    board: "Programmer Humor",
     titles: [
       "It Works On My Cluster: Funny Kubernetes Shirt",
       "DevOps Engineer Gift: Kubernetes Humor Tee",
@@ -589,6 +592,9 @@ export function describeMix(perWeek: number): string {
   if (!m.video) return `${base} No video at one pin a week.`;
   return base;
 }
+
+/** PROTOTYPE: the account's boards as the agent reads them (later from the API). */
+export const EXISTING_BOARDS = ["New Years Eve Shirts", "Programmer Humor"];
 
 export type SectionRow = {
   section: string;

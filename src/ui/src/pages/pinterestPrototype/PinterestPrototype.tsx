@@ -2,10 +2,9 @@
 // list) on a desktop; on a phone the week is a list whose rows open each pin's full-screen page
 // (/pinterest/pin/:id). The week, This Year, Pin stats and Settings are tabs on both. All data is fake and
 // in memory (store.ts); nothing calls the server or Pinterest. See ./README.md.
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { PageHead } from "../../components/ui/PageHead";
 import { useIsPhone } from "../../phone/usePhone";
 import { DAYS, defaultDays, describeDays, REPLACEMENTS } from "./data";
@@ -286,10 +285,6 @@ export function PinterestSettingsPage() {
             </p>
           </div>
         </section>
-        <Link className="ps-link" to="/pinterest/settings/boards">
-          Boards and holidays
-          <CaretRightIcon aria-hidden="true" />
-        </Link>
       </div>
     </WithBar>
   );

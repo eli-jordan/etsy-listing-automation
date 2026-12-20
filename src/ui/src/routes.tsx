@@ -40,7 +40,6 @@ const PinterestPage = deferred(pinterest, "PinterestPage");
 const PinterestReviewPage = deferred(pinterest, "PinterestReviewPage");
 const PinterestFillPage = deferred(pinterest, "PinterestFillPage");
 const PinterestSettingsPage = deferred(pinterest, "PinterestSettingsPage");
-const PinterestBoardsPage = deferred(pinterest, "PinterestBoardsPage");
 const PinterestStatsPage = deferred(pinterest, "PinterestStatsPage");
 const PinterestYearPage = deferred(pinterest, "PinterestYearPage");
 const PinterestPushPage = deferred(pinterest, "PinterestPushPage");
@@ -122,11 +121,6 @@ export const routes: RouteObject[] = [
         path: "/pinterest/settings",
         element: <PinterestSettingsPage />,
         handle: "Pinterest settings",
-      },
-      {
-        path: "/pinterest/settings/boards",
-        element: <PinterestBoardsPage />,
-        handle: "Boards and holidays",
       },
       { path: "/pinterest/stats", element: <PinterestStatsPage />, handle: "Pin stats" },
       { path: "/pinterest/year", element: <PinterestYearPage />, handle: "Pinterest year" },

@@ -32,6 +32,7 @@ import { Tabs } from "../../components/ui/Tabs";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { useIsPhone } from "../../phone/usePhone";
 import {
+  EXISTING_BOARDS,
   listingLink,
   logo,
   mixFor,
@@ -259,6 +260,70 @@ export function StatusTag({ status, pin }: { status: PinStatus; pin?: ProtoPin }
   );
 }
 
+/** The board the agent matched, or the new one it proposes, with a picker to change it. New
+ * boards are only made when the pin posts (the bulk CSV makes a missing board by itself). */
+function BoardField({ pin }: { pin: ProtoPin }) {
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const posted = pin.status === "posted";
+  const options = EXISTING_BOARDS.includes(pin.board)
+    ? EXISTING_BOARDS
+    : [pin.board, ...EXISTING_BOARDS];
+  if (naming)
+    return (
+      <form
+        className="pp-board pp-board--new"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) proto.setBoard(pin.id, name.trim(), true);
+          setNaming(false);
+        }}
+      >
+        <input
+          className="input input-sm"
+          value={name}
+          placeholder="Valentines Day Shirts"
+          aria-label="New board name"
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button type="submit" className="btn btn-secondary btn-sm">
+          Use
+        </button>
+        <button type="button" className="btn-quiet" onClick={() => setNaming(false)}>
+          Cancel
+        </button>
+      </form>
+    );
+  return (
+    <span className="pp-board">
+      {posted ? (
+        <span>{pin.board}</span>
+      ) : (
+        <select
+          className="pp-board__select"
+          aria-label="Board"
+          value={pin.board}
+          onChange={(e) => {
+            if (e.target.value === "__new") {
+              setName("");
+              setNaming(true);
+            } else
+              proto.setBoard(pin.id, e.target.value, !EXISTING_BOARDS.includes(e.target.value));
+          }}
+        >
+          {options.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+          <option value="__new">New board…</option>
+        </select>
+      )}
+      {pin.newBoard && !posted && <span className="tag tag-accent">New board</span>}
+    </span>
+  );
+}
+
 export function PinFacts({ pin, compact = false }: { pin: ProtoPin; compact?: boolean }) {
   return (
     <dl className={compact ? "pp-facts pp-facts--compact" : "pp-facts"}>
@@ -284,7 +349,9 @@ export function PinFacts({ pin, compact = false }: { pin: ProtoPin; compact?: bo
           <PushPinIcon aria-hidden="true" />
           Board
         </dt>
-        <dd>{pin.board}</dd>
+        <dd>
+          <BoardField pin={pin} />
+        </dd>
       </div>
       <div>
         <dt>

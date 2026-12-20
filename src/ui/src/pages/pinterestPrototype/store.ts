@@ -512,6 +512,10 @@ export const proto = {
   finish() {
     set({ ...schedule(state), last: "Scheduled the week" });
   },
+  /** Put the pin on another board: an existing one, or a new one made when it posts. */
+  setBoard(id: string, board: string, isNew: boolean) {
+    patchPin(id, { board, newBoard: isNew }, `${label(id)}: board ${board}`, true);
+  },
   pick(id: string, at: number) {
     patchPin(id, { pick: at }, `${label(id)}: wording ${at + 1}`, true);
   },

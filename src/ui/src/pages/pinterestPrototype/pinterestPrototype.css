@@ -2958,3 +2958,25 @@
   margin: 0;
   border-bottom: 0;
 }
+
+/* Round 6: the board the agent matched (or a proposed new one), changeable per pin. */
+.pp-board {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pp-board__select {
+  max-width: 100%;
+  padding: 2px 6px;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--color-divider);
+  border-radius: 6px;
+}
+.pp-board--new .input {
+  min-width: 0;
+  width: 14em;
+}
