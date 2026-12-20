@@ -27,7 +27,7 @@ import {
   useImageLayers,
 } from "../imageLayers";
 import { Card } from "./ImagePage";
-import { words } from "./imageNames";
+import { words } from "../../../words";
 
 /**
  * The image page's Layers card (spec R8; plan P6; seller review): one row per layer, top first,

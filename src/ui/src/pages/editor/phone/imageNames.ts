@@ -1,5 +1,6 @@
 import { isCanvas, mediaLabel, refName } from "../../../media";
 import type { MediaEntry } from "../../../types";
+import { words } from "../../../words";
 
 /**
  * The gallery's images as a phone names them (seller review, *readable image row names*): the
@@ -23,15 +24,6 @@ export function imageNames(media: readonly MediaEntry[]): string[] {
     const colour = typeof entry === "object" && "colour" in entry ? entry.colour : null;
     return colour ? `${name} · ${words(colour)}` : name;
   });
-}
-
-/** `"chalky-mint"` as `"Chalky Mint"`. */
-export function words(slug: string): string {
-  return slug
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
 }
 
 /** The name a code would come off: a template's or a file's; none for a canvas. */

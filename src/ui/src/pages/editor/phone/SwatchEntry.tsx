@@ -14,7 +14,7 @@ import { PhoneSheet } from "../../../phone/PhoneSheet";
 import { plural } from "../../../plural";
 import type { ListingDetail, TemplateSummary } from "../../../types";
 import { swatchFit } from "../mediaEdits";
-import { words } from "./imageNames";
+import { words } from "../../../words";
 import { LOCATOR_SHEET } from "./locatorSheet";
 
 /**
