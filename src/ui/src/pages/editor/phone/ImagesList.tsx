@@ -21,7 +21,7 @@ import { SwipeReveal } from "../../../phone/SwipeReveal";
 import { useReorder } from "../../../phone/useReorder";
 import { plural } from "../../../plural";
 import type { MediaEntry } from "../../../types";
-import { MAX_IMAGES, MAX_VIDEOS, moved } from "../mediaEdits";
+import { MAX_IMAGES, MAX_VIDEOS, movedOrder } from "../mediaEdits";
 import { TileBadges } from "../MediaReel";
 import { imageNames } from "./imageNames";
 import type { SampleFace } from "./sampleFaces";
@@ -68,10 +68,7 @@ export function ImagesList({
   const reorder = useReorder({
     count: media.length,
     onCommit: onReorder,
-    arrange: (from, to) => {
-      const next = moved(media, from, to);
-      return next === null ? null : next.map((entry) => media.indexOf(entry));
-    },
+    arrange: (from, to) => movedOrder(media, from, to),
   });
   const images = media.filter((entry) => mediaKind(entry) === "image").length;
   const names = imageNames(media);
