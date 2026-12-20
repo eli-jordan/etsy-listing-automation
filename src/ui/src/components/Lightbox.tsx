@@ -21,6 +21,9 @@ export interface LightboxItem {
   /** Already-cached tile preview shown behind the image until it finishes decoding. */
   placeholderUrl?: string;
   kind?: "image" | "video";
+  /** A bare design, transparent round its ink: drawn on the light checkerboard its tile uses,
+   * so dark ink doesn't vanish into the backdrop. */
+  transparent?: boolean;
 }
 
 interface Props {
@@ -230,6 +233,10 @@ function stageClass(actualSize: boolean, swipesEnabled: boolean): string {
   return `lightbox__stage flex-1 min-h-0 flex pt-0 px-3 pb-3 ${actualSize ? ACTUAL : "items-center justify-center"} ${overflow} phone-landscape:p-[0_max(var(--space-3),env(safe-area-inset-right,0px))_max(var(--space-2),env(safe-area-inset-bottom,0px))_max(var(--space-3),env(safe-area-inset-left,0px))]`;
 }
 
+/** The light checkerboard a transparent picture sits on, as its tile does. */
+const CHECKS =
+  "[background:repeating-conic-gradient(var(--color-neutral-200)_0_25%,var(--color-neutral-100)_0_50%)_0_0/16px_16px]";
+
 const DECODED_URLS = new Set<string>();
 const MAX_DECODED_URLS = 200;
 const MAX_PRELOAD_IN_FLIGHT = 2;
@@ -327,7 +334,7 @@ function Picture({
         fetchPriority={active ? "high" : "low"}
         onLoad={(event) => revealDecoded(event.currentTarget, () => onReady(src))}
         onError={() => setFailedUrl(src)}
-        className={`lightbox__image max-w-full max-h-full object-contain transition-opacity duration-150 ${shown ? "opacity-100" : "opacity-0"}`}
+        className={`lightbox__image max-w-full max-h-full object-contain transition-opacity duration-150 ${shown ? "opacity-100" : "opacity-0"} ${item.transparent ? CHECKS : ""}`.trimEnd()}
       />
       {failed && (
         <ErrorText className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-sm bg-bg px-3 py-2">

@@ -33,6 +33,32 @@ describe("Lightbox", () => {
     expect(screen.getByText("2 / 3")).toBeInTheDocument();
   });
 
+  it("draws a transparent picture on a light checkerboard, and any other on the backdrop", () => {
+    const design = { id: "design", label: "design", url: "blob:design", transparent: true };
+    const { rerender } = render(
+      <Lightbox
+        items={[design, ITEMS[0] as LightboxItem]}
+        index={0}
+        actualSize={false}
+        onActualSizeChange={vi.fn()}
+        onIndexChange={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByAltText("design").className).toContain("repeating-conic-gradient");
+    rerender(
+      <Lightbox
+        items={[design, ITEMS[0] as LightboxItem]}
+        index={1}
+        actualSize={false}
+        onActualSizeChange={vi.fn()}
+        onIndexChange={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByAltText("black").className).not.toContain("repeating-conic-gradient");
+  });
+
   it("arrow keys walk the set and wrap", () => {
     const { onIndexChange } = setup();
     fireEvent.keyDown(window, { key: "ArrowRight" });

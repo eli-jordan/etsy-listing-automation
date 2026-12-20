@@ -657,6 +657,7 @@ function lightboxItems(
         url: proofUrl(listing, s, proof, "editor"),
         fullUrl: proofUrl(listing, s, proof, "file"),
         placeholderUrl: proofUrl(listing, s, proof, "thumbnail"),
+        transparent: true,
       };
       const mockup = mockupOf(listing, s, proof, custom, colour, "editor");
       if (mockup === null) return [design];
