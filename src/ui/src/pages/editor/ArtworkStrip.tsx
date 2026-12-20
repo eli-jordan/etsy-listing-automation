@@ -8,6 +8,7 @@ import { queryClient, useData } from "../../shell/query";
 import { refName } from "../../media";
 import type { DesignMap, GarmentProfileSummary, ListingDesignSummary } from "../../types";
 import { ArtworkPicker } from "./ArtworkPicker";
+import { PhoneArtworkStrip } from "./ArtworkStripPhone";
 import {
   cap,
   isLinked,
@@ -29,6 +30,7 @@ import { CARD, LINK_BUTTON, ROW_TEXT, ROW_TITLE, SELECT, slotBorder } from "./de
 import { errorMessage } from "../../errors";
 import { Spinner } from "../../components/ui/Spinner";
 import { ErrorText } from "../../components/ui/ErrorText";
+import { useIsPhone } from "../../phone/usePhone";
 
 interface Props {
   design: DesignMap;
@@ -76,6 +78,14 @@ function useDragDepth(onChange: (holding: boolean) => void) {
   };
 }
 
+/** The file uploading into `target`, or `null`. */
+function uploadingName(
+  uploading: { target: SlotTarget; name: string } | null,
+  target: SlotTarget,
+): string | null {
+  return uploading !== null && sameTarget(uploading.target, target) ? uploading.name : null;
+}
+
 function tonePrintsOn(users: string[]): string | null {
   return users.length === 0 ? null : `Prints on ${listNames(users)}`;
 }
@@ -113,6 +123,7 @@ export function ArtworkStrip({
   const [failed, setFailed] = useState<string | null>(null);
   const hold = useDragDepth(setHolding);
   const latest = useLatest(design);
+  const phone = useIsPhone();
 
   const split = !isLinked(design);
   const users = slotUsers(design, colours, tones);
@@ -151,6 +162,51 @@ export function ArtworkStrip({
     else setChoosing({ light: outcome.light, dark: outcome.dark });
   }
 
+  function switchSplit() {
+    onOpen(null);
+    if (split) link();
+    else onChange(unlinked(design));
+  }
+
+  const uploadingInto = (target: SlotTarget) => uploadingName(uploading, target);
+
+  const ownLine = <OwnDesigns own={own} onPreview={onPreview} />;
+
+  const chooser = (
+    <KeepOneDialog
+      choosing={choosing}
+      own={own}
+      onKeep={(ref) => {
+        setChoosing(null);
+        onChange(keepOne(design, ref));
+      }}
+      onCancel={() => setChoosing(null)}
+    />
+  );
+
+  if (phone) {
+    return (
+      <PhoneArtworkStrip
+        design={design}
+        colours={colours}
+        garmentProfile={garmentProfile}
+        split={split}
+        users={users}
+        open={open}
+        library={library}
+        uploading={uploadingInto}
+        failed={failed}
+        hint={(target) => finderHint(target, users)}
+        onOpen={onOpen}
+        onPick={pick}
+        onUpload={(target, file) => void upload(target, file)}
+        onSplit={switchSplit}
+        own={ownLine}
+        dialog={chooser}
+      />
+    );
+  }
+
   const everyShirt =
     own.length > 0
       ? "Prints on every colour without its own design"
@@ -170,7 +226,7 @@ export function ArtworkStrip({
       neededButEmpty: tone !== null && file === null && users[tone].length > 0,
       emptyText: tone === null ? "No design selected" : `Choose the design for ${toneLabel(tone)}`,
       holding,
-      uploading: uploading !== null && sameTarget(uploading.target, target) ? uploading.name : null,
+      uploading: uploadingInto(target),
     };
   };
   const targets: SlotTarget[] = split
@@ -182,28 +238,10 @@ export function ArtworkStrip({
 
   return (
     <div className={`${SELECT} design-strip flex flex-col gap-2`}>
-      {own.length > 0 && (
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="design-select__own text-sm text-ink-muted">
-            Also printing their own design:{" "}
-            {own.map((colour, i) => (
-              <span key={colour}>
-                {i > 0 && ", "}
-                <button
-                  type="button"
-                  className="p-0 [border:none] [background:none] [font-family:inherit] text-[length:inherit] leading-[inherit] font-semibold text-accent-700 cursor-pointer hover:underline"
-                  onClick={() => onPreview(colour)}
-                >
-                  {cap(colour)}
-                </button>
-              </span>
-            ))}
-          </span>
-        </div>
-      )}
+      {ownLine}
 
       <div
-        className={`${CARD} flex-col gap-[6px] p-[6px] ${holding ? "design-strip__card--holding border-accent" : "border-divider"} phone-landscape:flex-row phone-landscape:flex-wrap phone-landscape:items-center`}
+        className={`${CARD} flex-col gap-[6px] p-[6px] ${holding ? "design-strip__card--holding border-accent" : "border-divider"}`}
         onDragEnter={(e) => hold.enter(e)}
         onDragLeave={() => hold.leave()}
         // A drop nobody takes, the browser opens as a page.
@@ -216,7 +254,7 @@ export function ArtworkStrip({
         }}
       >
         <div
-          className={`grid gap-[6px] ${split ? "grid-cols-[repeat(2,minmax(0,1fr))] phone:grid-cols-[minmax(0,1fr)] phone-landscape:grid-cols-[repeat(2,minmax(0,1fr))]" : "grid-cols-[minmax(0,1fr)]"} phone-landscape:flex-[1_1_360px] phone-landscape:min-w-0`}
+          className={`grid gap-[6px] ${split ? "grid-cols-[repeat(2,minmax(0,1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}
         >
           {targets.map((target) => (
             <Slot
@@ -227,16 +265,8 @@ export function ArtworkStrip({
             />
           ))}
         </div>
-        <div className="design-strip__foot flex items-center justify-between gap-3 pt-[6px] px-[8px] pb-[2px] [border-top:1px_solid_var(--color-divider)] phone:justify-start phone:p-[2px_6px_0] phone-landscape:flex-[0_1_auto] phone-landscape:p-[0_8px] phone-landscape:[border-top:none]">
-          <button
-            type="button"
-            className={`${LINK_BUTTON} text-sm phone:min-h-[36px] phone:text-left`}
-            onClick={() => {
-              onOpen(null);
-              if (split) link();
-              else onChange(unlinked(design));
-            }}
-          >
+        <div className="design-strip__foot flex items-center justify-between gap-3 pt-[6px] px-[8px] pb-[2px] [border-top:1px_solid_var(--color-divider)]">
+          <button type="button" className={`${LINK_BUTTON} text-sm`} onClick={switchSplit}>
             {split
               ? "Use one design for all shirts"
               : "Use different designs on light & dark shirts"}
@@ -244,7 +274,7 @@ export function ArtworkStrip({
           {failed !== null ? (
             <ErrorText inline>{failed}</ErrorText>
           ) : (
-            <span className="inline-flex items-center gap-[5px] text-xs text-ink-soft phone:hidden">
+            <span className="inline-flex items-center gap-[5px] text-xs text-ink-soft">
               <UploadSimpleIcon weight="bold" aria-hidden="true" />
               Drop a PNG on {split ? "a design" : "the design"} to upload it
             </span>
@@ -255,7 +285,7 @@ export function ArtworkStrip({
       {open !== null && (
         <div className="add-panel mt-0">
           <span className="eyebrow m-0 mb-1 block">Recent designs for {targetLabel(open)}</span>
-          <div className="template-grid phone:grid-cols-[repeat(2,minmax(0,1fr))] phone-landscape:grid-cols-[repeat(4,minmax(0,1fr))]">
+          <div className="template-grid">
             {library.slice(0, RECENT).map((d) => (
               <button
                 key={d.file}
@@ -272,7 +302,7 @@ export function ArtworkStrip({
               </button>
             ))}
           </div>
-          <div className="flex gap-2 phone:[&_.btn-like]:min-h-[40px]">
+          <div className="flex gap-2">
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -314,18 +344,61 @@ export function ArtworkStrip({
         />
       )}
 
-      {choosing !== null && (
-        <ChooseBaseDialog
-          light={choosing.light}
-          dark={choosing.dark}
-          own={own}
-          onKeep={(ref) => {
-            setChoosing(null);
-            onChange(keepOne(design, ref));
-          }}
-          onCancel={() => setChoosing(null)}
-        />
-      )}
+      {chooser}
+    </div>
+  );
+}
+
+/** Asks which of the light and dark files every shirt prints, while `choosing`. */
+function KeepOneDialog({
+  choosing,
+  own,
+  onKeep,
+  onCancel,
+}: {
+  choosing: { light: string; dark: string } | null;
+  own: readonly string[];
+  onKeep: (ref: string) => void;
+  onCancel: () => void;
+}) {
+  if (choosing === null) return null;
+  return (
+    <ChooseBaseDialog
+      light={choosing.light}
+      dark={choosing.dark}
+      own={own}
+      onKeep={onKeep}
+      onCancel={onCancel}
+    />
+  );
+}
+
+/** The colours printing their own design, each previewing it on the Variants tab. */
+function OwnDesigns({
+  own,
+  onPreview,
+}: {
+  own: readonly string[];
+  onPreview: (colour: string) => void;
+}) {
+  if (own.length === 0) return null;
+  return (
+    <div className="flex items-center gap-3 flex-wrap">
+      <span className="design-select__own text-sm text-ink-muted">
+        Also printing their own design:{" "}
+        {own.map((colour, i) => (
+          <span key={colour}>
+            {i > 0 && ", "}
+            <button
+              type="button"
+              className="p-0 [border:none] [background:none] [font-family:inherit] text-[length:inherit] leading-[inherit] font-semibold text-accent-700 cursor-pointer hover:underline"
+              onClick={() => onPreview(colour)}
+            >
+              {cap(colour)}
+            </button>
+          </span>
+        ))}
+      </span>
     </div>
   );
 }
@@ -391,7 +464,7 @@ function Slot({
   const label = targetLabel(target);
   const artwork = file === null ? null : listingDesignThumbnailUrl(refName(file));
   const cls = [
-    "design-row design-row--slot relative flex items-center gap-3 py-[6px] pr-[12px] pl-[6px] rounded-md phone:gap-2 phone:p-[4px_8px_4px_4px]",
+    "design-row design-row--slot relative flex items-center gap-3 py-[6px] pr-[12px] pl-[6px] rounded-md",
     slotBorder({ missing: neededButEmpty, open, target: holding, over }),
     neededButEmpty ? "design-row--missing" : "",
     open ? "design-row--open" : "",
@@ -415,7 +488,7 @@ function Slot({
         if (dropped !== undefined) onFile(dropped);
       }}
     >
-      <div className="relative flex-none flex gap-[4px] py-[4px] px-[8px] rounded-sm bg-neutral-200 phone:p-[4px]">
+      <div className="relative flex-none flex gap-[4px] py-[4px] px-[8px] rounded-sm bg-neutral-200">
         {tones.map((tone) => (
           <ShirtThumb key={tone} cloth={TILE[tone]} artwork={uploading === null ? artwork : null} />
         ))}
@@ -431,7 +504,7 @@ function Slot({
         </div>
         <button
           type="button"
-          className="btn-link mt-[4px] inline-flex items-center gap-[4px] text-xs phone:min-h-[28px] phone:after:absolute phone:after:inset-0 phone:after:content-['']"
+          className="btn-link mt-[4px] inline-flex items-center gap-[4px] text-xs"
           aria-label={`${file === null ? "Choose" : "Change"} design for ${label}`}
           aria-expanded={open}
           onClick={onChange}

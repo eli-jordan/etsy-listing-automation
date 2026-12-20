@@ -1,11 +1,44 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    ValidationError,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
+from etsy_listings.core.config.artwork import Tone
 from etsy_listings.core.config.errors import ConfigLoadError, format_validation_error, parse_yaml
+
+_HEX = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+class GarmentColour(BaseModel):
+    """One of the garment's colours: ``light`` or ``dark`` alone, or with its dye as
+    ``{tone: light, hex: "#e1d0a6"}``."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    tone: Tone
+    """Picks the light or dark ink design for a listing with more than one design file."""
+    hex: str | None = None
+    """The dye as ``#rrggbb``, which the editor's colour circles show. Without one they sample
+    the colour from ``preview_template``'s photo, lighting and all."""
+
+    @field_validator("hex")
+    @classmethod
+    def _rrggbb(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not _HEX.fullmatch(value):
+            raise ValueError(f"{value!r} is not a #rrggbb hex")
+        return value.lower()
 
 
 class PrintArea(BaseModel):
@@ -62,9 +95,9 @@ class GarmentProfile(BaseModel):
     sizes: list[str]
     materials: list[str] = []
     """The fibre materials Etsy displays, the same for every listing on this garment."""
-    colors: dict[str, Literal["light", "dark"]] = {}
-    """Classified by hand in ``new``: Printify's catalog gives no hex colour. Picks the light or
-    dark ink design for a listing with more than one design file."""
+    colors: dict[str, GarmentColour] = {}
+    """Classified by hand after ``new``, which knows only the names: Printify's catalog gives
+    no tone or hex colour."""
 
     etsy_attributes: list[EtsyAttribute] | None = None
     """Set on a custom listing, which no Printify sync fills. ``None`` (absent) means the
@@ -73,6 +106,30 @@ class GarmentProfile(BaseModel):
     preview_template: str | None = None
     """A ``colour-matrix`` template the editor uses to judge colours; not a ``media:`` default.
     Hand-edited, like ``colors:``."""
+
+    @field_validator("colors", mode="before")
+    @classmethod
+    def _a_bare_tone_is_a_colour(cls, value: object) -> object:
+        if not isinstance(value, dict):
+            return value
+        return {name: {"tone": c} if isinstance(c, str) else c for name, c in value.items()}
+
+    @field_serializer("colors")
+    def _write_a_bare_tone_without_a_hex(self, colors: dict[str, GarmentColour]) -> dict[str, Any]:
+        return {
+            name: c.tone if c.hex is None else {"tone": c.tone, "hex": c.hex}
+            for name, c in colors.items()
+        }
+
+    @property
+    def tones(self) -> dict[str, Tone]:
+        """Each colour's tone, for picking its design."""
+        return {name: colour.tone for name, colour in self.colors.items()}
+
+    @property
+    def color_hex(self) -> dict[str, str]:
+        """Each colour's dye, where the profile gives one."""
+        return {name: c.hex for name, c in self.colors.items() if c.hex is not None}
 
     @field_validator("preview_template", mode="before")
     @classmethod

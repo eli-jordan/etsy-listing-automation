@@ -81,6 +81,16 @@ describe("ListCard", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
+  it("closes on a press anywhere outside it, so one card is open at a time", () => {
+    onPhone();
+    const card = renderCard([{ label: "Approve", icon: null, tone: "ok", onPress: vi.fn() }]);
+
+    swipeCardOpen(card);
+    fireEvent.pointerDown(document.body);
+
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
   it("has no swipe without actions", () => {
     onPhone();
     const card = renderCard([]);

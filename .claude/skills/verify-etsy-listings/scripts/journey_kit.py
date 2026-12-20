@@ -4,6 +4,7 @@ read-only views of the files the app writes. ``verify.py journey FILE`` runs it.
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 import traceback
 from collections.abc import Callable, Iterator
@@ -77,9 +78,33 @@ class Journey:
         return path
 
     def order(self, receipt: int) -> dict[str, Any]:
-        """``.state/orders/<receipt>/order.json`` as the app last wrote it."""
-        order = self.workspace / ".state" / "orders" / str(receipt) / "order.json"
-        return json.loads(order.read_bytes())
+        """The order's custom part (``status``, ``versions``, ``current_version``, ``mockup``,
+        ``blocked_reason`` ...) as the app last stored it in ``.state/state.db``."""
+        rows = self._state_rows("SELECT payload_json FROM orders WHERE receipt = ?", receipt)
+        if not rows:
+            raise KeyError(f"no order {receipt} in .state/state.db")
+        custom = json.loads(rows[0])["custom"]
+        if custom is None:
+            raise KeyError(f"order {receipt} has no custom part")
+        return dict(custom)
+
+    def conversation(self, receipt: int) -> list[dict[str, Any]]:
+        """The receipt's stored conversation entries (messages, readings), oldest first."""
+        rows = self._state_rows(
+            "SELECT payload_json FROM conversations WHERE receipt = ? ORDER BY seq", receipt
+        )
+        return [json.loads(row) for row in rows]
+
+    def _state_rows(self, sql: str, receipt: int) -> list[str]:
+        """One column of ``.state/state.db``, opened read-only so a journey never writes it."""
+        db = self.workspace / ".state" / "state.db"
+        if not db.exists():
+            raise OSError(f"{db} does not exist yet")
+        conn = sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True, timeout=5)
+        try:
+            return [str(row[0]) for row in conn.execute(sql, (receipt,))]
+        finally:
+            conn.close()
 
     def listing(self, name: str) -> dict[str, Any]:
         text = (self.workspace / "listings" / name / "listing.yaml").read_text(encoding="utf-8")
@@ -93,7 +118,7 @@ class Journey:
                 if condition():
                     self.note(f"ok: {message}")
                     return
-            except (OSError, ValueError, KeyError):
+            except (OSError, ValueError, KeyError, sqlite3.Error):
                 pass  # a file mid-replace on Windows; read it again
             self.page.wait_for_timeout(250)
         raise JourneyFailedError(f"timed out: {message}")

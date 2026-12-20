@@ -8,7 +8,7 @@ import {
 } from "../../api/layers";
 import { graphicComponentDefinitionsQuery } from "../../api/queries";
 import { type Clipboard, type KeptHistory, LayerEditor } from "../../layers/editor/store";
-import type { Component } from "../../layers/core/types";
+import type { Component, Copy } from "../../layers/core/types";
 import { useData } from "../../shell/query";
 import type { CanvasMediaEntry, ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { layersKey } from "./entryLayers";
@@ -39,7 +39,7 @@ function contextQuery(detail: ListingDetail, entry: string) {
 export const useLayerContext = (detail: ListingDetail, entry: string) =>
   useData(contextQuery(detail, entry));
 
-const componentsOf = (rows: ComponentSummary[]) => rows.map((row) => row.component);
+export const componentsOf = (rows: ComponentSummary[]) => rows.map((row) => row.component);
 
 /** An image's layer file, its context and the graphic components, once all have loaded. The
  * image is read anew on opening: editing a cached file that changed since would only conflict. */
@@ -139,4 +139,17 @@ function openImageLayers(
       ...(history ? { history } : {}),
     },
   );
+}
+
+/** The image's copies top first, each named by its component, numbered when the image holds
+ * several of one. */
+export function copiesOf(copies: Copy[], components: readonly Component[]) {
+  return [...copies].reverse().flatMap((copy, index, all) => {
+    const component = components.find((c) => c.id === copy.component);
+    if (component === undefined) return [];
+    const same = (other: Copy) => other.component === copy.component;
+    const number = all.slice(0, index + 1).filter(same).length;
+    const title = all.filter(same).length > 1 ? `${component.name} ${number}` : component.name;
+    return [{ copy, component, title }];
+  });
 }

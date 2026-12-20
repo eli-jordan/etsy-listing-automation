@@ -57,6 +57,35 @@ def test_an_empty_preview_template_is_the_same_as_omitting_it(tmp_path: Path) ->
     )
 
 
+def test_a_colour_is_a_bare_tone_or_a_tone_with_its_dye(tmp_path: Path) -> None:
+    colors = {"black": "dark", "ivory": {"tone": "light", "hex": "#E1D0A6"}}
+    profile = GarmentProfile.load(_write(tmp_path, {**MINIMAL, "colors": colors}))
+    assert profile.tones == {"black": "dark", "ivory": "light"}
+    assert profile.color_hex == {"ivory": "#e1d0a6"}
+
+
+def test_a_profile_writes_a_colour_without_a_dye_as_its_bare_tone(tmp_path: Path) -> None:
+    colors = {"black": "dark", "ivory": {"tone": "light", "hex": "#e1d0a6"}}
+    profile = GarmentProfile.load(_write(tmp_path, {**MINIMAL, "colors": colors}))
+    assert profile.model_dump(mode="json")["colors"] == colors
+
+
+@pytest.mark.parametrize(
+    ("colour", "says"),
+    [
+        ({"tone": "light", "hex": "e1d0a6"}, "is not a #rrggbb hex"),
+        ({"tone": "light", "hex": "#e1d0a"}, "is not a #rrggbb hex"),
+        ({"hex": "#e1d0a6"}, "tone"),
+        ("beige", "tone"),
+    ],
+)
+def test_a_colour_refuses_a_malformed_hex_or_tone(
+    tmp_path: Path, colour: object, says: str
+) -> None:
+    with pytest.raises(ConfigLoadError, match=says):
+        GarmentProfile.load(_write(tmp_path, {**MINIMAL, "colors": {"ivory": colour}}))
+
+
 def test_unknown_fields_are_still_refused(tmp_path: Path) -> None:
     with pytest.raises(ConfigLoadError, match="templates"):
         GarmentProfile.load(_write(tmp_path, {**MINIMAL, "templates": ["flat-lay-01"]}))

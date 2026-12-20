@@ -52,6 +52,14 @@ const GraphicComponentsPage = deferred(
 /** A listing or template page leads its tab title with the thing's name. */
 const byName: PageTitle = ({ name = "" }: Params) => name;
 
+/** A section of the listing editor opens at its own address (phone listing editor, plan P3): on
+ * a phone its own screen, on a desktop its tab. The editor stays mounted across them. */
+const sectionOf = (handle: PageTitle): RouteObject => ({
+  path: ":section",
+  element: null,
+  handle,
+});
+
 /** Every page, each with its tab title as its `handle`. */
 export const routes: RouteObject[] = [
   { path: "/pinterest/push", element: <PinterestPushPage />, handle: "Pinterest push" },
@@ -65,13 +73,18 @@ export const routes: RouteObject[] = [
         element: <BatchDeployPage />,
         handle: "Deploying listings",
       },
-      { path: "/listings/new", element: <ListingEditorPage />, handle: "New listing" },
+      {
+        path: "/listings/new",
+        element: <ListingEditorPage />,
+        handle: "New listing",
+        children: [sectionOf("New listing")],
+      },
       {
         path: "/listings/:name",
         element: <ListingEditorPage />,
         handle: byName,
         // The image editor opens over the listing page, which stays mounted (useImageEditorRoute).
-        children: [{ path: "images/:entryId", element: null, handle: byName }],
+        children: [{ path: "images/:entryId", element: null, handle: byName }, sectionOf(byName)],
       },
       {
         path: "/listings/:name/deploy",
@@ -87,8 +100,14 @@ export const routes: RouteObject[] = [
         path: "/listing-templates/new",
         element: <ListingTemplateEditorPage />,
         handle: "New listing template",
+        children: [sectionOf("New listing template")],
       },
-      { path: "/listing-templates/:name", element: <ListingTemplateEditorPage />, handle: byName },
+      {
+        path: "/listing-templates/:name",
+        element: <ListingTemplateEditorPage />,
+        handle: byName,
+        children: [sectionOf(byName)],
+      },
       { path: "/orders", element: <OrdersPage />, handle: "Orders" },
       {
         path: "/orders/:receipt",

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Lightbox, type LightboxItem } from "./Lightbox";
 
@@ -31,6 +31,33 @@ describe("Lightbox", () => {
     setup();
     expect(screen.getByAltText("ivory")).toHaveAttribute("src", "blob:ivory");
     expect(screen.getByText("2 / 3")).toBeInTheDocument();
+  });
+
+  it("draws a design on the white or grey chosen for it, and remembers the choice", () => {
+    localStorage.removeItem("lightbox-design-background");
+    const design = { id: "design", label: "design", url: "blob:design", transparent: true };
+    const items = [design, ITEMS[0] as LightboxItem];
+    const { unmount } = setup({ items, index: 0 });
+    const ground = screen.getByRole("group", { name: "Design background" });
+    expect(within(ground).getByRole("button", { name: "White" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByAltText("design").className).toContain("[background:#ffffff]");
+
+    fireEvent.click(within(ground).getByRole("button", { name: "Grey" }));
+    expect(screen.getByAltText("design").className).toContain("[background:#444444]");
+    unmount();
+
+    // Open again: the grey is kept.
+    setup({ items, index: 0 });
+    expect(screen.getByAltText("design").className).toContain("[background:#444444]");
+  });
+
+  it("offers no background choice on a picture that isn't a bare design", () => {
+    setup();
+    expect(screen.queryByRole("group", { name: "Design background" })).toBeNull();
+    expect(screen.getByAltText("ivory").className).not.toContain("[background:");
   });
 
   it("arrow keys walk the set and wrap", () => {
@@ -226,5 +253,27 @@ describe("Lightbox, for a video", () => {
     expect(clip).toHaveAttribute("src", "/intro.mp4");
     expect(clip).toHaveAttribute("controls");
     expect(screen.queryByAltText("intro")).not.toBeInTheDocument();
+  });
+});
+
+/** Edit from the slideshow (phone listing editor, plan P8): a caller's way into an image. */
+describe("Lightbox's Edit", () => {
+  const VIDEO: LightboxItem = { id: "intro", label: "intro", url: "/intro.mp4", kind: "video" };
+
+  it("opens the picture on screen for editing", () => {
+    const onEdit = vi.fn();
+    setup({ onEdit });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(onEdit).toHaveBeenCalledWith(1);
+  });
+
+  it("is not offered on a video", () => {
+    setup({ items: [...ITEMS, VIDEO], index: 3, onEdit: vi.fn() });
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+
+  it("is not offered without onEdit, so other callers stay as they are", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 });

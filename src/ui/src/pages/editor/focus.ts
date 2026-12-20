@@ -1,3 +1,4 @@
+import { namesColour } from "../../mockups/templateColours";
 import {
   type Artwork,
   isCanvas,
@@ -73,12 +74,12 @@ export function restoreFocus(
   return ref.colour === null || hasColour(summary, ref.colour) ? ref : null;
 }
 
-/** Whether a template has a photo for the listing's bare colour slug. A
- * template whose photos share a filename prefix (`{template}-{colour}.png`)
- * lists each whole stem as its colour, so `white` is there as
- * `{template}-white` (see `LocatorTemplate`'s chips). */
+/** Whether a template has a photo for the listing's bare colour slug. A vendor pack lists each
+ * photo's whole stem as its colour (`{pack}-{colour}`, the pack's name not always the template's
+ * after a rename), so a colour is there when a stem ends in its segments, as the server finds
+ * the photo (`namesColour`). */
 function hasColour(summary: TemplateSummary, colour: string): boolean {
-  return summary.colours.includes(colour) || summary.colours.includes(`${summary.name}-${colour}`);
+  return summary.colours.some((stem) => namesColour(stem, colour));
 }
 
 export function firstFocus(

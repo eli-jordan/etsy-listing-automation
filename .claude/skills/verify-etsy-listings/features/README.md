@@ -40,14 +40,13 @@ A run is real unless it was launched with `--fake`. [SKILL.md](../SKILL.md) list
 | Service | Real run (default) | `--fake` run |
 |---|---|---|
 | Etsy listings, shop, sections, market | The real shop, guarded: drafts only, deletes only its own | `FakeClients`, in memory |
-| Etsy receipts | The server takes in no receipts: Sync shows `This server doesn't sync custom orders.`, and no real receipt is read or written; a seeded order's receipt is made up (test recipient) so fulfilment reaches the order step | Fake receipts, none seeded |
+| Etsy receipts | The server takes in no receipts: Sync shows `This server doesn't sync orders.`, and no real receipt is read or written; a seeded order's receipt is made up (test recipient) so fulfilment reaches the order step | Fake receipts, none seeded |
 | Printify products | Real, guarded: recorded, deleted at cleanup | `FakeClients` |
 | Printify orders | A job places finishing orders: the print file uploads for real, then the guard refuses the create like a Printify 403, so the order shows blocked with the reason | Fake (no job creates one) |
 | Deploy plan/apply | Real Printify product and Etsy draft; `Publish on Etsy` is refused | Render only; Printify and Etsy stages show "Blocked" |
 | T3 Code design runs | Real, in the run's own T3 project: one thread per order and one per custom listing's samples, each job a turn whose brief names the run's app with `--server`; spending Kittl/Kie credit under the $1.00 cap; the seeded Generating order's run is held, never started | Scripted `t3`: the same threads; each turn saves a placeholder design (or the samples' proofs) after about 4s and ends with `design finish`; the Generating order's turn never ends |
 | Marigold worker | The seller's installed worker | `tests.support.marigold.PreparationRuntime` |
 | Codex, Claude, Grok (AI Mode, briefs) | The signed-in CLIs, with the seller's home (spends AI plans, not money) | `tests.support.ai_runs.ChainProvider` |
-| Model lists | Real discovery from the signed-in CLIs | `tests.support.ai_processes.ModelCli` |
 | restic | The seller's installed binary, only run; the repository and backup state stay in the run | `tests.support.restic.InMemoryRestic` |
 | etsy.com pages in the browser | Chromium host rules and journey routes: a placeholder page or a synthetic fixture. Nothing is sent | The same |
 
@@ -56,10 +55,11 @@ A run is real unless it was launched with `--fake`. [SKILL.md](../SKILL.md) list
 - Start every recipe from a fresh launch unless its preconditions say otherwise. A mutation (delete, rename, deploy, status change) changes the seed for later recipes, so prefer one run per mutating recipe, or order recipes so the mutation comes last. Three orders matter across features:
   - run a batch deploy ([deploy](./deploy.md), [listings](./listings.md)) before any single deploy, since a deployed `take-a-hike-classic` leaves the batch nothing to apply;
   - run the currency change ([admin-shop](./admin-shop.md)) last or in its own run, since it makes every listing's prices invalid;
-  - run `setup` ([cli](./cli.md)) last, since it copies the seven default buyer messages into `common-copy/`.
+  - run `setup` ([cli](./cli.md)) last, since it copies the seven default buyer messages and the four default follow-up messages into `common-copy/` and adds the Polaroid graphic component.
 - Prefer ARIA roles and accessible names over CSS selectors. Where the app offers no role, the feature file names the class `tests/browser/` uses.
 - Treat every command as literal: keep quoted names, punctuation (`…`, `→`, `—`, typographic apostrophes) and flags unchanged.
 - Single actions go through `verify.py browser`. Phone layouts, the extension and paths with five or more steps go through a journey file (`verify.py journey`). Terminal actions go through `verify.py cli NAME -- ...`.
+- Orders, order events, conversations, batches and AI proposals are rows in `.state/state.db`, not files. Read an order back with `j.order(receipt)` (its custom part: `status`, `versions`, `current_version`, `mockup`, `blocked_reason`, …) and a conversation with `j.conversation(receipt)`, both read-only. Still on disk: `.state/orders/<receipt>/runs/thread.json`, `runs/<run>/run.json` and `versions/`; `.state/batches/<id>/` holds only the frozen template.
 - Autosaving fields save about 800ms after the last edit, and the "Saved" chip can read settled before the write lands. Assert the file (`j.listing(...)`, `j.order(...)`) with `j.wait_until`, never the caption.
 - The order page holds an event stream open, so the network never goes idle. Wait for an element, never for `networkidle`.
 
@@ -89,12 +89,12 @@ Keep implementation details out of the map: name only user paths, stable handles
 Shell, listings and the listing editor:
 
 - [Shell and Dashboard](./shell-dashboard.md): sidebar nav, the needs-you badge, Dashboard stat cards and the backup banner.
-- [Listings page](./listings.md): kind and status filters, the Custom tag, the orders link, delete and deploy changes.
+- [Listings page](./listings.md): search, status and type filters, the Custom tag, the orders link, delete and deploy changes.
 - [Listing editor head](./editor-head.md): tabs, rename, the actions menu, create-mode drafts and Deploy changes.
 - [Design source](./editor-design.md): One design file / Designed per order, the design picker and the custom summary card.
 - [Variants](./editor-variants.md): garment profile, colours, per-colour designs and the preview, including the newest-sample stage.
 - [Pricing](./editor-pricing.md): pricing plan and per-size prices.
-- [Listing Images](./editor-images.md): mockup templates, files, gallery order, positions, videos, the lightbox and the per-image sample picker.
+- [Listing Images](./editor-images.md): mockup templates, files, gallery order, positions, videos, the lightbox, the per-image sample picker and the image editor (layers, components, canvas images).
 - [Listing Details and AI Mode](./editor-details-ai.md): title, tags, description, section, AI Mode and similar listings.
 - [Customisation and Samples](./editor-customisation.md): buyer questions, style reference and brief, proofs, proof mockup, and samples (add, generate in the listing's samples thread, lightbox).
 - [Buyer messages](./editor-buyer-messages.md): a custom listing's seven buyer messages, their preview, the read-only shop default, text for this listing, common-copy files and placeholder chips.
@@ -105,22 +105,23 @@ Deploy, batches and templates:
 - [Batches](./batches.md): new batch, staging and the batch summary.
 - [Listing Templates](./listing-templates.md): the library, the editor, clone, delete and start batch.
 - [Mockup Templates](./mockup-templates.md): the calibrator, kind picker, labels, rename and the Marigold editor and Prepare.
+- [Graphic components](./graphic-components.md): the components library, the component editor, using a component on an image, and delete.
 
 Admin:
 
 - [Admin: shop](./admin-shop.md): connected shops, currency and listing defaults.
-- [Admin: settings](./admin-settings.md): AI providers, template rendering limits, Custom designs settings and T3 project setup.
+- [Admin: settings](./admin-settings.md): Notifications, AI providers, template rendering limits, Custom designs settings and T3 project setup.
 - [Admin: backup](./admin-backup.md): set up, status and history, and restore.
 
-Custom orders:
+Orders:
 
-- [Custom orders page](./custom-orders.md): search, listing filter, groups and Sync.
+- [Orders page](./custom-orders.md): every order (custom and regular), search, filters, groups, ship-by dates, the Follow-up messages tab and Sync.
 - [Order page statuses](./order-statuses.md): the order page in each of the 16 seeded orders.
 - [Order tools](./order-tools.md): design editor, Adjust mockup, Not right?, timeline filters, the order's one agent thread, blocked print-file actions and the Send proof hand-off.
 
 Other surfaces:
 
-- [Phone layouts](./phone.md): where phones differ, portrait and sideways.
+- [Phone layouts](./phone.md): where phones differ: the bottom bar and More menu, cards and swipes, filters, pull-to-refresh, portrait and sideways.
 - [The CLI](./cli.md): `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `backup`, `marigold` and `design`.
 - [Studio assist extension](./extension.md): the popup, the chip and tray on a conversation and the order-page hand-off.
 
@@ -151,6 +152,8 @@ Maintenance pass on 2026-12-04, on one-thread-per-order (cfc5ba11) merged with m
 - Real run `maint-real`: `real_t3_setup.py` passed. `real_design_run.py` started the order's real thread in the run's T3 project, and its brief named the run's app (`--server http://127.0.0.1:<port>`), but the run did not finish: the app failed it once the agent's turn went idle while Kittl rendered, so no version landed ($0.05 spent). The cleanup removed the T3 project. The app was then changed so an idle turn leaves the run open; see the next line.
 - After that fix (an idle turn leaves the run open), real runs `maint-real2` and `maint-real3`: `real_design_run.py` passed. The agent ended its turn while Kittl rendered, the run noted it stayed open, and the agent came back, saved v3 and finished ($0.05). A samples Generate on the seeded sample Biscuit ran in the listing's one thread: s1's seeded v1 moved to `proofs/history/`, and new v1 (Nano Banana) and v2 (GPT Image 2) landed under the same ids ($0.08). Both runs' cleanup removed their T3 projects.
 
+Maintenance pass on 2026-12-20, on origin/main at 71fdae032 (evidence in `<runs>\m20f\`, `m20c\`, `m20g\`): `--fake` runs drove every feature file at least once with `order_statuses.py`, `order_pick_a_proof.py`, `extension_panel.py` and scratch journeys following each file's recipe; `j.order` and `j.conversation` now read `.state/state.db`. No real run this pass: the real journeys' changed tab locator was driven only in `--fake` scratch journeys.
+
 Earlier runs:
 
 - [order-tools](./order-tools.md) (`--fake` run): the design editor, mockup position and Send proof hand-off on Pick a proof, through `journeys/order_pick_a_proof.py`.
@@ -158,4 +161,4 @@ Earlier runs:
 - [extension](./extension.md): the popup and panel, through `journeys/extension_panel.py`.
 - [cli](./cli.md): the offline commands, through `verify.py cli` transcripts.
 
-Every other recipe was written from the source and `tests/browser/` and has not yet been driven by this skill. `/maintain-verification-skill` drives every feature.
+Since the 2026-12-20 pass every feature file has been driven at least once; a recipe step not yet driven says so in its own Gotchas. `/maintain-verification-skill` drives every feature.

@@ -20,6 +20,8 @@ import type { ListingDetail, SeoReadinessResponse } from "../../types";
 import { DetailsTab as DetailsTabView } from "./DetailsTab";
 import { useAiSeoMode } from "./aiSeo/useAiSeoMode";
 import { listingDetail, listingEtsy, fakeListings } from "../../test/listings";
+import { onPhone } from "../../test/touch";
+import { MarketListingsPanel } from "./market/MarketListingsPanel";
 
 let runs: FakeAiRuns;
 
@@ -306,6 +308,17 @@ describe("DetailsTab", () => {
     expect(onUpdate).toHaveBeenCalledWith({ etsy: { title: "Take A Hike Tee" } });
     fireEvent.blur(screen.getByLabelText("Title"));
     expect(onFlush).toHaveBeenCalled();
+  });
+
+  it("grows the brief and the description lead with their text on a phone", () => {
+    renderTab();
+    for (const label of ["Brief", "Description Lead"])
+      expect(screen.getByLabelText(label)).toHaveClass("phone:[field-sizing:content]");
+  });
+
+  it("keeps the desktop title a one-line input", () => {
+    renderTab();
+    expect(screen.getByLabelText("Title").tagName).toBe("INPUT");
   });
 
   it("shows a field error inline under the title", () => {
@@ -626,5 +639,258 @@ describe("DetailsTab top listings panel", () => {
     const [ticked] = within(shown).getAllByRole("listitem");
     expect(ticked).toHaveTextContent("retro hiking shirt");
     expect(ticked).toContainElement(within(shown).getByLabelText("In your suggestions"));
+  });
+});
+
+/* Plan PR 7, spec R9: on a phone, Listing details opens with a summary of what AI Mode left
+   waiting, and the market snapshot's listings (Related listings) open a sheet of their tags. */
+describe("DetailsTab on a phone", () => {
+  const READY: Partial<ListingDetail> = {
+    design: { default: "designs/take-a-hike.png" },
+    brief: "A relaxed hiking tee.",
+  };
+
+  beforeEach(() => onPhone());
+  afterEach(() => vi.unstubAllGlobals());
+
+  const summary = () => screen.getByRole("region", { name: "AI suggestions waiting" });
+  const related = () => screen.getByRole("complementary", { name: "Related listings" });
+
+  it("wraps the title over as many lines as it takes, still one line of text", () => {
+    const { onUpdate } = renderTab(etsy({ title: "Take A Hike Tee" }));
+    const title = screen.getByLabelText("Title");
+    expect(title.tagName).toBe("TEXTAREA");
+    expect(title).toHaveValue("Take A Hike Tee");
+    // Return would start a second line, which an Etsy title cannot have.
+    expect(fireEvent.keyDown(title, { key: "Enter" })).toBe(false);
+    fireEvent.change(title, { target: { value: "Take A Hike\nTee" } });
+    expect(onUpdate).toHaveBeenCalledWith({ etsy: { title: "Take A Hike Tee" } });
+  });
+
+  it("sums up exactly the fields a proposal leaves waiting", async () => {
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal({
+      resolution: { title: "pending", tags: "accepted", lead: "pending" },
+    });
+
+    renderTab(READY);
+
+    const card = await screen.findByRole("region", { name: "AI suggestions waiting" });
+    expect(card).toHaveTextContent("2 suggestions waiting");
+    const links = within(card).getAllByRole("button");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "TitlePick 1 of 3",
+      "Opening paragraphPick 1 of 3",
+    ]);
+  });
+
+  it("starts each waiting field's link with its own icon in a purple tile", async () => {
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal({
+      resolution: { title: "pending", tags: "pending", lead: "pending" },
+    });
+
+    renderTab(READY);
+
+    const card = await screen.findByRole("region", { name: "AI suggestions waiting" });
+    const icons = within(card)
+      .getAllByRole("button")
+      .map((link) => link.querySelector(".ai-row__icon")?.getAttribute("data-icon"));
+    expect(icons).toEqual(["title", "tags", "lead"]);
+    for (const tile of card.querySelectorAll(".ai-row__icon"))
+      expect(tile.querySelector("svg")).not.toBeNull();
+  });
+
+  it("counts the suggested tags already picked", async () => {
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal({
+      resolution: { title: "accepted", tags: "pending", lead: "accepted" },
+    });
+
+    renderTab({ ...READY, ...etsy({ tags: ["tag-0", "tag-1", "Gift"] }) });
+
+    const card = await screen.findByRole("region", { name: "AI suggestions waiting" });
+    expect(card).toHaveTextContent("1 suggestion waiting");
+    expect(within(card).getByRole("button", { name: /Tags/ })).toHaveTextContent("2 of 20 picked");
+  });
+
+  it("shows no summary on the desktop", async () => {
+    vi.unstubAllGlobals();
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal();
+
+    renderTab(READY);
+
+    await screen.findByRole("region", { name: "title AI suggestions" });
+    expect(screen.queryByRole("region", { name: "AI suggestions waiting" })).toBeNull();
+  });
+
+  it("shows no summary once every suggestion is answered", async () => {
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal({
+      resolution: { title: "accepted", tags: "dismissed", lead: "accepted" },
+    });
+
+    renderTab(READY);
+
+    await waitFor(() => expect(runs.loadProposal).toHaveBeenCalled());
+    expect(screen.queryByRole("region", { name: "AI suggestions waiting" })).toBeNull();
+  });
+
+  it("scrolls to the field a summary link names", async () => {
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal();
+    const user = userEvent.setup();
+    renderTab(READY);
+    await screen.findByRole("region", { name: "AI suggestions waiting" });
+    const scroll = vi.mocked(Element.prototype.scrollIntoView);
+    scroll.mockClear();
+
+    await user.click(within(summary()).getByRole("button", { name: /Tags/ }));
+    expect(scroll.mock.contexts).toEqual([
+      screen.getByLabelText("Tags", { selector: "input" }).closest(".field"),
+    ]);
+
+    scroll.mockClear();
+    await user.click(within(summary()).getByRole("button", { name: /Opening paragraph/ }));
+    expect(scroll.mock.contexts).toEqual([
+      screen.getByLabelText("Description Lead").closest(".field"),
+    ]);
+  });
+
+  it("links to the related listings, with this listing's rank among them", async () => {
+    mockSeoReadiness();
+    runs.cached.proposal = listingProposal();
+    runs.market.mockResolvedValue(marketSnapshot({ edit: { 2: { own_shop: true } } }));
+    const user = userEvent.setup();
+    renderTab(READY);
+    const card = await screen.findByRole("region", { name: "AI suggestions waiting" });
+    const link = await within(card).findByRole("button", { name: /Related listings/ });
+    expect(link).toHaveTextContent("12 on Etsy compared · you rank #2");
+    const scroll = vi.mocked(Element.prototype.scrollIntoView);
+    scroll.mockClear();
+
+    await user.click(link);
+
+    expect(scroll.mock.contexts).toEqual([related()]);
+  });
+
+  it("opens a related listing's tags in a sheet, marking the ones this listing shares", async () => {
+    runs.market.mockResolvedValue(
+      marketSnapshot({ edit: { 1: { tags: ["hiking shirt", "Gift", "retro sunset"] } } }),
+    );
+    const user = userEvent.setup();
+    renderTab(READY);
+    const panel = await screen.findByRole("complementary", { name: "Related listings" });
+
+    await user.click(within(panel).getByText("Retro Sunset Hiking Shirt 1"));
+
+    const sheet = screen.getByRole("dialog", { name: "#1 on Etsy" });
+    expect(sheet).toHaveTextContent("Retro Sunset Hiking Shirt 1");
+    expect(sheet).toHaveTextContent("1 shared with yours");
+    expect(within(sheet).getByText("Gift").closest(".chip")).toHaveClass("chip--on");
+    expect(within(sheet).getByRole("button", { name: "Add hiking shirt" })).toBeEnabled();
+    expect(within(sheet).getByRole("button", { name: "Add retro sunset" })).toBeEnabled();
+    expect(within(sheet).queryByRole("button", { name: "Add Gift" })).toBeNull();
+  });
+
+  it("adds a related listing's tag through the tags field, and counts it as shared", async () => {
+    runs.market.mockResolvedValue(marketSnapshot());
+    const user = userEvent.setup();
+    const onUpdate = vi.fn();
+    const props = { onUpdate, onFlush: vi.fn() };
+    const { rerender } = render(<DetailsTab detail={detail(READY)} {...props} />);
+    const panel = await screen.findByRole("complementary", { name: "Related listings" });
+    await user.click(within(panel).getByText("Retro Sunset Hiking Shirt 1"));
+    const sheet = screen.getByRole("dialog", { name: "#1 on Etsy" });
+    expect(sheet).toHaveTextContent("0 shared with yours");
+
+    await user.click(within(sheet).getByRole("button", { name: "Add hiking shirt" }));
+
+    expect(onUpdate).toHaveBeenCalledWith({
+      etsy: { tags: ["Botanical", "Gift", "hiking shirt"] },
+    });
+    rerender(
+      <DetailsTab
+        detail={detail({ ...READY, ...etsy({ tags: ["Botanical", "Gift", "hiking shirt"] }) })}
+        {...props}
+      />,
+    );
+    expect(sheet).toHaveTextContent("1 shared with yours");
+    expect(within(sheet).queryByRole("button", { name: "Add hiking shirt" })).toBeNull();
+  });
+
+  it("refuses a tag past Etsy's limits: 13 tags, 20 characters each", async () => {
+    runs.market.mockResolvedValue(
+      marketSnapshot({ edit: { 1: { tags: ["hiking shirt", "a tag of twenty-one c"] } } }),
+    );
+    const user = userEvent.setup();
+    const thirteen = Array.from({ length: 13 }, (_, i) => `tag ${i}`);
+    renderTab({ ...READY, ...etsy({ tags: thirteen }) });
+    const panel = await screen.findByRole("complementary", { name: "Related listings" });
+    await user.click(within(panel).getByText("Retro Sunset Hiking Shirt 1"));
+    const sheet = screen.getByRole("dialog", { name: "#1 on Etsy" });
+
+    expect(within(sheet).getByRole("button", { name: "Add hiking shirt" })).toBeDisabled();
+    expect(within(sheet).getByRole("button", { name: "Add a tag of twenty-one c" })).toBeDisabled();
+    expect(sheet).toHaveTextContent("You have 13 tags: remove one to add another.");
+  });
+
+  it("refuses a tag longer than 20 characters even with room", async () => {
+    runs.market.mockResolvedValue(
+      marketSnapshot({ edit: { 1: { tags: ["a tag of twenty-one c"] } } }),
+    );
+    const user = userEvent.setup();
+    renderTab(READY);
+    const panel = await screen.findByRole("complementary", { name: "Related listings" });
+    await user.click(within(panel).getByText("Retro Sunset Hiking Shirt 1"));
+
+    const add = screen.getByRole("button", { name: "Add a tag of twenty-one c" });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute("title", "Etsy allows 20 characters in a tag");
+  });
+
+  it("shows the search under way, an empty search and a failed one", async () => {
+    runs.find.mockResolvedValue(aiRunSummary());
+    renderTab(READY);
+    await waitFor(() => expect(runs.streams).toHaveLength(1));
+
+    runs.emit(stepEvent("market", "active"), queriesEvent(MARKET_QUERIES));
+    expect(related()).toHaveTextContent("Searching Etsy for “retro sunset hiking shirt”");
+
+    runs.emit(
+      marketEvent(marketSnapshot({ scored: 0, listings: [] })),
+      stepEvent("market", "done"),
+    );
+    expect(related()).toHaveTextContent("No comparable listings found");
+  });
+
+  it("says when the market search failed", () => {
+    render(
+      <MarketListingsPanel
+        state={{ kind: "failed", reason: "Etsy is down" }}
+        proposal={null}
+        tags={null}
+      />,
+    );
+
+    expect(related()).toHaveTextContent("Etsy market search failed");
+    expect(related()).toHaveTextContent("Etsy is down. Nothing changed.");
+  });
+
+  it("keeps a listing template without AI Mode or related listings", () => {
+    mockSections(false);
+    render(
+      <DetailsTabView
+        kind="listing-template"
+        detail={detail()}
+        onUpdate={vi.fn()}
+        onFlush={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("region", { name: "AI suggestions waiting" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Related listings" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /AI Mode/ })).toBeNull();
   });
 });

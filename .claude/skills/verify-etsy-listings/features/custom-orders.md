@@ -1,39 +1,45 @@
-# Custom orders page
+# Orders page
 
-The Custom orders page lists every order on a custom listing, grouped into Needs you, Waiting and Done, with each order's status and next step. The seller can search by order number, buyer or pet name, filter to one listing, and sync with Etsy to take in new orders.
+The Orders page lists every Etsy receipt, custom and regular (stock), grouped into Needs you, Waiting and Done, with each order's status, next step and ship-by date. The seller can search by order, buyer, item or pet, filter by status, type and custom listing, and sync with Etsy to take in new orders. A second tab, Follow-up messages, holds the follow-up messages sent after an order ships.
 
 ## Sub-features
 
-- `orders-groups` groups orders into the `Needs you`, `Waiting` and `Done` regions, one row per order.
-- `orders-search` matches the receipt, the buyer's first name and the buyer's text answers.
-- `orders-filter` narrows the list to one custom listing.
+- `orders-groups` groups orders into the `Needs you`, `Waiting` and `Done` regions, one row per order, with columns Order, Status, Next and Ship by.
+- `orders-search` matches the receipt, the buyer's first name, the item and the buyer's text answers.
+- `orders-filter` narrows the list by status, type (custom or regular) and custom listing, as chips kept in the URL.
+- `orders-ship-by` shows each order's ship-by date (`On time`, `<n> days early`, `<n> days late`, `At risk`) and links `Move the ship-by date`.
 - `orders-sync` takes in new paid receipts and cancellations from Etsy, and shows when it last synced.
+- `orders-follow-ups` (tab `Follow-up messages`) sets who signs follow-up messages and turns each one on or off.
 - `orders-open` opens an order from its row.
 
 ## How to get to it (user POV)
 
-- Choose `Custom orders` in the sidebar (`/orders`).
-- Choose a custom listing's orders link on the Listings page (`/orders?listing=take-a-hike`).
-- Choose `Custom orders` (the back link) on an order page.
+- Choose `Orders` in the sidebar (`/orders`).
+- Choose a custom listing's orders button on the Listings page (`15 orders · 10 need you`, to `/orders?listing=take-a-hike`).
+- Choose `Orders` (the back link) on an order page.
+- Choose tab `Follow-up messages` (`/orders?tab=messages`).
 
 ## Driving it with verify.py
 
 Preconditions:
 
-- A fresh launch with the 16 seeded orders. Needs you holds 9 (Needs a clearer photo, Pick a proof, Review revision, Buyer asked a question, Extra revision requested, Approve in Printify, Blocked, and Kim's and Lou's orders blocked on their print file). Waiting holds 5 (Generating, Proof sent, Preparing print, In production, and Kai's No reply yet, whose tag reads `Proof sent`). Done holds 2 (Shipped, Cancelled).
+- A fresh launch with the 16 seeded orders, all custom. Needs you holds 10 (Needs a clearer photo, Pick a proof, Review revision, Buyer asked a question, Extra revision requested, Approve in Printify, Shipped (its shipped note is due), Blocked, and Kim's and Lou's orders blocked on their print file). Waiting holds 5 (Generating, Proof sent, Preparing print, In production, and Kai's No reply yet, whose tag reads `Proof sent`). Done holds 1 (Cancelled).
 
-- **Groups.** Run `verify.py browser goto /orders` and `verify.py browser wait --role region --name "Needs you"`. Region `Needs you` holds a row with `#4271093384`, and region `Waiting` a row for Tomas with `Preparing print`.
-- **Search.** In a journey: `j.page.get_by_placeholder("Search by order, buyer or pet…").fill("Biscuit")`. Only Hannah's row is left. `zzz` shows `No orders match.`
-- **Filter.** Run `verify.py browser select --label Listing --option take-a-hike`. Every row stays (all orders are on `take-a-hike`), and the URL is unchanged.
+- **Head.** Run `verify.py browser goto /orders`. Heading `Orders`, meta `Not synced with Etsy yet` (or `Synced with Etsy <ago>`), button `Sync orders`, and tabs `Orders` (with the needs-you count) and `Follow-up messages`.
+- **Groups.** Run `verify.py browser wait --role region --name "Needs you"`. Region `Needs you` holds a row with `#4271093384` and Mei's Shipped row, and region `Waiting` a row for Tomas with `Preparing print`. Mei's Ship by cell reads `Shipped 18 Dec · 7 days early`.
+- **Search.** In a journey: `j.page.get_by_role("searchbox", name="Search orders").fill("Biscuit")` (placeholder `Search by order, buyer, item or pet…`). Only Hannah's row is left and the URL gains `?q=Biscuit`. `zzz` shows `No orders match.`
+- **Filter.** Choose `Filters`. Dialog `Filter orders` has radiogroups `Status` (`Any 16`, `Needs you 10`, `Waiting 5`, `Done 1`), `Type` (`Any`, `Custom`) and `Custom listing` (`Any`, `take-a-hike`). Choose `take-a-hike`: chip `listing:take-a-hike` shows, every row stays (all orders are on `take-a-hike`), and the URL gains `?listing=take-a-hike`. `Remove listing:take-a-hike` clears it.
+- **Follow-up messages.** Choose tab `Follow-up messages`. The URL gains `?tab=messages`, and the tab shows `Sign messages as` and the messages `Ship-by date extended`, `Shipped`, `Delivered check-in` and `Review request`, each On or Off.
 - **Open.** In a journey: `j.page.get_by_role("region", name="Needs you").get_by_role("row").filter(has_text="Hannah").get_by_text("Pick a proof").click()`. The URL becomes `/orders/4271093384` with heading `#4271093384`.
-- **Sync.** Run `verify.py browser click --role button --name "Sync orders"`. In a `--fake` run it reads `Syncing…`, then the meta reads `Synced with Etsy a moment ago`. In a real run an alert reads `This server doesn't sync custom orders.`
+- **Sync.** Run `verify.py browser click --role button --name "Sync orders"`. In a `--fake` run it reads `Syncing…`, then the meta reads `Synced with Etsy a moment ago`. In a real run an alert reads `This server doesn't sync orders.`
 - **Proof.** Snapshot the grouped list, and screenshot the filtered and searched states.
 
 ## Gotchas
 
 - Sync never takes in a real order: a real run's server takes in no receipts, so Sync answers with the alert above, and in a `--fake` run the fake receipts are empty. Taking in a real buyer's order is refused by design (no real buyer's data enters a run), and so are the print-file and Printify order jobs that would follow it.
-- The Listing filter is kept on the page, not in the URL; only the Listings page's orders link puts `?listing=` in it.
-- The search box has no label; use its placeholder.
+- The seed has no regular (stock) orders, so `Type: Regular`, regular rows and the regular order page can't be reached without seeding one (`tests/support/orders.py` `seed_regular_order`); report them `verified-unreachable` otherwise.
+- Done folds after 8 rows behind `Show all <n> finished`; the seed's one Done order never shows it.
+- On a phone a bare `/orders` starts filtered to `status:needs-you` (chip `Remove status:needs-you`).
 - After three failed syncs an intake alert with `Sync now` appears. Neither mode's receipts fail, so a run cannot show it.
 - A separate alert appears when the extension read nothing from Etsy; it needs extension health reports, which only [the extension](./extension.md) produces.
 - Wait for the rows rather than for network idle: the list reloads on focus and on order changes.

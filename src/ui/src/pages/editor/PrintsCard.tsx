@@ -156,7 +156,7 @@ export function PrintsCard({
   const name = cap(colour);
   if (!enabled) {
     return (
-      <p className="variants-preview__hint phone:-order-1 phone:-mt-2 phone-landscape:hidden">
+      <p className="variants-preview__hint">
         {name} isn’t sold on this listing. Switch it on to choose what it prints.
       </p>
     );

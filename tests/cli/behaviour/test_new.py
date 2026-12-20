@@ -125,7 +125,7 @@ def _ordinal(rows: list[str], wanted: str) -> str:
 
 
 def test_new_runs_end_to_end_through_the_plain_input_backend(
-    workspace_root: Path, monkeypatch
+    workspace_root: Path, monkeypatch, capsys
 ) -> None:
     """The one test that drives `new` through a prompt *backend*.
 
@@ -159,9 +159,11 @@ def test_new_runs_end_to_end_through_the_plain_input_backend(
 
     listing = workspace_root / "listings" / "brand-new-design" / "listing.yaml"
     assert listing.is_file()
-    assert "flat-lay-01" in listing.read_text(encoding="utf-8")
     written = yaml.safe_load(listing.read_text(encoding="utf-8"))
     assert written["design"] == {"default": "designs/brand-new-design.png"}
+    # Every colour starts off, so the colour-matrix flat-lay-01 has no colour to photograph.
+    assert (written["colors"], written["media"]) == ([], [])
+    assert "starts with every colour off" in capsys.readouterr().out
     assert (workspace_root / "garment-profiles" / "gildan-5000.yaml").is_file()
     assert (workspace_root / "pricing-plans" / "launch-low.yaml").is_file()
 
@@ -191,6 +193,7 @@ def test_new_writes_a_listing_that_validates_against_a_single_kind_template(
     listing = Listing.load(
         workspace_root / "listings" / "single-kind-design" / "listing.yaml", currency="NOK"
     )
+    assert listing.colors == []
     assert len(listing.media) == 1
     assert listing.media[0].template == "lifestyle-01"
     assert listing.media[0].colour is None

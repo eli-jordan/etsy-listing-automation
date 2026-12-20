@@ -224,6 +224,7 @@ export function DesignStage({
       url: designPreview,
       fullUrl: versionFile(order, current),
       placeholderUrl: versionFile(order, current, "thumbnail"),
+      transparent: true,
     },
     ...(mockup
       ? [

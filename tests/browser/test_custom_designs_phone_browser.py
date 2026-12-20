@@ -5,6 +5,7 @@ Add sample sheet saves a sample."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -147,7 +148,7 @@ def test_the_add_sample_sheet_saves_a_sample(
 ) -> None:
     page = phone
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .line-tab", has_text="Customisation").tap()
+    page.get_by_role("link", name=re.compile("^Customisation")).tap()
     dock = page.get_by_role("complementary", name="Samples")
     dock.get_by_role("button", name="Add sample").tap()
 

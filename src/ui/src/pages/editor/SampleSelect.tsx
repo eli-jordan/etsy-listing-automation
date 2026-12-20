@@ -3,7 +3,13 @@ import { preferredProof, type Sample } from "../../api/samples";
 import { isCanvas } from "../../media";
 import type { ListingDetail } from "../../types";
 import type { EditableImage } from "./imageLayers";
-import { type SampleChoice, choiceValue, missingChoice, parseChoice } from "./gallerySamples";
+import {
+  type SampleChoice,
+  choiceValue,
+  missingChoice,
+  parseChoice,
+  withSample,
+} from "./gallerySamples";
 
 export interface EntrySampleProps {
   detail: ListingDetail;
@@ -25,9 +31,7 @@ export function EntrySample({ detail, entry, samples, onUpdate, onFlush }: Entry
         choice={entry.sample ?? null}
         samples={samples ?? []}
         onChoose={(choice) => {
-          onUpdate({
-            media: detail.media.map((m) => (m === entry ? { ...entry, sample: choice } : m)),
-          });
+          onUpdate(withSample(detail, entry, choice));
           onFlush();
         }}
       />
