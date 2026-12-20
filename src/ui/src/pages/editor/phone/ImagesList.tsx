@@ -19,6 +19,7 @@ import {
 } from "../../../media";
 import { SwipeReveal } from "../../../phone/SwipeReveal";
 import { useReorder } from "../../../phone/useReorder";
+import { plural } from "../../../plural";
 import type { MediaEntry } from "../../../types";
 import { MAX_IMAGES, MAX_VIDEOS, moved } from "../mediaEdits";
 import { TileBadges } from "../MediaReel";
@@ -230,7 +231,7 @@ function ImageRow({
                   Swatch
                 </Chip>
               )}
-              {layers > 0 && <Chip>{`${layers} ${layers === 1 ? "layer" : "layers"}`}</Chip>}
+              {layers > 0 && <Chip>{plural(layers, "layer")}</Chip>}
             </span>
           </span>
           <CaretRightIcon className="flex-none text-ink-faint" aria-hidden="true" />

@@ -11,6 +11,7 @@ import type { MenuAnchor } from "../../../components/ui/menuPlace";
 import { missingColours, suppliesSwatch } from "../../../media";
 import { TemplateLocator, TemplateRow } from "../../../mockups/TemplateLocator";
 import { PhoneSheet } from "../../../phone/PhoneSheet";
+import { plural } from "../../../plural";
 import type { ListingDetail, TemplateSummary } from "../../../types";
 import { swatchFit } from "../mediaEdits";
 import { words } from "./imageNames";
@@ -117,7 +118,7 @@ function EnableRow({ noColours, onEnable }: { noColours: boolean; onEnable: () =
  * full, or removed by the seller. Etsy leaves their swatches empty. */
 function photosLine(detail: ListingDetail, template: string): string {
   const photos = detail.media.filter((entry) => suppliesSwatch(entry, template)).length;
-  const count = `${photos} ${photos === 1 ? "photo" : "photos"}`;
+  const count = plural(photos, "photo");
   const missing = missingColours(detail.media, detail.colors, template);
   if (missing.length === 0) return count;
   return `${count} · ${missing.join(", ")} ${missing.length === 1 ? "has" : "have"} none`;
@@ -175,5 +176,5 @@ function pickerBadge(detail: ListingDetail, template: string, current: string | 
   if (template === current) return IN_USE;
   const { needs, left } = swatchFit(detail, template);
   if (needs <= left) return null;
-  return `needs ${needs} ${needs === 1 ? "place" : "places"}, ${left} left`;
+  return `needs ${plural(needs, "place")}, ${left} left`;
 }

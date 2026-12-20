@@ -9,6 +9,7 @@ import { timeAgo } from "../../../components/ui/timeAgo";
 import { useNow } from "../../../hooks/useNow";
 import { prefersReducedMotion } from "../../../phone/motion";
 import { PANEL } from "../../../phone/GlassDetail";
+import { plural } from "../../../plural";
 import type { ListingProposal, ProposalResolution } from "../../../types";
 import { RELATED_LISTINGS_ID, type MarketPanelState } from "../market/MarketListingsPanel";
 
@@ -103,7 +104,7 @@ export function AiSummary({
   const snapshot = market?.kind === "ready" ? market.snapshot : null;
   const own = snapshot?.listings.find((l) => l.own_shop);
   const compared = `${snapshot?.scored ?? 0} on Etsy compared`;
-  const heading = `${waiting.length} ${waiting.length === 1 ? "suggestion" : "suggestions"} waiting`;
+  const heading = `${plural(waiting.length, "suggestion")} waiting`;
   return (
     <section className={`${PANEL} mb-4`} aria-label="AI suggestions waiting">
       <header className="flex items-center gap-2 text-[var(--seo-ink)]">
