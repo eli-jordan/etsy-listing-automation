@@ -12,7 +12,6 @@ import { PageHead } from "../../components/ui/PageHead";
 import { Tabs } from "../../components/ui/Tabs";
 import { describeDays, FAILED_REASON, REPLACEMENTS, WEEK } from "./data";
 import { PinDetails } from "./PinDetails";
-import { RemakeBar } from "./Remake";
 import { PatternLabel, PinImage, PinterestTabs, StatusTag, TypeChip, WhyChip } from "./pieces";
 import { counts, longDay, proto, type ProtoPin, useProto } from "./store";
 
@@ -495,7 +494,6 @@ export function DesktopWeek() {
       <WeekAlerts week={week} thursday={state.thursday} c={c} days={days} />
       <div className="pp-split">
         <div>
-          <RemakeBar />
           <ul className="pad-list">
             {pins.map((p, i) => (
               <Slot
@@ -512,12 +510,6 @@ export function DesktopWeek() {
               />
             ))}
           </ul>
-          {!week && (
-            <p className="pp-note mt-4">
-              Nothing posts until you approve it. Days you skip stay empty unless you pull in a
-              listing.
-            </p>
-          )}
         </div>
         <SidePanel
           pin={sel}
