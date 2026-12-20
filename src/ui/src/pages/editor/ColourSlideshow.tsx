@@ -174,7 +174,8 @@ function Slides({
   );
 }
 
-/** Every listed colour as a swatch, the shown one ringed and the ones on sale ticked. A tap
+/** Every listed colour as a swatch in its true shade, the shown one ringed and the ones on sale
+ * ticked: a faded swatch reads as another colour (seller review 6). A tap
  * goes to its slide; a tap on the shown one puts it on or off sale. A grid of every colour at
  * once, as many to a row as fit, so nothing scrolls (seller review 5). */
 function Rail({
@@ -205,7 +206,6 @@ function Rail({
             key={colour}
             shade={swatches[colour]}
             ringed={colour === shown}
-            dim={!on}
             {...(on
               ? { badge: { icon: <CheckIcon weight="bold" />, tone: "accent" as const } }
               : {})}

@@ -771,6 +771,16 @@ describe("VariantsTab on a phone: the colour slideshow (spec R7)", () => {
     Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
   });
 
+  it("draws a colour off sale in its full shade, the tick alone marking the ones on sale", async () => {
+    renderPhone();
+    await slide("black");
+    const navy = within(rail()).getByRole("button", { name: "navy, not on sale" });
+    expect(navy.querySelector(".color-row__swatch")).not.toHaveClass("opacity-45");
+    expect(navy.querySelector("svg")).toBeNull();
+    const black = within(rail()).getByRole("button", { name: "black, on sale" });
+    expect(black.querySelector("svg")).not.toBeNull();
+  });
+
   it("shows a tapped colour, then puts it on sale on a second tap", async () => {
     const { onUpdate } = renderPhone();
     await slide("black");
