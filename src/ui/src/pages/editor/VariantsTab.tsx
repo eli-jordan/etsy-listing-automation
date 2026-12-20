@@ -1,17 +1,12 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { listingDesignThumbnailUrl } from "../../api/listings";
-import {
-  designLibraryQuery,
-  garmentProfilesQuery,
-  NO_DESIGNS,
-  templatesQuery,
-} from "../../api/queries";
+import { designLibraryQuery, NO_DESIGNS } from "../../api/queries";
 import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
 import { useData } from "../../shell/query";
 import { type Artwork, refName, sceneSource, templatePicture } from "../../media";
-import type { DesignMap, GarmentProfileSummary, ListingDetail, TemplateSummary } from "../../types";
+import type { DesignMap, GarmentProfileSummary, ListingDetail } from "../../types";
 import { ArtworkPicker } from "./ArtworkPicker";
-import { colourNamesOf, previewTemplate, useSwatches } from "./swatches";
+import { useShirtColours } from "./shirtColours";
 import {
   automatic,
   canHaveOwnDesign,
@@ -67,30 +62,22 @@ export function VariantsTab({
   artwork,
   perOrder,
 }: Props) {
-  const profilesRead = useData(garmentProfilesQuery);
-  const templatesRead = useData(templatesQuery);
-  const profiles = profilesRead.data ?? NO_PROFILES;
-  const templates = templatesRead.data ?? NO_TEMPLATES;
+  const { profiles, profile, template, colourNames, tones, swatches, failed } = useShirtColours(
+    detail.garment_profile,
+    detail.colors,
+  );
   const library = useData(designLibraryQuery).data ?? NO_DESIGNS;
   // An edit's own note replaces a failed load's.
   const [edited, setStatus] = useState<string | null>(null);
-  const status = edited ?? loadFailure(profilesRead.error, templatesRead.error);
+  const status = edited ?? (failed === null ? "" : `failed to load ${failed}`);
   const [picking, setPicking] = useState<string | null>(null);
   const [losing, setLosing] = useState<{ images: string[]; apply: () => void } | null>(null);
   const phone = useIsPhone();
 
-  const profile = profiles.find((p) => p.name === detail.garment_profile);
-  const colourNames = useMemo(
-    () => colourNamesOf(profile, detail.colors),
-    [profile, detail.colors],
-  );
-
   const shown = shownColour(previewed, colourNames, detail.colors);
 
-  const template = previewTemplate(profile, templates);
   const ownArtwork = artwork === undefined;
   const scene = ownArtwork ? sceneSource(detail.name, detail.design_content_hash) : artwork;
-  const tones: Record<string, Tone> = profile?.colors ?? {};
 
   usePreloadedPictures(
     variantPreloadUrls(
@@ -103,8 +90,6 @@ export function VariantsTab({
       scene,
     ),
   );
-
-  const swatches = useSwatches(template, colourNames, profile?.color_hex);
 
   /** Reports what else the edit took with it: a bulk switch can drop a reel
    * somebody spent a while building, on a different tab. */
@@ -381,12 +366,6 @@ export function VariantsTab({
   );
 }
 
-function loadFailure(profiles: unknown, templates: unknown): string {
-  if (profiles) return "failed to load garment profiles";
-  if (templates) return "failed to load templates";
-  return "";
-}
-
 /** The previewed colour while the garment has it, else the listing's first. */
 function shownColour(
   previewed: string | null,
@@ -614,6 +593,3 @@ function lostMediaStatus(lost: number): string {
   if (lost === 0) return "";
   return `Removed ${lost} listing ${lost === 1 ? "image" : "images"} for colours no longer sold.`;
 }
-
-const NO_PROFILES: GarmentProfileSummary[] = [];
-const NO_TEMPLATES: TemplateSummary[] = [];
