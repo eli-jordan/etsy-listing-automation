@@ -3,7 +3,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { SquareIcon } from "@phosphor-icons/react/dist/csr/Square";
 import { StickerIcon } from "@phosphor-icons/react/dist/csr/Sticker";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { EmptyState, LoadingLine } from "../../../components/ui/EmptyState";
 import { fieldsUsed } from "../../../layers/core/refs";
@@ -34,20 +34,17 @@ import { words } from "../../../words";
  * which opens to the listing fields it uses, its copy's values, and its Size and Tilt. It is the image editor's store and value controls without the
  * canvas, and the phone's only way into an image's layers.
  * Leaving the page (Back, another image) waits for its edits to save (`useLeaving`).
+ *
+ * The image page owns the open editor (`editor`), which the picture's boxes move too: the card's
+ * values report it through `onEditor` while they are mounted.
  */
 export function LayersCard({
   galleryConflict,
-  onEditor,
+  editor,
   ...image
-}: EditedImage & { galleryConflict?: ReactNode }) {
+}: EditedImage & { galleryConflict?: ReactNode; editor: LayerEditor | null }) {
   const { detail, entry } = image;
-  const [editor, setEditor] = useState<LayerEditor | null>(null);
   useLeaving(editor);
-  useEffect(() => {
-    onEditor(editor);
-    // Stepping to another image unmounts this card: its boxes go with it.
-    return () => onEditor(null);
-  }, [editor, onEditor]);
   const { failure, loaded } = useImageLayers(detail, entry.id);
   usePageUsable(loaded !== null);
   return (
@@ -61,7 +58,7 @@ export function LayersCard({
       {galleryConflict}
       {failure && <ErrorText>{failure}</ErrorText>}
       {!failure && !loaded && <LoadingLine />}
-      {loaded && <Values {...image} {...loaded} onEditor={setEditor} />}
+      {loaded && <Values {...image} {...loaded} />}
     </Card>
   );
 }

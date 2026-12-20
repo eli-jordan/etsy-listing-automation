@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import type { MediaEntry } from "../../types";
+import { describe, expect, it, vi } from "vitest";
+import type { Sample } from "../../api/samples";
+import { listingDetail } from "../../test/listings";
+import type { ListingDetail, MediaEntry } from "../../types";
 import {
   MAX_IMAGES,
   MAX_VIDEOS,
@@ -9,6 +11,7 @@ import {
   canReorder,
   movedOrder,
   chooseSwatchTemplate,
+  galleryEdits,
   recolour,
   removeAt,
   reorder,
@@ -499,5 +502,39 @@ describe("turnOffSwatches", () => {
 
   it("does nothing when swatches are off", () => {
     expect(turnOffSwatches(state())).toBeNull();
+  });
+});
+
+describe("the gallery's edits bound to a listing", () => {
+  const detail = (over: Partial<ListingDetail> = {}) =>
+    listingDetail({ colors: ["black"], media: [], ...over } as Partial<ListingDetail>);
+
+  it("hands a change to update, and nothing when a rule changes nothing", () => {
+    const update = vi.fn();
+    const edits = galleryEdits(detail({ media: ["./a.png"] }), null, update);
+    edits.reorder(0, 0);
+    expect(update).not.toHaveBeenCalled();
+    edits.removeAt(0);
+    expect(update).toHaveBeenCalledExactlyOnceWith({ media: [] });
+  });
+
+  it("gives a custom listing's new mockup its newest proof, and a stock listing's none", () => {
+    const samples = [
+      {
+        id: "s1",
+        label: "Frenchie",
+        answers: {},
+        saved_at: "2026-12-01T10:00:00Z",
+        proofs: [{ id: "v1", model: "gpt-image-2", made_at: "2026-12-01T10:00:00Z" }],
+        preferred: "v1",
+      },
+    ] as Sample[];
+    const update = vi.fn();
+    galleryEdits(detail({ kind: "custom" }), samples, update).addEntry("tee", "black");
+    galleryEdits(detail(), samples, update).addEntry("tee", "black");
+    expect(update.mock.calls).toEqual([
+      [{ media: [{ template: "tee", colour: "black", sample: { id: "s1", proof: "v1" } }] }],
+      [{ media: [{ template: "tee", colour: "black" }] }],
+    ]);
   });
 });

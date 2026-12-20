@@ -241,7 +241,7 @@ export function ArtworkStrip({
       {ownLine}
 
       <div
-        className={`${CARD} flex-col gap-[6px] p-[6px] ${holding ? "design-strip__card--holding border-accent" : "border-divider"} phone-landscape:flex-row phone-landscape:flex-wrap phone-landscape:items-center`}
+        className={`${CARD} flex-col gap-[6px] p-[6px] ${holding ? "design-strip__card--holding border-accent" : "border-divider"}`}
         onDragEnter={(e) => hold.enter(e)}
         onDragLeave={() => hold.leave()}
         // A drop nobody takes, the browser opens as a page.
@@ -254,7 +254,7 @@ export function ArtworkStrip({
         }}
       >
         <div
-          className={`grid gap-[6px] ${split ? "grid-cols-[repeat(2,minmax(0,1fr))] phone:grid-cols-[minmax(0,1fr)] phone-landscape:grid-cols-[repeat(2,minmax(0,1fr))]" : "grid-cols-[minmax(0,1fr)]"} phone-landscape:flex-[1_1_360px] phone-landscape:min-w-0`}
+          className={`grid gap-[6px] ${split ? "grid-cols-[repeat(2,minmax(0,1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}
         >
           {targets.map((target) => (
             <Slot
@@ -265,12 +265,8 @@ export function ArtworkStrip({
             />
           ))}
         </div>
-        <div className="design-strip__foot flex items-center justify-between gap-3 pt-[6px] px-[8px] pb-[2px] [border-top:1px_solid_var(--color-divider)] phone:justify-start phone:p-[2px_6px_0] phone-landscape:flex-[0_1_auto] phone-landscape:p-[0_8px] phone-landscape:[border-top:none]">
-          <button
-            type="button"
-            className={`${LINK_BUTTON} text-sm phone:min-h-[36px] phone:text-left`}
-            onClick={switchSplit}
-          >
+        <div className="design-strip__foot flex items-center justify-between gap-3 pt-[6px] px-[8px] pb-[2px] [border-top:1px_solid_var(--color-divider)]">
+          <button type="button" className={`${LINK_BUTTON} text-sm`} onClick={switchSplit}>
             {split
               ? "Use one design for all shirts"
               : "Use different designs on light & dark shirts"}
@@ -278,7 +274,7 @@ export function ArtworkStrip({
           {failed !== null ? (
             <ErrorText inline>{failed}</ErrorText>
           ) : (
-            <span className="inline-flex items-center gap-[5px] text-xs text-ink-soft phone:hidden">
+            <span className="inline-flex items-center gap-[5px] text-xs text-ink-soft">
               <UploadSimpleIcon weight="bold" aria-hidden="true" />
               Drop a PNG on {split ? "a design" : "the design"} to upload it
             </span>
@@ -289,7 +285,7 @@ export function ArtworkStrip({
       {open !== null && (
         <div className="add-panel mt-0">
           <span className="eyebrow m-0 mb-1 block">Recent designs for {targetLabel(open)}</span>
-          <div className="template-grid phone:grid-cols-[repeat(2,minmax(0,1fr))] phone-landscape:grid-cols-[repeat(4,minmax(0,1fr))]">
+          <div className="template-grid">
             {library.slice(0, RECENT).map((d) => (
               <button
                 key={d.file}
@@ -306,7 +302,7 @@ export function ArtworkStrip({
               </button>
             ))}
           </div>
-          <div className="flex gap-2 phone:[&_.btn-like]:min-h-[40px]">
+          <div className="flex gap-2">
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -468,7 +464,7 @@ function Slot({
   const label = targetLabel(target);
   const artwork = file === null ? null : listingDesignThumbnailUrl(refName(file));
   const cls = [
-    "design-row design-row--slot relative flex items-center gap-3 py-[6px] pr-[12px] pl-[6px] rounded-md phone:gap-2 phone:p-[4px_8px_4px_4px]",
+    "design-row design-row--slot relative flex items-center gap-3 py-[6px] pr-[12px] pl-[6px] rounded-md",
     slotBorder({ missing: neededButEmpty, open, target: holding, over }),
     neededButEmpty ? "design-row--missing" : "",
     open ? "design-row--open" : "",
@@ -492,7 +488,7 @@ function Slot({
         if (dropped !== undefined) onFile(dropped);
       }}
     >
-      <div className="relative flex-none flex gap-[4px] py-[4px] px-[8px] rounded-sm bg-neutral-200 phone:p-[4px]">
+      <div className="relative flex-none flex gap-[4px] py-[4px] px-[8px] rounded-sm bg-neutral-200">
         {tones.map((tone) => (
           <ShirtThumb key={tone} cloth={TILE[tone]} artwork={uploading === null ? artwork : null} />
         ))}
@@ -508,7 +504,7 @@ function Slot({
         </div>
         <button
           type="button"
-          className="btn-link mt-[4px] inline-flex items-center gap-[4px] text-xs phone:min-h-[28px] phone:after:absolute phone:after:inset-0 phone:after:content-['']"
+          className="btn-link mt-[4px] inline-flex items-center gap-[4px] text-xs"
           aria-label={`${file === null ? "Choose" : "Change"} design for ${label}`}
           aria-expanded={open}
           onClick={onChange}

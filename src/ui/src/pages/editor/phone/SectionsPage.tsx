@@ -8,17 +8,14 @@ import { TextAaIcon } from "@phosphor-icons/react/dist/csr/TextAa";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import { type ComponentType, type ReactNode, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { garmentProfilesQuery, templatesQuery } from "../../../api/queries";
 import { preferredProof, proofUrl, type Sample } from "../../../api/samples";
 import type { LightboxItem } from "../../../components/Lightbox";
 import { CARD, GlassDetail } from "../../../phone/GlassDetail";
-import { useData } from "../../../shell/query";
-import type { ListingDetail, TemplateSummary } from "../../../types";
+import type { ListingDetail } from "../../../types";
 import { OnePngPerListing } from "../DesignSelect";
-import { colourNamesOf, previewTemplate, useSwatches } from "../swatches";
+import { useShirtColours } from "../shirtColours";
 import { ListingHero } from "./ListingHero";
-import { useSectionAddress } from "./sectionAddress";
-import type { SlideshowEdit } from "./slideshow";
+import { usePhoneAddress } from "./phoneAddress";
 import { VideoMark } from "./VideoMark";
 import {
   detailsTitle,
@@ -40,8 +37,6 @@ const ICON: Record<SectionId, ComponentType<{ weight?: "bold"; "aria-hidden"?: b
   customisation: UserFocusIcon,
   messages: ChatCircleTextIcon,
 };
-
-const NO_TEMPLATES: TemplateSummary[] = [];
 
 /** How many of the gallery's pictures the Listing images row shows. */
 const ROW_THUMBS = 5;
@@ -113,14 +108,14 @@ function SectionRow({
   issues: number;
   strip: ReactNode;
 }) {
-  const { to } = useSectionAddress();
+  const { to, state } = usePhoneAddress().sectionLink(id);
   const Icon = ICON[id];
   return (
     <li className="border-b border-b-divider last:border-b-0">
       <Link
         className="section-row flex min-h-[72px] items-center gap-3 px-[14px] py-3 text-text no-underline"
-        to={to(id)}
-        state={{ fromList: true }}
+        to={to}
+        state={state}
       >
         <span className="section-row__icon grid size-[36px] flex-none place-items-center rounded-[12px] bg-accent-2-100 text-lg text-accent-2-700">
           <Icon weight="bold" aria-hidden />
@@ -150,7 +145,6 @@ export function SectionsPage({
   template,
   items,
   designs,
-  edit,
   samples,
   proposalWaiting,
   head,
@@ -161,8 +155,6 @@ export function SectionsPage({
   items: LightboxItem[];
   /** The Design row's pictures (`designPictures`). */
   designs: readonly string[];
-  /** The slideshow's Edit, where the listing has image addresses (plan P8). */
-  edit: SlideshowEdit | undefined;
   /** A custom listing's samples, once loaded (`usePerOrder`). */
   samples: readonly Sample[] | null;
   proposalWaiting: boolean;
@@ -170,14 +162,7 @@ export function SectionsPage({
   /** What sits between the readiness line and the rows: the gallery conflict and the issues. */
   children: ReactNode;
 }) {
-  const profiles = useData(garmentProfilesQuery).data;
-  const profile = profiles?.find((p) => p.name === detail.garment_profile);
-  const templates = useData(templatesQuery).data ?? NO_TEMPLATES;
-  const swatches = useSwatches(
-    previewTemplate(profile, templates),
-    colourNamesOf(profile, detail.colors),
-    profile?.color_hex,
-  );
+  const { profile, swatches } = useShirtColours(detail.garment_profile, detail.colors);
   const strips: Partial<Record<SectionId, ReactNode>> = {
     design: template ? <OnePngPerListing /> : <Thumbs thumbs={pictures(designs)} fit="contain" />,
     variants: <Dots hexes={detail.colors.flatMap((colour) => swatches[colour] ?? [])} />,
@@ -205,7 +190,7 @@ export function SectionsPage({
   const ids = sectionsFor(template ? "stock" : detail.kind);
   const { ready, total } = readiness(detail.issues, ids);
   return (
-    <GlassDetail hero={items.length === 0 ? null : <ListingHero items={items} edit={edit} />}>
+    <GlassDetail hero={items.length === 0 ? null : <ListingHero items={items} />}>
       <HeadRow>{head}</HeadRow>
       <div className="flex flex-col gap-[6px]">
         <span className="text-sm text-ink-soft">{`${ready} of ${total} sections ready`}</span>
@@ -236,7 +221,7 @@ export function SectionsPage({
 /** A section on a screen of its own: the editor's head, which reads the section's name with a
  * way back to the list, over the section's desktop component. */
 export function SectionScreen({ head, children }: { head: ReactNode; children: ReactNode }) {
-  const { section } = useSectionAddress();
+  const { section } = usePhoneAddress();
   // A section opens at its top, wherever the list was scrolled to.
   useEffect(() => {
     document.documentElement.scrollTop = 0;

@@ -12,8 +12,7 @@ import type { Sample } from "../../api/samples";
 import { type Artwork, type MediaOwner, mediaKind, pictureFor, templateEntries } from "../../media";
 import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { imagesWithIssues, useLayerCounts } from "./entryLayers";
-import { defaultSample } from "./gallerySamples";
-import { useGallery } from "./gallery";
+import { type Gallery, useGallery } from "./gallery";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
@@ -33,12 +32,12 @@ import {
   viewFocus,
 } from "./focus";
 import type { TemplateActions } from "./LocatorTemplate";
-import * as edits from "./mediaEdits";
-import { imageIndex, useImagePage } from "./phone/imageAddress";
+import { type GalleryEdits, galleryEdits } from "./mediaEdits";
 import { type Adjusting, PhoneImages } from "./phone/PhoneImages";
+import { useImagePage } from "./phone/phoneAddress";
 import type { LiveSource } from "./positions/useLiveScene";
 import { type Positioning, positionTarget, usePositioning } from "./positions/usePositioning";
-import type { ImagePageEdits, ImagePageRoute } from "./useImageEditorRoute";
+import type { ImagePageEdits } from "./useImageEditorRoute";
 
 interface Props {
   detail: ListingDetail;
@@ -51,10 +50,10 @@ interface Props {
   /** Opens the image editor (a phone's image page) on a gallery mockup, by entry id; only a
    * saved listing's. */
   onEdit?: (entry: string) => void;
-  /** A phone's image page by address; without it the page is this tab's own state. */
-  imagePage?: ImagePageRoute;
   /** What a phone's image page edits in a saved listing: its layers and its sample. */
   pageEdits?: ImagePageEdits;
+  /** The listing's gallery as the editor's shell built it; the tab builds its own without. */
+  gallery?: Gallery;
 }
 
 /** A draft and an unsaved listing template (one with `copies`) have no
@@ -71,7 +70,21 @@ function failedLoad(loads: [{ error: Error | null }, string][]): string {
 }
 const NO_FILES: MediaFileSummary[] = [];
 
-export function ImagesTab({
+export function ImagesTab(props: Props) {
+  const { gallery } = props;
+  return gallery === undefined ? (
+    <OwnGallery {...props} />
+  ) : (
+    <Images {...props} gallery={gallery} />
+  );
+}
+
+/** The tab mounted alone, without the shell's gallery. */
+function OwnGallery(props: Props) {
+  return <Images {...props} gallery={useGallery(props.detail, props.artwork, props.owner)} />;
+}
+
+function Images({
   detail,
   onUpdate,
   artwork,
@@ -79,9 +92,9 @@ export function ImagesTab({
   onFlush,
   samples,
   onEdit,
-  imagePage,
   pageEdits,
-}: Props) {
+  gallery,
+}: Props & { gallery: Gallery }) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
     queryKey: ["common-media"],
@@ -91,7 +104,7 @@ export function ImagesTab({
   const templates = templatesRead.data ?? NO_TEMPLATES;
   const shared = sharedRead.data ?? NO_FILES;
 
-  const { listing, saved, scene, items: lightboxItems } = useGallery(detail, artwork, owner);
+  const { listing, saved, scene, items: lightboxItems } = gallery;
   const directory = ownDirectory(listing);
   const directoryKind = directory?.kind ?? null;
   const directoryName = directory?.name ?? null;
@@ -142,18 +155,13 @@ export function ImagesTab({
 
   const layers = useLayerCounts(editedListing(onEdit, detail.name), detail.media);
   const perOrder = detail.kind === "custom" ? (samples ?? null) : undefined;
-  const state: edits.MediaState = { ...detail, newSample: defaultSample(perOrder ?? null) };
-
-  function apply(patch: Record<string, unknown> | null) {
-    if (patch !== null) onUpdate(patch);
-  }
+  const edits = galleryEdits(detail, perOrder, onUpdate, onFlush);
 
   const files = directory === null ? shared : [...local, ...shared];
-  const page = useImagePage(imagePage);
-  const pageIndex = phone ? imageIndex(detail.media, page.key) : null;
+  const page = useImagePage(detail.media);
   // A phone points at the image whose page is open, and at nothing else (plan P6).
   const focus =
-    pageFocus(detail.media, pageIndex, templates, files) ??
+    pageFocus(detail.media, page.index, templates, files) ??
     pointedFocus(phone, pointed, remembered, detail.media, templates, files);
   const view = useCheckedView(
     focus === null ? null : viewFocus(focus, detail, templates, scene, listing),
@@ -180,17 +188,13 @@ export function ImagesTab({
     onFlush,
     phone,
   });
+  const source = liveSource(detail, focus, selectedIndex);
   const adjusting = useAdjusting(
     page.key,
     phone && selectedIndex !== null ? positioning : null,
-    liveSource(detail, focus, selectedIndex),
+    source,
   );
-  const templateActions: TemplateActions = {
-    onToggleTemplate: (template, colour) => apply(edits.toggleEntry(state, template, colour)),
-    onAddMissingColours: (template) => apply(edits.addEveryMissingColour(state, template)),
-    onToggleSwatchSource: (template) => apply(edits.toggleSwatchSource(state, template)),
-    onFocus: pointAt,
-  };
+  const templateActions = actionsOf(edits, pointAt);
   const locatorFor = (onPickTemplate?: (template: string) => void) => (
     <MediaLocator
       detail={detail}
@@ -199,69 +203,35 @@ export function ImagesTab({
       owner={listing}
       shared={shared}
       {...templateActions}
-      onToggleFile={(ref) => apply(edits.toggleFile(detail, ref))}
-      {...canvasAdder(detail, onEdit, () => apply(edits.addCanvas(state)))}
+      onToggleFile={edits.toggleFile}
+      {...canvasAdder(detail, onEdit, edits.addCanvas)}
       onFocus={pointAt}
       scope={scope}
       {...(onPickTemplate === undefined ? {} : { onPickTemplate })}
     />
   );
 
-  const pane = (
-    <PreviewPane
-      view={view}
-      placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
-      positioning={positioning}
-      source={liveSource(detail, focus, selectedIndex)}
-      opener={reelOpener(view, setLightboxIndex)}
-      emptyText={emptyStageText(phone)}
-      phone={phone}
-      actions={
-        view === null ? null : (
-          <>
-            <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
-            <ToggleButton view={view} onToggle={toggleFocused} />
-          </>
-        )
-      }
-    />
-  );
-
   function toggleFocused() {
     if (focus === null) return;
     if (focus.kind === "canvas") {
-      if (selectedIndex !== null) apply(edits.removeAt(detail, selectedIndex));
-      return;
-    }
-    apply(
-      focus.kind === "file"
-        ? edits.toggleFile(detail, focus.asset.ref)
-        : edits.toggleEntry(state, focus.template, focus.colour),
-    );
+      if (selectedIndex !== null) edits.removeAt(selectedIndex);
+    } else if (focus.kind === "file") edits.toggleFile(focus.asset.ref);
+    else edits.toggleTemplate(focus.template, focus.colour);
   }
 
   if (phone) {
     return (
       <PhoneImages
         detail={detail}
-        scene={scene}
-        listing={listing}
+        gallery={gallery}
         layerCounts={layers}
-        items={lightboxItems}
         status={status}
         locator={locatorFor}
         page={page}
-        routed={imagePage !== undefined}
-        pageIndex={pageIndex}
-        apply={apply}
+        edits={edits}
         templates={templates}
         templateActions={templateActions}
-        onChooseSwatch={(template) => apply(edits.chooseSwatchTemplate(state, template))}
-        onTurnOffSwatches={() => apply(edits.turnOffSwatches(state))}
-        onAddEntry={(template, colour) => apply(edits.addEntry(state, template, colour))}
         samples={perOrder}
-        onUpdate={onUpdate}
-        onFlush={onFlush}
         pageEdits={pageEdits}
         adjusting={adjusting}
       />
@@ -273,7 +243,23 @@ export function ImagesTab({
       {locatorFor()}
 
       <div className="images-right">
-        {pane}
+        <PreviewPane
+          view={view}
+          placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
+          positioning={positioning}
+          source={source}
+          opener={reelOpener(view, setLightboxIndex)}
+          emptyText="Point at something on the left"
+          phone={false}
+          actions={
+            view === null ? null : (
+              <>
+                <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
+                <ToggleButton view={view} onToggle={toggleFocused} />
+              </>
+            )
+          }
+        />
 
         <MediaReel
           media={detail.media}
@@ -282,8 +268,8 @@ export function ImagesTab({
           selectedIndex={selectedIndex}
           listing={listing}
           files={files}
-          onRemove={(index) => apply(edits.removeAt(detail, index))}
-          onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
+          onRemove={edits.removeAt}
+          onReorder={edits.reorder}
           onFocus={pointAt}
           positioned={new Set(Object.keys(detail.template_positions ?? {}))}
           layerCounts={layers}
@@ -389,6 +375,16 @@ function pageFocus(
   return entry === undefined ? null : restoreFocus(entryFocus(entry), templates, files);
 }
 
+/** The locator's template card's actions: the gallery's edits, and pointing the preview. */
+function actionsOf(edits: GalleryEdits, onFocus: (focus: Focus) => void): TemplateActions {
+  return {
+    onToggleTemplate: edits.toggleTemplate,
+    onAddMissingColours: edits.addMissingColours,
+    onToggleSwatchSource: edits.toggleSwatchSource,
+    onFocus,
+  };
+}
+
 /** A saved listing's gallery can take a canvas, which only the image editor can draw. */
 function canvasAdder(
   detail: ListingDetail,
@@ -426,10 +422,6 @@ function liveSource(
   };
 }
 
-function emptyStageText(phone: boolean): string {
-  return phone ? "Tap an image in the gallery to see it here" : "Point at something on the left";
-}
-
 function reelOpener(view: FocusView | null, onOpen: (index: number) => void): PaneOpener {
   const reelIndex = view?.reelIndex ?? null;
   return {
@@ -456,8 +448,8 @@ function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => voi
 }
 
 /** Beside the preview of a gallery mockup: opens it in the image editor, where its sample
- * is chosen too (interactions.md, *Opening the editors*). A plain file has none, nor has a
- * phone, whose image page holds its layers and sample. */
+ * is chosen too (interactions.md, *Opening the editors*). A plain file has none. Only the desktop
+ * has it: a phone's image page holds the layers and sample. */
 function EditImage({
   media,
   index,
@@ -467,10 +459,8 @@ function EditImage({
   index: number | null;
   onEdit: ((entry: string) => void) | undefined;
 }) {
-  const phone = useIsPhone();
   const entry = index === null ? undefined : media[index];
-  if (phone || onEdit === undefined || typeof entry !== "object" || entry.id === undefined)
-    return null;
+  if (onEdit === undefined || typeof entry !== "object" || entry.id === undefined) return null;
   const id = entry.id;
   return (
     <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(id)}>

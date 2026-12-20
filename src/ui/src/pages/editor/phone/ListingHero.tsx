@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
 import { MutedClip } from "../../../components/MutedClip";
 import { usePager } from "../../../phone/usePager";
-import { landingIndex, type SlideshowEdit, useSlideshowEntry } from "./slideshow";
+import { landingIndex, usePhoneAddress } from "./phoneAddress";
 
 const PILL =
   "absolute right-3 bottom-10 flex items-center gap-1 rounded-pill px-[10px] py-[4px] text-sm font-semibold text-bg [background:rgb(32_30_29/55%)]";
@@ -13,18 +13,12 @@ const PILL =
  * sideways through `usePager`, with dots and an "n/N" pill. A tap opens the app's Lightbox at
  * that picture, and the hero shows wherever the Lightbox was left.
  *
- * The Lightbox is a history entry (`useSlideshowEntry`), and with `edit` it has Edit, whose page
- * comes back to it on the picture it edited (plan P8).
+ * The Lightbox is a history entry (`usePhoneAddress`), and where images have addresses it has Edit,
+ * whose page comes back to it on the picture it edited (plan P8).
  */
-export function ListingHero({
-  items,
-  edit,
-}: {
-  items: LightboxItem[];
-  edit: SlideshowEdit | undefined;
-}) {
-  const slideshow = useSlideshowEntry();
-  const landing = slideshow.open ? edit?.landing : undefined;
+export function ListingHero({ items }: { items: LightboxItem[] }) {
+  const { slideshow } = usePhoneAddress();
+  const landing = slideshow.open ? slideshow.landing : undefined;
   const [current, setCurrent] = useState(() =>
     landing === undefined ? 0 : landingIndex(items, landing),
   );
@@ -86,7 +80,7 @@ export function ListingHero({
           onActualSizeChange={setActualSize}
           onIndexChange={setCurrent}
           onClose={slideshow.hide}
-          {...(edit === undefined ? {} : { onEdit: edit.onEdit })}
+          {...(slideshow.edit === undefined ? {} : { onEdit: slideshow.edit })}
         />
       )}
     </div>

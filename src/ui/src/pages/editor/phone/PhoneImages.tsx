@@ -1,32 +1,25 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Sample } from "../../../api/samples";
-import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
+import { Lightbox } from "../../../components/Lightbox";
 import type { LayerEditor } from "../../../layers/editor/store";
-import {
-  type Artwork,
-  isCanvas,
-  isMockup,
-  type MediaOwner,
-  pictureFor,
-  suppliesSwatch,
-  templateEntries,
-} from "../../../media";
+import { isCanvas, isMockup, pictureFor, suppliesSwatch, templateEntries } from "../../../media";
 import { PhoneSheet } from "../../../phone/PhoneSheet";
 import type { ListingDetail, MediaEntry, TemplateSummary } from "../../../types";
 import { imagesWithIssues } from "../entryLayers";
+import type { Gallery } from "../gallery";
 import { type EditableImage, isEditable } from "../imageLayers";
 import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
 import { useShirtColours } from "../shirtColours";
-import * as edits from "../mediaEdits";
-import type { ImagePageEdits, ImagePageRoute } from "../useImageEditorRoute";
+import { type GalleryEdits, takenColours } from "../mediaEdits";
+import type { ImagePageEdits } from "../useImageEditorRoute";
 import { type Adjusting, ImagePage } from "./ImagePage";
 import { ImagesList } from "./ImagesList";
 import { AddTemplatePage } from "./AddTemplatePage";
 import { ColourPicker } from "./ColourPicker";
-import { addedTemplate, addKey, imageKey } from "./imageAddress";
 import { LOCATOR_SHEET } from "./locatorSheet";
 import { LayerBoxes } from "./LayerBoxes";
 import { LayersCard } from "./LayersCard";
+import type { ImagePageAddress } from "./phoneAddress";
 import { SampleCard } from "./SampleCard";
 import { printedSample } from "./sampleFaces";
 import { SwatchEntry } from "./SwatchEntry";
@@ -38,29 +31,21 @@ import { SwatchEntry } from "./SwatchEntry";
 
 interface Props {
   detail: ListingDetail;
-  scene: Artwork | null;
-  listing: MediaOwner | null;
+  /** What the gallery's mockups print, whose files they are, and its pictures as the Lightbox
+   * shows them (`useGallery`). */
+  gallery: Pick<Gallery, "scene" | "listing" | "items">;
   layerCounts: Readonly<Record<string, number>>;
-  /** The gallery as the Lightbox shows it, one item per image. */
-  items: LightboxItem[];
   status: string;
   /** The add-media panel, the desktop's locator, a template picked in it opening the add screen. */
   locator: (onPickTemplate: (template: string) => void) => ReactNode;
-  page: ImagePageRoute;
-  routed: boolean;
-  pageIndex: number | null;
-  apply: (patch: Record<string, unknown> | null) => void;
+  /** The open image's page or add screen (phoneAddress.tsx). */
+  page: ImagePageAddress;
+  edits: GalleryEdits;
   templates: readonly TemplateSummary[];
+  /** The template card's actions, the locator's own. */
   templateActions: TemplateActions;
-  /** Makes a template the swatch template, the swatch picker's tap. */
-  onChooseSwatch: (template: string) => void;
-  onTurnOffSwatches: () => void;
-  /** Adds one image of a template in a colour, the add screen's Add to gallery. */
-  onAddEntry: (template: string, colour: string | null) => void;
   /** A custom listing's samples, `null` until they load. */
   samples: readonly Sample[] | null | undefined;
-  onUpdate: (patch: Record<string, unknown>) => void;
-  onFlush: (() => void) | undefined;
   /** A saved listing's: what the page edits besides the gallery. */
   pageEdits: ImagePageEdits | undefined;
   /** The open image's Adjust position, for a mockup whose design can be positioned. */
@@ -71,24 +56,15 @@ export type { Adjusting };
 
 export function PhoneImages({
   detail,
-  scene,
-  listing,
+  gallery: { scene, listing, items },
   layerCounts,
-  items,
   status,
   locator,
   page,
-  routed,
-  pageIndex,
-  apply,
+  edits,
   templates,
   templateActions,
-  onChooseSwatch,
-  onTurnOffSwatches,
-  onAddEntry,
   samples,
-  onUpdate,
-  onFlush,
   pageEdits,
   adjusting,
 }: Props) {
@@ -98,11 +74,10 @@ export function PhoneImages({
   // The image page's picture tapped: the Lightbox at its image.
   const [shown, setShown] = useState<number | null>(null);
   const [actualSize, setActualSize] = useState(false);
+  const pageIndex = page.index;
   const entry = pageIndex === null ? undefined : detail.media[pageIndex];
   const layered = pageEdits !== undefined && entry !== undefined ? layeredImage(entry) : null;
-  const added = addedTemplate(page.key);
-  const addFrom = templates.find((template) => template.name === added);
-  const close = useClosePage(page, page.key !== undefined && pageIndex === null && added === null);
+  const addFrom = templates.find((template) => template.name === page.adding);
   const swatchTemplate = detail.etsy.variation_images ?? null;
   const { swatches } = useShirtColours(detail.garment_profile, detail.colors);
   return (
@@ -116,7 +91,7 @@ export function PhoneImages({
         {locator((template) => {
           // The sheet closes as the add screen opens over the list (sheetHistory.ts).
           setAdding(false);
-          page.open(addKey(template));
+          page.openAdd(template);
         })}
       </PhoneSheet>
       <ImagesList
@@ -128,16 +103,16 @@ export function PhoneImages({
           <SwatchEntry
             detail={detail}
             templates={templates}
-            onChoose={onChooseSwatch}
-            onTurnOff={onTurnOffSwatches}
+            onChoose={edits.chooseSwatch}
+            onTurnOff={edits.turnOffSwatches}
           />
         }
         layerCounts={layerCounts}
         printed={detail.media.map((media) => printedSample(detail, samples, media))}
         withIssues={imagesWithIssues(detail.issues)}
-        onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
-        onOpen={(index) => page.open(imageKey(detail.media, index))}
-        onRemove={(index) => apply(edits.removeAt(detail, index))}
+        onReorder={edits.reorder}
+        onOpen={page.open}
+        onRemove={edits.removeAt}
         onAdd={() => setAdding(true)}
       />
       <p role="status" className="app__status">
@@ -150,14 +125,13 @@ export function PhoneImages({
           template={addFrom}
           scene={scene}
           listing={listing}
-          routed={routed}
+          page={page}
           swatches={swatches}
-          onClose={close}
           onAdd={(colour) => {
             const at = detail.media.length;
-            onAddEntry(addFrom.name, colour);
+            edits.addEntry(addFrom.name, colour);
             // The new image's page, in place of the add screen: its Back goes to the list.
-            page.open(`@${at + 1}`, true);
+            page.step(at);
           }}
         />
       )}
@@ -166,13 +140,10 @@ export function PhoneImages({
           media={detail.media}
           index={pageIndex}
           picture={pictureFor(entry, scene, "editor", listing)}
-          routed={routed}
-          back={page.fromSlideshow === true ? "Slideshow" : "Images"}
-          onStep={(index) => page.open(imageKey(detail.media, index), true)}
-          onClose={close}
+          page={page}
           onRemove={(index) => {
-            apply(edits.removeAt(detail, index));
-            close();
+            edits.removeAt(index);
+            page.close();
           }}
           onSlideshow={() => setShown(pageIndex)}
           overlay={
@@ -188,8 +159,8 @@ export function PhoneImages({
                 entry={entry}
                 samples={samples ?? null}
                 save={pageEdits.save}
-                onUpdate={onUpdate}
-                onFlush={() => onFlush?.()}
+                onUpdate={edits.update}
+                onFlush={edits.flush}
                 onPrefer={pageEdits.prefer}
               />
             )
@@ -202,6 +173,7 @@ export function PhoneImages({
                 detail={detail}
                 entry={layered}
                 onSaved={pageEdits.onSaved}
+                editor={editor}
                 onEditor={setEditor}
                 galleryConflict={pageEdits.galleryConflict}
               />
@@ -217,7 +189,7 @@ export function PhoneImages({
               actions={templateActions}
               swatches={swatches}
               position={position}
-              onRecolour={(colour) => apply(edits.recolour(detail, pageIndex, colour))}
+              onRecolour={(colour) => edits.recolour(pageIndex, colour)}
             />
           )}
           adjusting={adjusting}
@@ -235,27 +207,6 @@ export function PhoneImages({
       )}
     </div>
   );
-}
-
-/**
- * Closes the image's page once, however it closes: Images, Remove, or (when `gone`) its image
- * leaving the gallery another way, such as an undo. A closed page leaves no address.
- */
-function useClosePage(page: ImagePageRoute, gone: boolean): () => void {
-  const closed = useRef<string | undefined>(undefined);
-  const close = () => {
-    if (page.key === undefined || closed.current === page.key) return;
-    closed.current = page.key;
-    page.close();
-  };
-  useEffect(() => {
-    if (page.key === undefined) closed.current = undefined;
-    else if (gone && closed.current !== page.key) {
-      closed.current = page.key;
-      page.close();
-    }
-  });
-  return close;
 }
 
 /** A saved image with layers, whose values the Layers card edits: a canvas always has them. */
@@ -297,7 +248,7 @@ function TemplateCard({
             colours={detail.colors}
             value={colour}
             locked={suppliesSwatch(entry, swatchTemplate)}
-            taken={edits.takenColours(detail.media, summary.name, colour)}
+            taken={takenColours(detail.media, summary.name, colour)}
             swatches={swatches}
             onPick={onRecolour}
           />

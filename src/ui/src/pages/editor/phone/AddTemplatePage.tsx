@@ -6,6 +6,7 @@ import { MAX_IMAGES, roomLeft, takenColours } from "../mediaEdits";
 import { ColourPicker } from "./ColourPicker";
 import { Card, PageBody } from "./ImagePage";
 import { imageNames } from "./imageNames";
+import type { ImagePageAddress } from "./phoneAddress";
 import { PinnedScreen } from "./PinnedScreen";
 
 /**
@@ -18,18 +19,17 @@ export function AddTemplatePage({
   template,
   scene,
   listing,
-  routed,
+  page,
   swatches,
-  onClose,
   onAdd,
 }: {
   detail: ListingDetail;
   template: TemplateSummary;
   scene: Artwork | null;
   listing: MediaOwner | null;
-  routed: boolean;
+  /** Its address, whose back control closes it. */
+  page: Pick<ImagePageAddress, "routed" | "close">;
   swatches: Readonly<Record<string, string>>;
-  onClose: () => void;
   onAdd: (colour: string | null) => void;
 }) {
   const coloured = template.kind === "colour-matrix";
@@ -45,7 +45,7 @@ export function AddTemplatePage({
   const there = isInMedia(detail.media, template.name, colour);
   const blocked = full || there || (coloured && !colour);
   return (
-    <PinnedScreen title="Add image" onClose={onClose} routed={routed} back="Images">
+    <PinnedScreen title="Add image" onClose={page.close} routed={page.routed} back="Images">
       <PageBody
         entry={entry}
         picture={pictureFor(entry, scene, "editor", listing)}
