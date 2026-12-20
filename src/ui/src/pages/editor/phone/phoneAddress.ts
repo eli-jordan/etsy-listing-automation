@@ -233,10 +233,13 @@ export function shownSection(
   return phone && section !== null && sectionsFor(kind).includes(section) ? section : null;
 }
 
-/** The section a phone shows (`shownSection`), and the way back to the list. */
+/** The section a phone shows (`shownSection`), and the way back to the list. A head mounted
+ * without the editor's shell (a design scene) shows the list: no section. */
 export function usePhoneSection(kind: ListingDetail["kind"]) {
-  const address = usePhoneAddress();
-  return { section: shownSection(address, useIsPhone(), kind), close: address.closeSection };
+  const address = useContext(Address);
+  const phone = useIsPhone();
+  if (address === null) return { section: null, close: () => undefined };
+  return { section: shownSection(address, phone, kind), close: address.closeSection };
 }
 
 /** The picture the slideshow reopens on: `landing`'s, else the one now in its old place. */

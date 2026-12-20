@@ -1,4 +1,4 @@
-import { act, render, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import type { LightboxItem } from "../../../components/Lightbox";
@@ -14,6 +14,7 @@ import {
   shownSection,
   useImagePage,
   usePhoneEditorAddress,
+  usePhoneSection,
 } from "./phoneAddress";
 
 const MEDIA: MediaEntry[] = [
@@ -222,5 +223,11 @@ describe("the slideshow", () => {
   it("reopens on the landing's picture, or the one now in its place", async () => {
     expect(landingIndex(ITEMS, { id: "item-1", index: 0 })).toBe(1);
     expect(landingIndex(ITEMS, { id: "gone", index: 7 })).toBe(2);
+  });
+
+  it("shows the list of sections to a head mounted without the shell", () => {
+    const { result } = renderHook(() => usePhoneSection("custom"));
+    expect(result.current.section).toBeNull();
+    expect(() => result.current.close()).not.toThrow();
   });
 });
