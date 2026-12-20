@@ -135,7 +135,7 @@ export function PinDetails({
     <div className="pp-details">
       {picture && (
         <div className="pp-details__pic">
-          <PinImage pin={pin} />
+          <PinImage key={pin.id} pin={pin} play />
           <PatternLabel pin={pin} />
         </div>
       )}

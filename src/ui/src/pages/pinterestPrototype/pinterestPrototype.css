@@ -2257,3 +2257,75 @@
   justify-content: center;
   min-height: 52px;
 }
+
+/* Video pins play in the review and the details */
+.pp-img__playpause {
+  position: absolute;
+  right: 5%;
+  bottom: 4%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  cursor: pointer;
+}
+.pp-img__playpause svg {
+  width: 20px;
+  height: 20px;
+}
+.pp-img__playpause:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Desktop panel, round 3: Pin and Details tabs, no scrollbar of its own */
+.pp-panel,
+.pp-panel--fit,
+.pp-panel--grow {
+  max-height: none;
+  overflow: visible;
+}
+.pp-panel--grow {
+  position: static;
+}
+.pp-panel__tabs {
+  margin: calc(-1 * var(--space-1, 4px)) 0 0;
+}
+.pp-pane {
+  display: grid;
+  gap: var(--space-2);
+}
+.pp-pane__pic.pp-img {
+  justify-self: center;
+  height: calc(100vh - 360px);
+  min-height: 260px;
+  width: auto;
+  max-width: 100%;
+  border-radius: 12px;
+}
+.pp-pane__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-md);
+}
+.pp-pane__line > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pp-pane .pp-pattern {
+  margin: 0;
+}
+.pp-pane .pp-panel__decide {
+  padding-top: 0;
+  border-top: 0;
+}

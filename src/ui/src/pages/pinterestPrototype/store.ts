@@ -204,7 +204,7 @@ export function buildWeek(days: number[]): ProtoPin[] {
   const picked = pickListings(slots.length, need);
   const extra = Array.from({ length: Math.max(0, slots.length - picked.length) }, (_, k) => {
     const type = takeType(need);
-    return secondPin((type === "video" ? PINS[1] : POOL[k % POOL.length]) as Pin, type);
+    return secondPin((type === "video" ? PINS[3] : POOL[k % POOL.length]) as Pin, type);
   });
   return [...picked, ...extra].map((p, i) => toProto(p, slots[i] as Slot));
 }

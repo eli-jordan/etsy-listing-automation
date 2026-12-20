@@ -58,6 +58,7 @@ import flatlay from "./assets/scene-flatlay.jpg";
 import rooftop from "./assets/scene-rooftop.jpg";
 import logo from "./assets/shop-logo.jpg";
 import starryFence from "./assets/starry-fence.jpg";
+import starrySlideshow from "./assets/starry-slideshow.mp4";
 import videoPoster from "./assets/video-poster.jpg";
 import wild from "./assets/wild-folded.jpg";
 
@@ -110,6 +111,8 @@ export type Media = {
   flatlay: string[];
   art: string;
   colours: Colour[];
+  /** The listing's slideshow video, when it has one; other video pins play their slides. */
+  video?: string;
 };
 
 export const MEDIA: Record<string, Media> = {
@@ -140,6 +143,7 @@ export const MEDIA: Record<string, Media> = {
     flatlay: [flatlay],
     art: artStarry,
     colours: [C.navy, C.black, C.blueJean, C.crimson],
+    video: starrySlideshow,
   },
   wild: {
     mockups: [wild, mockWild1, mockWild2],
@@ -262,11 +266,10 @@ export const PINS: Pin[] = [
     day: "Tue",
     date: "Dec 29",
     time: POST_TIME,
-    type: "video",
-    pattern: "video",
+    type: "app",
+    pattern: "mockup",
     media: "fabulous",
     image: fabBag,
-    slides: [fab1, fab2, fab3],
     listing: "Welcome to Fabulous 2027",
     listingTitle: "Las Vegas Shirt, New Years Eve Shirt, Welcome to Fabulous 2027 Neon Sign Tee",
     section: "New Years Eve",
@@ -321,10 +324,11 @@ export const PINS: Pin[] = [
     day: "Thu",
     date: "Dec 31",
     time: POST_TIME,
-    type: "scene",
-    pattern: "model",
+    type: "video",
+    pattern: "video",
     media: "starry",
-    image: rooftop,
+    image: videoPoster,
+    slides: [mockStarry1, mockStarry2, starryFence],
     listing: "Starry New Year",
     listingTitle: "New Years Eve Shirt, Starry Night Shirt, Starry New Year Neon Van Gogh Art Tee",
     section: "New Years Eve",

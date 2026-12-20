@@ -8,6 +8,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/dist/csr/PushPin";
@@ -19,6 +20,7 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -59,26 +61,34 @@ const TYPE_ICON: Record<PinType, ReactNode> = {
 export function PinImage({
   pin,
   badge = true,
+  play = false,
   className,
 }: {
   pin: ProtoPin;
   badge?: boolean;
+  /** A video pin plays here, muted, with a play/pause control. */
+  play?: boolean;
   className?: string;
 }) {
   const art = pin.pattern === "artwork";
+  const playing = play && pin.type === "video";
   return (
     <figure
       className={["pp-img", art && "pp-img--art", className].filter(Boolean).join(" ")}
       style={art ? { background: pin.bg ?? "transparent" } : undefined}
     >
-      <img
-        className={art ? "pp-img__art" : "pp-img__photo"}
-        src={pin.image}
-        alt={`${pin.listing} pin`}
-        draggable={false}
-      />
+      {playing ? (
+        <PinPlayer pin={pin} />
+      ) : (
+        <img
+          className={art ? "pp-img__art" : "pp-img__photo"}
+          src={pin.image}
+          alt={`${pin.listing} pin`}
+          draggable={false}
+        />
+      )}
       <img className="pp-img__logo" src={logo} alt="" draggable={false} />
-      {badge && pin.type === "video" && (
+      {badge && !playing && pin.type === "video" && (
         <span className="pp-img__video">
           <PlayIcon weight="fill" aria-hidden="true" />
           0:15
@@ -91,6 +101,69 @@ export function PinImage({
         </span>
       )}
     </figure>
+  );
+}
+
+/** A video pin playing: the listing's own slideshow MP4 when it has one, else its slides in
+ * turn. Muted and inline, so it plays on an iPhone; the round button pauses it. */
+function PinPlayer({ pin }: { pin: ProtoPin }) {
+  const src = mediaOf(pin).video;
+  const clip = useRef<HTMLVideoElement>(null);
+  const [paused, setPaused] = useState(false);
+  const slides = [pin.image, ...(pin.slides ?? [])];
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (src || paused) return undefined;
+    const timer = window.setInterval(() => setAt((i) => (i + 1) % slides.length), 1600);
+    return () => window.clearInterval(timer);
+  }, [src, paused, slides.length]);
+  const toggle = () => {
+    const video = clip.current;
+    if (video) {
+      if (video.paused) void video.play();
+      else video.pause();
+    } else setPaused((v) => !v);
+  };
+  return (
+    <>
+      {src ? (
+        <video
+          ref={clip}
+          className="pp-img__photo"
+          src={src}
+          poster={pin.image}
+          aria-label={`${pin.listing} slideshow`}
+          muted
+          loop
+          autoPlay
+          playsInline
+          onPlay={() => setPaused(false)}
+          onPause={() => setPaused(true)}
+        />
+      ) : (
+        <img
+          className="pp-img__photo"
+          src={slides[at % slides.length]}
+          alt={`${pin.listing} slideshow, slide ${(at % slides.length) + 1}`}
+          draggable={false}
+        />
+      )}
+      <button
+        type="button"
+        className="pp-img__playpause"
+        aria-label={paused ? "Play video" : "Pause video"}
+        onClick={(event) => {
+          event.stopPropagation();
+          toggle();
+        }}
+      >
+        {paused ? (
+          <PlayIcon weight="fill" aria-hidden="true" />
+        ) : (
+          <PauseIcon weight="fill" aria-hidden="true" />
+        )}
+      </button>
+    </>
   );
 }
 

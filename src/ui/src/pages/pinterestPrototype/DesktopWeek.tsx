@@ -4,11 +4,21 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type MouseEvent, useState } from "react";
+import { useParams } from "react-router-dom";
 import { Alert } from "../../components/ui/Alert";
 import { PageHead } from "../../components/ui/PageHead";
+import { Tabs } from "../../components/ui/Tabs";
 import { describeDays, FAILED_REASON, REPLACEMENTS, WEEK } from "./data";
 import { PinDetails } from "./PinDetails";
-import { MixLine, PinImage, PinterestTabs, ReasonTag, StatusTag, TypeTag } from "./pieces";
+import {
+  MixLine,
+  PatternLabel,
+  PinImage,
+  PinterestTabs,
+  ReasonTag,
+  StatusTag,
+  TypeTag,
+} from "./pieces";
 import { counts, longDay, proto, type ProtoPin, useProto } from "./store";
 
 function RowActions({ pin, onFill }: { pin: ProtoPin; onFill: () => void }) {
@@ -199,6 +209,102 @@ function FillPanel({ slot, pin, onDone }: { slot: number; pin: ProtoPin; onDone:
   );
 }
 
+/** What the Pin tab offers under the picture: the decision, or what became of the pin. */
+function PinPaneActions({ pin }: { pin: ProtoPin }) {
+  switch (pin.status) {
+    case "pending":
+      return (
+        <div className="pp-panel__decide">
+          <button type="button" className="btn btn-secondary" onClick={() => proto.skip(pin.id)}>
+            Skip
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => proto.approve(pin.id)}>
+            <CheckIcon weight="bold" aria-hidden="true" />
+            Approve
+          </button>
+        </div>
+      );
+    case "approved":
+      return (
+        <p className="pp-note">
+          Approved. It posts {longDay(pin.day)} at {pin.time}.{" "}
+          <button type="button" className="btn-quiet" onClick={() => proto.undo(pin.id)}>
+            Undo
+          </button>
+        </p>
+      );
+    case "failed":
+      return (
+        <div className="pp-panel__decide">
+          <button type="button" className="btn btn-secondary" onClick={() => proto.skip(pin.id)}>
+            Skip
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => proto.retry(pin.id)}>
+            <ArrowCounterClockwiseIcon weight="bold" aria-hidden="true" />
+            Retry tonight
+          </button>
+        </div>
+      );
+    case "posted":
+      return (
+        <p className="pp-note">
+          Posted {longDay(pin.day)} · {pin.stats?.impressions ?? 0} impressions ·{" "}
+          {pin.stats?.clicks ?? 0} clicks. Its numbers and link are under Details.
+        </p>
+      );
+    default:
+      return (
+        <p className="pp-note">
+          Posts {longDay(pin.day)}, {pin.date} at {pin.time}. Change it under Details.
+        </p>
+      );
+  }
+}
+
+type PanelTab = "pin" | "details";
+
+/** The selected pin in two tabs: Pin, the picture (or playing video) sized to the window with
+ * Approve and Skip, and Details, the rest. The panel never scrolls by itself: the Pin tab fits
+ * the window and the Details tab lets the page scroll. */
+function PinPanel({ pin }: { pin: ProtoPin }) {
+  const [tab, setTab] = useState<PanelTab>("pin");
+  return (
+    <aside
+      className={tab === "pin" ? "pp-panel pp-panel--fit" : "pp-panel pp-panel--grow"}
+      aria-label={`${longDay(pin.day)} pin`}
+    >
+      <Tabs<PanelTab>
+        label="Pin"
+        className="pp-panel__tabs"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "pin", label: "Pin" },
+          { id: "details", label: "Details" },
+        ]}
+      />
+      {tab === "pin" ? (
+        <div className="pp-pane">
+          <PinImage pin={pin} play className="pp-pane__pic" />
+          <div className="pp-pane__line">
+            <span>
+              <b>
+                {longDay(pin.day)}, {pin.date}
+              </b>{" "}
+              · {pin.titles[pin.pick]}
+            </span>
+            {pin.status !== "pending" && <StatusTag status={pin.status} />}
+          </div>
+          <PatternLabel pin={pin} />
+          <PinPaneActions pin={pin} />
+        </div>
+      ) : (
+        <PinDetails pin={pin} picture={false} />
+      )}
+    </aside>
+  );
+}
+
 function weekMeta(week: boolean, c: ReturnType<typeof counts>, days: string): string {
   if (!week) return `${WEEK} · ${days}, 8 pm ET · ${c.approved} of ${c.total} approved`;
   const empty = c.skipped > 0 ? ` · ${c.skipped} empty` : "";
@@ -218,12 +324,7 @@ function SidePanel({
   onFill: () => void;
   onFilled: () => void;
 }) {
-  if (pin.status !== "skipped")
-    return (
-      <aside key={pin.id} className="pp-panel" aria-label={`${longDay(pin.day)} pin`}>
-        <PinDetails pin={pin} />
-      </aside>
-    );
+  if (pin.status !== "skipped") return <PinPanel key={pin.id} pin={pin} />;
   if (filling) return <FillPanel slot={slot} pin={pin} onDone={onFilled} />;
   return (
     <aside className="pp-panel">
@@ -284,7 +385,8 @@ function WeekAlerts({
 export function DesktopWeek() {
   const state = useProto();
   const { pins, phase } = state;
-  const [selId, setSelId] = useState(pins[0]?.id ?? "");
+  const { id } = useParams();
+  const [selId, setSelId] = useState(id ?? pins[0]?.id ?? "");
   const [fillId, setFillId] = useState<string | null>(null);
   const sel = pins.find((p) => p.id === selId) ?? pins[0];
   if (!sel) return null;
