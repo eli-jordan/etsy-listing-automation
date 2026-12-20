@@ -4,9 +4,14 @@ Chromium with a finger and in WebKit, the engine of the seller's iPhone."""
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import pytest
 from PIL import Image, ImageChops, ImageStat
+
+from tests.support.browser import eventually
+from tests.support.mobile import swipe
+from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
 
@@ -20,6 +25,49 @@ def _open_image(page, label: str = "Flat Lay 01 · Black"):
     image = page.get_by_role("dialog", name="Image 1 of 4")
     image.wait_for(state="visible")
     return image
+
+
+def _positions(root: Path) -> dict | None:
+    return read_workspace_yaml(root / "listings" / "take-a-hike" / "listing.yaml").get(
+        "template_positions"
+    )
+
+
+def test_adjust_position_moves_the_design_on_the_image_page_itself(
+    phone_page, workspace_root: Path
+) -> None:
+    """Seller review 5: Adjust position shows its controls on the image page, not a screen of
+    its own. A finger moves the design on the picture, which saves the template's position; Done
+    gives the picture its swipe back."""
+    page = phone_page
+    image = _open_image(page)
+    card = image.get_by_role("region", name="Mockup template")
+    card.get_by_role("button", name="Adjust position").tap()
+
+    box = image.get_by_role("button", name=_BOX)
+    box.wait_for(state="visible")
+    assert page.get_by_role("dialog").count() == 1
+    card.get_by_role("button", name="Reset to template").wait_for(state="visible")
+    start = box.bounding_box()
+    centre = (start["x"] + start["width"] / 2, start["y"] + start["height"] / 2)
+    swipe(page, centre, (centre[0] + 30, centre[1] + 20))
+
+    eventually(page, lambda: _positions(workspace_root) is not None, "the position saved")
+    assert set(_positions(workspace_root) or {}) == {"flat-lay-01"}
+    moved = box.bounding_box()
+    # As far as the workspace's offset limit lets it.
+    assert moved["x"] > start["x"] + 5
+    assert moved["y"] > start["y"] + 5
+    # The swipe was the design's: the page stayed on its image.
+    page.get_by_role("dialog", name="Image 1 of 4").wait_for(state="visible")
+
+    card.get_by_role("button", name="Done").click()
+    picture = image.get_by_role("img", name="Flat Lay 01 · Black")
+    picture.wait_for(state="visible")
+    frame = picture.bounding_box()
+    middle = frame["y"] + frame["height"] / 2
+    swipe(page, (frame["x"] + frame["width"] - 30, middle), (frame["x"] + 30, middle))
+    page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
 
 
 def _shot(page, clip: dict) -> Image.Image:

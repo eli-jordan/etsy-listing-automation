@@ -407,7 +407,7 @@ def test_the_images_list_stands_alone_and_its_image_page_leaves_reordering_to_it
     page = phone_page
     _open_editor(page, "Listing images")
     page.get_by_role("list", name="Listing images").wait_for(state="visible")
-    # No preview pane a scroll below the gallery: Adjust position opens it full screen.
+    # No preview pane a scroll below the gallery: an image's page adjusts its picture in place.
     assert page.locator(".preview-pane").count() == 0
     assert not page.get_by_role("tab", name="Files", exact=True).is_visible()
     assert page.get_by_text("Drag ⋮⋮ to reorder", exact=False).count() == 0
@@ -682,26 +682,6 @@ def test_the_sections_and_their_issue_counts_fit_a_320px_screen(
         context.close()
 
 
-def test_design_position_opens_the_preview_full_screen_ready_to_position(phone_page) -> None:
-    page = phone_page
-    _open_editor(page, "Listing images")
-    screen = _open_image(page, "Flat Lay 01 · Black")
-    screen.get_by_role("button", name="Adjust position").tap()
-
-    sheet = page.get_by_role("dialog", name="flat-lay-01 · black")
-    switch = sheet.get_by_role("switch", name="Adjust position")
-    switch.wait_for(state="visible")
-    assert switch.get_attribute("aria-checked") == "true"
-    page.wait_for_timeout(500)  # the sheet's slide up
-    # The whole picture on screen, under the sheet's title.
-    stage = sheet.locator(".preview-stage").bounding_box()
-    assert stage["y"] + stage["height"] <= page.viewport_size["height"]
-
-    sheet.get_by_role("button", name="Done").tap()
-    sheet.wait_for(state="detached")
-    assert screen.is_visible()
-
-
 def test_adjust_position_shows_on_a_template_whose_photos_kept_an_older_name(
     phone_page, workspace_root: Path
 ) -> None:
@@ -726,10 +706,10 @@ def test_adjust_position_shows_on_a_template_whose_photos_kept_an_older_name(
     screen = _open_image(page, "Folded With Hat · Black")
     card = screen.get_by_role("region", name="Mockup template")
     card.get_by_role("button", name="Adjust position").tap()
-    sheet = page.get_by_role("dialog", name="folded-with-hat · black")
-    switch = sheet.get_by_role("switch", name="Adjust position")
-    switch.wait_for(state="visible")
-    assert switch.get_attribute("aria-checked") == "true"
+    screen.get_by_role(
+        "button", name="Design position — drag to move, arrow keys to nudge"
+    ).wait_for(state="visible")
+    card.get_by_role("button", name="Done").wait_for(state="visible")
 
 
 _LISTING = Path("listings") / "take-a-hike"

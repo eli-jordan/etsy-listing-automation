@@ -18,7 +18,7 @@ import { type EditableImage, isEditable } from "../imageLayers";
 import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
 import * as edits from "../mediaEdits";
 import type { ImagePageEdits, ImagePageRoute } from "../useImageEditorRoute";
-import { ImagePage } from "./ImagePage";
+import { type Adjusting, ImagePage } from "./ImagePage";
 import { ImagesList } from "./ImagesList";
 import { AddTemplatePage } from "./AddTemplatePage";
 import { ColourPicker } from "./ColourPicker";
@@ -62,10 +62,11 @@ interface Props {
   onFlush: (() => void) | undefined;
   /** A saved listing's: what the page edits besides the gallery. */
   pageEdits: ImagePageEdits | undefined;
-  onPosition: (() => void) | undefined;
-  /** Position mode's screen, over the page. */
-  adjust: ReactNode;
+  /** The open image's Adjust position, for a mockup whose design can be positioned. */
+  adjusting: Adjusting | null;
 }
+
+export type { Adjusting };
 
 export function PhoneImages({
   detail,
@@ -88,8 +89,7 @@ export function PhoneImages({
   onUpdate,
   onFlush,
   pageEdits,
-  onPosition,
-  adjust,
+  adjusting,
 }: Props) {
   const [adding, setAdding] = useState(false);
   // The open image's layer editor, which the Layers card opens and the picture's boxes move.
@@ -216,7 +216,7 @@ export function PhoneImages({
               onRecolour={(colour) => apply(edits.recolour(detail, pageIndex, colour))}
             />
           )}
-          onPosition={onPosition}
+          adjusting={adjusting}
         />
       )}
       {shown !== null && items[shown] !== undefined && (
@@ -229,7 +229,6 @@ export function PhoneImages({
           onClose={() => setShown(null)}
         />
       )}
-      {adjust}
     </div>
   );
 }

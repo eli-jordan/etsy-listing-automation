@@ -1,5 +1,5 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import { type ReactNode, useCallback, useState } from "react";
+import { useState } from "react";
 import { templatePhotoUrl } from "../../api/calibrator";
 import { listingSceneArtworkUrl } from "../../api/listings";
 import { client, dataOf } from "../../api/client";
@@ -17,7 +17,6 @@ import { useGallery } from "./gallery";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
-import { PhoneScreen } from "../../phone/PhoneScreen";
 import { useIsPhone } from "../../phone/usePhone";
 import { useData } from "../../shell/query";
 import { isBoolean, isNullableNumber, useViewState, viewScope } from "./editorView";
@@ -36,7 +35,7 @@ import {
 import type { TemplateActions } from "./LocatorTemplate";
 import * as edits from "./mediaEdits";
 import { imageIndex, useImagePage } from "./phone/imageAddress";
-import { PhoneImages } from "./phone/PhoneImages";
+import { type Adjusting, PhoneImages } from "./phone/PhoneImages";
 import type { LiveSource } from "./positions/useLiveScene";
 import { type Positioning, positionTarget, usePositioning } from "./positions/usePositioning";
 import type { ImagePageEdits, ImagePageRoute } from "./useImageEditorRoute";
@@ -113,12 +112,9 @@ export function ImagesTab({
   );
   const [actualSize, setActualSize] = useViewState(scope, "actual-size", false, isBoolean);
 
-  const { adjusting, startAdjusting, stopAdjusting } = useAdjustScreen();
-
   function pointAt(next: Focus) {
     setPointed(next);
     setRemembered(focusRef(next));
-    stopAdjusting();
   }
 
   const localRead = useData({
@@ -171,18 +167,24 @@ export function ImagesTab({
   );
   const positioning = usePositioning({
     positions: detail.template_positions,
+    // A phone's template card says it already, under its colours.
     appliesTo: (template) =>
-      `Applies to all ${templateEntries(detail.media, template)} ${template} colours in this listing`,
+      phone
+        ? null
+        : `Applies to all ${templateEntries(detail.media, template)} ${template} colours in this listing`,
     ...target,
     summary: templates.find((t) => t.name === target.template),
     savedComposite: view?.picture ?? "",
     saved,
     onPositions: (positions) => onUpdate({ template_positions: positions }),
     onFlush,
-    adjustScreen: phone,
+    phone,
   });
-
-  const adjustable = adjustTarget(phone, selectedIndex, positioning);
+  const adjusting = useAdjusting(
+    page.key,
+    phone && selectedIndex !== null ? positioning : null,
+    liveSource(detail, focus, selectedIndex),
+  );
   const templateActions: TemplateActions = {
     onToggleTemplate: (template, colour) => apply(edits.toggleEntry(state, template, colour)),
     onAddMissingColours: (template) => apply(edits.addEveryMissingColour(state, template)),
@@ -214,7 +216,6 @@ export function ImagesTab({
       opener={reelOpener(view, setLightboxIndex)}
       emptyText={emptyStageText(phone)}
       phone={phone}
-      adjustScreen={phone}
       actions={
         view === null ? null : (
           <>
@@ -239,12 +240,6 @@ export function ImagesTab({
     );
   }
 
-  const adjust = (
-    <AdjustScreen open={adjusting} target={adjustable} view={view} onClose={stopAdjusting}>
-      {pane}
-    </AdjustScreen>
-  );
-
   if (phone) {
     return (
       <PhoneImages
@@ -268,8 +263,7 @@ export function ImagesTab({
         onUpdate={onUpdate}
         onFlush={onFlush}
         pageEdits={pageEdits}
-        onPosition={adjustHandler(adjustable, startAdjusting)}
-        adjust={adjust}
+        adjusting={adjusting}
       />
     );
   }
@@ -340,16 +334,31 @@ function useCheckedView(view: FocusView | null): FocusView | null {
   return { ...view, picture: src, notes };
 }
 
-/** Adjust, on a phone, opens straight into Position mode, since
- * adjusting is what it is for. */
-function useAdjustScreen() {
-  const [adjusting, setAdjusting] = useState(false);
-  const stopAdjusting = useCallback(() => setAdjusting(false), []);
-  const startAdjusting = useCallback((positioning: Positioning) => {
-    setAdjusting(true);
-    if (!positioning.on) positioning.toggle();
-  }, []);
-  return { adjusting, startAdjusting, stopAdjusting };
+/**
+ * A phone's Adjust position, in place on the open image page: Position mode on from Adjust
+ * position until Done, for that page alone, so another page opens with its picture's swipe and
+ * tap.
+ */
+function useAdjusting(
+  pageKey: string | undefined,
+  positioning: Positioning | null,
+  source: LiveSource | null,
+): Adjusting | null {
+  const [adjusted, setAdjusted] = useState<string | undefined>(undefined);
+  if (positioning === null || source === null || pageKey === undefined) return null;
+  return {
+    positioning,
+    source,
+    on: adjusted === pageKey,
+    start: () => {
+      setAdjusted(pageKey);
+      if (!positioning.on) positioning.toggle();
+    },
+    done: () => {
+      setAdjusted(undefined);
+      if (positioning.on) positioning.toggle();
+    },
+  };
 }
 
 /** What the desktop's preview points at: the last thing pointed at, or the first image. A phone
@@ -369,13 +378,6 @@ function pointedFocus(
   );
 }
 
-function adjustHandler(
-  target: Positioning | null,
-  start: (positioning: Positioning) => void,
-): (() => void) | undefined {
-  return target === null ? undefined : () => start(target);
-}
-
 /** What a phone's open image page points the preview at, for its Adjust position. */
 function pageFocus(
   media: readonly MediaEntry[],
@@ -385,40 +387,6 @@ function pageFocus(
 ): Focus | null {
   const entry = index === null ? undefined : media[index];
   return entry === undefined ? null : restoreFocus(entryFocus(entry), templates, files);
-}
-
-/** Position mode opens on its own screen on a phone, from the image page's Adjust position. */
-function adjustTarget(
-  phone: boolean,
-  selectedIndex: number | null,
-  positioning: Positioning | null,
-): Positioning | null {
-  return phone && selectedIndex !== null ? positioning : null;
-}
-
-function AdjustScreen({
-  open,
-  target,
-  view,
-  onClose,
-  children,
-}: {
-  open: boolean;
-  target: Positioning | null;
-  view: FocusView | null;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  if (!open || target === null || view === null) return null;
-  return (
-    <PhoneScreen
-      title={view.title}
-      onClose={onClose}
-      className="adjust-screen phone:[&_.phone-screen\_\_body]:p-[var(--space-3)_var(--space-3)_calc(var(--space-3)+env(safe-area-inset-bottom,0px))]"
-    >
-      {children}
-    </PhoneScreen>
-  );
 }
 
 /** A saved listing's gallery can take a canvas, which only the image editor can draw. */

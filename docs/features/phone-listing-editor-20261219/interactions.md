@@ -173,7 +173,10 @@ what a tap does. Its looks give way to the app's phone UI (spec, _Consistency_).
      changing this image to that colour in the same gallery place (seller
      review 3; a colour the template already has its own image in is marked
      "in gallery" and can't be picked); **Adjust position** (the desktop
-     switch's words), opening the existing Position mode; and the **Use for Etsy colour swatches** switch
+     switch's words), turning on the existing Position mode in place
+     (seller review 5): the picture becomes the Position stage, its swipe
+     and slideshow tap held off, and the card holds Reset to template and
+     **Done**; and the **Use for Etsy colour swatches** switch
      with one line explaining that it adds the missing colours. Position and
      the switch apply to every colour of the template.
 
