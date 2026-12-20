@@ -1,7 +1,7 @@
 import { CircleHalfIcon } from "@phosphor-icons/react/dist/csr/CircleHalf";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type ReactNode, useId, useState } from "react";
-import { listingDesignThumbnailUrl } from "../../api/listings";
+import { listingDesignPreviewUrl } from "../../api/listings";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { Spinner } from "../../components/ui/Spinner";
 import { Switch } from "../../components/ui/Switch";
@@ -124,8 +124,10 @@ export function PhoneArtworkStrip(props: PhoneStripProps) {
   );
 }
 
+/** The design's preview (1200px), not its 160px thumbnail: the one-design tile spans the phone,
+ * and a phone's screen draws it at two or three times its CSS size. */
 function artworkOf(file: string | null): string | null {
-  return file === null ? null : listingDesignThumbnailUrl(refName(file));
+  return file === null ? null : listingDesignPreviewUrl(refName(file));
 }
 
 /** A slot's file name, the upload under way, or what to do while it is empty. */
