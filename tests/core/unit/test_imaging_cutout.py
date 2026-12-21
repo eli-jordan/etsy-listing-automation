@@ -6,6 +6,7 @@ the script's own functions before the move, so the moved code is pinned to the s
 from __future__ import annotations
 
 import hashlib
+import platform
 from pathlib import Path
 
 import numpy as np
@@ -66,6 +67,20 @@ CAPTURED = {
 }
 
 
+ARM64_CUTS = {
+    "magenta soft": "23bd8ceb3343816b2f570bc36364875e3824682bf5362ac703eac30f9274fc9b",
+    "green soft": "16ac4052c11262fcb7d22f3e36f969c59702017fb26f9c26805203c56149d593",
+}
+"""The soft fixtures' cut prints on arm64, captured on an Apple silicon Mac: resampling there
+rounds some soft-edge pixels differently from x86, where the digests above were captured."""
+
+
+def _cut_digest(name: str, x86: str) -> str:
+    if platform.machine() in ("arm64", "aarch64"):
+        return ARM64_CUTS.get(name, x86)
+    return x86
+
+
 def _digest(pixels: np.ndarray) -> str:
     return hashlib.sha256(np.ascontiguousarray(pixels).tobytes()).hexdigest()
 
@@ -83,7 +98,7 @@ def test_the_moved_cutout_matches_the_script_pixel_for_pixel(name: str, tmp_path
 
     with Image.open(tmp_path / "print.png") as image:
         assert (image.size, image.mode) == ((4500, 5400), "RGBA")
-        assert _digest(np.asarray(image)) == cut
+        assert _digest(np.asarray(image)) == _cut_digest(name, cut)
     assert _digest(despill(pixels, key)) == despilled
     assert _digest(art_mask(pixels, key)) == mask
 

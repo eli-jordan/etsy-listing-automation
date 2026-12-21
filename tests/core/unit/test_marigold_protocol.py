@@ -105,3 +105,24 @@ def test_reply_missing_a_declared_field_is_malformed():
     del document["installed_packages"]
     with pytest.raises(ValidationError, match="installed_packages"):
         REPLY.validate_json(v1_line(type="hello", request_id="h", **document))
+
+
+def test_a_worker_that_predates_macos_support_runs_on_cuda():
+    hello = REPLY.validate_json(v1_line(type="hello", request_id="h", **capabilities_document()))
+    assert isinstance(hello, HelloReply)
+    assert hello.device == "cuda"
+    assert hello.has_gpu
+
+
+def test_a_mac_worker_reports_mps_without_a_cuda_version():
+    document = {**capabilities_document(), "cuda": False, "device": "mps", "cuda_version": None}
+    hello = REPLY.validate_json(v1_line(type="hello", request_id="h", **document))
+    assert isinstance(hello, HelloReply)
+    assert hello.has_gpu
+
+
+def test_a_cuda_worker_without_cuda_has_no_gpu():
+    document = {**capabilities_document(), "cuda": False}
+    hello = REPLY.validate_json(v1_line(type="hello", request_id="h", **document))
+    assert isinstance(hello, HelloReply)
+    assert not hello.has_gpu

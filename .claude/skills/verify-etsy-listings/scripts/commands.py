@@ -189,12 +189,19 @@ def _point_extension_at_run(state: RunState) -> None:
     _say(f"extension's App URL now {state.url}")
 
 
+def _system_path() -> list[str]:
+    """The operating system's own commands, and nothing a user installed."""
+    if sys.platform == "win32":
+        system = os.environ.get("SYSTEMROOT", r"C:\Windows")
+        return [rf"{system}\System32", system]
+    return ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+
+
 def child_env(state: RunState) -> dict[str, str]:
     """No vendor secrets, no inherited workspace, a home of the run's own, and a PATH that
     finds no AI, T3 or restic CLI."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(SECRET_PREFIXES)}
-    system = os.environ.get("SYSTEMROOT", r"C:\Windows")
-    env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), rf"{system}\System32", system])
+    env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), *_system_path()])
     env.update(USERPROFILE=state.home, HOME=state.home, ETSY_LISTINGS_ROOT=state.workspace)
     env["ETSY_LISTINGS_RESTIC_BINARY"] = str(Path(state.home) / "no-restic")
     if state.mode == "real":
@@ -215,7 +222,8 @@ def server_env(state: RunState) -> dict[str, str]:
     env = child_env(state)
     if state.mode != "real":
         return env
-    real_restic = Path(state.real_home) / ".etsy-listings" / "restic" / "0.19.1" / "restic.exe"
+    restic = "restic.exe" if sys.platform == "win32" else "restic"
+    real_restic = Path(state.real_home) / ".etsy-listings" / "restic" / "0.19.1" / restic
     env.update(
         USERPROFILE=state.real_home,
         HOME=state.real_home,

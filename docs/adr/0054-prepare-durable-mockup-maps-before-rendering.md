@@ -193,3 +193,18 @@ are never served as level-one scenes; they age out of the scene cache. The
 render stage's scene hash does not include the level, so no listing is marked
 stale and nothing is re-uploaded. A render written later for another reason
 carries the new bytes.
+
+## Amendment, 2026-12-21: macOS on Apple silicon for testing
+
+Preparation also runs on macOS arm64 through PyTorch's MPS backend, so the
+seller can test template preparation on a Mac. Native Windows with NVIDIA CUDA
+stays the production target and the reference for map quality and timing. The
+worker lock covers both platforms; Windows resolves the same packages as before.
+
+On MPS the pipeline moves to the GPU whole instead of using CPU offload, since
+unified memory makes offload pointless, and the seeded generator runs on the
+CPU. fp16 inference on MPS does not reproduce CUDA bytes, so maps prepared on a
+Mac differ from Windows maps of the same template. Each accepted map is a
+durable asset hashed by its own content, so this changes no rendering or
+hashing rule; it only means a Mac is not a substitute for Windows when
+measuring quality or latency.

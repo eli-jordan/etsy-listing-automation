@@ -1,8 +1,18 @@
 import hashlib
 import json
 import os
+import tomllib
+from pathlib import Path
 
-from etsy_listings.core.preparation.installation import REVISIONS, NativeInstaller
+import pytest
+
+from etsy_listings.core.preparation.installation import (
+    REVISIONS,
+    NativeInstaller,
+    locked_packages,
+    worker_environment,
+)
+from etsy_listings.core.preparation.runtime import ENGINE_VERSION, SetupError
 
 from tests.support.marigold import capabilities_document
 
@@ -106,3 +116,63 @@ def test_same_size_damage_is_caught_by_explicit_verification_only(tmp_path):
     assert "integrity" in report.problem
     # A failed verification is not remembered as a pass.
     assert not installer.inspect(target, weights, "1.0.0").available
+
+
+DISTRIBUTION = Path(__file__).parents[3] / "src/etsy_listings/core/preparation/distribution"
+WINDOWS = {"sys_platform": "win32", "platform_machine": "AMD64", "platform_system": "Windows"}
+MAC = {"sys_platform": "darwin", "platform_machine": "arm64", "platform_system": "Darwin"}
+
+
+@pytest.mark.parametrize(
+    ("machine", "torch", "only_here", "elsewhere"),
+    [
+        (WINDOWS, "2.8.0+cu128", "colorama", "hf-xet"),
+        (MAC, "2.8.0", "hf-xet", "colorama"),
+    ],
+)
+def test_the_worker_lock_is_read_for_the_platform_it_installs_on(
+    machine, torch, only_here, elsewhere
+):
+    lock = tomllib.loads(
+        (DISTRIBUTION / "uv.lock").read_text(encoding="utf-8"),
+    )
+    packages = locked_packages(lock, {**worker_environment(), **machine})
+    assert packages["etsy-marigold-worker"] == ENGINE_VERSION
+    assert packages["torch"] == torch
+    assert only_here in packages
+    assert elsewhere not in packages
+
+
+def test_a_lock_entry_matching_two_packages_is_refused():
+    lock = {
+        "package": [
+            {
+                "name": "etsy-marigold-worker",
+                "version": "1.0.0",
+                "dependencies": [{"name": "torch"}],
+            },
+            {"name": "torch", "version": "2.8.0"},
+            {"name": "torch", "version": "2.8.0+cu128"},
+        ]
+    }
+    with pytest.raises(SetupError, match="Ambiguous"):
+        locked_packages(lock, worker_environment())
+
+
+def test_a_worker_without_a_gpu_is_not_available(tmp_path):
+    target = tmp_path / "installation"
+    (target / "distribution").mkdir(parents=True)
+    (target / "distribution" / "uv.lock").write_text(
+        '[[package]]\nname="etsy-marigold-worker"\nversion="1.0.0"', encoding="utf-8"
+    )
+    (target / "installation.json").write_text(
+        json.dumps({"schema_version": 1, "engine_version": "1.0.0", "files": {}, "weights": {}}),
+        encoding="utf-8",
+    )
+    tmp_path.joinpath("weights").mkdir()
+
+    def runner(command, **kwargs):
+        return json.dumps({**capabilities_document(), "cuda": False})
+
+    report = NativeInstaller(command_runner=runner).verify(target, tmp_path / "weights", "1.0.0")
+    assert not report.available

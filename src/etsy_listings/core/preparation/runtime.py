@@ -13,7 +13,7 @@ from etsy_listings.core.user_directory import user_directory
 from etsy_listings.core.workspace.atomic import write_json_atomic
 from etsy_listings.core.workspace.trees import remove_tree
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.0.1"
 _LOCK = threading.Lock()
 
 

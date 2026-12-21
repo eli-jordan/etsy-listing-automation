@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, NoReturn, Protocol
 
+from packaging.markers import Marker, default_environment
 from PIL import Image
 
 from etsy_listings.core.preparation.distribution.src.marigold_worker.protocol import (
@@ -28,7 +29,74 @@ VERIFIED_FILE = "verified.json"
 verification."""
 
 PYTHON_VERSION = "3.12.14"
+PYTHON_MINOR = PYTHON_VERSION.rsplit(".", 1)[0]
 REVISIONS = tuple(CHECKPOINT_REVISIONS.values())
+WORKER_PACKAGE = "etsy-marigold-worker"
+SUPPORTED_PLATFORMS = {("Windows", "AMD64"), ("Darwin", "arm64")}
+
+
+def _venv_python(project: Path) -> Path:
+    if platform.system() == "Windows":
+        return project / ".venv" / "Scripts" / "python.exe"
+    return project / ".venv" / "bin" / "python"
+
+
+def _venv_metadata(project: Path) -> Iterable[Path]:
+    if platform.system() == "Windows":
+        site_packages = project / ".venv" / "Lib" / "site-packages"
+    else:
+        site_packages = project / ".venv" / "lib" / f"python{PYTHON_MINOR}" / "site-packages"
+    return site_packages.glob("*.dist-info/METADATA")
+
+
+def worker_environment() -> dict[str, str]:
+    """Marker values for the worker's interpreter on this machine."""
+    return {
+        **{key: str(value) for key, value in default_environment().items()},
+        "python_version": PYTHON_MINOR,
+        "python_full_version": PYTHON_VERSION,
+        "implementation_name": "cpython",
+        "platform_python_implementation": "CPython",
+    }
+
+
+def locked_packages(lock: dict[str, Any], environment: dict[str, str]) -> dict[str, str]:
+    """The lock's packages that ``uv sync`` installs for ``environment``: the
+    worker and every dependency reachable through markers that hold there."""
+    candidates: dict[str, list[dict[str, Any]]] = {}
+    for package in lock["package"]:
+        candidates.setdefault(package["name"], []).append(package)
+    installed: dict[str, str] = {}
+    pending = [*candidates[WORKER_PACKAGE]]
+    while pending:
+        package = pending.pop()
+        if package["name"] not in installed:
+            installed[package["name"]] = package["version"]
+            pending.extend(_dependencies(package, candidates, environment))
+    return installed
+
+
+def _dependencies(
+    package: dict[str, Any],
+    candidates: dict[str, list[dict[str, Any]]],
+    environment: dict[str, str],
+) -> list[dict[str, Any]]:
+    """The lock entries ``package`` depends on in ``environment``."""
+    return [
+        _entry(dependency, candidates)
+        for dependency in package.get("dependencies", [])
+        if "marker" not in dependency or Marker(dependency["marker"]).evaluate(environment)
+    ]
+
+
+def _entry(
+    dependency: dict[str, Any], candidates: dict[str, list[dict[str, Any]]]
+) -> dict[str, Any]:
+    version = dependency.get("version")
+    matches = [p for p in candidates[dependency["name"]] if version in (None, p["version"])]
+    if len(matches) != 1:
+        _unverified(f"Ambiguous worker lock entry for {dependency['name']}")
+    return matches[0]
 
 
 def _unverified(message: str) -> NoReturn:
@@ -113,9 +181,10 @@ class NativeInstaller:
             raise SetupError(f"Native Marigold setup failed: {exc}") from exc
 
     def _install(self, target: Path, weights: Path, version: str) -> Capability:
-        if platform.system() != "Windows" or platform.machine() != "AMD64":
+        if (platform.system(), platform.machine()) not in SUPPORTED_PLATFORMS:
             raise SetupError(
-                "Marigold setup supports native Windows x64 with NVIDIA CUDA. WSL is not required."
+                "Marigold setup supports native Windows x64 with NVIDIA CUDA, and macOS on "
+                "Apple silicon for testing. WSL is not required."
             )
         uv = shutil.which("uv")
         if uv is None:
@@ -142,7 +211,7 @@ class NativeInstaller:
                 str(project.resolve()),
             ]
         )
-        python = project / ".venv" / "Scripts" / "python.exe"
+        python = _venv_python(project)
         command = worker_command(python, weights)
         self._run([*command, "--install-weights"])
         capabilities = Capabilities.model_validate_json(
@@ -202,8 +271,7 @@ class NativeInstaller:
 
     def _verify_packages(self, project: Path, capabilities: Capabilities) -> None:
         lock = tomllib.loads((project / "uv.lock").read_text(encoding="utf-8"))
-        expected = {p["name"]: p["version"] for p in lock["package"]}
-        if capabilities.installed_packages != expected:
+        if capabilities.installed_packages != locked_packages(lock, worker_environment()):
             raise SetupError("Installed packages do not match the complete worker lock")
 
     def _stamps(self, target: Path, weights: Path) -> dict[str, list[int]]:
@@ -219,7 +287,7 @@ class NativeInstaller:
         for revision, files in manifest["weights"].items():
             relatives = [f"{revision}/{relative}" for relative in files]
             paths.extend(_contained(weights, relatives, "Unsafe checkpoint path"))
-        paths.extend((project / ".venv/Lib/site-packages").glob("*.dist-info/METADATA"))
+        paths.extend(_venv_metadata(project))
         stamps = {}
         for path in paths:
             stat = path.stat()
@@ -255,7 +323,7 @@ class NativeInstaller:
         return self.verify(target, weights, version)
 
     def verify(self, target: Path, weights: Path, version: str) -> Capability:
-        """Full check: hash every file, ask the worker for its packages and CUDA,
+        """Full check: hash every file, ask the worker for its packages and GPU,
         and record the file stamps that :meth:`inspect` compares against."""
         record_file = target / VERIFIED_FILE
         try:
@@ -292,13 +360,13 @@ class NativeInstaller:
             project = target / "distribution"
             _check_distribution(project, manifest["files"])
             _check_weights(weights, manifest["weights"])
-            python = project / ".venv" / "Scripts" / "python.exe"
+            python = _venv_python(project)
             capabilities = Capabilities.model_validate_json(
                 self._run([*worker_command(python, weights), "--capabilities"], timeout=120)
             )
             self._verify_packages(project, capabilities)
-            if capabilities.engine_version != version or capabilities.cuda is not True:
-                _unverified("Native worker or CUDA capability is unavailable")
+            if capabilities.engine_version != version or not capabilities.has_gpu:
+                _unverified("Native worker or GPU capability is unavailable")
             return Capability(
                 available=True,
                 problem=None,
