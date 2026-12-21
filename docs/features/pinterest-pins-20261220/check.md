@@ -61,7 +61,8 @@ Look at:
 Look at the first pin on Pinterest at its slot time:
 
 - it is live at the slot's time and shows the right image, title, description and board;
-- its link opens the listing on `naturallyinkedstudio.etsy.com` (Share & Save);
+- its link opens the listing on `naturallyinkedstudio.etsy.com` (Share & Save). The app
+  builds it as `/listing/<id>` with no slug; spike S2 only tried links with one;
 - after Pinterest's scrape (24–48 hours) it shows Rich Pin product details (title and price);
 - the app shows the pin as Posted.
 
@@ -81,19 +82,18 @@ details opens the right pin; Pin stats shows its impressions, saves and outbound
 
 ### The Kittl model for AI scenes
 
-The `pinterest-week` skill tells the agent to call `kittl-generate-media` with the "Nano
-Banana 2.1" model at 2K and 2:3. The spike used "Nano Banana 3 2K" (spikes, *S5*). Check the
-model name is one `kittl-list-media-generation-models` lists, and that the scene comes back
-2:3 and at least 1000 px wide.
+The AI-scene turn generates with Kittl's Nano Banana 3 2K (model id
+`cmxera3wh0plk0hcmm81hymap`, 20 tokens), as spike S5 chose. Check it does so on the real
+Kittl, and that the scene is at least 1000 × 1500 (2:3).
 
 **Result:**
 
 ### The verify turn's page for scheduled pins
 
-Scheduled pins are under the profile's Created tab → "Scheduled Pins"
-(`https://no.pinterest.com/<account>/_created/`); `/_scheduled/` redirects to the home feed.
-The skill's *Turn: verify* says only "open the profile's scheduled pins on pinterest.com".
-Check the agent finds the list without help, and add the path to the skill if it doesn't.
+The skill's *Turn: verify* sends the agent to the profile's **Created** tab and its
+"Scheduled Pins" row (`https://<locale>.pinterest.com/<account>/_created/`), since
+`/_scheduled/` redirects to the home feed. Check the verify turn finds every uploaded pin there
+and ends with `week verified`, end to end.
 
 **Result:**
 
