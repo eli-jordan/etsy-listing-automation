@@ -829,6 +829,13 @@
   border-radius: 12px;
 }
 
+/* A fixed height would stretch a square past the panel's width; size it by width instead. */
+.pp-pane__pic.pp-img--square {
+  height: auto;
+  min-height: 0;
+  width: min(100%, calc(100vh - 360px));
+}
+
 .pp-pane__line {
   display: flex;
   align-items: center;
