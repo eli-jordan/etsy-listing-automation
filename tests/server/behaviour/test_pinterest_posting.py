@@ -361,6 +361,7 @@ def test_the_first_verify_turn_follows_the_upload_shortly(world: World) -> None:
     verify = world.sent[1]
     assert "Turn: verify" in verify
     assert "verify-1.json" in verify
+    assert "is `missing`" in verify  # not `failed`: a later check looks again
     check = json.loads((world.run() / "verify-1.json").read_text(encoding="utf-8"))
     [expected] = check["pins"]
     assert (expected["id"], expected["title"], expected["board"]) == (
