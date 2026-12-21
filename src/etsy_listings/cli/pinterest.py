@@ -90,7 +90,12 @@ Prompt = Annotated[
 Title = Annotated[str, typer.Option("--title", help="Up to 100 characters.")]
 Description = Annotated[str, typer.Option("--description", help="Up to 500 characters.")]
 Variant = Annotated[
-    str | None, typer.Option("--variant", help="The listing's SEO variant this wording is.")
+    str | None,
+    typer.Option(
+        "--variant",
+        help="An unused SEO variant of the listing's, from shortlist.json or seo set; give its "
+        "title and description word for word.",
+    ),
 ]
 Listing = Annotated[str, typer.Argument(help="The listing's name.", metavar="LISTING")]
 Board = Annotated[str, typer.Option("--board", help="The board's name.")]
