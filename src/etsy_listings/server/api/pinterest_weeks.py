@@ -8,8 +8,9 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Request, UploadFile
 
-from etsy_listings.core.application.pinterest import posting, seo, weeks
+from etsy_listings.core.application.pinterest import posting, readback, seo, weeks
 from etsy_listings.core.application.pinterest.posting import Uploaded, Verified
+from etsy_listings.core.application.pinterest.readback import ReadBack, ReadbackAnswer
 from etsy_listings.core.application.pinterest.seo import SeoAnswer, SeoVariants
 from etsy_listings.core.application.pinterest.weeks import (
     AgentAnswer,
@@ -98,6 +99,12 @@ def week_verified(request: Request, week: date, body: Verified) -> AgentAnswer:
     return posting.week_verified(
         app_state.workspace(request), _pushes(request), week, body, now=datetime.now(UTC)
     )
+
+
+@router.post("/weeks/{week}/readback", responses=_NO_WEEK)
+def week_readback(request: Request, week: date, body: ReadBack) -> ReadbackAnswer:
+    """``pinterest week readback``: ends Monday's read-back with what the agent found."""
+    return readback.week_readback(app_state.workspace(request), week, body, now=datetime.now(UTC))
 
 
 @router.get("/seo/{listing}", responses=_NO_LISTING)

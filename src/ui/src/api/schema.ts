@@ -3327,6 +3327,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pinterest/weeks/{week}/readback": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Week Readback
+     * @description ``pinterest week readback``: ends Monday's read-back with what the agent found.
+     */
+    post: operations["week_readback_api_pinterest_weeks__week__readback_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/weeks/{week}/ready": {
     parameters: {
       query?: never;
@@ -7997,6 +8017,49 @@ export interface components {
        */
       w: number[];
     };
+    /** FoundBoard */
+    FoundBoard: {
+      /** Name */
+      name: string;
+      /** Pin Count */
+      pin_count?: number | null;
+      /** Url */
+      url?: string | null;
+    };
+    /**
+     * FoundPin
+     * @description One pin as the agent found it on Pinterest.
+     */
+    FoundPin: {
+      /** Board */
+      board: string;
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /**
+       * Impressions
+       * @default 0
+       */
+      impressions: number;
+      /**
+       * Outbound Clicks
+       * @default 0
+       */
+      outbound_clicks: number;
+      /** Pinterest Id */
+      pinterest_id?: string | null;
+      /**
+       * Saves
+       * @default 0
+       */
+      saves: number;
+      /** Title */
+      title: string;
+      /** Url */
+      url?: string | null;
+    };
     /** GarmentProfileSummary */
     GarmentProfileSummary: {
       /**
@@ -11465,6 +11528,49 @@ export interface components {
        * @description The server's VAPID public key: ``PushManager.subscribe``'s ``applicationServerKey``.
        */
       public_key: string;
+    };
+    /**
+     * ReadBack
+     * @description What ``week readback --file`` sends.
+     */
+    ReadBack: {
+      /**
+       * Boards
+       * @default []
+       */
+      boards: components["schemas"]["FoundBoard"][];
+      /**
+       * Pins
+       * @default []
+       */
+      pins: components["schemas"]["FoundPin"][];
+      /** Range End */
+      range_end?: string | null;
+    };
+    /** ReadbackAnswer */
+    ReadbackAnswer: {
+      /**
+       * Errors
+       * @default []
+       */
+      errors: components["schemas"]["FieldError"][];
+      /**
+       * Matched
+       * @default []
+       */
+      matched: string[];
+      /**
+       * Not Found
+       * @default []
+       */
+      not_found: string[];
+      /** Ok */
+      ok: boolean;
+      /**
+       * Unmatched
+       * @default []
+       */
+      unmatched: string[];
     };
     /** ReadingBody */
     ReadingBody: {
@@ -21358,6 +21464,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AgentAnswer"];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  week_readback_api_pinterest_weeks__week__readback_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReadBack"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadbackAnswer"];
         };
       };
       /** @description No such pin week */

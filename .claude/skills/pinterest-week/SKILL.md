@@ -1,6 +1,6 @@
 ---
 name: pinterest-week
-description: Pick, word and board next week's Pinterest pins in the pin week's one T3 thread. Each turn the app sends (build, remake, post, verify) names its week and ends with an `etsy-listings pinterest` command. Use when a brief names this skill or a pin week (its Monday's date, `2026-12-28`).
+description: Pick, word and board next week's Pinterest pins in the pin week's one T3 thread. Each turn the app sends (build, remake, post, verify, readback) names its week and ends with an `etsy-listings pinterest` command. Use when a brief names this skill or a pin week (its Monday's date, `2026-12-28`).
 ---
 
 # Pinterest week
@@ -133,6 +133,36 @@ Check that Pinterest scheduled every pin of the last upload.
 
 Done when `week verified` answered `ok: true`. A failed pin goes back to the seller as approved with your reason, and the next post turn tries it again while its time is far enough off.
 
+## Turn: readback
+
+Each Monday morning the app asks what Pinterest shows for the last 4 weeks of pins. It matches what you find to its own pins by title, board and date, so copy those as Pinterest shows them; don't look up the app's ids.
+
+1. **Read the list.** The brief names `readback-<monday>.json` in the run folder: the app's pins of the last 4 weeks, each with `title`, `board` and `date` (the publish date in the Pinterest account's time zone).
+2. **Read the boards.** Open the profile's boards in Chrome and note every board's name, link and pin count.
+3. **Read the stats.** Open Pinterest Analytics, set the range to the last 4 weeks (ending yesterday, Sunday) and the content type to all pins, and read each pin's impressions, saves and outbound clicks. Open each pin of the list on its board to copy its link (`https://www.pinterest.com/pin/1093453/`).
+4. **Write what you found** to the file the brief names, one entry for each pin you found, in this shape:
+
+   ```json
+   {
+     "pins": [
+       {"title": "Retro Hiking Shirt for National Park Lovers", "board": "Hiking Shirts", "date": "2026-12-21", "url": "https://www.pinterest.com/pin/1093453/", "impressions": 412, "saves": 9, "outbound_clicks": 6}
+     ],
+     "boards": [
+       {"name": "Hiking Shirts", "url": "https://www.pinterest.com/naturallyinkedstudio/hiking-shirts/", "pin_count": 12}
+     ],
+     "range_end": "2026-12-27"
+   }
+   ```
+
+   Leave out a pin you couldn't find; give `boards` only when you read the profile's boards, as they replace the ones the app knows.
+5. **End the turn**:
+
+   ```sh
+   etsy-listings pinterest week readback --week 2026-12-28 --file readback-2026-12-28-found.json
+   ```
+
+Done when `week readback` answered `ok: true`. Its `not_found` lists the app's pins you didn't report and `unmatched` the titles it couldn't place; their links and stats wait for next Monday's read-back, as the app takes one `week readback` a Monday.
+
 ## Replacing a pin
 
 ```sh
@@ -143,7 +173,7 @@ The pin keeps its slot, gets the new image and words, and goes back to the selle
 
 ## Ending a turn
 
-End every turn with exactly one command: `week ready` for a build, `pin replace` for a remake, `week uploaded` for a post, `week verified` for a verify, or `turn failed` for any turn you can't finish (with `--pin` for a remake):
+End every turn with exactly one command: `week ready` for a build, `pin replace` for a remake, `week uploaded` for a post, `week verified` for a verify, `week readback` for a readback, or `turn failed` for any turn you can't finish (with `--pin` for a remake):
 
 ```sh
 etsy-listings pinterest week ready --week 2026-12-28

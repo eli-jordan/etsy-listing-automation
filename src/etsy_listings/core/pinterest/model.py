@@ -234,6 +234,22 @@ class NeedsYou(_Model):
     at: datetime
 
 
+class Readback(_Model):
+    """Monday's read-back turn, sent into this week's thread (technical design, *Read-back and
+    stats*): once each Monday, so it is kept until next Monday's."""
+
+    on: date
+    """The Monday it is for."""
+    sent_at: datetime
+    done_at: datetime | None = None
+    error: str | None = None
+    """Why it failed: T3 Code didn't take it, or the agent's ``turn failed``."""
+
+    @property
+    def waiting(self) -> bool:
+        return self.done_at is None and self.error is None
+
+
 class PinWeek(_Model):
     id: date
     """The week's Monday."""
@@ -249,6 +265,7 @@ class PinWeek(_Model):
     uploads: tuple[Upload, ...] = ()
     reminder_sent_at: datetime | None = None
     needs_you: NeedsYou | None = None
+    readback: Readback | None = None
 
 
 class Board(_Model):
@@ -256,3 +273,8 @@ class Board(_Model):
     url: str | None = None
     pin_count: int | None = None
     seen_at: datetime | None = None
+
+
+def same_words(one: str, other: str) -> bool:
+    """Equal but for case and spacing, as Pinterest may show a title or board name."""
+    return " ".join(one.casefold().split()) == " ".join(other.casefold().split())

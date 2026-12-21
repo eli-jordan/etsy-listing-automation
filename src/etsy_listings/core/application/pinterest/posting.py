@@ -294,7 +294,7 @@ def _post_brief(
     (run / f"upload-{number}.json").write_bytes(json.dumps(listing, indent=2).encode("utf-8"))
     day = week.id.isoformat()
     brief = (
-        _head("post", week.id, run)
+        turn_head("post", week.id, run)
         + f"Upload: upload-{number}.csv ({len(pins)} pins), its media listed in "
         f"upload-{number}.json.\n"
         f"End this turn with `etsy-listings pinterest week uploaded --week {day} --pins "
@@ -332,7 +332,7 @@ def _verify_brief(
     day = week.id.isoformat()
     report = run / f"verified-{number}.json"
     return (
-        _head("verify", week.id, run)
+        turn_head("verify", week.id, run)
         + f"Check: verify-{number}.json, the pins upload-{number}.csv "
         "sent.\n"
         f"Write what you find to {report}, then end this turn with `etsy-listings pinterest "
@@ -341,7 +341,7 @@ def _verify_brief(
     )
 
 
-def _head(kind: TurnKind, week: date, run: object) -> str:
+def turn_head(kind: TurnKind, week: date, run: object) -> str:
     return f"Use the {SKILL} skill.\nTurn: {kind}\nWeek: {week.isoformat()}\nRun folder: {run}\n"
 
 
@@ -457,7 +457,7 @@ def week_verified(
             return AgentAnswer(ok=False, errors=(FieldError(field="pins", message=message),))
         failed = _checked_pins(store, upload, seen)
         _record_boards(store, verified.boards, now)
-        _settle_new_boards(store, week_id)
+        settle_new_boards(store, week_id)
         done = upload.model_copy(update={"verified_at": now})
         uploads = tuple(done if u == upload else u for u in week.uploads)
         store.put_week(
@@ -501,7 +501,7 @@ def _record_boards(store: PinterestStore, boards: Sequence[SeenBoard], now: date
         store.put_board(held.model_copy(update={"url": seen.url or held.url, "seen_at": now}))
 
 
-def _settle_new_boards(store: PinterestStore, week_id: date) -> None:
+def settle_new_boards(store: PinterestStore, week_id: date) -> None:
     """Pins proposing a board that exists now no longer propose it."""
     names = {board.name for board in store.boards()}
     for pin in store.pins(week_id):

@@ -7957,6 +7957,108 @@
         "title": "FontFamily",
         "type": "object"
       },
+      "FoundBoard": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pin_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Count"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FoundBoard",
+        "type": "object"
+      },
+      "FoundPin": {
+        "additionalProperties": false,
+        "description": "One pin as the agent found it on Pinterest.",
+        "properties": {
+          "board": {
+            "title": "Board",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "impressions": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "outbound_clicks": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Outbound Clicks",
+            "type": "integer"
+          },
+          "pinterest_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinterest Id"
+          },
+          "saves": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Saves",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "title",
+          "board",
+          "date"
+        ],
+        "title": "FoundPin",
+        "type": "object"
+      },
       "GarmentProfileSummary": {
         "properties": {
           "color_hex": {
@@ -16031,6 +16133,88 @@
           "devices"
         ],
         "title": "PushOverview",
+        "type": "object"
+      },
+      "ReadBack": {
+        "additionalProperties": false,
+        "description": "What ``week readback --file`` sends.",
+        "properties": {
+          "boards": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FoundBoard"
+            },
+            "title": "Boards",
+            "type": "array"
+          },
+          "pins": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FoundPin"
+            },
+            "title": "Pins",
+            "type": "array"
+          },
+          "range_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range End"
+          }
+        },
+        "title": "ReadBack",
+        "type": "object"
+      },
+      "ReadbackAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "matched": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched",
+            "type": "array"
+          },
+          "not_found": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Found",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "unmatched": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "ReadbackAnswer",
         "type": "object"
       },
       "ReadingBody": {
@@ -32349,6 +32533,70 @@
           }
         },
         "summary": "Add Pin",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/{week}/readback": {
+      "post": {
+        "description": "``pinterest week readback``: ends Monday's read-back with what the agent found.",
+        "operationId": "week_readback_api_pinterest_weeks__week__readback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadbackAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Week Readback",
         "tags": [
           "pinterest"
         ]

@@ -856,11 +856,25 @@ def turn_failed(  # noqa: PLR0913 -- the week, the pin and the reason
         return _remake_failed(workspace, pushes, week_id, pin_id, words, now=now)
     with WEEK_LOCK:
         week = existing_week(store, week_id)
-        kind = week.turn.kind if week.turn else "build"
+        kind = _ending(week)
         if kind in POSTING_TURNS:
             store.put_week(failed_turn(week, words, now))
+        if kind == "readback" and week.readback is not None:
+            # Not tried again: next Monday's read-back covers the same pins.
+            failed = week.readback.model_copy(update={"error": words})
+            store.put_week(week.model_copy(update={"readback": failed}))
     pushes.send(workspace, _FAILED_TITLES[kind], words, now=now)
     return _answer(store, week_id)
+
+
+def _ending(week: PinWeek) -> TurnKind:
+    """The turn a ``turn failed`` ends: the one in flight, else a waiting read-back, which
+    runs beside posting rather than as the week's turn, else the build."""
+    if week.turn is not None:
+        return week.turn.kind
+    if week.readback is not None and week.readback.waiting:
+        return "readback"
+    return "build"
 
 
 def _remake_failed(  # noqa: PLR0913 -- the week, the pin and the reason

@@ -3,6 +3,7 @@ ADR-0078): key columns for the queries, each record whole in ``payload_json``.""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Final
 
@@ -130,6 +131,26 @@ class PinterestStore:
                 "ON CONFLICT(name) DO UPDATE SET payload_json = excluded.payload_json",
                 (board.name, board.model_dump_json()),
             )
+
+    def replace_boards(self, boards: Sequence[Board]) -> None:
+        """The account's boards as a read-back saw them, and no others."""
+        with self._db.write() as conn:
+            conn.execute("DELETE FROM pinterest_boards")
+            conn.executemany(
+                "INSERT INTO pinterest_boards (name, payload_json) VALUES (?, ?)",
+                [(board.name, board.model_dump_json()) for board in boards],
+            )
+
+    def pins_with(self, statuses: Sequence[PinStatus]) -> list[Pin]:
+        """Every week's pins at ``statuses``, in slot order."""
+        marks = ", ".join("?" for _ in statuses)
+        with self._db.read() as conn:
+            rows = conn.execute(
+                f"SELECT payload_json FROM pinterest_pins WHERE status IN ({marks}) "
+                "ORDER BY slot_at, id",
+                tuple(statuses),
+            ).fetchall()
+        return [Pin.model_validate_json(str(row[0])) for row in rows]
 
     def boards(self) -> list[Board]:
         with self._db.read() as conn:
