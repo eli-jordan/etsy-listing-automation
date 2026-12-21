@@ -9,14 +9,16 @@ from __future__ import annotations
 import logging
 from collections import OrderedDict
 from collections.abc import Callable
+from pathlib import Path
 
 from etsy_listings.core.application.pinterest.config import read_pinterest
 from etsy_listings.core.application.worker import Worker
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers.renderer import LayerRenderer, shared_renderer
-from etsy_listings.core.pinterest.model import PinMedia
+from etsy_listings.core.pinterest.model import Pin, PinMedia, SlidesSource
 from etsy_listings.core.pinterest.render import Logo, render_pin
 from etsy_listings.core.pinterest.store import PinterestStore
+from etsy_listings.core.pinterest.video import render_slideshow
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -67,22 +69,33 @@ class PinRenders(Worker):
                     self._idle.set()
 
     def render(self, pin_id: str) -> None:
-        """Makes the pin's image now and records the outcome in its ``media``."""
+        """Makes the pin's media now and records the outcome in its ``media``."""
         store = PinterestStore(self._workspace)
         pin = store.pin(pin_id)
         if pin is None:
             return
-        out = self._workspace.pinterest_media_file(pin.week_id, pin.id)
         try:
-            render_pin(self._workspace, pin, out, logo=self._logo(), renderer=self._renderer())
+            media = self._made(pin)
         except FAILED as exc:
             media = PinMedia(render="failed", render_error=str(exc))
-        else:
-            media = PinMedia(file=out.relative_to(self._workspace.root).as_posix(), render="done")
         current = store.pin(pin_id)
         # A source changed meanwhile has queued its own render, whose outcome is the one to keep.
         if current is not None and current.source == pin.source:
             store.put_pin(current.model_copy(update={"media": media}))
+
+    def _made(self, pin: Pin) -> PinMedia:
+        """Renders the pin's media: a JPEG, or a slideshow's MP4 and its cover."""
+        out = self._workspace.pinterest_media_file(pin.week_id, pin.id)
+        logo, renderer = self._logo(), self._renderer()
+        if not isinstance(pin.source, SlidesSource):
+            render_pin(self._workspace, pin, out, logo=logo, renderer=renderer)
+            return PinMedia(file=self._relative(out), render="done")
+        video, cover = out.with_suffix(".mp4"), out.with_name(f"{out.stem}-cover.jpg")
+        render_slideshow(self._workspace, pin, video, cover, logo=logo, renderer=renderer)
+        return PinMedia(file=self._relative(video), cover=self._relative(cover), render="done")
+
+    def _relative(self, path: Path) -> str:
+        return path.relative_to(self._workspace.root).as_posix()
 
     def _logo(self) -> Logo | None:
         """``None`` while the seller has no logo file: the pin goes out without one."""

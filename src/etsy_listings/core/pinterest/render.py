@@ -1,6 +1,6 @@
 """A pin's image (technical design, *Media and rendering*): the plain mockup cropped to 2:3 on its
 print area, artwork alone on a colour, or the agent's AI scene, at 1000 × 1500; then the logo
-through ``LayerRenderer`` and a JPEG. The slideshow is ``video.py`` (plan, PR 11).
+through ``LayerRenderer`` and a JPEG. The slideshow, ``video.py``, crops its slides here too.
 
 The geometry is pure, so it is tested without the Node renderer."""
 
@@ -223,33 +223,57 @@ def render_pin(
     """Writes the pin's JPEG to ``out``, or raises :class:`PinRenderError` (or the
     ``OSError`` of an unreadable image) with nothing written."""
     base = _base(workspace, pin.listing_name, pin.source)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    temporary = out.with_name(f".{out.name}.{uuid.uuid4().hex}")
-    drawn = temporary.with_suffix(".png")
+    save_jpeg(with_logo(base, out, logo=logo, renderer=renderer), out)
+
+
+def with_logo(
+    image: Image.Image, near: Path, *, logo: Logo | None, renderer: LayerRenderer
+) -> Image.Image:
+    """``image`` with the logo drawn on through ``LayerRenderer``, which works on files: they
+    are written beside ``near`` and removed. Without a logo file, ``image`` as it is."""
+    if logo is None:
+        return image
+    near.parent.mkdir(parents=True, exist_ok=True)
+    temporary = near.with_name(f".{near.name}.{uuid.uuid4().hex}.png")
+    drawn = temporary.with_name(f"{temporary.stem}-logo.png")
     try:
-        if logo is not None:
-            base.save(temporary, format="PNG")
-            scene = LayerScene([logo_layer(logo.src)], components=[], context={})
-            renderer.render(RenderJob(PIN_SIZE, temporary, scene, {logo.src: logo.file}), drawn)
-            with Image.open(drawn) as image:
-                base = image.convert("RGB")
-        base.save(temporary, format="JPEG", quality=JPEG_QUALITY)
-        temporary.replace(out)
+        image.save(temporary, format="PNG")
+        scene = LayerScene([logo_layer(logo.src)], components=[], context={})
+        renderer.render(RenderJob(PIN_SIZE, temporary, scene, {logo.src: logo.file}), drawn)
+        with Image.open(drawn) as rendered:
+            converted: Image.Image = rendered.convert("RGB")
+        return converted
     finally:
         temporary.unlink(missing_ok=True)
         drawn.unlink(missing_ok=True)
 
 
+def save_jpeg(image: Image.Image, out: Path) -> None:
+    """``out`` appears whole or not at all."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    temporary = out.with_name(f".{out.name}.{uuid.uuid4().hex}")
+    try:
+        image.save(temporary, format="JPEG", quality=JPEG_QUALITY)
+        temporary.replace(out)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def _base(workspace: Workspace, listing: str, source: PinSource) -> Image.Image:
     match source:
         case MockupSource(mockup=ref):
-            photo = _existing(workspace, ref)
-            return plain_mockup(photo, print_area(workspace, listing, photo))
+            return cropped_mockup(workspace, listing, ref)
         case ArtworkSource(artwork=ref, colour=colour):
             return artwork_alone(_existing(workspace, ref), colour)
         case SceneSource(scene=ref):
             return ai_scene(_existing(workspace, ref))
     raise PinRenderError("a slideshow is not an image pin")
+
+
+def cropped_mockup(workspace: Workspace, listing: str, ref: str) -> Image.Image:
+    """A gallery image of ``listing`` cropped as a plain-mockup pin is: a slideshow's slide."""
+    photo = _existing(workspace, ref)
+    return plain_mockup(photo, print_area(workspace, listing, photo))
 
 
 def _existing(workspace: Workspace, ref: str) -> Path:
