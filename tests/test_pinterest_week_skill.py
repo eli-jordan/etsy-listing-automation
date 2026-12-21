@@ -1,0 +1,71 @@
+"""The pinterest-week skill's command examples: each is one the CLI takes and sends as a body
+its route accepts (technical design, *The agent skills*)."""
+
+from __future__ import annotations
+
+import json
+import re
+import shlex
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from pydantic import BaseModel
+from typer.testing import CliRunner
+
+from etsy_listings.cli import pinterest
+from etsy_listings.cli.app import app
+from etsy_listings.core.application.pinterest.weeks import NewPin, PinFields
+from etsy_listings.server.api.pinterest_weeks import TurnFailedRequest
+
+SKILL = Path(__file__).parents[1] / ".claude/skills/pinterest-week/SKILL.md"
+EXAMPLE = re.compile(r"^ *```sh\n(.*?)^ *```", re.MULTILINE | re.DOTALL)
+ROUTES: dict[str, type[BaseModel] | None] = {
+    "/api/pinterest/weeks/2026-12-28/pins": NewPin,
+    "/api/pinterest/pins/2026-12-28-1/replace": PinFields,
+    "/api/pinterest/weeks/2026-12-28/ready": None,
+    "/api/pinterest/weeks/2026-12-28/turn-failed": TurnFailedRequest,
+}
+runner = CliRunner()
+
+
+def _examples() -> list[str]:
+    text = SKILL.read_text(encoding="utf-8")
+    return [match.group(1).strip() for match in EXAMPLE.finditer(text)]
+
+
+def test_the_skill_shows_each_command_the_agent_ends_or_fills_a_turn_with() -> None:
+    commands = {" ".join(shlex.split(example)[:4]) for example in _examples()}
+
+    assert commands == {
+        "etsy-listings pinterest pin add",
+        "etsy-listings pinterest pin replace",
+        "etsy-listings pinterest week ready",
+        "etsy-listings pinterest turn failed",
+    }
+
+
+@pytest.mark.parametrize("example", _examples())
+def test_each_example_is_a_request_its_route_accepts(
+    example: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[tuple[str, Any]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append((request.url.path, json.loads(request.content or b"null")))
+        return httpx.Response(200, json={"ok": True, "errors": [], "render_errors": []})
+
+    monkeypatch.setattr(
+        pinterest,
+        "connect",
+        lambda url: httpx.Client(base_url=url, transport=httpx.MockTransport(answer)),
+    )
+
+    result = runner.invoke(app, shlex.split(example)[1:])
+
+    assert result.exit_code == 0, result.output
+    [(path, body)] = sent
+    model = ROUTES[path]
+    if model is not None:
+        model.model_validate(body)
