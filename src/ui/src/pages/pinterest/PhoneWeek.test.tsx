@@ -2,7 +2,15 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "../../api/schema";
 import { deferred, must } from "../../test/helpers";
-import { pinWeek, reviewPin, serveWeek, sevenPins, slotAt, WEEK_ID } from "../../test/pinterest";
+import {
+  pinWeek,
+  reviewPin,
+  serveWeek,
+  sevenPins,
+  slotAt,
+  videoPin,
+  WEEK_ID,
+} from "../../test/pinterest";
 import { renderAt } from "../../test/router";
 import { drag, onPhone, swipeCardOpen } from "../../test/touch";
 import { PinterestPage } from "./PinterestPage";
@@ -210,6 +218,21 @@ describe("a pin's page on a phone", () => {
     expect(within(page()).getByText("Why this pin")).toBeInTheDocument();
     fireEvent.click(within(page()).getByRole("button", { name: "Back to The week" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("plays a slideshow inline with a button that pauses it", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    serveWeek(pinWeek([videoPin({ id: "p1" }), ...sevenPins().slice(1)]));
+    renderPhone("/pinterest/pin/p1");
+
+    await screen.findByRole("dialog", { name: "Mon Dec 28 · 1 of 7" });
+    const clip = must(page().querySelector("video"));
+    expect(clip).toHaveAttribute("src", "/api/pinterest/pins/p1/media?v=1");
+    expect(clip.muted).toBe(true);
+    Object.defineProperty(clip, "paused", { value: false, configurable: true });
+    fireEvent.click(within(page()).getByRole("button", { name: "Pause video" }));
+    expect(pause).toHaveBeenCalledTimes(1);
   });
 
   it("swipes the picture to the next or previous pin without deciding", async () => {

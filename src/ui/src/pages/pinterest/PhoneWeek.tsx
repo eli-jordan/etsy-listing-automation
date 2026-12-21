@@ -361,7 +361,7 @@ function PhonePinPage({ id }: { id: string }) {
       <div className="pd-page">
         <div className="pd-scroll">
           <div ref={zone} className="pd-pic">
-            <PinImage key={pin.id} pin={pin} />
+            <PinImage key={pin.id} pin={pin} play />
           </div>
           <div className="pd-body">
             <PatternLabel pin={pin} />

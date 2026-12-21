@@ -40,6 +40,18 @@ export function reviewPin(over: Partial<ReviewPin> & { id: string }): ReviewPin 
   };
 }
 
+/** A rendered slideshow pin: its MP4 and its cover. */
+export function videoPin(over: Partial<ReviewPin> & { id: string }): ReviewPin {
+  return reviewPin({
+    pattern: "video",
+    source: { slides: ["a.jpg", "b.jpg", "c.jpg", "d.jpg"] },
+    media: { render: "done", file: `media/${over.id}.mp4`, cover: `media/${over.id}-cover.jpg` },
+    media_url: `/api/pinterest/pins/${over.id}/media?v=1`,
+    cover_url: `/api/pinterest/pins/${over.id}/cover?v=1`,
+    ...over,
+  });
+}
+
 /** A ready week with `pins` in the slots their `slot_at` names, `count` slots in all. */
 export function pinWeek(
   pins: ReviewPin[],

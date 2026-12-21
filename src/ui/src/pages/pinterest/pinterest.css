@@ -1787,3 +1787,29 @@
 .pp-img.is-remaking .pp-img__photo {
   opacity: 0.45;
 }
+
+/* A slideshow's play/pause button over the playing video (lifted from the prototype) */
+.pp-img__playpause {
+  position: absolute;
+  right: 5%;
+  bottom: 4%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  cursor: pointer;
+}
+.pp-img__playpause svg {
+  width: 20px;
+  height: 20px;
+}
+.pp-img__playpause:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}

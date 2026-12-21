@@ -370,7 +370,7 @@ function PinPanel({ pin }: { pin: Pin }) {
       <PostingNote pin={pin} />
       {tab === "pin" ? (
         <div className="pp-pane">
-          <PinImage pin={pin} className="pp-pane__pic" />
+          <PinImage pin={pin} className="pp-pane__pic" play />
           <PatternLabel pin={pin} />
           <PinPaneActions pin={pin} />
         </div>

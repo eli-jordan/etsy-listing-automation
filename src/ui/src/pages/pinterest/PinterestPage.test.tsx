@@ -1,8 +1,17 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { must } from "../../test/helpers";
 import { renderAt } from "../../test/router";
 import type { components } from "../../api/schema";
-import { pinWeek, reviewPin, serveWeek, sevenPins, slotAt, WEEK_ID } from "../../test/pinterest";
+import {
+  pinWeek,
+  reviewPin,
+  serveWeek,
+  sevenPins,
+  slotAt,
+  videoPin,
+  WEEK_ID,
+} from "../../test/pinterest";
 import { PinterestPage } from "./PinterestPage";
 
 function renderWeek() {
@@ -478,6 +487,35 @@ describe("PinterestPage: the desktop week", () => {
     expect(within(monday).getByRole("button", { name: "Approve" })).toBeDisabled();
     await openDetails();
     expect(within(panel()).getByRole("button", { name: "Change image" })).toBeEnabled();
+  });
+
+  it("plays a slideshow muted and looping in the Pin tab, paused and played by its button", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    serveWeek(pinWeek([videoPin({ id: "p1" }), ...sevenPins().slice(1)]));
+    const { container } = renderWeek();
+
+    await card("Monday Dec 28");
+    const clip = must(panel().querySelector("video"));
+    expect(clip).toHaveAttribute("src", "/api/pinterest/pins/p1/media?v=1");
+    expect(clip).toHaveAttribute("poster", "/api/pinterest/pins/p1/cover?v=1");
+    expect(clip.muted).toBe(true);
+    expect(clip.loop).toBe(true);
+    expect(clip).toHaveAttribute("playsinline");
+    // The row's thumbnail is the cover, not the video.
+    expect(
+      container.querySelector("li img[src='/api/pinterest/pins/p1/cover?v=1']"),
+    ).not.toBeNull();
+
+    Object.defineProperty(clip, "paused", { value: false, configurable: true });
+    fireEvent.click(within(panel()).getByRole("button", { name: "Pause video" }));
+    expect(pause).toHaveBeenCalledTimes(1);
+    Object.defineProperty(clip, "paused", { value: true, configurable: true });
+    fireEvent.pause(clip);
+    fireEvent.click(within(panel()).getByRole("button", { name: "Play video" }));
+    expect(play).toHaveBeenCalledTimes(1);
+    fireEvent.play(clip);
+    expect(within(panel()).getByRole("button", { name: "Pause video" })).toBeInTheDocument();
   });
 
   it("labels a running week This week", async () => {
