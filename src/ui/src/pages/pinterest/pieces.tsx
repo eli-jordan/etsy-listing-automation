@@ -13,12 +13,12 @@ import { PushPinIcon } from "@phosphor-icons/react/dist/csr/PushPin";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu } from "../../components/ui/Menu";
 import { Spinner } from "../../components/ui/Spinner";
 import { plural } from "../../plural";
-import { useMenuDismiss } from "../../hooks/useMenuDismiss";
+import { useMenu } from "../../hooks/useMenuDismiss";
 import { useData } from "../../shell/query";
 import {
   dayOfMonth,
@@ -651,10 +651,7 @@ export function PinTools({
   onEdit: () => void;
   onChangeImage?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useMenuDismiss(open, root, close);
+  const { open, setOpen, close, root } = useMenu();
   const rendering = pin.media.render === "pending";
   const remaking = pin.remaking != null;
   let label = "Change image";
