@@ -3,6 +3,7 @@ writes, decoded pictures, CSS tokens and pointer drags."""
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,9 @@ from urllib.parse import urlparse
 
 from tests.support.builders import FIXTURE_LISTING, listing_file
 from tests.support.workspace_files import read_workspace_yaml
+
+LINE_END = "Meta+ArrowRight" if sys.platform == "darwin" else "End"
+"""Moves the caret to the end of the line. On macOS End only scrolls."""
 
 
 def origin(page: Any) -> str:

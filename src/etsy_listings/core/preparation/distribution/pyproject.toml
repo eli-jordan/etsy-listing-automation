@@ -21,7 +21,10 @@ url = 'https://download.pytorch.org/whl/cu128'
 explicit = true
 
 [tool.uv.sources]
-torch = { index = 'pytorch' }
+torch = { index = 'pytorch', marker = "sys_platform == 'win32'" }
 
 [tool.uv]
-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+environments = [
+  "sys_platform == 'win32' and platform_machine == 'AMD64'",
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]

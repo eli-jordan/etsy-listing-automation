@@ -11,6 +11,7 @@ import base64
 import io
 import mimetypes
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -110,7 +111,21 @@ def parity_page(unhinted_chromium, prerequisite_missing):
     context.close()
 
 
-@pytest.mark.parametrize("name", sorted(SCENES))
+MAC_STROKE = pytest.mark.xfail(
+    sys.platform == "darwin",
+    reason="Chrome on macOS strokes outlined text thinner than napi-skia; the deploy render "
+    "is Node's, so only the editor preview differs",
+    strict=False,
+)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(name, marks=MAC_STROKE) if name == "elements" else name
+        for name in sorted(SCENES)
+    ],
+)
 def test_node_and_browser_draw_the_same_scene(
     name: str, layer_renderer: LayerRenderer, parity_page, tmp_path: Path
 ) -> None:

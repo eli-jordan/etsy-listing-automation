@@ -7,6 +7,7 @@ Grafana (``core/performance_dashboard/release.py``) are installed this way."""
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import tarfile
 import uuid
@@ -85,6 +86,14 @@ def _unzip(archive: Path, prefix: str, target: Path, keep: Callable[[str], bool]
                 file.parent.mkdir(parents=True, exist_ok=True)
                 with bundle.open(member) as source, file.open("wb") as out:
                     shutil.copyfileobj(source, out)
+                _keep_executable(member, file)
+
+
+def _keep_executable(member: zipfile.ZipInfo, file: Path) -> None:
+    """zipfile drops a member's Unix mode, so a plugin's backend would not run on macOS."""
+    executable = (member.external_attr >> 16) & 0o111
+    if executable and os.name != "nt":
+        file.chmod(file.stat().st_mode | executable)
 
 
 def _untar(archive: Path, prefix: str, target: Path, keep: Callable[[str], bool]) -> None:

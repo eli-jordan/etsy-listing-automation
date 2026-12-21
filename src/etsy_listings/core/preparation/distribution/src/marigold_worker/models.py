@@ -6,6 +6,7 @@ import gc
 import importlib.metadata
 import platform
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from .protocol import (
     PROCESSING_RESOLUTION,
     SEED,
     Capabilities,
+    Device,
     InferenceMetadata,
     InferenceSettings,
     Role,
@@ -67,11 +69,7 @@ class Models:
             for role, (_, pipeline_class, _) in MODELS.items()
         }
 
-        if platform.system() != "Windows" or not torch.cuda.is_available():
-            raise RuntimeError(
-                "Native Windows with CUDA is required. Install a compatible NVIDIA driver, "
-                "then run etsy-listings marigold setup."
-            )
+        self.device = _device()
         torch.set_num_threads(4)
         self.weights = weights
         self.pipe: Any = None
@@ -84,8 +82,9 @@ class Models:
         return Capabilities(
             engine_version=importlib.metadata.version("etsy-marigold-worker"),
             roles=list(MODELS),
-            cuda=True,
-            gpu=torch.cuda.get_device_name(),
+            cuda=self.device == "cuda",
+            device=self.device,
+            gpu=torch.cuda.get_device_name() if self.device == "cuda" else _apple_chip(),
             cuda_version=torch.version.cuda,
             model_ram_budget=MODEL_RAM_BUDGET,
             resident_models=1,
@@ -109,12 +108,13 @@ class Models:
         if not reused:
             self._load(role)
         load_seconds = time.perf_counter() - started
-        torch.cuda.reset_peak_memory_stats()
+        if self.device == "cuda":
+            torch.cuda.reset_peak_memory_stats()
         started = time.perf_counter()
         with torch.inference_mode():
             result = self.pipe(
                 image,
-                generator=torch.Generator(device="cuda").manual_seed(SEED),
+                generator=self._generator(),
                 processing_resolution=PROCESSING_RESOLUTION,
                 batch_size=1,
                 output_uncertainty=False,
@@ -123,7 +123,7 @@ class Models:
                 resample_method_output="bilinear",
                 **settings.model_dump(),
             )
-        torch.cuda.synchronize()
+        self._synchronize()
         elapsed = time.perf_counter() - started
         prediction = np.asarray(result.prediction, dtype=np.float32)
         properties = dict(getattr(self.pipe, "target_properties", {}))
@@ -136,6 +136,7 @@ class Models:
             device=torch.device("cpu"),
             dtype=torch.float32,
         )
+        peak_allocated, peak_reserved = self._memory()
         metadata = InferenceMetadata(
             checkpoint=checkpoint,
             revision=revision,
@@ -155,8 +156,8 @@ class Models:
             inference_seconds=elapsed,
             warm_reuse=reused,
             resident_model_bytes=self.model_bytes,
-            peak_allocated_bytes=torch.cuda.max_memory_allocated(),
-            peak_reserved_bytes=torch.cuda.max_memory_reserved(),
+            peak_allocated_bytes=peak_allocated,
+            peak_reserved_bytes=peak_reserved,
             process_rss_bytes=psutil.Process().memory_info().rss,
             **self.capabilities().model_dump(),
         )
@@ -166,12 +167,16 @@ class Models:
         import torch  # noqa: PLC0415 -- heavy optional dependency: torch loads on first model use, not on import
 
         _, _, revision = MODELS[role]
-        # Bound retained pipelines to one. Components of only that pipeline
-        # enter CUDA via accelerate's model_cpu_offload hooks (ADR-0054).
+        # Bound retained pipelines to one. On CUDA, components of only that
+        # pipeline enter the GPU via accelerate's model_cpu_offload hooks; MPS
+        # shares memory with the CPU, so the pipeline moves there whole (ADR-0054).
         self.pipe = None
         self.role = None
         gc.collect()
-        torch.cuda.empty_cache()
+        if self.device == "cuda":
+            torch.cuda.empty_cache()
+        else:
+            torch.mps.empty_cache()
         pipe = self.pipeline_classes[role].from_pretrained(
             str(self.weights / revision),
             variant="fp16",
@@ -181,10 +186,83 @@ class Models:
         self.model_bytes = _resident_bytes(pipe)
         if self.model_bytes > MODEL_RAM_BUDGET:
             raise RuntimeError("Pinned pipeline exceeds the supported 4 GiB model RAM budget")
-        pipe.enable_model_cpu_offload()
+        if self.device == "cuda":
+            pipe.enable_model_cpu_offload()
+        else:
+            pipe.to("mps")
+            if role == "lighting":
+                pipe.ensemble_intrinsics = _on_cpu(pipe.ensemble_intrinsics)
         pipe.vae.enable_tiling()
         pipe.set_progress_bar_config(disable=True)
         self.pipe, self.role = pipe, role
+
+    def _generator(self) -> Any:
+        import torch  # noqa: PLC0415 -- heavy optional dependency: torch loads on first model use, not on import
+
+        # diffusers refuses a generator on another accelerator than the
+        # pipeline's, but draws on a CPU generator and moves the latents.
+        return torch.Generator(device="cuda" if self.device == "cuda" else "cpu").manual_seed(SEED)
+
+    def _synchronize(self) -> None:
+        import torch  # noqa: PLC0415 -- heavy optional dependency: torch loads on first model use, not on import
+
+        if self.device == "cuda":
+            torch.cuda.synchronize()
+        else:
+            torch.mps.synchronize()
+
+    def _memory(self) -> tuple[int, int]:
+        """Allocated and reserved bytes."""
+        import torch  # noqa: PLC0415 -- heavy optional dependency: torch loads on first model use, not on import
+
+        if self.device == "cuda":
+            return torch.cuda.max_memory_allocated(), torch.cuda.max_memory_reserved()
+        # MPS keeps no peak statistics; these are the levels after the call.
+        return torch.mps.current_allocated_memory(), torch.mps.driver_allocated_memory()
+
+
+def _on_cpu(ensemble: Callable[..., tuple[Any, Any]]) -> Callable[..., tuple[Any, Any]]:
+    """MPS's sort kernel aborts the process on the 5-D tensor whose median the
+    intrinsics pipeline takes, so that median runs on the CPU. A median picks
+    one member, so the float32 round trip returns the fp16 value unchanged."""
+
+    def ensemble_on_cpu(targets: Any, *args: Any, **kwargs: Any) -> tuple[Any, Any]:
+        prediction, uncertainty = ensemble(targets.float().cpu(), *args, **kwargs)
+        back = {"device": targets.device, "dtype": targets.dtype}
+        return prediction.to(**back), None if uncertainty is None else uncertainty.to(**back)
+
+    return ensemble_on_cpu
+
+
+def _device() -> Device:
+    import torch  # noqa: PLC0415 -- heavy optional dependency: torch loads on first model use, not on import
+
+    if platform.system() == "Windows" and torch.cuda.is_available():
+        return "cuda"
+    if platform.system() == "Darwin" and torch.backends.mps.is_available():
+        return "mps"
+    raise RuntimeError(
+        "Native Windows with CUDA, or macOS on Apple silicon, is required. On Windows, "
+        "install a compatible NVIDIA driver, then run etsy-listings marigold setup."
+    )
+
+
+def _apple_chip() -> str:
+    import subprocess  # noqa: PLC0415 -- only the macOS path asks sysctl
+
+    try:
+        return (
+            subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=5,
+            ).stdout.strip()
+            or "Apple GPU"
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "Apple GPU"
 
 
 def _resident_bytes(pipe: Any) -> int:

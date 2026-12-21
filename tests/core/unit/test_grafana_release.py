@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -107,3 +109,40 @@ def test_refuses_a_platform_it_has_no_grafana_for(tmp_path: Path) -> None:
     with pytest.raises(GrafanaInstallError, match="Linux x86_64"):
         release.install()
     assert not release.root.exists()
+
+
+def test_a_mac_runs_grafana_without_the_windows_suffix(tmp_path: Path) -> None:
+    release = GrafanaRelease(home=tmp_path, fetch=_serve, on=("Darwin", "arm64"))
+
+    assert release.binary.name == "grafana"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no executable bit")
+def test_the_connectors_backend_stays_executable(tmp_path: Path) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        backend = zipfile.ZipInfo("sqlite/gpx_sqlite-datasource_darwin_arm64")
+        backend.external_attr = 0o100755 << 16
+        archive.writestr(backend, b"binary")
+        archive.writestr("sqlite/plugin.json", b"{}")
+    files = {**FILES, "https://c.test/backend.zip": buffer.getvalue()}
+    archives = Archives(
+        grafana=ARCHIVES.grafana,
+        connector=Archive(
+            "https://c.test/backend.zip",
+            hashlib.sha256(files["https://c.test/backend.zip"]).hexdigest(),
+            "sqlite",
+        ),
+    )
+    release = GrafanaRelease(
+        home=tmp_path,
+        fetch=lambda url, target: target.write_bytes(files[url]),
+        archives=archives,
+        on=WINDOWS,
+    )
+
+    release.install()
+
+    plugin = release.folder / "plugins" / "sqlite"
+    assert os.access(plugin / "gpx_sqlite-datasource_darwin_arm64", os.X_OK)
+    assert not os.access(plugin / "plugin.json", os.X_OK)

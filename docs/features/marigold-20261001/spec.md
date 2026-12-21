@@ -319,6 +319,8 @@ render-input changes and output-byte changes. Rendering passes remain pure.
 Model inference is an authoring dependency. A machine with prepared templates
 must render without CUDA, model weights or importing PyTorch. Preparation runs
 on native Windows in an isolated worker environment, driven through Cygwin.
+For testing only, it also runs on macOS with Apple silicon (ADR-0054, amended
+2026-12-21).
 Do not require WSL or change production OpenCV/Pillow pins. Missing GPU/worker
 capability should prevent preparation with a clear explanation, while existing
 rendering and use of prepared maps continue to work.

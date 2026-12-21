@@ -32,3 +32,11 @@ the foreground on the workspace's timings file and stops it on Ctrl-C.
 
 It runs on 64-bit Windows only, which is where the app runs. Another system needs its own pinned
 archive.
+
+## Amendment, 2026-12-21: Apple silicon Macs
+
+The dashboard also runs on an Apple silicon Mac, where the seller tests the app. It pins
+Grafana's darwin arm64 archive by the digest Grafana publishes beside it; the SQLite connector's
+one zip already carries a darwin arm64 backend. On macOS Grafana runs in its own session, which
+the command kills when it ends normally or is interrupted. Unlike the Windows job object, a
+command killed outright leaves Grafana running.

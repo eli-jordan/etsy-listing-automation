@@ -10,7 +10,8 @@ from etsy_listings.core.preparation.runtime import Capability, Runtime, SetupErr
 
 app = typer.Typer(
     no_args_is_help=True,
-    help="Install and check Marigold, the Windows GPU worker that prepares templates.",
+    help="Install and check Marigold, the GPU worker that prepares templates "
+    "(Windows; a Mac for testing).",
 )
 
 
@@ -20,7 +21,7 @@ def _show(report: Capability, *, as_json: bool) -> None:
     elif report.available:
         typer.echo(f"Marigold engine {report.engine_version} is available.")
         if report.details:
-            typer.echo(f"GPU: {report.details.get('gpu', 'CUDA available')}")
+            typer.echo(f"GPU: {report.details.get('gpu', 'available')}")
         if report.update_available:
             typer.echo(
                 f"Engine {report.required_engine} is available. Run etsy-listings marigold update."
@@ -34,7 +35,7 @@ JsonOption = Annotated[bool, typer.Option("--json", help="Print the report as JS
 
 @app.command()
 def status(*, json_output: JsonOption = False) -> None:
-    """Report whether the worker, its model weights and CUDA are ready.
+    """Report whether the worker, its model weights and GPU are ready.
 
     Installs nothing. Uses the last full check unless a file has changed since; setup and
     update always check every file."""

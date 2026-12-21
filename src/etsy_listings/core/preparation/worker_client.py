@@ -100,7 +100,7 @@ class Worker:
                 not isinstance(capabilities, HelloReply)
                 or capabilities.engine_version != engine_version
                 or set(capabilities.roles) != {"normals", "lighting", "depth"}
-                or capabilities.cuda is not True
+                or not capabilities.has_gpu
             ):
                 _protocol_error("Worker capability mismatch; run etsy-listings marigold update.")
             self.capabilities = capabilities
