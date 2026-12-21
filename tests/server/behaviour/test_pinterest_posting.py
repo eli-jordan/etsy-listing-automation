@@ -101,6 +101,14 @@ def _id(n: int) -> str:
     return f"{WEEK.isoformat()}-{n}"
 
 
+@pytest.fixture(autouse=True)
+def _clock_now() -> None:
+    """``T0`` from each test's own start, so a slow collection can't put the routes' clock
+    minutes past it."""
+    global T0  # noqa: PLW0603 -- the tests read T0 as the wall clock they run at
+    T0 = datetime.now(UTC).replace(microsecond=0)
+
+
 @pytest.fixture
 def world(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     workspace = Workspace.discover(root_override=workspace_root)
