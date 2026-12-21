@@ -230,10 +230,12 @@ const REASONS = [
 /** The spec's default split; the server always sends one, but its schema leaves it optional. */
 const DEFAULT_SHARES = { seasonal: 60, new: 20, best: 20 };
 
-/** The automatic split arrives with the read-back (plan, PR 13); until then the bar shows
- * the shares the shortlist uses, the defaults unless the seller set them. */
+/** While auto-adjust is on the bar shows its split and why, once a Monday read-back has
+ * given one; before that, and with auto-adjust off, the hand-set shares. */
 function WhatToPin({ settings, save }: { settings: PinterestSettings; save: Save }) {
-  const { auto, shares = DEFAULT_SHARES } = settings.balance;
+  const { auto, shares: hand = DEFAULT_SHARES } = settings.balance;
+  const automatic = auto ? settings.automatic : null;
+  const shares = automatic?.shares ?? hand;
   return (
     <div className="pp-card pn-balance" role="group" aria-label="What to pin">
       <div className="ps-sec__head">
@@ -254,26 +256,28 @@ function WhatToPin({ settings, save }: { settings: PinterestSettings; save: Save
           void save("balance", () => ({ shares: next }));
         }}
       />
-      {auto ? (
-        <p className="pp-note">
-          Each Monday the split leans toward the reasons whose pins earn more outbound clicks, once
-          there are 20 outbound clicks over the last 8 weeks; until then it stays as shown. Turn
-          auto-adjust off to set it yourself.
-        </p>
-      ) : (
-        <p className="pp-note">
-          Drag the dividers to share out 100%; arrow keys move a focused divider.
-        </p>
-      )}
+      <p className="pp-note">{balanceNote(auto, automatic)}</p>
     </div>
+  );
+}
+
+function balanceNote(auto: boolean, automatic: PinterestSettings["automatic"]): string {
+  if (!auto) return "Drag the dividers to share out 100%; arrow keys move a focused divider.";
+  if (automatic)
+    return `${automatic.balance_reason}. Re-checked each Monday. Turn auto-adjust off to set it yourself.`;
+  return (
+    "Each Monday the split leans toward the reasons whose pins earn more outbound clicks, once " +
+    "there are 20 outbound clicks over the last 8 weeks; until then it stays as shown. Turn " +
+    "auto-adjust off to set it yourself."
   );
 }
 
 function PinTypes({ settings, save }: { settings: PinterestSettings; save: Save }) {
   const { auto, scenes_per_week, videos_per_week } = settings.mix;
   const perWeek = settings.schedule.pins_per_week;
-  const scenes = Math.min(scenes_per_week, perWeek);
-  const videos = Math.min(videos_per_week, perWeek - scenes);
+  const automatic = auto ? settings.automatic : null;
+  const scenes = automatic?.scenes_per_week ?? Math.min(scenes_per_week, perWeek);
+  const videos = automatic?.videos_per_week ?? Math.min(videos_per_week, perWeek - scenes);
   return (
     <div className="pp-card pn-balance" role="group" aria-label="Pin types">
       <div className="ps-sec__head">
@@ -300,8 +304,10 @@ function PinTypes({ settings, save }: { settings: PinterestSettings; save: Save 
       </div>
       {auto ? (
         <p className="pp-note">
-          Each Monday the mix leans toward the type whose pins earn more outbound clicks, once each
-          type has 20 over the last 8 weeks; until then it stays as shown.
+          {automatic
+            ? `${automatic.mix_reason}. Re-checked each Monday.`
+            : "Each Monday the mix leans toward the type whose pins earn more outbound clicks, " +
+              "once there are 20 over the last 8 weeks; until then it stays as shown."}
         </p>
       ) : (
         <>

@@ -207,6 +207,40 @@ describe("Settings: Adjusted from clicks", () => {
   });
 });
 
+describe("Settings: auto-adjust's values", () => {
+  const automatic = {
+    at: "2026-12-28T14:00:00Z",
+    shares: { seasonal: 55, new: 25, best: 20 },
+    balance_reason: "Seasonal pins earned 2.6× the clicks of new listings in 8 weeks",
+    scenes_per_week: 1,
+    videos_per_week: 2,
+    mix_reason: "Videos earned 2× the clicks of AI scenes in 8 weeks",
+  };
+
+  it("shows the automatic split, mix and why while auto-adjust is on", async () => {
+    serveSettings(settings({ automatic }));
+    renderSettings();
+
+    const balance = await screen.findByRole("group", { name: "What to pin" });
+    expect(within(balance).getByTitle("Seasonal: 55%")).toBeInTheDocument();
+    expect(within(balance).getByText(/Seasonal pins earned 2.6×/)).toBeInTheDocument();
+    const types = screen.getByRole("group", { name: "Pin types" });
+    expect(within(types).getByText("4")).toBeInTheDocument();
+    expect(within(types).getByText("2")).toBeInTheDocument();
+    expect(within(types).getByText(/Videos earned 2×/)).toBeInTheDocument();
+  });
+
+  it("shows the hand-set values once auto-adjust is off", async () => {
+    const start = settings({ automatic });
+    serveSettings({ ...start, balance: { ...start.balance, auto: false } });
+    renderSettings();
+
+    const balance = await screen.findByRole("group", { name: "What to pin" });
+    expect(within(balance).getByTitle("Seasonal: 60%")).toBeInTheDocument();
+    expect(within(balance).queryByText(/Seasonal pins earned/)).not.toBeInTheDocument();
+  });
+});
+
 describe("Settings: AI scenes", () => {
   it("steps the monthly budget and meters the scenes used", async () => {
     const used = { month: "2026-12", used: 4, left: 11, renews: "2027-01-01" };
