@@ -1970,7 +1970,7 @@
 .pt-inset li b {
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 700px) {
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .pt-inset {
     position: static;
     width: auto;
@@ -1991,7 +1991,7 @@
 .pt-chart .pp-chart__bars {
   height: 300px;
 }
-@media (max-width: 700px) {
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .pt-chart .pp-chart__bars {
     height: 200px;
   }
