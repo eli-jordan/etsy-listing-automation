@@ -51,7 +51,8 @@ Look at:
   waiting until each image URL returns 200;
 - Pinterest's "Upload successful" on Settings → Bulk create Pins in Chrome;
 - the agent ending with `week uploaded`; the pins show Uploading;
-- about 3 hours later, the verify turn ending with `week verified`; the pins show Scheduled;
+- within a few minutes, the first verify turn ending with `week verified`; found pins show
+  Scheduled, and any still missing wait for the next check (backoff up to about 3 h 40 min);
 - no email from Pinterest reporting CSV errors.
 
 **Result:**

@@ -223,7 +223,9 @@ class Upload(_Model):
     """The pins the post turn sent; once uploaded, those the agent uploaded."""
     uploaded_at: datetime | None = None
     verify_due: datetime | None = None
-    """3 hours after the upload, when Pinterest has processed the CSV (spikes, S3)."""
+    """When the next check is due: the checks back off from the upload (``VERIFY_BACKOFF``)."""
+    checks: int = 0
+    """The checks done so far; the last one settles every pin still missing."""
     verified_at: datetime | None = None
 
 

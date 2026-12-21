@@ -310,7 +310,9 @@ passed and no `pinterest_weeks` row exists for it, it:
    `boards.json` (from `pinterest_boards`), `mix.json` (slots per pattern type from the mix,
    scenes left this month);
 4. inserts the week as `building` and starts its thread with `T3Client.start_thread`, using the
-   `agent` settings and the title "Pinterest pins · Dec 28 – Jan 3";
+   `agent` settings and the title "Pinterest pins · Dec 28 – Jan 3". The brief first asks the
+   agent to put the thread in the T3 group "Listings • Pinterest" (`PIN_GROUP_INSTRUCTIONS`; the
+   `t3` CLI has no grouping flag);
 5. sets the current turn `build` with a deadline of `agent.timeout_minutes`.
 
 The brief is short, like the design-run brief: it names the `pinterest-week` skill, the turn
@@ -330,7 +332,7 @@ prints JSON: `{ok, pin?, errors[], render_errors[]}`.
 | `pin add --week W --slot N --listing L --pattern P [--mockup PATH] [--colour HEX] [--image FILE --prompt TEXT] --title T --description D [--variant ID] --board B [--new-board]` | Adds a pin to an empty slot, validates it, queues its render |
 | `pin replace PIN ...` | Same fields; replaces the pin's source and media (remakes), keeps its slot and status `pending` |
 | `week ready --week W` | Ends the build: status `ready`, push "Next week's N pins are ready" |
-| `week uploaded --week W --pins IDS` | Ends a posting turn: those pins become `uploading`, verify due in 3 h |
+| `week uploaded --week W --pins IDS` | Ends a posting turn: those pins become `uploading`, the first verify due in 20 s |
 | `week verified --week W --file F` | Ends a verify turn: per pin `scheduled` (with `pinterest_id` when seen) or `failed` with an error; boards seen |
 | `week readback --week W --file F` | Ends a read-back turn: pin URLs, stats snapshots, the account's boards |
 | `seo show LISTING` / `seo set LISTING --file F` | Reads or replaces a listing's variants |
@@ -408,10 +410,14 @@ The post turn tells the agent, through the `pinterest-week` skill, to:
 3. upload the CSV on Bulk create Pins in Chrome;
 4. run `etsy-listings pinterest week uploaded`.
 
-Three hours after `uploaded`, the job sends a **verify** turn: the agent opens the account's
-scheduled pins in Chrome, matches them to the upload's pins by title and board, and runs
-`week verified`. A failed pin goes back to `approved` with its error and a push; the next post
-turn retries it if its slot is still more than 3 hours away.
+After `uploaded`, the job sends **verify** turns with backoff (`VERIFY_BACKOFF`: 20 s, then
+1, 10, 30, 60 and 120 minutes between checks; the turns job's minute tick sets the floor): the
+agent opens the account's scheduled pins in Chrome, matches them to the upload's pins by title
+and board, and runs `week verified`. A pin not there yet is `missing` and stays `uploading` for
+the next check; the upload records its `checks`. A failed pin, or one still missing at the last
+check (about 3 h 41 min after the upload), goes back to `approved` with its error and a push;
+the next post turn retries it if its slot is still more than 3 hours away. The seller chose the
+backoff on 2026-12-21, when the first real upload's pins appeared within minutes.
 
 A turn the agent can't finish ends with `turn failed`: push "Pinterest posting needs you" with
 the reason; the job retries the turn on its next eligible run (the spec's "tries again on its

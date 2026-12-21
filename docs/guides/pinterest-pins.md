@@ -81,7 +81,8 @@ message names both `SKILL.md` files in the checkout that runs the server, and ho
    ready".
 3. On the Pinterest page, approve, skip, change images, words or boards, and fill empty days.
 4. About 10 minutes after your last approval, the agent copies the images to the Pages repo
-   and uploads the CSV. Three hours later it checks the pins are scheduled on Pinterest.
+   and uploads the CSV. It then checks the pins are scheduled on Pinterest: within a minute or
+   so, then with longer waits while any is still missing. Pins show Uploading until it finds them.
 5. Each pin posts at its slot time (8 pm US Eastern by default).
 6. Monday at 9:00 the agent reads back the last 4 weeks' links, boards and stats. Pin stats
    shows them.

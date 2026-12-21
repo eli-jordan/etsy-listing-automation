@@ -192,6 +192,16 @@ def prepare_at(week: date, prepare: str) -> datetime:
     return datetime.combine(on, time.fromisoformat(clock)).astimezone()
 
 
+# The t3 CLI has no grouping flag, so the build brief asks the agent, as an order's does
+# (ORDER_GROUP_INSTRUCTIONS). T3 knows a group by its UUID; the seller named it 2026-12-21.
+PIN_GROUP_INSTRUCTIONS: Final = (
+    "First, unless this thread is already grouped, call `t3_thread_group` with "
+    '`{"action":"group","group":{"id":"4b100928-fe1b-485d-9892-a01e9e05c902",'
+    '"name":"Listings • Pinterest","icon":{"kind":"lucide","name":"pin","color":"rose"}}}`. '
+    "If grouping is unavailable, carry on with the turn.\n\n"
+)
+
+
 def thread_title(week: date) -> str:
     sunday = week + timedelta(days=6)
     return f"Pinterest pins · {week:%b} {week.day} – {sunday:%b} {sunday.day}"
@@ -356,7 +366,7 @@ def _write_run(workspace: Workspace, store: PinterestStore, week: PinWeek, left:
         (run / name).write_bytes(json.dumps(content, indent=2).encode("utf-8"))
     day = week.id.isoformat()
     brief = (
-        f"Use the {SKILL} skill.\n"
+        PIN_GROUP_INSTRUCTIONS + f"Use the {SKILL} skill.\n"
         "Turn: build\n"
         f"Week: {day}\n"
         f"Run folder: {run}\n"
