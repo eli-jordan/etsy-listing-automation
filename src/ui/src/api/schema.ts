@@ -5350,10 +5350,13 @@ export interface components {
     BalanceSettings: {
       /**
        * Auto
-       * @description Auto-adjust from clicks; ``shares`` is used only when this is off.
+       * @description Auto-adjust from clicks: each Monday's read-back moves ``shares`` toward the reasons
+       *     that earn more clicks. Nothing moves them yet, so the shortlist uses ``shares`` whatever
+       *     this says.
        * @default true
        */
       auto: boolean;
+      /** @description The split the shortlist uses, on or off. */
       shares?: components["schemas"]["Shares"];
     };
     /** BatchApplyRequest */
@@ -12029,6 +12032,8 @@ export interface components {
       link?: string | null;
       /** Listing Name */
       listing_name: string;
+      /** Listing Title */
+      listing_title: string;
       /** Locked */
       locked: boolean;
       /**
@@ -21321,6 +21326,15 @@ export interface operations {
       };
       /** @description No such listing */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A pin not yet uploaded holds one of its variants */
+      409: {
         headers: {
           [name: string]: unknown;
         };

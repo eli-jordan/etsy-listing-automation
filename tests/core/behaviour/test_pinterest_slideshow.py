@@ -136,6 +136,29 @@ def test_the_cover_is_the_first_slide_as_a_jpeg(workspace: Workspace, renders: P
         assert _near(cover.getpixel((500, 750)), COLOURS["blue"], within=6)  # type: ignore[arg-type]  # -- RGB
 
 
+def test_no_slide_shows_the_mockup_s_colour_name(workspace: Workspace, renders: PinRenders) -> None:
+    """Each slide is cropped as a plain mockup, above the label band where every template photo
+    draws its colour's name (``render.LABEL_BAND``)."""
+    refs = _slides(workspace, ["red", "green", "blue", "yellow"])
+    for ref in refs:
+        path = workspace.root / ref
+        with Image.open(path) as image:
+            labelled = image.copy()
+        labelled.paste((0, 0, 0), (0, 576 - 57, 480, 576))  # the bottom 10%
+        labelled.save(path)
+
+    pin = _rendered(renders, workspace, refs)
+
+    assert pin.media.file is not None
+    assert pin.media.cover is not None
+    frames = _frames(workspace.root / pin.media.file)
+    bottom = (500, 1490)
+    for n, name in enumerate(["red", "green", "blue", "yellow"]):
+        assert _near(frames[n * 75 + 30].getpixel(bottom), COLOURS[name])  # type: ignore[arg-type]  # -- RGB
+    with Image.open(workspace.root / pin.media.cover) as cover:
+        assert _near(cover.getpixel(bottom), COLOURS["red"], within=6)  # type: ignore[arg-type]  # -- RGB
+
+
 def test_every_slide_gets_the_logo_before_encoding(
     workspace: Workspace, renders: PinRenders, fake_layers: Path
 ) -> None:

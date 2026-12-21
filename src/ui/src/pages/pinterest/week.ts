@@ -220,6 +220,12 @@ export function weekMeta(week: PinWeek): string {
 /** An approved pin the check after its upload didn't find on Pinterest: "Didn't post". */
 export const didntPost = (pin: Pin) => pin.status === "approved" && pin.error != null;
 
+/** What the pin's image is waiting for, in words: "Remaking…", "Rendering…", or nothing. */
+export function imageBusy(pin: Pin): string | null {
+  if (pin.remaking != null) return "Remaking…";
+  return pin.media.render === "pending" ? "Rendering…" : null;
+}
+
 /** The pin's image is the one to approve: rendered, and no new scene on its way. */
 export const canApprove = (pin: Pin) => pin.media.render === "done" && pin.remaking == null;
 

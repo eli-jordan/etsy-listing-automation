@@ -113,7 +113,12 @@ def seo_show(request: Request, listing: str) -> SeoAnswer:
     return seo.show(app_state.workspace(request), listing)
 
 
-@router.put("/seo/{listing}", responses=_NO_LISTING)
+@router.put(
+    "/seo/{listing}",
+    responses=refusals(
+        {404: "No such listing", 409: "A pin not yet uploaded holds one of its variants"}
+    ),
+)
 def seo_set(request: Request, listing: str, body: SeoVariants) -> SeoAnswer:
     """``pinterest seo set``: replaces the listing's variants, or answers every refusal."""
     return seo.replace(app_state.workspace(request), listing, body, now=datetime.now(UTC))

@@ -25,6 +25,7 @@ from etsy_listings.core.pinterest.store import PinterestStore
 
 from tests.server.behaviour.test_pinterest_weeks import (
     MOCKUP,
+    NYE,
     PREPARE,
     WEEK,
     World,
@@ -209,6 +210,7 @@ def test_a_remake_sends_a_turn_with_the_pin_the_pattern_and_the_prompt(world: Wo
     assert response.status_code == 200, response.text
     pin = response.json()
     assert pin["remaking"]["pattern"] == "model"
+    assert pin["listing_title"] == NYE["title"]
     [turn] = _sent(world)
     assert "pinterest-week skill" in turn
     assert "Turn: remake" in turn

@@ -5,6 +5,7 @@ threads."""
 
 from __future__ import annotations
 
+import io
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,7 @@ SHOP_ID = 67961328
 HIKE = 4630158848
 MOCKUP = ".cache/renders/take-a-hike/flat-lay-01/moss.png"
 PREPARE = datetime(2026, 12, 26, 9, 0).astimezone()
+LABEL = (255, 0, 255)
 
 
 @pytest.fixture
@@ -50,7 +52,9 @@ def workspace(workspace_root: Path) -> Workspace:
     applied(workspace, etsy_listing_id=HIKE)
     mockup = workspace_root / MOCKUP
     mockup.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (2048, 2048), (90, 110, 60)).save(mockup)
+    labelled = Image.new("RGB", (2048, 2048), (90, 110, 60))
+    labelled.paste(LABEL, (60, 1873, 700, 1986))  # the colour name every template photo carries
+    labelled.save(mockup)
     return workspace
 
 
@@ -83,7 +87,15 @@ def test_the_simulator_starts_with_a_seeded_ready_week_rendered_for_real(
         assert (renders.count("failed"), renders.count("done")) == (1, 6)
         for pin in pins:
             if pin["media_url"] is not None:
-                assert client.get(pin["media_url"]).status_code == 200
+                image = client.get(pin["media_url"])
+                assert image.status_code == 200
+                assert not _shows_label(image.content), pin["pattern"]
+
+
+def _shows_label(jpeg: bytes) -> bool:
+    with Image.open(io.BytesIO(jpeg)) as image:
+        pixels = image.convert("RGB").getdata()
+        return any(r > 200 and g < 60 and b > 200 for r, g, b in pixels)
 
 
 def test_each_seeded_pin_takes_one_of_its_listing_s_seeded_seo_variants(

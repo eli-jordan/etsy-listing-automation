@@ -741,6 +741,12 @@
   gap: var(--space-5, 20px);
 }
 
+/* Added with the real data: below the prototype's 1440px frame the 540px panel squeezed the
+   list's titles to a word, so the panel takes 45% of the row, from 400px up to 540px. */
+.pp-split {
+  grid-template-columns: minmax(0, 1fr) clamp(400px, 45%, 540px);
+}
+
 .pad-row {
   grid-template-columns: 52px 40px minmax(0, 1fr) auto;
 }
@@ -925,13 +931,29 @@
 
 .pp-facts__link {
   display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
   align-items: baseline;
   gap: 8px;
 }
 
 .pp-facts__link a {
   color: var(--color-accent-700, var(--color-accent));
+}
+
+/* A listing's title is its long Etsy title: one line, the whole of it on hover. */
+.pp-facts__title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pp-facts__etsy {
+  flex: none;
+}
+
+.pad-chips .tag {
+  white-space: nowrap;
 }
 
 .pp-facts__etsy {
@@ -1786,6 +1808,15 @@
 }
 .pp-img.is-remaking .pp-img__photo {
   opacity: 0.45;
+}
+
+/* The desktop list's thumbnail: a smaller spinner; the card's chip says what it waits for. */
+.pad-row .pp-img__busy {
+  padding: 0;
+}
+.pad-row .pp-img__busy .spinner {
+  width: 18px;
+  height: 18px;
 }
 
 /* A slideshow's play/pause button over the playing video (lifted from the prototype) */
