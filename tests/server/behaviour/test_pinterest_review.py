@@ -82,18 +82,20 @@ def _image(path: Path, colour: tuple[int, int, int]) -> None:
     Image.new("RGB", (480, 480), colour).save(path)
 
 
+_PIN_BODY: dict[str, Any] = {
+    "listing": FIXTURE_LISTING,
+    "pattern": "mockup",
+    "title": "A pin",
+    "description": "A tee.",
+    "board": "Shirts",
+    "new_board": True,
+}
+
+
 def _add(client: TestClient, slot: int, listing: str = FIXTURE_LISTING) -> dict[str, Any]:
     """The agent's ``pin add``, then the pin as the review shows it."""
-    body = {
-        "slot": slot,
-        "listing": listing,
-        "pattern": "mockup",
-        "mockup": MOCKUPS[listing],
-        "title": f"Pin {slot}",
-        "description": "A tee.",
-        "board": "Shirts",
-        "new_board": True,
-    }
+    body = {**_PIN_BODY, "slot": slot, "listing": listing, "mockup": MOCKUPS[listing]}
+    body["title"] = f"Pin {slot}"
     answer = client.post(f"/api/pinterest/weeks/{WEEK.isoformat()}/pins", json=body).json()
     assert answer["ok"], answer
     pin: dict[str, Any] = answer["pin"]
@@ -374,3 +376,34 @@ def test_the_eligible_listings_put_the_shortlist_first(
     assert listings[0]["reasons"]["seasonal"][0]["id"] == "new-years-eve"
     found = client.get("/api/pinterest/listings", params={"q": "park"}).json()
     assert [listing["name"] for listing in found] == [PARK_TEE]
+
+
+def test_shared_images_are_never_offered_as_mockups(
+    workspace: Workspace, client: TestClient
+) -> None:
+    shared = "common-media/size-guide.png"
+    _image(workspace.root / shared, (255, 255, 255))
+    listing = workspace.listing_file(FIXTURE_LISTING)
+    text = listing.read_bytes().decode().replace("\r\n", "\n")
+    assert "\nmedia:\n" in text
+    listing.write_bytes(text.replace("\nmedia:\n", f"\nmedia:\n- {shared}\n", 1).encode())
+    pin = _add(client, 1)["id"]
+
+    options = client.get(f"/api/pinterest/options/{pin}").json()
+    print(
+        "DBG",
+        options,
+        workspace.load_listing(FIXTURE_LISTING).media[:2],
+        (workspace.root / shared).is_file(),
+    )
+    added = client.post(
+        f"/api/pinterest/weeks/{WEEK.isoformat()}/pins",
+        json={**_PIN_BODY, "slot": 2, "mockup": shared},
+    ).json()
+    changed = client.post(
+        f"/api/pinterest/pins/{pin}/image", json={"pattern": "mockup", "mockup": shared}
+    )
+
+    assert [m["path"] for m in options["mockups"]] == [MOCKUPS[FIXTURE_LISTING]]
+    assert [e["field"] for e in added["errors"]] == ["mockup"]
+    assert changed.status_code == 422
