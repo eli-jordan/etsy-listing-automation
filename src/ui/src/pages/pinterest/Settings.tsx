@@ -344,12 +344,13 @@ function PinTypes({ settings, save }: { settings: PinterestSettings; save: Save 
 
 /* ——— AI scenes ——— */
 
-/** The month's scenes used arrive with the remakes (plan, PR 10); until then none are. */
+/** The month's scenes used, from the server's count (technical design, *The scene budget*);
+ * the scenes left follow the budget as it steps. */
 function AiScenes({ settings, save }: { settings: PinterestSettings; save: Save }) {
   const budget = settings.scenes.monthly_budget;
-  const used = 0;
-  const today = new Date();
-  const next = MONTHS[(today.getMonth() + 1) % 12];
+  const { used, month } = settings.scene_use;
+  const thisMonth = Number(month.slice(5, 7)) - 1;
+  const next = MONTHS[(thisMonth + 1) % 12];
   return (
     <section className="pp-section">
       <h2 className="pp-section__title">AI scenes</h2>
@@ -378,7 +379,7 @@ function AiScenes({ settings, save }: { settings: PinterestSettings; save: Save 
           <span style={{ width: `${Math.min(100, (used / Math.max(1, budget)) * 100)}%` }} />
         </div>
         <p className="pp-note">
-          {`${used} used in ${MONTHS[today.getMonth()]}, ${Math.max(0, budget - used)} left. Model shots and flat lays, new or changed, each use one. Resets ${next} 1.`}
+          {`${used} used in ${MONTHS[thisMonth]}, ${Math.max(0, budget - used)} left. Model shots and flat lays, new or changed, each use one. Resets ${next} 1.`}
         </p>
       </div>
     </section>

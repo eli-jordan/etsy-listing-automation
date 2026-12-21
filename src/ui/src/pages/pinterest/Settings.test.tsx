@@ -209,17 +209,22 @@ describe("Settings: Adjusted from clicks", () => {
 
 describe("Settings: AI scenes", () => {
   it("steps the monthly budget and meters the scenes used", async () => {
-    const server = serveSettings();
+    const used = { month: "2026-12", used: 4, left: 11, renews: "2027-01-01" };
+    const server = serveSettings({ ...settings(), scene_use: used });
     renderSettings();
 
     const meter = await screen.findByRole("meter", { name: "AI scenes used" });
-    expect(meter).toHaveAttribute("aria-valuenow", "0");
+    expect(meter).toHaveAttribute("aria-valuenow", "4");
     expect(meter).toHaveAttribute("aria-valuemax", "15");
-    expect(screen.getByText(/^0 used in December, 15 left\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "4 used in December, 11 left. Model shots and flat lays, new or changed, each use one. Resets January 1.",
+      ),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "More AI scenes a month" }));
     await waitFor(() => expect(saves(server)).toHaveLength(1));
     expect(saves(server)[0]?.body).toEqual({ scenes: { monthly_budget: 16 } });
-    expect(await screen.findByText(/^0 used in December, 16 left\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^4 used in December, 12 left\./)).toBeInTheDocument();
   });
 });

@@ -25,12 +25,14 @@ import {
   didntPost,
   monthDay,
   optionsQuery,
+  parsePrompt,
   type Pattern,
   type Pin,
   type PinStatus,
   postsAt,
   type Reason,
   reasonOf,
+  type ScenePrompt,
   useWeek,
   type WeekActions,
   whyLine,
@@ -183,8 +185,9 @@ export function PostingNote({ pin }: { pin: Pin }) {
  * render failed (interactions, *States and failures*). The logo is in the render itself. */
 export function PinImage({ pin, className = "" }: { pin: Pin; className?: string }) {
   const { render } = pin.media;
+  const remaking = pin.remaking != null;
   return (
-    <figure className={`pp-img ${className}`.trimEnd()}>
+    <figure className={`pp-img ${remaking ? "is-remaking" : ""} ${className}`.trim()}>
       {pin.media_url && render !== "failed" && (
         <img
           className="pp-img__photo"
@@ -193,10 +196,10 @@ export function PinImage({ pin, className = "" }: { pin: Pin; className?: string
           draggable={false}
         />
       )}
-      {render === "pending" && (
+      {(render === "pending" || remaking) && (
         <span className="pp-img__busy" role="status">
           <Spinner />
-          <span>Rendering…</span>
+          <span>{remaking ? "Remaking…" : "Rendering…"}</span>
         </span>
       )}
       {render === "failed" && (
@@ -348,17 +351,37 @@ export function Variants({ pin, variants }: { pin: Pin; variants: readonly Varia
   );
 }
 
-/** The app-made Change image choices (interactions, *Pin details*): the listing's mockups as
- * thumbnails, then artwork alone on each colour. Both re-render at once. The AI choices arrive
- * with PR 10 (plan, P1). In the desktop popover they are menu items; in the phone's sheet,
- * plain buttons. */
-export function ChangeImageOptions({
+type Scene = "model" | "flatlay";
+
+const SCENE_LABEL: Record<Scene, string> = { model: "AI model shot", flatlay: "AI flat lay" };
+
+/** The Change image choices (interactions, *Pin details*): the listing's mockups as thumbnails
+ * and artwork alone on each colour, which re-render at once; then AI model shot and AI flat
+ * lay, which open Edit prompt and use one of the month's scenes. In the desktop popover they
+ * are menu items; in the phone's sheet, plain buttons. */
+export function ChangeImageOptions(props: { pin: Pin; onPicked: () => void; menu?: boolean }) {
+  const [prompting, setPrompting] = useState<Scene | null>(null);
+  if (prompting)
+    return (
+      <PromptForm
+        pin={props.pin}
+        scene={prompting}
+        onBack={() => setPrompting(null)}
+        onDone={props.onPicked}
+      />
+    );
+  return <ImageChoices {...props} onScene={setPrompting} />;
+}
+
+function ImageChoices({
   pin,
   onPicked,
+  onScene,
   menu = true,
 }: {
   pin: Pin;
   onPicked: () => void;
+  onScene: (scene: Scene) => void;
   menu?: boolean;
 }) {
   const role = menu ? "menuitem" : undefined;
@@ -408,7 +431,110 @@ export function ChangeImageOptions({
           </div>
         </>
       )}
+      <p className="pp-change__head">AI scene</p>
+      {(["model", "flatlay"] as const).map((scene) => (
+        <button
+          key={scene}
+          type="button"
+          role={role}
+          className="pp-change__opt"
+          disabled={options.scenes_left === 0}
+          onClick={() => onScene(scene)}
+        >
+          <span className="pp-change__icon">
+            <SparkleIcon weight="fill" aria-hidden="true" />
+          </span>
+          <span className="pp-change__text">
+            <b>{SCENE_LABEL[scene]}</b>
+            <span className="pp-change__cost">
+              {options.scenes_left > 0
+                ? `Uses 1 of ${options.scenes_left} scenes left this month`
+                : `No AI scenes left until ${monthDay(options.scenes_renew + "T12:00:00-05:00")}`}
+            </span>
+          </span>
+        </button>
+      ))}
     </>
+  );
+}
+
+const PROMPT_FIELDS: { key: keyof ScenePrompt; label: string }[] = [
+  { key: "setting", label: "Setting" },
+  { key: "person", label: "Person" },
+  { key: "props", label: "Props" },
+  { key: "mood", label: "Mood" },
+];
+
+/** Edit prompt: the scene's setting, person (a model shot only), props and mood, prefilled
+ * from the prompt the agent last used; Make it sends the remake (interactions, *Pin
+ * details*). */
+function PromptForm({
+  pin,
+  scene,
+  onBack,
+  onDone,
+}: {
+  pin: Pin;
+  scene: Scene;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const { actions } = useWeek();
+  const last = "prompt" in pin.source ? pin.source.prompt : "";
+  const [prompt, setPrompt] = useState(() => parsePrompt(last));
+  const fields = PROMPT_FIELDS.filter((f) => scene === "model" || f.key !== "person");
+  return (
+    <form
+      className="pp-prompt"
+      onSubmit={(event) => {
+        event.preventDefault();
+        // A flat lay has no person (interactions, *Pin details*).
+        const asked = { ...prompt, person: scene === "model" ? prompt.person : "" };
+        void actions.remake(pin.id, { pattern: scene, prompt: asked });
+        onDone();
+      }}
+    >
+      <p className="pp-change__head">Edit prompt · {SCENE_LABEL[scene]}</p>
+      {fields.map((f) => (
+        <label key={f.key} className="ps-field">
+          {f.label}
+          <input
+            className="input"
+            value={prompt[f.key]}
+            onChange={(e) => setPrompt({ ...prompt, [f.key]: e.target.value })}
+          />
+        </label>
+      ))}
+      <p className="pp-prompt__fixed">
+        <PushPinIcon aria-hidden="true" />
+        The shirt's print is placed from the listing's print file automatically.
+      </p>
+      <div className="pp-edit__row">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
+          Back
+        </button>
+        <button type="submit" className="btn btn-primary btn-sm">
+          <SparkleIcon weight="fill" aria-hidden="true" />
+          Make it
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The prompt an AI scene was made with, collapsed to two lines (interactions, *Pin
+ * details*). */
+export function PromptUsed({ pin }: { pin: Pin }) {
+  const [open, setOpen] = useState(false);
+  if (!("prompt" in pin.source) || TYPE_OF[pin.pattern] !== "scene") return null;
+  return (
+    <div className="pp-used" role="group" aria-label="Prompt used">
+      <p className="pp-label">Prompt used</p>
+      <p className={open ? "pp-used__text" : "pp-used__text is-clamped"}>{pin.source.prompt}</p>
+      <button type="button" className="btn-quiet" onClick={() => setOpen((v) => !v)}>
+        {open ? "Show less" : "Show all"}
+      </button>
+    </div>
   );
 }
 
@@ -428,19 +554,23 @@ export function PinTools({
   const close = useCallback(() => setOpen(false), []);
   useMenuDismiss(open, root, close);
   const rendering = pin.media.render === "pending";
+  const remaking = pin.remaking != null;
+  let label = "Change image";
+  if (remaking) label = "Remaking…";
+  else if (rendering) label = "Rendering…";
   return (
     <div className="pp-actions">
       <div ref={root} className="pp-change">
         <button
           type="button"
           className="pp-action w-full"
-          disabled={rendering}
+          disabled={rendering || remaking}
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => (onChangeImage ? onChangeImage() : setOpen((v) => !v))}
         >
           <ArrowsClockwiseIcon aria-hidden="true" />
-          {rendering ? "Rendering…" : "Change image"}
+          {label}
         </button>
         {open && (
           <div className="pp-change__float w-full">

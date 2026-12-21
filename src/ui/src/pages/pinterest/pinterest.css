@@ -1749,3 +1749,41 @@
 .pp-needs-you p {
   margin: 0;
 }
+
+/* AI scenes: Edit prompt, Prompt used, and Remaking… (plan, PR 10) */
+.pp-prompt {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.pp-prompt__fixed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--color-neutral-100);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.pp-used {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.pp-used__text {
+  margin: 0;
+  white-space: pre-line;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.pp-used__text.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.pp-img.is-remaking .pp-img__photo {
+  opacity: 0.45;
+}

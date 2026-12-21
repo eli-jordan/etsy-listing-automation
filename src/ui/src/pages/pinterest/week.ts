@@ -14,19 +14,30 @@ export type PinStatus = Pin["status"];
 export type Pattern = Pin["pattern"];
 export type PinChanges = components["schemas"]["PinChanges"];
 export type ImageChange = components["schemas"]["ImageChange"];
+export type RemakeRequest = components["schemas"]["RemakeRequest"];
+export type ScenePrompt = components["schemas"]["ScenePrompt"];
 
 /** How often a week with a render or a build still running is read again. */
 const BUSY_POLL_MS = 1500;
+/** A remake's scene takes Kittl a few minutes, so a week waiting only for one is read less
+ * often. */
+const REMAKE_POLL_MS = 5000;
 
 const busy = (week: PinWeek | null | undefined) =>
   week != null &&
   (week.status === "building" || week.slots.some((s) => s.pin?.media.render === "pending"));
 
+const remaking = (week: PinWeek | null | undefined) =>
+  week != null && week.slots.some((s) => s.pin?.remaking != null);
+
 /** The current week, or `null` before the first one is built. */
 export const weekQuery = queryOptions({
   queryKey: ["pinterest", "week"],
   queryFn: () => dataOrNull(client.GET("/api/pinterest/weeks/current")),
-  refetchInterval: (query) => (busy(query.state.data) ? BUSY_POLL_MS : false),
+  refetchInterval: (query) => {
+    if (busy(query.state.data)) return BUSY_POLL_MS;
+    return remaking(query.state.data) ? REMAKE_POLL_MS : false;
+  },
   meta: { refresh: "page" },
 });
 
@@ -121,6 +132,12 @@ export function useWeekActions(week: PinWeek) {
         () => dataOf(client.POST("/api/pinterest/pins/{pin}/image", { ...path(pin), body })),
         showPin,
       ),
+    /** A new AI scene: the agent remakes the pin; it shows Remaking… until the scene arrives. */
+    remake: (pin: string, body: RemakeRequest) =>
+      run(
+        () => dataOf(client.POST("/api/pinterest/pins/{pin}/remake", { ...path(pin), body })),
+        showPin,
+      ),
     approveAll: () =>
       run(() => dataOf(client.POST("/api/pinterest/weeks/{week}/approve-all", weekPath)), showWeek),
     /** Try again on a pin that didn't post: approved again for the next upload. */
@@ -203,9 +220,34 @@ export function weekMeta(week: PinWeek): string {
 /** An approved pin the check after its upload didn't find on Pinterest: "Didn't post". */
 export const didntPost = (pin: Pin) => pin.status === "approved" && pin.error != null;
 
+/** The pin's image is the one to approve: rendered, and no new scene on its way. */
+export const canApprove = (pin: Pin) => pin.media.render === "done" && pin.remaking == null;
+
 /** Pins Approve all would approve: waiting for review with their image done. */
 export const approvable = (week: PinWeek) =>
-  week.slots.filter((s) => s.pin?.status === "pending" && s.pin.media.render === "done").length;
+  week.slots.filter((s) => s.pin?.status === "pending" && canApprove(s.pin)).length;
+
+const PROMPT_LABELS: Record<string, keyof ScenePrompt> = {
+  setting: "setting",
+  person: "person",
+  props: "props",
+  mood: "mood",
+};
+
+/** A scene's prompt read back into Edit prompt's fields: the labelled lines the skill and the
+ * app write ("Setting: …"); other text is taken as the setting. */
+export function parsePrompt(text: string): Required<ScenePrompt> {
+  const fields = { setting: "", person: "", props: "", mood: "" };
+  const loose: string[] = [];
+  for (const line of text.split("\n")) {
+    const colon = line.indexOf(":");
+    const key = colon > 0 ? PROMPT_LABELS[line.slice(0, colon).trim().toLowerCase()] : undefined;
+    if (key) fields[key] = line.slice(colon + 1).trim();
+    else if (line.trim()) loose.push(line.trim());
+  }
+  if (!fields.setting && loose.length > 0) fields.setting = loose.join(" ");
+  return fields;
+}
 
 /** Pins waiting for review, whatever their image. */
 export const toReview = (week: PinWeek) =>

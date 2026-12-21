@@ -33,6 +33,7 @@ import {
   PostingNote,
 } from "./pieces";
 import {
+  canApprove,
   approvable,
   clockTime,
   longWeekday,
@@ -231,7 +232,7 @@ function DecideBar({ pin, onDecided }: { pin: Pin; onDecided: () => void }) {
         type="button"
         className={approved ? "pb-btn pb-btn--ok is-on" : "pb-btn pb-btn--ok"}
         aria-pressed={approved}
-        disabled={pin.media.render !== "done"}
+        disabled={!canApprove(pin)}
         onClick={() => decide("approved")}
       >
         <CheckIcon weight="bold" aria-hidden="true" />
@@ -286,7 +287,7 @@ function PinMore({
     <>
       <ActionLink
         icon={<ArrowsClockwiseIcon aria-hidden="true" />}
-        disabled={pin.media.render === "pending"}
+        disabled={pin.media.render === "pending" || pin.remaking != null}
         onClick={() => onSheet("image")}
       >
         Change image

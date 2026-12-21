@@ -75,8 +75,9 @@ export function sevenPins(): ReviewPin[] {
   );
 }
 
-/** The fake server holding `week`: the current week, and each pin's options. */
-export function serveWeek(week: PinWeekView) {
+/** The fake server holding `week`: the current week, and each pin's options with
+ * `scenesLeft` of the month's AI scenes. */
+export function serveWeek(week: PinWeekView, scenesLeft = 11) {
   return fakeApi()
     .on("GET", "/api/pinterest/weeks/current", () => week)
     .on("GET", "/api/pinterest/options/{pin}", ({ params }) => ({
@@ -106,5 +107,7 @@ export function serveWeek(week: PinWeekView) {
         },
       ],
       boards: ["Art Lover Shirts", "New Years Eve Shirts"],
+      scenes_left: scenesLeft,
+      scenes_renew: "2027-01-01",
     }));
 }

@@ -3,7 +3,7 @@
 // another day. A pin gone to Pinterest shows its words and facts only.
 import { useState } from "react";
 import { useData } from "../../shell/query";
-import { DayChips, EditText, PinFacts, PinTools, Variants } from "./pieces";
+import { DayChips, EditText, PinFacts, PinTools, PromptUsed, Variants } from "./pieces";
 import { optionsQuery, type Pin, whyLine } from "./week";
 
 const NONE: readonly string[] = [];
@@ -39,6 +39,7 @@ export function PinDetails({ pin, sheets }: { pin: Pin; sheets?: Sheets }) {
           <p className="pp-note">{pin.description}</p>
         </div>
       )}
+      <PromptUsed pin={pin} />
       <PinFacts pin={pin} boards={options?.boards ?? NONE} />
       {!pin.locked && <DayChips pin={pin} />}
     </div>

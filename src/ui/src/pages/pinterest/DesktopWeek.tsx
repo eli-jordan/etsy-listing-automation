@@ -12,6 +12,7 @@ import { useData } from "../../shell/query";
 import { PinDetails } from "./PinDetails";
 import { PatternLabel, PinImage, PinStatusTag, PostingNote, TypeChip, WhyChip } from "./pieces";
 import {
+  canApprove,
   fillListingsQuery,
   longWeekday,
   monthDay,
@@ -45,7 +46,7 @@ function RowActions({ pin }: { pin: Pin }) {
         <button
           type="button"
           className="btn btn-primary btn-sm"
-          disabled={pin.media.render !== "done"}
+          disabled={!canApprove(pin)}
           onClick={stop(() => void actions.edit(pin.id, { status: "approved" }))}
         >
           Approve
@@ -323,7 +324,7 @@ function PinPaneActions({ pin }: { pin: Pin }) {
       <button
         type="button"
         className="btn btn-primary"
-        disabled={pin.media.render !== "done"}
+        disabled={!canApprove(pin)}
         onClick={() => void actions.edit(pin.id, { status: "approved" })}
       >
         <CheckIcon weight="bold" aria-hidden="true" />

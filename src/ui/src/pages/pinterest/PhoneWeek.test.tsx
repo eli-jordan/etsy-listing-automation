@@ -313,6 +313,33 @@ describe("a pin page's ⋯ on a phone", () => {
     expect(await within(page()).findByRole("status")).toHaveTextContent("Rendering…");
   });
 
+  it("asks for an AI flat lay through Edit prompt in the Change image sheet", async () => {
+    const server = serveWeek(pinWeek(sevenPins()));
+    server.on("POST", "/api/pinterest/pins/{pin}/remake", () =>
+      reviewPin({
+        id: "p1",
+        remaking: { pattern: "flatlay", prompt: "", sent_at: "2026-12-26T10:00:00Z" },
+      }),
+    );
+    const menu = await openMenu();
+    fireEvent.click(menu.getByRole("button", { name: "Change image" }));
+
+    const sheet = within(await screen.findByRole("dialog", { name: "Change image" }));
+    fireEvent.click(await sheet.findByRole("button", { name: /AI flat lay/ }));
+    fireEvent.change(sheet.getByLabelText("Props"), { target: { value: "a pine cone" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Make it" }));
+
+    await waitFor(() =>
+      expect(server.sent("POST", "/api/pinterest/pins/p1/remake")[0]?.body).toEqual({
+        pattern: "flatlay",
+        prompt: { setting: "", person: "", props: "a pine cone", mood: "" },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Change image" })).toBeNull());
+    expect(await within(page()).findByRole("status")).toHaveTextContent("Remaking…");
+    expect(within(page()).getByRole("button", { name: "Approve" })).toBeDisabled();
+  });
+
   it("edits the text in a sheet, with its counters", async () => {
     const pins = sevenPins();
     const server = serveWeek(pinWeek(pins));
