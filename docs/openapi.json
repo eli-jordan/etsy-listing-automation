@@ -1843,13 +1843,13 @@
         "properties": {
           "auto": {
             "default": true,
-            "description": "Auto-adjust from clicks: each Monday's read-back moves ``shares`` toward the reasons\nthat earn more clicks. Nothing moves them yet, so the shortlist uses ``shares`` whatever\nthis says.",
+            "description": "Auto-adjust from clicks: each Monday's read-back sets automatic shares (kept in\n``KV_PINTEREST_AUTO``) and builds use those; until a read-back has, they use ``shares``.",
             "title": "Auto",
             "type": "boolean"
           },
           "shares": {
             "$ref": "#/components/schemas/Shares",
-            "description": "The split the shortlist uses, on or off."
+            "description": "The hand-set split: what builds use while ``auto`` is off, and auto-adjust's starting\npoint."
           }
         },
         "title": "BalanceSettings",
@@ -10975,12 +10975,13 @@
         "properties": {
           "auto": {
             "default": true,
+            "description": "Auto-adjust from clicks: each Monday's read-back sets an automatic mix (kept in\n``KV_PINTEREST_AUTO``) and builds use it; until a read-back has, they use the hand-set\ncounts below.",
             "title": "Auto",
             "type": "boolean"
           },
           "scenes_per_week": {
             "default": 2,
-            "description": "Used when ``auto`` is off; the rest of the week is app-made.",
+            "description": "Hand-set: used while ``auto`` is off, and auto-adjust's starting point; the rest of the\nweek is app-made.",
             "maximum": 14.0,
             "minimum": 0.0,
             "title": "Scenes Per Week",
@@ -10988,6 +10989,7 @@
           },
           "videos_per_week": {
             "default": 1,
+            "description": "Hand-set, as ``scenes_per_week``.",
             "maximum": 14.0,
             "minimum": 0.0,
             "title": "Videos Per Week",

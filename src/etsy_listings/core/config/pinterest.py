@@ -192,20 +192,25 @@ class BalanceSettings(_Model):
     """Spec, *Which listings get pinned*: the What to pin split."""
 
     auto: bool = True
-    """Auto-adjust from clicks: each Monday's read-back moves ``shares`` toward the reasons
-    that earn more clicks. Nothing moves them yet, so the shortlist uses ``shares`` whatever
-    this says."""
+    """Auto-adjust from clicks: each Monday's read-back sets automatic shares (kept in
+    ``KV_PINTEREST_AUTO``) and builds use those; until a read-back has, they use ``shares``."""
     shares: Shares = Field(default_factory=Shares)
-    """The split the shortlist uses, on or off."""
+    """The hand-set split: what builds use while ``auto`` is off, and auto-adjust's starting
+    point."""
 
 
 class MixSettings(_Model):
     """Spec, *What a pin looks like*: at 7 a week, 2 AI scenes and 1 slideshow."""
 
     auto: bool = True
+    """Auto-adjust from clicks: each Monday's read-back sets an automatic mix (kept in
+    ``KV_PINTEREST_AUTO``) and builds use it; until a read-back has, they use the hand-set
+    counts below."""
     scenes_per_week: int = Field(2, ge=0, le=14)
-    """Used when ``auto`` is off; the rest of the week is app-made."""
+    """Hand-set: used while ``auto`` is off, and auto-adjust's starting point; the rest of the
+    week is app-made."""
     videos_per_week: int = Field(1, ge=0, le=14)
+    """Hand-set, as ``scenes_per_week``."""
 
 
 class ScenesSettings(_Model):

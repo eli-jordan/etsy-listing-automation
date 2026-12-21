@@ -5350,13 +5350,15 @@ export interface components {
     BalanceSettings: {
       /**
        * Auto
-       * @description Auto-adjust from clicks: each Monday's read-back moves ``shares`` toward the reasons
-       *     that earn more clicks. Nothing moves them yet, so the shortlist uses ``shares`` whatever
-       *     this says.
+       * @description Auto-adjust from clicks: each Monday's read-back sets automatic shares (kept in
+       *     ``KV_PINTEREST_AUTO``) and builds use those; until a read-back has, they use ``shares``.
        * @default true
        */
       auto: boolean;
-      /** @description The split the shortlist uses, on or off. */
+      /**
+       * @description The hand-set split: what builds use while ``auto`` is off, and auto-adjust's starting
+       *     point.
+       */
       shares?: components["schemas"]["Shares"];
     };
     /** BatchApplyRequest */
@@ -9368,17 +9370,22 @@ export interface components {
     MixSettings: {
       /**
        * Auto
+       * @description Auto-adjust from clicks: each Monday's read-back sets an automatic mix (kept in
+       *     ``KV_PINTEREST_AUTO``) and builds use it; until a read-back has, they use the hand-set
+       *     counts below.
        * @default true
        */
       auto: boolean;
       /**
        * Scenes Per Week
-       * @description Used when ``auto`` is off; the rest of the week is app-made.
+       * @description Hand-set: used while ``auto`` is off, and auto-adjust's starting point; the rest of the
+       *     week is app-made.
        * @default 2
        */
       scenes_per_week: number;
       /**
        * Videos Per Week
+       * @description Hand-set, as ``scenes_per_week``.
        * @default 1
        */
       videos_per_week: number;
