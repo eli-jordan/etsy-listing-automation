@@ -41,6 +41,18 @@ LOGO_SIDE: Final = 120
 LOGO_MARGIN: Final = 40
 """The S3 pin's placement (technical design, *Media and rendering*)."""
 JPEG_QUALITY: Final = 90
+LABEL_BAND: Final = 0.10
+"""Of a gallery mockup's height. Every mockup template photo has its colour's name drawn in the
+bottom-left corner, rows 1873-1986 of 2048 (91-97% down) in all 23 of the shop's templates
+(checked 2026-12-21), and the renders keep it. No render without it exists, so a pin's crop
+stops above it, leaving 30 px to spare."""
+
+
+def above_label(size: tuple[int, int]) -> tuple[int, int]:
+    """The part of a gallery mockup ``size`` a pin may show: all but its bottom
+    :data:`LABEL_BAND`, so the colour name never reaches a pin (spec: no text but the logo)."""
+    width, height = size
+    return width, round(height * (1 - LABEL_BAND))
 
 
 class PinRenderError(UserFacingError):
@@ -180,8 +192,9 @@ def _scale(workspace: Workspace, template: str, state: TemplateLoaded, photo: Pa
 
 
 def plain_mockup(photo: Path, area: Box | None) -> Image.Image:
+    """The mockup's 2:3 window above its colour-name label, at the pin's size."""
     with Image.open(photo) as image:
-        window = crop_window(image.size, area)
+        window = crop_window(above_label(image.size), area)
         box = (int(window.left), int(window.top), int(window.right), int(window.bottom))
         cropped: Image.Image = image.convert("RGB").crop(box)
     return cropped.resize(PIN_SIZE, Image.Resampling.LANCZOS)

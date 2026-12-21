@@ -276,15 +276,14 @@ def design_ref(workspace: Workspace, name: str, listing: Listing) -> str | None:
 
 
 def gallery(workspace: Workspace, name: str, listing: Listing) -> tuple[str, ...]:
-    """The listing's gallery images that are on disk, as the deploy sends them to Etsy."""
+    """The listing's own mockups that are on disk: the gallery images rendered from its mockup
+    templates and layers. A file the gallery names by path (a shared size guide or info card
+    in ``common-media``) is no pin's picture, so it is never offered."""
     found: list[str] = []
     for entry in listing.media:
-        if media_kind(entry) != "image":
+        if isinstance(entry, str) or media_kind(entry) != "image":
             continue
-        if isinstance(entry, str):
-            path = workspace.resolve_ref(entry, listing_dir=workspace.listing_dir(name))
-        else:
-            path = entry_image(workspace, name, listing, entry)
+        path = entry_image(workspace, name, listing, entry)
         if path.is_file():
             found.append(_relative(workspace, path))
     return tuple(dict.fromkeys(found))

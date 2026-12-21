@@ -354,7 +354,7 @@ function PhonePinPage({ id }: { id: string }) {
         ? {}
         : {
             more: <PinMore pin={pin} onSheet={setSheet} onRemove={remove} />,
-            moreTitle: pin.listing_name,
+            moreTitle: pin.listing_title,
           })}
     >
       <div className="pd-page">
