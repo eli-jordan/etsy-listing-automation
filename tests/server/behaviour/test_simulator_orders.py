@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
+from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB, custom_design_jobs
 from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
-from etsy_listings.core.application.scheduler import TimedJob
+from etsy_listings.core.application.scheduler import Scheduler, TimedJob
 from etsy_listings.core.application.simulator.clients import (
     StoredPrintifyOrderClient,
     simulator_clients,
@@ -186,6 +186,29 @@ def test_a_custom_order_can_skip_its_design(client: TestClient, workspace: Works
     assert (order.status, order.current_version) == ("approved", "v1")
     assert (workspace.order_dir(receipt) / "versions" / "v1.png").is_file()
     assert _controls(client, receipt)["custom"] is True
+
+
+@pytest.mark.parametrize("step", ["intake", "run_requested"])
+def test_a_receipts_run_while_the_design_is_skipped_leaves_the_order_to_the_stand_in(
+    client: TestClient, workspace: Workspace, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    """The receipts job runs on its own schedule, first at start-up: one that reads the
+    receipts while the stand-in is approving the order must not take it in as well."""
+    scheduler: Scheduler = client.app.state.services.scheduler  # type: ignore[attr-defined]  # -- Starlette's untyped state
+    scheduler.run_now(RECEIPTS_JOB)
+    real = getattr(transitions, step)
+    ran: list[bool] = []
+
+    def receipts_run_first(*args: object, **kwargs: object) -> object:
+        monkeypatch.setattr(transitions, step, real)
+        ran.append(scheduler.run_now(RECEIPTS_JOB))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(transitions, step, receipts_run_first)
+    receipt = _buy(client, FIXTURE_LISTING, skip_design="true")
+
+    assert ran == [True]
+    assert OrderStore(workspace).require_custom(receipt).status == "approved"
 
 
 def test_a_custom_order_is_approved_in_printify_and_ships_through_the_app(
