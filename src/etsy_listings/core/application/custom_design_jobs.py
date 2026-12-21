@@ -15,6 +15,7 @@ from etsy_listings.core.application.orders.retention import clear_finished_order
 from etsy_listings.core.application.orders.shipping import follow_printify_orders
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.pinterest.retention import clear_old_pin_weeks
 from etsy_listings.core.workspace.workspace import Workspace
 
 HOUR = timedelta(hours=1)
@@ -56,8 +57,11 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         check_deadlines(workspace, now=datetime.now(UTC))
 
     def retention() -> None:
-        """The 90-day sweep of delivered and cancelled custom orders."""
-        clear_finished_orders(workspace, printify_orders, products, now=datetime.now(UTC))
+        """The 90-day sweep of delivered and cancelled custom orders, and pin weeks' folders
+        older than 8 weeks (Pinterest technical design, *Media and rendering*)."""
+        now = datetime.now(UTC)
+        clear_finished_orders(workspace, printify_orders, products, now=now)
+        clear_old_pin_weeks(workspace, today=now.date())
 
     return (
         TimedJob(RECEIPTS_JOB, HOUR, etsy_receipts, label="Checking Etsy for orders"),

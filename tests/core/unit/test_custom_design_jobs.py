@@ -41,6 +41,18 @@ def test_the_seven_jobs_run_at_the_technical_design_s_intervals(workspace_root: 
     }
 
 
+def test_the_retention_job_clears_pin_weeks_older_than_8_weeks(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    monday = datetime.now(UTC).date() - timedelta(weeks=9)
+    old = workspace.pinterest_dir() / monday.isoformat()
+    old.mkdir(parents=True)
+    jobs = {job.name: job for job in custom_design_jobs(workspace, FakeClients().factories())}
+
+    jobs["retention"].run()
+
+    assert not old.exists()
+
+
 def test_each_job_names_its_work_for_the_backup_status(workspace_root: Path) -> None:
     workspace = Workspace.discover(root_override=workspace_root)
     labels = [job.label for job in custom_design_jobs(workspace, FakeClients().factories())]
