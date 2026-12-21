@@ -32,6 +32,7 @@ WEEK = date(2027, 1, 4)
 PIN_ID = "2027-01-04-1"
 MEDIA = f".state/pinterest/{WEEK.isoformat()}/media/{PIN_ID}.jpg"
 GREY, BLACK, WHITE = (128, 128, 128), (0, 0, 0), (255, 255, 255)
+MAGENTA = (255, 0, 255)
 
 
 @pytest.fixture
@@ -106,6 +107,26 @@ def test_a_plain_mockup_is_cropped_on_its_templates_print_area(
     with _jpeg(workspace, pin) as image:
         assert _near(image.getpixel((5, 750)), GREY)  # type: ignore[arg-type]  # -- RGB
         assert _near(image.getpixel((994, 750)), GREY)  # type: ignore[arg-type]  # -- RGB
+
+
+def test_a_plain_mockup_leaves_out_the_colour_name_in_the_mockup_s_corner(
+    workspace: Workspace, renders: PinRenders
+) -> None:
+    """Every mockup template photo carries its colour's name in the bottom-left corner, 91-97%
+    of the way down (rows 1873-1986 of 2048); a pin has no text but the logo (spec)."""
+    source = _mockup(workspace)
+    path = workspace.root / source.mockup
+    with Image.open(path) as image:
+        labelled = image.copy()
+    labelled.paste(MAGENTA, (60, 527, 300, 559))
+    labelled.save(path)
+
+    pin = _rendered(workspace, renders, source)
+
+    with _jpeg(workspace, pin) as image:
+        pixels = image.convert("RGB").getdata()
+        assert not any(_near(pixel, MAGENTA) for pixel in pixels)
+        assert _near(image.getpixel((500, 1490)), GREY)  # type: ignore[arg-type]  # -- RGB
 
 
 def test_artwork_alone_is_the_design_on_its_colour(
