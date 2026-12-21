@@ -12,7 +12,7 @@ A pin week is the pins for one Monday–Sunday. It has one T3 thread, and each m
 1. Read the brief: `Turn`, `Week`, `Run folder`, and the lines after it that say how to run `etsy-listings` (`uv run --project "REPO" etsy-listings …`) and which `--server` to give each `etsy-listings pinterest` command. Without those lines, use the ones from the thread's latest brief, or `etsy-listings` as it is.
 2. Read the run folder's files, again at the start of every turn:
    - `shortlist.json`: the listings this week may use, each with `listing_name`, `etsy_id`, `title`, `tags`, `section`, `reasons` (`seasonal` occasions with `days_until`, `created_at` when new, `units_sold`), `taken_as` (the reason whose quota took it), `mockups` (gallery images you pass as `--mockup`), `design` (its print file) and `variants` (stored wording, empty for now);
-   - `mix.json`: the week's `slots` (number and time, US Eastern) and how many are `app_made`, `scenes` and `videos`;
+   - `mix.json`: the week's `slots` (number and time, US Eastern), how many are `app_made`, `scenes` (AI scenes) and `videos`, and `scenes_left`, the month's AI scenes left;
    - `boards.json`: the account's boards.
 
 Done when you know the turn, the week, the slots and the shortlist.
@@ -22,9 +22,11 @@ Done when you know the turn, the week, the slots and the shortlist.
 Fill every slot, then end the turn.
 
 1. **Plan the week.** Give each slot one listing, by `taken_as` in roughly the shares the shortlist was cut to (its `quotas`). Seasonal listings go closest to their occasion's day: the smallest `days_until` goes earliest. Keep neighbours varied: no two pins of the same occasion or the same style back to back, and each listing once.
-2. **Choose the image.** Use app-made patterns only for now: `mix.json` gives every slot to them (AI scenes and slideshows arrive in later turns).
+2. **Choose the image.** Make `scenes` of the slots AI scenes and the rest app-made, as `mix.json` says (slideshows arrive in a later turn). When `scenes` is 0 the month's AI scenes are used up: every slot is app-made, and the app refuses an AI pattern.
    - `mockup`: one of the listing's `mockups`, the one where the print is largest and clearest. The app crops it to 2:3 around the print.
    - `artwork`: the print alone on a flat colour, for a design that reads well without a shirt; give `--colour #rrggbb`, usually the shirt colour of its first mockup.
+   - `model`: a person wearing the shirt in a setting, for a design with a clear audience (a hiker, a teacher, a dad at a barbecue).
+   - `flatlay`: the shirt laid flat with one prop that names the occasion or hobby. Make both in Kittl (*Making an AI scene*), and give the best-selling or most seasonal listings the AI slots.
 3. **Write the words.** Use one of the listing's `variants` with `--variant` when it has one. Otherwise write a title (up to 100 characters) and a description (up to 500) yourself, for Pinterest search: start the title with the phrase people type ("New Years Eve Shirt"), drawn from the listing's Etsy title and tags, then what makes it this design. The description leads with the same phrase, says who it's for and the occasion, in plain sentences. The app keeps your words as the pin's wording.
 4. **Pick the board.** Prefer a board in `boards.json` whose name fits the pin's occasion, section or theme. Propose a new board only when several shortlisted listings share a theme no board covers, named the way people search ("Valentines Day Shirts"), and pass `--new-board` with it. Pass `--new-board` on every pin you put on a board that isn't in `boards.json`, and never on one that is.
 5. **Add the pin**, one command a slot:
@@ -40,7 +42,41 @@ Done when every slot has a pin, or the shortlist has nothing left that fits one,
 
 ## Turn: remake
 
-Remakes arrive with AI scenes: until then the app sends no remake turn. If one comes, end it with `turn failed` and the reason "remakes aren't available yet".
+The seller asked for a new AI scene for one pin. The brief names the `Pin`, its `Listing`, the `Pattern` (`model` or `flatlay`), the `Print` file Kittl takes as its reference, the seller's `Prompt` as Setting, Person, Props and Mood lines, and the pin's title, description and board.
+
+1. **Make the scene** in Kittl from the seller's prompt (*Making an AI scene*). Keep every line the seller wrote; fill a missing one from the listing. With no prompt at all, write one as for a build.
+2. **Replace the pin** with the scene, the prompt you used, and the brief's title, description and board unless the new scene needs other words. Add `--new-board` when the brief's command has it.
+
+   ```sh
+   etsy-listings pinterest pin replace 2026-12-28-1 --pattern model --image scene.png --prompt "Setting: a pine forest trail at golden hour
+   Person: a hiker in her 30s, laughing
+   Props: a trail map
+   Mood: warm and candid" --title "Hiking Shirt for National Park Lovers" --description "A retro hiking shirt for national park trips." --board "Hiking Shirts"
+   ```
+
+   The pin keeps its slot and goes back to the seller for review. The scene uses one of the month's AI scenes.
+3. **When Kittl fails the check twice**, or Kittl can't be reached, end the turn with `turn failed` for that pin. The pin keeps its old image:
+
+   ```sh
+   etsy-listings pinterest turn failed --week 2026-12-28 --pin 2026-12-28-1 --reason "Kittl warped the print on both tries"
+   ```
+
+Done when `pin replace` answered `ok: true`, or `turn failed --pin` did. The remake turn ends there: there is no `week ready`.
+
+## Making an AI scene
+
+Each scene costs one of the shop's monthly AI scenes and about 20 Kittl tokens, so make each one count.
+
+1. **Write the prompt** as four labelled lines, which is also what you pass as `--prompt`: `Setting:` (the place and light), `Person:` (a model shot only: who wears the shirt and what they're doing), `Props:` (a flat lay's one prop, or what the person holds) and `Mood:`. Add to it for Kittl: "A photo of a person wearing the t-shirt in the reference image" (or "the t-shirt in the reference image laid flat on a surface"), "with the reference design printed on the chest exactly as it is, the same colours, undistorted", and "no text, no logos, no watermarks besides the print".
+2. **Generate** with the Kittl MCP: `kittl-get-ai-generation-guidance` first, then upload the brief's `Print` file through `kittl-upload-image` and call `kittl-generate-media` with the Nano Banana 2.1 model at **2K** and aspect ratio **2:3**, the upload as the reference image. Download the result to a file in the run folder.
+3. **Check it** by looking at it before you submit:
+   - the print matches the listing's: the same design, colours and words, legible, not warped or cropped;
+   - one shirt, worn or laid flat as the pattern says;
+   - no extra text, logos or watermarks;
+   - no warped hands, faces or shirt seams.
+
+   If it fails, generate once more with the problem named in the prompt ("the print must be flat and undistorted"). A second failure ends the remake with `turn failed --pin`, or in a build, an app-made pattern for that slot.
+4. **Submit** with `--image FILE --prompt "..."`. The app refuses a scene that isn't 2:3 (within 1%) or is under 1000 px wide, and a scene once the month's scenes are used up.
 
 ## Turn: post
 
@@ -106,7 +142,7 @@ The pin keeps its slot, gets the new image and words, and goes back to the selle
 
 ## Ending a turn
 
-End every turn with exactly one command: `week ready` for a build, `week uploaded` for a post, `week verified` for a verify, or `turn failed` for any turn you can't finish:
+End every turn with exactly one command: `week ready` for a build, `pin replace` for a remake, `week uploaded` for a post, `week verified` for a verify, or `turn failed` for any turn you can't finish (with `--pin` for a remake):
 
 ```sh
 etsy-listings pinterest week ready --week 2026-12-28

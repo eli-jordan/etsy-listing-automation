@@ -31,6 +31,7 @@ ROUTES: dict[str, type[BaseModel] | None] = {
     "/api/pinterest/weeks/2026-12-28/uploaded": Uploaded,
     "/api/pinterest/weeks/2026-12-28/verified": Verified,
 }
+SCENE = ".state/pinterest/2026-12-28/scenes/scene.png"
 runner = CliRunner()
 
 
@@ -61,8 +62,11 @@ def test_each_example_is_a_request_its_route_accepts(
     monkeypatch.chdir(tmp_path)
     [report] = REPORT.findall(SKILL.read_text(encoding="utf-8"))
     (tmp_path / "verified-1.json").write_bytes(report.encode("utf-8"))
+    (tmp_path / "scene.png").write_bytes(b"a Kittl scene")
 
     def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/scenes"):  # --image goes up first, as a file
+            return httpx.Response(200, json={"ok": True, "scene": SCENE})
         sent.append((request.url.path, json.loads(request.content or b"null")))
         return httpx.Response(200, json={"ok": True, "errors": [], "render_errors": []})
 
