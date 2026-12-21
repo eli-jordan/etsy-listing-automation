@@ -5,7 +5,8 @@ threads."""
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+import io
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +42,7 @@ SHOP_ID = 67961328
 HIKE = 4630158848
 MOCKUP = ".cache/renders/take-a-hike/flat-lay-01/moss.png"
 PREPARE = datetime(2026, 12, 26, 9, 0).astimezone()
+LABEL = (255, 0, 255)
 
 
 @pytest.fixture
@@ -50,7 +52,9 @@ def workspace(workspace_root: Path) -> Workspace:
     applied(workspace, etsy_listing_id=HIKE)
     mockup = workspace_root / MOCKUP
     mockup.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (2048, 2048), (90, 110, 60)).save(mockup)
+    labelled = Image.new("RGB", (2048, 2048), (90, 110, 60))
+    labelled.paste(LABEL, (60, 1873, 700, 1986))  # the colour name every template photo carries
+    labelled.save(mockup)
     return workspace
 
 
@@ -83,7 +87,15 @@ def test_the_simulator_starts_with_a_seeded_ready_week_rendered_for_real(
         assert (renders.count("failed"), renders.count("done")) == (1, 6)
         for pin in pins:
             if pin["media_url"] is not None:
-                assert client.get(pin["media_url"]).status_code == 200
+                image = client.get(pin["media_url"])
+                assert image.status_code == 200
+                assert not _shows_label(image.content), pin["pattern"]
+
+
+def _shows_label(jpeg: bytes) -> bool:
+    with Image.open(io.BytesIO(jpeg)) as image:
+        pixels = image.convert("RGB").getdata()
+        return any(r > 200 and g < 60 and b > 200 for r, g, b in pixels)
 
 
 def test_each_seeded_pin_takes_one_of_its_listing_s_seeded_seo_variants(
@@ -124,12 +136,14 @@ def test_four_posted_weeks_before_it_have_read_back_stats_and_auto_adjust_s_valu
     through and screenshotted (plan, PR 13)."""
     with _simulator(workspace, tmp_path) as client:
         week = date.fromisoformat(client.get("/api/pinterest/weeks/current").json()["id"])
-        start, end = week - timedelta(weeks=4), week - timedelta(days=1)
+        # Read back each Monday up to this one, the Monday before the seeded week: last
+        # Sunday ends the latest snapshot, as on the live app.
+        start, end = week - timedelta(weeks=5), week - timedelta(days=8)
         stats = client.get(
             "/api/pinterest/stats", params={"from": start.isoformat(), "to": end.isoformat()}
         ).json()
         settings = client.get("/api/pinterest/settings").json()
-        last = client.get(f"/api/pinterest/weeks/{(week - timedelta(weeks=1)).isoformat()}").json()
+        last = client.get(f"/api/pinterest/weeks/{(week - timedelta(weeks=2)).isoformat()}").json()
 
     assert stats["read"] is True
     assert stats["pins"] == 24
@@ -140,6 +154,24 @@ def test_four_posted_weeks_before_it_have_read_back_stats_and_auto_adjust_s_valu
     posted = [slot["pin"] for slot in last["slots"] if slot["pin"] is not None]
     assert {pin["status"] for pin in posted} == {"posted"}
     assert all(pin["url"] and pin["stats"] for pin in posted)
+
+
+def test_the_seeded_read_back_is_done_so_monday_sends_none(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    """The seeded stats end last Sunday, as the Monday read-back before the seeded week leaves
+    them: that read-back is recorded as done, so the turns job doesn't send another."""
+    with _simulator(workspace, tmp_path) as client:
+        week = date.fromisoformat(client.get("/api/pinterest/weeks/current").json()["id"])
+    state = SimulatorState(workspace.root)
+    monday = datetime.combine(week - timedelta(weeks=1), time(10)).astimezone()
+    clients = FakeClients(cli_host=ScriptedCliHost(installed={})).factories()
+    pushes = PinterestPushes(DeviceStore(workspace), RecordingSender())
+    jobs = pin_week_jobs(workspace, clients, pushes, clock=lambda: monday, t3=RecordingT3(state))
+
+    next(job.run for job in jobs if job.name == TURNS_JOB)()
+
+    assert [t.message for t in state.read().pinterest_turns if "readback" in t.message] == []
 
 
 def test_a_restart_keeps_the_seeded_week_as_it_is(workspace: Workspace, tmp_path: Path) -> None:

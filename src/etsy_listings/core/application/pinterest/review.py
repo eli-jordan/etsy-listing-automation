@@ -400,7 +400,7 @@ def fill(
         mockups = gallery(workspace, name, workspace.load_listing(name))
         if not mockups:
             raise PinRefusedError(f"{name} has no mockup image to pin")
-        variant = _next_variant(store.seo(name), pins)
+        variant = _next_variant(store.seo(name), (p for p in pins if p.listing_name == name))
         title = found.listing.title
         board, new_board = _board_for(store.boards(), found)
         entry = next((e for e in week.shortlist.entries if e.listing_name == name), None)
@@ -426,7 +426,8 @@ def fill(
 
 
 def _next_variant(variants: Sequence[SeoVariant], pins: Iterable[Pin]) -> SeoVariant | None:
-    """The first variant never posted and not on another of the week's pins."""
+    """The first variant never posted and not on another of the listing's ``pins`` this week:
+    ids are the listing's own, so only its pins hold them."""
     held = {p.variant_id for p in pins if p.status != "removed"}
     return next((v for v in variants if v.used_at is None and v.id not in held), None)
 

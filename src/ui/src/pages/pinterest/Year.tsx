@@ -147,7 +147,9 @@ function MatchedDialog({
                 <li key={l.name}>
                   <img src={l.thumbnail_url} alt="" />
                   <span>
-                    <b>{l.title || l.name}</b>
+                    <b className="line-clamp-2" title={l.title || l.name}>
+                      {l.title || l.name}
+                    </b>
                     <span className="pp-note">{l.reason}</span>
                   </span>
                   <button
@@ -173,7 +175,9 @@ function MatchedDialog({
               <li key={l.name} className="is-never">
                 <img src={l.thumbnail_url} alt="" />
                 <span>
-                  <s>{l.title || l.name}</s>
+                  <s className="line-clamp-2" title={l.title || l.name}>
+                    {l.title || l.name}
+                  </s>
                   <span className="pp-note">Never, by hand</span>
                 </span>
                 <button

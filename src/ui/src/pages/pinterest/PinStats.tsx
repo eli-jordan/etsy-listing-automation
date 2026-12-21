@@ -4,13 +4,13 @@
 // until Pinterest's API is connected (technical design, *Read-back and stats*).
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { queryOptions } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useState } from "react";
 import { client, dataOf } from "../../api/client";
 import type { components } from "../../api/schema";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { Menu, MenuItem } from "../../components/ui/Menu";
-import { useMenuDismiss } from "../../hooks/useMenuDismiss";
+import { useMenu } from "../../hooks/useMenuDismiss";
 import { loadFailure, useData } from "../../shell/query";
 
 type Stats = components["schemas"]["PinStatsView"];
@@ -93,10 +93,7 @@ function RangePicker({
   onRange: (r: RangeId) => void;
   onCustom: (c: { start: string; end: string }) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useMenuDismiss(open, root, close);
+  const { open, setOpen, close, root } = useMenu();
   return (
     <div className="pt-range">
       <div ref={root} className="relative">

@@ -10,8 +10,6 @@ from collections.abc import Callable
 from datetime import UTC, datetime, time, timedelta
 from typing import Final, override
 
-from PIL import Image
-
 from etsy_listings.core.ai.host import LOCAL_CLI_HOST
 from etsy_listings.core.application.pinterest.config import read_pinterest
 from etsy_listings.core.application.pinterest.readback import run_adjust
@@ -36,12 +34,13 @@ from etsy_listings.core.pinterest.model import (
     PinSource,
     PinStats,
     PinWeek,
+    Readback,
     SceneSource,
     SeoVariant,
     ShortlistEntry,
     SlidesSource,
 )
-from etsy_listings.core.pinterest.render import PIN_SIZE
+from etsy_listings.core.pinterest.render import plain_mockup
 from etsy_listings.core.pinterest.signals import has_signals, refresh_signals
 from etsy_listings.core.pinterest.slots import week_slots
 from etsy_listings.core.pinterest.store import PinterestStore
@@ -172,25 +171,35 @@ _CLICKS: Final[dict[Pattern, int]] = {
 
 
 def _seed_posted_weeks(workspace: Workspace, store: PinterestStore, week: PinWeek) -> None:
-    """Four weeks before the seeded one, their pins posted and read back each Monday since,
-    then auto-adjust run as a read-back would: Pin stats, a posted pin's details and Settings'
-    automatic values have something to show (plan, PR 13). Each repeats the seeded week's pins
-    that render, with their images."""
+    """The four weeks before this one (the seeded week is next week's), their pins posted and
+    read back each Monday since, then auto-adjust run as a read-back would: Pin stats, a posted
+    pin's details and Settings' automatic values have something to show (plan, PR 13). Each
+    repeats the seeded week's pins that render, with their images."""
     renderable = [slot for n, slot in enumerate(week.slots, start=1) if n != _FAILED_SLOT]
     pins = [p for p in store.pins(week.id) if p.slot_at in renderable]
     for back in range(_POSTED_WEEKS, 0, -1):
-        shift = timedelta(weeks=back)
+        # Before this week, which runs with no pins: the seeded one is next week.
+        shift = timedelta(weeks=back + 1)
         past = PinWeek(
             id=week.id - shift,
             status="done",
             created_at=week.created_at - shift,
             ready_at=week.created_at - shift,
             slots=tuple(slot - shift for slot in week.slots),
+            readback=_done_readback(week) if back == 1 else None,
         )
         store.put_week(past)
         for n, pin in enumerate(pins, start=1):
             store.put_pin(_posted(pin, past, n, shift, week))
     run_adjust(workspace, store, read_pinterest(workspace).model, week.created_at)
+
+
+def _done_readback(week: PinWeek) -> Readback:
+    """The Monday before the seeded week, read back: the seeded stats end the Sunday before it,
+    so the turns job doesn't send that Monday's read-back again."""
+    monday = week.id - timedelta(weeks=1)
+    read = datetime.combine(monday, time(9), UTC)
+    return Readback(on=monday, sent_at=read, done_at=read + timedelta(minutes=5))
 
 
 def _posted(pin: Pin, past: PinWeek, n: int, shift: timedelta, week: PinWeek) -> Pin:
@@ -204,7 +213,8 @@ def _posted(pin: Pin, past: PinWeek, n: int, shift: timedelta, week: PinWeek) ->
         cover=f"{folder}-cover.jpg" if video else None,
         render="done",
     )
-    sundays = [week.id - timedelta(days=1 + 7 * k) for k in range(_POSTED_WEEKS)]
+    # Read back each Monday up to this one: last Sunday ends the latest snapshot.
+    sundays = [week.id - timedelta(days=8 + 7 * k) for k in range(_POSTED_WEEKS)]
     stats = tuple(
         PinStats(
             read_at=datetime.combine(sunday + timedelta(days=1), time(9), UTC),
@@ -240,7 +250,7 @@ def _worded(store: PinterestStore, pin: Pin, entry: ShortlistEntry, now: datetim
         variants = tuple(
             SeoVariant(
                 id=f"sim-{n}",
-                title=f"{lead}{entry.title}"[:100],
+                title=_phrases(lead, entry.title, 100),
                 description=f"{entry.title}. {tags}"[:500],
                 keywords=entry.tags[:5],
                 created_at=now,
@@ -248,10 +258,22 @@ def _worded(store: PinterestStore, pin: Pin, entry: ShortlistEntry, now: datetim
             for n, lead in enumerate(_LEADS, start=1)
         )
         store.put_seo(entry.listing_name, variants)
-    held = {p.variant_id for p in store.pins(pin.week_id)}
+    held = {p.variant_id for p in store.pins(pin.week_id) if p.listing_name == pin.listing_name}
     variant = next((v for v in variants if v.id not in held), variants[0])
     update = {"variant_id": variant.id, "title": variant.title, "description": variant.description}
     return pin.model_copy(update=update)
+
+
+def _phrases(lead: str, title: str, longest: int) -> str:
+    """``lead`` and as many of the Etsy title's comma-separated phrases as fit, so a seeded
+    title never stops mid-word."""
+    phrases = title.split(", ")
+    text = lead + phrases[0]
+    for phrase in phrases[1:]:
+        if len(f"{text}, {phrase}") > longest:
+            break
+        text = f"{text}, {phrase}"
+    return text[:longest]
 
 
 def _entry(
@@ -333,13 +355,9 @@ def _source(
 
 
 def _scene(workspace: Workspace, week: PinWeek, n: int, mockup: str) -> str:
-    """A 2:3 crop of the mockup, standing in for the scene Kittl would make."""
+    """The mockup as a plain-mockup pin crops it, above its colour name, standing in for the
+    scene Kittl would make."""
     out = workspace.pinterest_dir() / week.id.isoformat() / "run" / f"scene-{n}.jpg"
     out.parent.mkdir(parents=True, exist_ok=True)
-    with Image.open(workspace.resolve(mockup, workspace.root)) as photo:
-        width, height = photo.size
-        crop = min(width, height * 2 // 3)
-        left = (width - crop) // 2
-        window = (left, 0, left + crop, min(height, crop * 3 // 2))
-        photo.convert("RGB").crop(window).resize(PIN_SIZE).save(out, "JPEG", quality=90)
+    plain_mockup(workspace.resolve(mockup, workspace.root), None).save(out, "JPEG", quality=90)
     return out.relative_to(workspace.root).as_posix()

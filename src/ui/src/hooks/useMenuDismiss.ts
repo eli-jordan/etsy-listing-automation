@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 /** Closes an open menu or popover on a press outside `rootRef` or on Escape. `close` should be
  * stable (a state setter or a `useCallback`). */
@@ -22,4 +22,13 @@ export function useMenuDismiss(
       document.removeEventListener("keydown", onKey);
     };
   }, [open, rootRef, close]);
+}
+
+/** An open flag for a menu inside `root`, closed by `useMenuDismiss`. */
+export function useMenu() {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useMenuDismiss(open, root, close);
+  return { open, setOpen, close, root };
 }

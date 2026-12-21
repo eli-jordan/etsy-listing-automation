@@ -13,17 +13,18 @@ import { PushPinIcon } from "@phosphor-icons/react/dist/csr/PushPin";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu } from "../../components/ui/Menu";
 import { Spinner } from "../../components/ui/Spinner";
 import { plural } from "../../plural";
-import { useMenuDismiss } from "../../hooks/useMenuDismiss";
+import { useMenu } from "../../hooks/useMenuDismiss";
 import { useData } from "../../shell/query";
 import {
   dayOfMonth,
   clockTime,
   didntPost,
+  imageBusy,
   monthDay,
   optionsQuery,
   parsePrompt,
@@ -183,19 +184,24 @@ export function PostingNote({ pin }: { pin: Pin }) {
 /* ——— The image ——— */
 
 /** The rendered pin: a 2:3 picture, a spinner while it renders, a broken picture when the
- * render failed (interactions, *States and failures*). The logo is in the render itself. A
- * slideshow shows its cover, or with `play` plays (the Pin tab and the phone's pin page). */
+ * render failed (interactions, *States and failures*). The logo is in the render itself.
+ * `compact` (the desktop list's thumbnail, too small for words) names the spinner instead of
+ * writing beside it; the card says it in a chip. A slideshow shows its cover, or with `play`
+ * plays (the Pin tab and the phone's pin page). */
 export function PinImage({
   pin,
   className = "",
+  compact = false,
   play = false,
 }: {
   pin: Pin;
   className?: string;
+  compact?: boolean;
   play?: boolean;
 }) {
   const { render } = pin.media;
   const remaking = pin.remaking != null;
+  const busy = imageBusy(pin);
   const video = pin.pattern === "video";
   const picture = video ? pin.cover_url : pin.media_url;
   const playing = play && video && render === "done" && !remaking && pin.media_url != null;
@@ -214,10 +220,10 @@ export function PinImage({
           />
         )
       )}
-      {(render === "pending" || remaking) && (
-        <span className="pp-img__busy" role="status">
+      {busy && (
+        <span className="pp-img__busy" role="status" aria-label={compact ? busy : undefined}>
           <Spinner />
-          <span>{remaking ? "Remaking…" : "Rendering…"}</span>
+          {!compact && <span>{busy}</span>}
         </span>
       )}
       {render === "failed" && (
@@ -346,7 +352,13 @@ export function PinFacts({ pin, boards }: { pin: Pin; boards: readonly string[] 
           Links to
         </dt>
         <dd className="pp-facts__link">
-          <Link to={`/listings/${encodeURIComponent(pin.listing_name)}`}>{pin.listing_name}</Link>
+          <Link
+            className="pp-facts__title"
+            to={`/listings/${encodeURIComponent(pin.listing_name)}`}
+            title={pin.listing_title}
+          >
+            {pin.listing_title}
+          </Link>
           {pin.link && (
             <a className="pp-facts__etsy" href={pin.link} target="_blank" rel="noreferrer">
               Etsy ↗
@@ -651,10 +663,7 @@ export function PinTools({
   onEdit: () => void;
   onChangeImage?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useMenuDismiss(open, root, close);
+  const { open, setOpen, close, root } = useMenu();
   const rendering = pin.media.render === "pending";
   const remaking = pin.remaking != null;
   let label = "Change image";

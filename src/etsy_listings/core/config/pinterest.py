@@ -192,8 +192,11 @@ class BalanceSettings(_Model):
     """Spec, *Which listings get pinned*: the What to pin split."""
 
     auto: bool = True
-    """Auto-adjust from clicks; ``shares`` is used only when this is off."""
+    """Auto-adjust from clicks: each Monday's read-back moves ``shares`` toward the reasons
+    that earn more clicks. Nothing moves them yet, so the shortlist uses ``shares`` whatever
+    this says."""
     shares: Shares = Field(default_factory=Shares)
+    """The split the shortlist uses, on or off."""
 
 
 class MixSettings(_Model):

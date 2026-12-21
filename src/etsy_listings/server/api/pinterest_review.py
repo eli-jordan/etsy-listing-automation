@@ -12,7 +12,10 @@ from fastapi import APIRouter, Query, Request
 from starlette.responses import Response
 
 from etsy_listings.core.application.pinterest import posting, remakes, review
-from etsy_listings.core.application.pinterest.config import read_pinterest
+from etsy_listings.core.application.pinterest.config import (
+    read_pinterest,
+    shop_listings,
+)
 from etsy_listings.core.application.pinterest.remakes import RemakeRequest
 from etsy_listings.core.application.pinterest.review import (
     EDITABLE,
@@ -44,6 +47,8 @@ class ReviewPin(Pin):
     """The rendered image, or a slideshow's MP4, once there is one."""
     cover_url: str | None
     """A slideshow's cover, its first slide: the picture shown wherever it doesn't play."""
+    listing_title: str
+    """The listing's title, for Links to; its name when the listing index has none."""
 
 
 class WeekSlot(ApiModel):
@@ -95,7 +100,16 @@ class MoveRequest(ApiModel):
     slot: int
 
 
-def _view_pin(pin: Pin) -> ReviewPin:
+def _titles(request: Request) -> dict[str, str]:
+    """Every listing's title by name, from the listing index (no Etsy call)."""
+    return {
+        listing.name: listing.title
+        for listing in shop_listings(app_state.workspace(request))
+        if listing.title
+    }
+
+
+def _view_pin(pin: Pin, titles: dict[str, str]) -> ReviewPin:
     # A new source is a new URL, so the page never shows the old picture from its cache.
     version = hashlib.sha256(pin.source.model_dump_json().encode()).hexdigest()[:12]
 
@@ -107,14 +121,16 @@ def _view_pin(pin: Pin) -> ReviewPin:
         locked=pin.status not in EDITABLE,
         media_url=url("media", pin.media.file),
         cover_url=url("cover", pin.media.cover),
+        listing_title=titles.get(pin.listing_name, pin.listing_name),
     )
 
 
 def _view_week(request: Request, week: PinWeek) -> PinWeekView:
     pins = review.week_pins(app_state.workspace(request), week)
     held = {pin.slot_at: pin for pin in pins}
+    titles = _titles(request)
     slots = [
-        WeekSlot(slot=n, at=at, pin=None if at not in held else _view_pin(held[at]))
+        WeekSlot(slot=n, at=at, pin=None if at not in held else _view_pin(held[at], titles))
         for n, at in enumerate(week.slots, start=1)
     ]
     return PinWeekView(
@@ -144,7 +160,8 @@ def read_week(request: Request, week: date) -> PinWeekView:
 def edit_pin(request: Request, pin: str, body: PinChanges) -> ReviewPin:
     """Approve, Skip, Undo, Remove; the wording, a variant's wording, the board."""
     now = datetime.now(UTC)
-    return _view_pin(review.edit_pin(app_state.workspace(request), pin, body, now=now))
+    changed = review.edit_pin(app_state.workspace(request), pin, body, now=now)
+    return _view_pin(changed, _titles(request))
 
 
 @router.post("/pins/{pin}/move", responses=_PIN)
@@ -157,7 +174,8 @@ def move_pin(request: Request, pin: str, body: MoveRequest) -> PinWeekView:
 def change_image(request: Request, pin: str, body: ImageChange) -> ReviewPin:
     """Another mockup, or artwork alone on a colour; the pin re-renders and waits for review."""
     services = app_state.services(request)
-    return _view_pin(review.change_image(services.workspace, services.pin_renders, pin, body))
+    changed = review.change_image(services.workspace, services.pin_renders, pin, body)
+    return _view_pin(changed, _titles(request))
 
 
 @router.post("/pins/{pin}/remake", responses=_PIN)
@@ -166,7 +184,7 @@ def remake_pin(request: Request, pin: str, body: RemakeRequest) -> ReviewPin:
     Remaking… and waits for review again."""
     services = app_state.services(request)
     made = remakes.remake(services.workspace, services.pin_t3, pin, body, now=datetime.now(UTC))
-    return _view_pin(made)
+    return _view_pin(made, _titles(request))
 
 
 @router.get("/pins/{pin}/media", responses=refusals({404: "No such pin, or no image yet"}))
@@ -194,7 +212,7 @@ def fill(request: Request, week: date, body: Fill) -> ReviewPin:
     """An app-made pin for an empty slot, from any eligible listing."""
     services = app_state.services(request)
     made = review.fill(services.workspace, services.pin_renders, week, body, now=datetime.now(UTC))
-    return _view_pin(made)
+    return _view_pin(made, _titles(request))
 
 
 @router.get("/listings")
@@ -261,7 +279,7 @@ def retry_week(request: Request, week: date) -> PinWeekView:
 @router.post("/pins/{pin}/retry", responses=_PIN)
 def retry_pin(request: Request, pin: str) -> ReviewPin:
     """Try again on a pin that didn't post: approved again, for the next post turn."""
-    return _view_pin(posting.retry_pin(app_state.workspace(request), pin))
+    return _view_pin(posting.retry_pin(app_state.workspace(request), pin), _titles(request))
 
 
 class WeekClicksView(ApiModel):
@@ -307,7 +325,7 @@ def pin_stats(
     found = stats.pin_stats(store.pins_with(PINNED), min(start, end), max(start, end))
     top = []
     for pin, clicks in found.top:
-        view = _view_pin(pin)
+        view = _view_pin(pin, {})  # for its image URLs only: no titles needed
         image = view.cover_url or view.media_url
         top.append(
             TopPin(

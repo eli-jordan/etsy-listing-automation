@@ -99,7 +99,10 @@ describe("PinterestPage: AI scenes", () => {
       }),
     );
     const monday = await screen.findByRole("button", { name: /^Monday Dec 28: / });
-    expect(await within(monday).findByText("Remaking…")).toBeInTheDocument();
+    // The row's thumbnail is too small for words: a named spinner, the words in a chip.
+    const spinner = await within(monday).findByRole("status", { name: "Remaking…" });
+    expect(spinner.textContent).toBe("");
+    expect(within(monday).getByText("Remaking…")).toHaveClass("tag");
     expect(within(monday).getByRole("button", { name: "Approve" })).toBeDisabled();
     expect(within(panel()).getByRole("button", { name: "Remaking…" })).toBeDisabled();
   });

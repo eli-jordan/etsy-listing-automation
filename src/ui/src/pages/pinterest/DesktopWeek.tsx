@@ -13,6 +13,7 @@ import { PinDetails } from "./PinDetails";
 import { PatternLabel, PinImage, PinStatusTag, PostingNote, TypeChip, WhyChip } from "./pieces";
 import {
   canApprove,
+  imageBusy,
   fillListingsQuery,
   longWeekday,
   monthDay,
@@ -69,10 +70,11 @@ function RowActions({ pin }: { pin: Pin }) {
 function CardBody({ pin }: { pin: Pin }) {
   return (
     <>
-      <PinImage pin={pin} />
+      <PinImage pin={pin} compact />
       <span className="pad-main">
         <span className="pad-title">{pin.title}</span>
         <span className="pad-chips">
+          {imageBusy(pin) && <span className="tag tag-neutral">{imageBusy(pin)}</span>}
           {pin.status !== "pending" && <PinStatusTag pin={pin} />}
           <WhyChip pin={pin} />
           <TypeChip pattern={pin.pattern} />
@@ -95,7 +97,7 @@ type Drag = {
 /** How long both cards play their landing after a drop (interactions, *Drag to another day*). */
 const LANDED_MS = 400;
 
-function useDrag(onMove: (pin: string, slot: number) => void): Drag {
+function useDrag(onMove: (pin: string, slot: number) => Promise<unknown>): Drag {
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const [landed, setLanded] = useState<string[]>([]);
@@ -111,9 +113,13 @@ function useDrag(onMove: (pin: string, slot: number) => void): Drag {
     enter: setOver,
     drop: (slot) => {
       if (dragId && !slot.pin?.locked) {
-        onMove(dragId, slot.slot);
-        setLanded(slot.pin ? [dragId, slot.pin.id] : [dragId]);
-        window.setTimeout(() => setLanded([]), LANDED_MS);
+        const moved = slot.pin ? [dragId, slot.pin.id] : [dragId];
+        // The landing plays once the cards stand where the server put them, not on the old
+        // places while a slow answer is on its way.
+        void onMove(dragId, slot.slot).then(() => {
+          setLanded(moved);
+          window.setTimeout(() => setLanded([]), LANDED_MS);
+        });
       }
       end();
     },
@@ -433,7 +439,7 @@ export function DesktopWeek({ week, actions }: { week: PinWeek; actions: WeekAct
   // The selection follows its pin when the pin moves, and stays on its slot once it's gone.
   const [sel, setSel] = useState(() => ({ slot: firstSlot(week), pin: null as string | null }));
   const [filling, setFilling] = useState<number | null>(null);
-  const drag = useDrag((pin, slot) => void actions.move(pin, slot));
+  const drag = useDrag(actions.move);
   const context = useMemo(() => ({ week, actions }), [week, actions]);
   const selected =
     week.slots.find((s) => sel.pin !== null && s.pin?.id === sel.pin) ??
