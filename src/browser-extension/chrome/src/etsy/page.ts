@@ -353,9 +353,10 @@ export function fill(box: HTMLTextAreaElement, value: string) {
   box.focus();
 }
 
-export const composeBox = (doc: Document) =>
-  doc.querySelector<HTMLTextAreaElement>(SEL.compose) ??
-  doc.querySelector<HTMLTextAreaElement>(SEL.composeFallback);
+/** The reply box in `root`: a conversation's, or the one an order's *Message buyer* opens. */
+export const composeBox = (root: ParentNode) =>
+  root.querySelector<HTMLTextAreaElement>(SEL.compose) ??
+  root.querySelector<HTMLTextAreaElement>(SEL.composeFallback);
 
 export type InsertResult = { ok: true } | { ok: false; error: string };
 
@@ -366,26 +367,27 @@ const LEFT = "The conversation changed during the insert. Open the order's conve
 /** ``stillHere`` is checked before each step: the seller can open another buyer's
  * conversation while an upload runs, and that buyer must never get this proof. */
 export async function insertProof(
-  doc: Document,
+  root: Document | HTMLElement,
   { files, text: message }: { files: File[]; text: string },
   { attach = attachThroughInput, stillHere = () => true, ...timing }: Timing & {
     attach?: Attach;
     stillHere?: () => boolean;
   } = {},
 ): Promise<InsertResult> {
-  const input = doc.querySelector<HTMLInputElement>(SEL.fileInput);
-  const box = composeBox(doc);
+  const input = root.querySelector<HTMLInputElement>(SEL.fileInput);
+  const box = composeBox(root);
+  const page = root instanceof Document ? root : root.ownerDocument;
   if (!input || !box) return { ok: false, error: "Etsy's reply box wasn't found." };
   if (box.value.trim()) return { ok: false, error: "The reply box already has text. Clear it first." };
-  if (doc.querySelector(SEL.anyChip)) {
+  if (root.querySelector(SEL.anyChip)) {
     return { ok: false, error: "An attachment is already waiting. Remove it first." };
   }
   for (const file of files) {
     if (!stillHere()) return { ok: false, error: LEFT };
     attach(input, file);
     const seen = await waitFor(() => {
-      if (doc.querySelector(chipFor(file.name))) return "attached";
-      return doc.body.textContent?.includes(SEL.uploadError) ? "refused" : null;
+      if (root.querySelector(chipFor(file.name))) return "attached";
+      return page.body.textContent?.includes(SEL.uploadError) ? "refused" : null;
     }, { timeoutMs: 20000, ...timing });
     if (seen === "refused") return { ok: false, error: `Etsy refused ${file.name}.` };
     if (!seen) return { ok: false, error: `Etsy didn't show ${file.name} as attached.` };

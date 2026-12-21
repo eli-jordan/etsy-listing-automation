@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import conversation from "./fixtures/conversation.html?raw";
 import orderPage from "./fixtures/order-ship-by.html?raw";
 import { outboxReceipt } from "./page";
-import { sendInConversation, sendShipBy, startConversation } from "./send";
+import { sendInConversation, sendShipBy, sendFromOrder } from "./send";
 
 const RECEIPT = 4271093384;
 const NOW = new Date(2026, 11, 3, 12, 0);
@@ -169,24 +169,61 @@ describe("the tab's job", () => {
 });
 
 describe("a buyer's first message", () => {
-  it("starts from this order's own Message buyer, never another's", () => {
-    document.body.innerHTML = orderPage;
-    const pressed: string[] = [];
-    for (const [order, scope] of [
-      ["other", ".order-row"],
-      ["drawer", ".order-drawer"],
-    ] as const) {
-      const link = document.createElement("a");
-      link.textContent = "Message buyer";
-      link.addEventListener("click", (event) => {
-        event.preventDefault();
-        pressed.push(order);
-      });
-      document.querySelector(scope)!.append(link);
-    }
+  let sent: string[];
+  let etsy: AbortController;
 
-    expect(startConversation(document, RECEIPT)).toBe(true);
-    expect(pressed).toEqual(["drawer"]);
-    expect(startConversation(document, 4100000009)).toBe(false);
+  afterEach(() => etsy.abort());
+
+  beforeEach(() => {
+    etsy = new AbortController();
+    document.body.innerHTML = orderPage;
+    sent = [];
+    const drawer = document.querySelector("#drawer-messages")!;
+    document.body.addEventListener(
+      "click",
+      (event) => {
+        const el = event.target as HTMLElement;
+        if (el.textContent === "Message buyer") {
+          const compose = document.querySelector<HTMLTemplateElement>("#drawer-compose")!;
+          drawer.replaceChildren(compose.content.cloneNode(true));
+        } else if (el.textContent === "Send") {
+          sent.push(drawer.querySelector("textarea")!.value);
+          drawer.replaceChildren();
+        }
+      },
+      { signal: etsy.signal },
+    );
+  });
+
+  it("goes from this order's drawer, in the seller's words over Etsy's link", async () => {
+    const outcome = await sendFromOrder(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+
+    expect(sent).toEqual([TEXT]);
+    expect(outcome).toEqual({ ok: true, message: null, messages: [] });
+  });
+
+  it("sends nothing for an order the page doesn't show", async () => {
+    const outcome = await sendFromOrder(document, { receipt: 4100000009, text: TEXT, files: [] }, fast);
+
+    expect(sent).toEqual([]);
+    expect(outcome).toMatchObject({ ok: false, maybeSent: false });
+  });
+
+  it("can't confirm a press the reply box outlives", async () => {
+    etsy.abort();
+    etsy = new AbortController();
+    document.body.addEventListener(
+      "click",
+      (event) => {
+        if ((event.target as HTMLElement).textContent !== "Message buyer") return;
+        const compose = document.querySelector<HTMLTemplateElement>("#drawer-compose")!;
+        document.querySelector("#drawer-messages")!.replaceChildren(compose.content.cloneNode(true));
+      },
+      { signal: etsy.signal },
+    );
+
+    const outcome = await sendFromOrder(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+
+    expect(outcome).toMatchObject({ ok: false, maybeSent: true });
   });
 });

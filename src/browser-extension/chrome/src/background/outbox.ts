@@ -33,13 +33,14 @@ export interface OutboxDeps {
 }
 
 /** The page a send starts on: the buyer's conversation, else the order, whose own *Message
- * buyer* starts one; a new ship-by date is moved on the order. */
+ * buyer* starts one; a new ship-by date is moved on the order. Etsy sends the bare orders
+ * address on to the order's tab, open or completed, with this hash kept (seen 2026-12-21). */
 export function outboxUrl(send: OutboxSend, etsy = ETSY): string {
   const hash = `#${OUTBOX_PARAM}=${send.receipt}`;
   if (send.conversation_id !== null && send.kind !== "ship-by-extended") {
     return `${etsy}/messages/${send.conversation_id}${hash}`;
   }
-  return `${etsy}/your/orders/sold/new?order_id=${send.receipt}${hash}`;
+  return `${etsy}/your/orders/sold?order_id=${send.receipt}${hash}`;
 }
 
 const current = (store: Store) => store.get<OutboxTask | null>(TASK);

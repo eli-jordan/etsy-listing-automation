@@ -2,7 +2,7 @@
 // presses Etsy's Send or the ship-by dialog's button. No chrome.* here, so it runs in Vitest
 // against the fixtures. A send counts only once the conversation shows it.
 import type { CapturedMessage } from "../api";
-import { composeBox, insertProof, press, readThread, receiptOnPage, sendButton, threadLoaded, waitFor, type Attach, type Timing } from "./page";
+import { composeBox, fill, insertProof, press, readThread, receiptOnPage, sendButton, threadLoaded, waitFor, type Attach, type Timing } from "./page";
 import { SEL } from "./selectors";
 import { fillShipBy, orderScope } from "./ship-by";
 
@@ -96,14 +96,40 @@ export async function sendShipBy(
   return { ok: true, message: null, messages: [] };
 }
 
-/** Order `receipt`'s own *Message buyer*, on its order page: it opens the buyer's first
- * conversation. False when the page has none for this order. */
-export function startConversation(doc: Document, receipt: number): boolean {
-  const scope = orderScope(doc, receipt);
+/**
+ * Sends `text` with `files` as a buyer's first message, from order `receipt`'s drawer: its
+ * *Message buyer* opens a reply box there, which Etsy fills with a link to the order and the
+ * seller's words replace. The drawer shows no conversation to read back, so the send counts
+ * once the box goes, and the app reads the conversation at its next check.
+ */
+export async function sendFromOrder(
+  doc: Document,
+  { receipt, text, files }: { receipt: number; text: string; files: File[] },
+  { attach, readBackMs = 20_000, ...timing }: SendOptions = {},
+): Promise<SendOutcome> {
+  const scope = await waitFor(() => orderScope(doc, receipt), { timeoutMs: 20_000, ...timing });
+  const start = scope && messageBuyer(scope);
+  if (!scope || !start) return failed("The order on Etsy had no Message buyer, so nothing was sent.");
+  press(start);
+  const box = await waitFor(() => composeBox(scope), { timeoutMs: 10_000, ...timing });
+  if (!box) return failed("Message buyer didn't open a reply box, so nothing was sent.");
+  fill(box, "");
+  const inserted = await insertProof(scope, { files, text }, { ...(attach && { attach }), ...timing });
+  if (!inserted.ok) return failed(inserted.error);
+  const send = sendButton(box);
+  if (!send) return failed("Etsy's Send button wasn't found.");
+  press(send);
+  const gone = await waitFor(() => !box.isConnected || !box.value.trim() || (etsyError(doc) ? "refused" : null), {
+    timeoutMs: readBackMs,
+    ...timing,
+  });
+  if (gone !== true) return unsent(doc, gone === "refused", "Send was pressed, but Etsy's reply box stayed open.");
+  return { ok: true, message: null, messages: [] };
+}
+
+/** The order's own *Message buyer*, in its scope. */
+function messageBuyer(scope: HTMLElement): HTMLElement | null {
   const named = (el: HTMLElement) =>
     [el.textContent, el.getAttribute("aria-label")].some((name) => SEL.messageBuyer.test(name?.trim() ?? ""));
-  const button = [...(scope?.querySelectorAll<HTMLElement>("a, button") ?? [])].find(named);
-  if (!button) return false;
-  press(button);
-  return true;
+  return [...scope.querySelectorAll<HTMLElement>("a, button")].find(named) ?? null;
 }

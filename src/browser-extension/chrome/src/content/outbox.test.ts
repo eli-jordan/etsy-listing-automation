@@ -1,12 +1,17 @@
 // The tab's side of an approved send: it runs its job once, however often Etsy rewrites the
-// address while it sends, and carries the job on when Message buyer opens the conversation.
+// address while it sends, in the conversation or from the order's page.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OutboxSend } from "../api";
 import type { SendOutcome } from "../etsy/send";
 import { runOutboxJob } from "./outbox";
 
 const RECEIPT = 3881290457;
-const sends = vi.hoisted(() => ({ sendInConversation: vi.fn(), sendShipBy: vi.fn(), startConversation: vi.fn() }));
+const sends = vi.hoisted(() => ({
+  failed: (error: string) => ({ ok: false, error, maybeSent: false }),
+  sendInConversation: vi.fn(),
+  sendShipBy: vi.fn(),
+  sendFromOrder: vi.fn(),
+}));
 const ask = vi.hoisted(() => vi.fn());
 vi.mock("../etsy/send", () => sends);
 vi.mock("../messages", () => ({ ask }));
@@ -53,17 +58,13 @@ describe("a tab's send", () => {
     expect(done).toEqual([{ type: "outboxDone", outcome: SENT, conversation: "1489203317" }]);
   });
 
-  it("carries on in the conversation Message buyer opens on the same page", async () => {
+  it("sends a buyer's first message from the order's page", async () => {
     history.replaceState(null, "", `/your/orders/sold/new?order_id=${RECEIPT}`);
-    sends.startConversation.mockImplementation(() => {
-      history.replaceState(null, "", "/messages/1489203317");
-      return true;
-    });
-    sends.sendInConversation.mockResolvedValue(SENT);
+    sends.sendFromOrder.mockResolvedValue(SENT);
 
     await runOutboxJob();
 
-    expect(sends.sendInConversation).toHaveBeenCalledTimes(1);
-    expect(done).toEqual([{ type: "outboxDone", outcome: SENT, conversation: "1489203317" }]);
+    expect(sends.sendFromOrder).toHaveBeenCalledWith(document, { receipt: RECEIPT, text: send.text, files: [] });
+    expect(done).toEqual([{ type: "outboxDone", outcome: SENT, conversation: null }]);
   });
 });

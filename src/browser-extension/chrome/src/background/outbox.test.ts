@@ -44,9 +44,9 @@ describe("the outbox's address", () => {
   it("opens the conversation when the app knows it, else the order", () => {
     expect(outboxUrl(send())).toBe(`https://www.etsy.com/messages/1489203317#studio-assist-outbox=${RECEIPT}`);
     expect(outboxUrl(send({ conversation_id: null }))).toBe(
-      `https://www.etsy.com/your/orders/sold/new?order_id=${RECEIPT}#studio-assist-outbox=${RECEIPT}`,
+      `https://www.etsy.com/your/orders/sold?order_id=${RECEIPT}#studio-assist-outbox=${RECEIPT}`,
     );
-    expect(outboxUrl(send({ kind: "ship-by-extended", ship_by_to: 1798498740 }))).toContain("/your/orders/sold/new");
+    expect(outboxUrl(send({ kind: "ship-by-extended", ship_by_to: 1798498740 }))).toContain("/your/orders/sold?order_id=");
   });
 });
 
