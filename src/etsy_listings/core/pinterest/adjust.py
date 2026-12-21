@@ -27,6 +27,8 @@ MOST_MOVE: Final = 10
 LOWEST, HIGHEST = 10, 70
 """Every share stays between these percentages (spec)."""
 _WHOLE: Final = 100
+SAME: Final = 1.1
+"""A ratio of clicks a pin under this reads as about the same, not "1×"."""
 _TYPES: Final = ("app_made", "scenes", "videos")
 TYPE_OF: Final[dict[Pattern, str]] = {
     # The pin types the mix and Pin stats count by.
@@ -182,7 +184,10 @@ def _reason(per_pin: Mapping[str, float], order: Sequence[str]) -> str:
     if per_pin[bottom] == 0:
         each = f"{per_pin[top]:.1f}".removesuffix(".0")
         return f"{head} earned {each} clicks a pin in 8 weeks; {_NAMES[bottom]} earned none"
-    times = f"{per_pin[top] / per_pin[bottom]:.1f}".removesuffix(".0")
+    ratio = per_pin[top] / per_pin[bottom]
+    if ratio < SAME:
+        return f"{head} and {_NAMES[bottom]} earned about the same clicks a pin in 8 weeks"
+    times = f"{ratio:.1f}".removesuffix(".0")
     return f"{head} earned {times}× the clicks of {_NAMES[bottom]} in 8 weeks"
 
 

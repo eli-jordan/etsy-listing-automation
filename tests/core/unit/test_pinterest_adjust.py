@@ -208,3 +208,13 @@ def test_the_hand_set_values_stay_with_auto_off_or_before_a_read_back() -> None:
 
     assert effective(off, _auto()) == off
     assert effective(PinterestSettings(), None) == PinterestSettings()
+
+
+def test_a_near_tie_reads_as_about_the_same() -> None:
+    pins = [_pin(21, "seasonal"), _pin(20, "new"), _pin(20, "best")]
+
+    auto = adjust(pins, DEFAULT, MIX, now=NOW)
+
+    assert auto.balance_reason == (
+        "Seasonal pins and new listings earned about the same clicks a pin in 8 weeks"
+    )
