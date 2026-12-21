@@ -24,6 +24,7 @@ import {
   dayOfMonth,
   clockTime,
   didntPost,
+  imageBusy,
   monthDay,
   optionsQuery,
   parsePrompt,
@@ -183,19 +184,24 @@ export function PostingNote({ pin }: { pin: Pin }) {
 /* ——— The image ——— */
 
 /** The rendered pin: a 2:3 picture, a spinner while it renders, a broken picture when the
- * render failed (interactions, *States and failures*). The logo is in the render itself. A
- * slideshow shows its cover, or with `play` plays (the Pin tab and the phone's pin page). */
+ * render failed (interactions, *States and failures*). The logo is in the render itself.
+ * `compact` (the desktop list's thumbnail, too small for words) names the spinner instead of
+ * writing beside it; the card says it in a chip. A slideshow shows its cover, or with `play`
+ * plays (the Pin tab and the phone's pin page). */
 export function PinImage({
   pin,
   className = "",
+  compact = false,
   play = false,
 }: {
   pin: Pin;
   className?: string;
+  compact?: boolean;
   play?: boolean;
 }) {
   const { render } = pin.media;
   const remaking = pin.remaking != null;
+  const busy = imageBusy(pin);
   const video = pin.pattern === "video";
   const picture = video ? pin.cover_url : pin.media_url;
   const playing = play && video && render === "done" && !remaking && pin.media_url != null;
@@ -214,10 +220,10 @@ export function PinImage({
           />
         )
       )}
-      {(render === "pending" || remaking) && (
-        <span className="pp-img__busy" role="status">
+      {busy && (
+        <span className="pp-img__busy" role="status" aria-label={compact ? busy : undefined}>
           <Spinner />
-          <span>{remaking ? "Remaking…" : "Rendering…"}</span>
+          {!compact && <span>{busy}</span>}
         </span>
       )}
       {render === "failed" && (
@@ -346,7 +352,13 @@ export function PinFacts({ pin, boards }: { pin: Pin; boards: readonly string[] 
           Links to
         </dt>
         <dd className="pp-facts__link">
-          <Link to={`/listings/${encodeURIComponent(pin.listing_name)}`}>{pin.listing_name}</Link>
+          <Link
+            className="pp-facts__title"
+            to={`/listings/${encodeURIComponent(pin.listing_name)}`}
+            title={pin.listing_title}
+          >
+            {pin.listing_title}
+          </Link>
           {pin.link && (
             <a className="pp-facts__etsy" href={pin.link} target="_blank" rel="noreferrer">
               Etsy ↗

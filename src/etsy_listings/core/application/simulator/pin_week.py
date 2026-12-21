@@ -10,8 +10,6 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Final, override
 
-from PIL import Image
-
 from etsy_listings.core.ai.host import LOCAL_CLI_HOST
 from etsy_listings.core.application.pinterest.config import read_pinterest
 from etsy_listings.core.application.pinterest.weeks import (
@@ -38,7 +36,7 @@ from etsy_listings.core.pinterest.model import (
     ShortlistEntry,
     SlidesSource,
 )
-from etsy_listings.core.pinterest.render import PIN_SIZE
+from etsy_listings.core.pinterest.render import plain_mockup
 from etsy_listings.core.pinterest.signals import has_signals, refresh_signals
 from etsy_listings.core.pinterest.slots import week_slots
 from etsy_listings.core.pinterest.store import PinterestStore
@@ -270,13 +268,9 @@ def _source(
 
 
 def _scene(workspace: Workspace, week: PinWeek, n: int, mockup: str) -> str:
-    """A 2:3 crop of the mockup, standing in for the scene Kittl would make."""
+    """The mockup as a plain-mockup pin crops it, above its colour name, standing in for the
+    scene Kittl would make."""
     out = workspace.pinterest_dir() / week.id.isoformat() / "run" / f"scene-{n}.jpg"
     out.parent.mkdir(parents=True, exist_ok=True)
-    with Image.open(workspace.resolve(mockup, workspace.root)) as photo:
-        width, height = photo.size
-        crop = min(width, height * 2 // 3)
-        left = (width - crop) // 2
-        window = (left, 0, left + crop, min(height, crop * 3 // 2))
-        photo.convert("RGB").crop(window).resize(PIN_SIZE).save(out, "JPEG", quality=90)
+    plain_mockup(workspace.resolve(mockup, workspace.root), None).save(out, "JPEG", quality=90)
     return out.relative_to(workspace.root).as_posix()

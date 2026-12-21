@@ -216,6 +216,10 @@ describe("a pin's page on a phone", () => {
     expect(await screen.findByRole("dialog", { name: "Wed Dec 30 · 3 of 7" })).toBeInTheDocument();
     expect(within(page()).getByText(/^Plain mockup · App-made/)).toBeInTheDocument();
     expect(within(page()).getByText("Why this pin")).toBeInTheDocument();
+    expect(within(page()).getByRole("link", { name: "Listing title 3" })).toHaveAttribute(
+      "href",
+      "/listings/listing-3",
+    );
     fireEvent.click(within(page()).getByRole("button", { name: "Back to The week" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -311,7 +315,7 @@ describe("a pin page's ⋯ on a phone", () => {
     renderPhone(path);
     await screen.findByRole("dialog", { name: "Mon Dec 28 · 1 of 7" });
     fireEvent.click(within(page()).getByRole("button", { name: "More actions" }));
-    return within(await screen.findByRole("dialog", { name: "listing-1" }));
+    return within(await screen.findByRole("dialog", { name: "Listing title 1" }));
   }
 
   it("changes the image from a sheet of the listing's mockups", async () => {
