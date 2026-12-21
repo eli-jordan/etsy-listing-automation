@@ -3230,6 +3230,26 @@ export interface paths {
     patch: operations["edit_settings_api_pinterest_settings_patch"];
     trace?: never;
   };
+  "/api/pinterest/stats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Pin Stats
+     * @description Pin stats for whole weeks, from the read-backs' weekly snapshots.
+     */
+    get: operations["pin_stats_api_pinterest_stats_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/weeks/current": {
     parameters: {
       query?: never;
@@ -10694,6 +10714,32 @@ export interface components {
       /** Saves */
       saves: number;
     };
+    /** PinStatsView */
+    PinStatsView: {
+      /** Impressions */
+      impressions: number;
+      /** Outbound Clicks */
+      outbound_clicks: number;
+      /**
+       * Pins
+       * @description Pins posted in the range.
+       */
+      pins: number;
+      /**
+       * Read
+       * @description Any read-back has recorded stats: before the first, the tab says they're coming.
+       */
+      read: boolean;
+      /** Saves */
+      saves: number;
+      /** Top */
+      top: components["schemas"]["TopPin"][];
+      /**
+       * Weeks
+       * @description Outbound clicks by pin type, one entry per week from ``from``'s Monday to ``to``'s.
+       */
+      weeks: components["schemas"]["WeekClicksView"][];
+    };
     /** PinWeekView */
     PinWeekView: {
       /**
@@ -13800,6 +13846,33 @@ export interface components {
       /** Who */
       who: string;
     };
+    /** TopPin */
+    TopPin: {
+      /**
+       * Clicks
+       * @description Outbound clicks in the range.
+       */
+      clicks: number;
+      /** Id */
+      id: string;
+      /**
+       * Image Url
+       * @description Its image, or a slideshow's cover.
+       */
+      image_url: string | null;
+      /**
+       * Pattern
+       * @enum {string}
+       */
+      pattern: "model" | "flatlay" | "mockup" | "artwork" | "video";
+      /** Title */
+      title: string;
+      /**
+       * Week Id
+       * Format: date
+       */
+      week_id: string;
+    };
     /** TurnFailedRequest */
     TurnFailedRequest: {
       /**
@@ -13904,6 +13977,21 @@ export interface components {
       message_id: string;
       /** Url */
       url: string;
+    };
+    /** WeekClicksView */
+    WeekClicksView: {
+      /** App Made */
+      app_made: number;
+      /** Scenes */
+      scenes: number;
+      /**
+       * Start
+       * Format: date
+       * @description The week's Monday.
+       */
+      start: string;
+      /** Videos */
+      videos: number;
     };
     /** WeekSlot */
     WeekSlot: {
@@ -21311,6 +21399,38 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+    };
+  };
+  pin_stats_api_pinterest_stats_get: {
+    parameters: {
+      query: {
+        from: string;
+        to: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PinStatsView"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

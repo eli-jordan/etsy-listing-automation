@@ -28,7 +28,8 @@ LOWEST, HIGHEST = 10, 70
 """Every share stays between these percentages (spec)."""
 _WHOLE: Final = 100
 _TYPES: Final = ("app_made", "scenes", "videos")
-_TYPE_OF: Final[dict[Pattern, str]] = {
+TYPE_OF: Final[dict[Pattern, str]] = {
+    # The pin types the mix and Pin stats count by.
     "mockup": "app_made",
     "artwork": "app_made",
     "model": "scenes",
@@ -101,7 +102,7 @@ def adjust(pins: Sequence[Pin], shares: Shares, mix: MixShares, *, now: datetime
             at=now, clicks=clicks, shares=shares, balance_reason=wait, mix=mix, mix_reason=wait
         )
     by_reason = _per_pin(counted, lambda pin: pin.reasons.kinds)
-    by_type = _per_pin(counted, lambda pin: (_TYPE_OF[pin.pattern],))
+    by_type = _per_pin(counted, lambda pin: (TYPE_OF[pin.pattern],))
     moved_shares = _moved(shares.model_dump(), by_reason)
     moved_mix = _moved(mix.model_dump(), by_type)
     return AutoValues(

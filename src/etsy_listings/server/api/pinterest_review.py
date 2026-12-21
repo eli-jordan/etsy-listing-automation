@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, date, datetime
+from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from starlette.responses import Response
 
 from etsy_listings.core.application.pinterest import posting, remakes, review
@@ -21,8 +22,10 @@ from etsy_listings.core.application.pinterest.review import (
     PinChanges,
     Swatch,
 )
-from etsy_listings.core.pinterest.model import Pin, PinWeek, SeoVariant, WeekStatus
+from etsy_listings.core.pinterest import stats
+from etsy_listings.core.pinterest.model import Pattern, Pin, PinWeek, SeoVariant, WeekStatus
 from etsy_listings.core.pinterest.scenes import scene_budget
+from etsy_listings.core.pinterest.store import PINNED, PinterestStore
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.files import serve_file, thumbnail_response
 from etsy_listings.server.api.refusal_status import refusals
@@ -259,3 +262,69 @@ def retry_week(request: Request, week: date) -> PinWeekView:
 def retry_pin(request: Request, pin: str) -> ReviewPin:
     """Try again on a pin that didn't post: approved again, for the next post turn."""
     return _view_pin(posting.retry_pin(app_state.workspace(request), pin))
+
+
+class WeekClicksView(ApiModel):
+    start: date
+    """The week's Monday."""
+    app_made: int
+    scenes: int
+    videos: int
+
+
+class TopPin(ApiModel):
+    id: str
+    week_id: date
+    title: str
+    pattern: Pattern
+    clicks: int
+    """Outbound clicks in the range."""
+    image_url: str | None
+    """Its image, or a slideshow's cover."""
+
+
+class PinStatsView(ApiModel):
+    read: bool
+    """Any read-back has recorded stats: before the first, the tab says they're coming."""
+    pins: int
+    """Pins posted in the range."""
+    impressions: int
+    outbound_clicks: int
+    saves: int
+    weeks: list[WeekClicksView]
+    """Outbound clicks by pin type, one entry per week from ``from``'s Monday to ``to``'s."""
+    top: list[TopPin]
+
+
+@router.get("/stats")
+def pin_stats(
+    request: Request,
+    start: Annotated[date, Query(alias="from")],
+    end: Annotated[date, Query(alias="to")],
+) -> PinStatsView:
+    """Pin stats for whole weeks, from the read-backs' weekly snapshots."""
+    store = PinterestStore(app_state.workspace(request))
+    found = stats.pin_stats(store.pins_with(PINNED), min(start, end), max(start, end))
+    top = []
+    for pin, clicks in found.top:
+        view = _view_pin(pin)
+        image = view.cover_url or view.media_url
+        top.append(
+            TopPin(
+                id=pin.id,
+                week_id=pin.week_id,
+                title=pin.title,
+                pattern=pin.pattern,
+                clicks=clicks,
+                image_url=image,
+            )
+        )
+    return PinStatsView(
+        read=found.read,
+        pins=found.pins,
+        impressions=found.impressions,
+        outbound_clicks=found.outbound_clicks,
+        saves=found.saves,
+        weeks=[WeekClicksView(start=w.start, **w.clicks) for w in found.weeks],
+        top=top,
+    )

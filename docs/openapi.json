@@ -14208,6 +14208,58 @@
         "title": "PinStats",
         "type": "object"
       },
+      "PinStatsView": {
+        "properties": {
+          "impressions": {
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "outbound_clicks": {
+            "title": "Outbound Clicks",
+            "type": "integer"
+          },
+          "pins": {
+            "description": "Pins posted in the range.",
+            "title": "Pins",
+            "type": "integer"
+          },
+          "read": {
+            "description": "Any read-back has recorded stats: before the first, the tab says they're coming.",
+            "title": "Read",
+            "type": "boolean"
+          },
+          "saves": {
+            "title": "Saves",
+            "type": "integer"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/TopPin"
+            },
+            "title": "Top",
+            "type": "array"
+          },
+          "weeks": {
+            "description": "Outbound clicks by pin type, one entry per week from ``from``'s Monday to ``to``'s.",
+            "items": {
+              "$ref": "#/components/schemas/WeekClicksView"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "read",
+          "pins",
+          "impressions",
+          "outbound_clicks",
+          "saves",
+          "weeks",
+          "top"
+        ],
+        "title": "PinStatsView",
+        "type": "object"
+      },
       "PinWeekView": {
         "properties": {
           "empty": {
@@ -21287,6 +21339,61 @@
         "title": "TimelineEntry",
         "type": "object"
       },
+      "TopPin": {
+        "properties": {
+          "clicks": {
+            "description": "Outbound clicks in the range.",
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its image, or a slideshow's cover.",
+            "title": "Image Url"
+          },
+          "pattern": {
+            "enum": [
+              "model",
+              "flatlay",
+              "mockup",
+              "artwork",
+              "video"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "week_id": {
+            "format": "date",
+            "title": "Week Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "week_id",
+          "title",
+          "pattern",
+          "clicks",
+          "image_url"
+        ],
+        "title": "TopPin",
+        "type": "object"
+      },
       "TurnFailedRequest": {
         "properties": {
           "pin": {
@@ -21557,6 +21664,36 @@
           "url"
         ],
         "title": "WantedAttachment",
+        "type": "object"
+      },
+      "WeekClicksView": {
+        "properties": {
+          "app_made": {
+            "title": "App Made",
+            "type": "integer"
+          },
+          "scenes": {
+            "title": "Scenes",
+            "type": "integer"
+          },
+          "start": {
+            "description": "The week's Monday.",
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "videos": {
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "app_made",
+          "scenes",
+          "videos"
+        ],
+        "title": "WeekClicksView",
         "type": "object"
       },
       "WeekSlot": {
@@ -32318,6 +32455,60 @@
           }
         },
         "summary": "Edit Settings",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/stats": {
+      "get": {
+        "description": "Pin stats for whole weeks, from the read-backs' weekly snapshots.",
+        "operationId": "pin_stats_api_pinterest_stats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinStatsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin Stats",
         "tags": [
           "pinterest"
         ]
