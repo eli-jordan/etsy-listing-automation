@@ -66,6 +66,15 @@ def refresh_signals(
     return len(rows)
 
 
+def has_signals(workspace: Workspace) -> bool:
+    """Whether the cache holds a fetch; ``cache.db`` is disposable, so a build checks first."""
+
+    def read(conn: sqlite3.Connection) -> bool:
+        return conn.execute("SELECT 1 FROM pinterest_signals LIMIT 1").fetchone() is not None
+
+    return cache_db(workspace).read_with_recovery(read)
+
+
 def _cached(workspace: Workspace) -> dict[int, _EtsySignal]:
     def read(conn: sqlite3.Connection) -> dict[int, _EtsySignal]:
         rows = conn.execute(

@@ -39,6 +39,12 @@ class PinterestStore:
                 ),
             )
 
+    def delete_week(self, week_id: date) -> None:
+        """The week and its pins: a build whose thread didn't start, so the next run retries."""
+        with self._db.write() as conn:
+            conn.execute("DELETE FROM pinterest_pins WHERE week_id = ?", (week_id.isoformat(),))
+            conn.execute("DELETE FROM pinterest_weeks WHERE id = ?", (week_id.isoformat(),))
+
     def week(self, week_id: date) -> PinWeek | None:
         with self._db.read() as conn:
             row = conn.execute(

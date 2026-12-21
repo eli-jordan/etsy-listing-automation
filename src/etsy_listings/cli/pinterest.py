@@ -1,0 +1,144 @@
+"""``etsy-listings pinterest …``: what the pin-week agent calls (technical design, *The CLI*;
+ADR-0079).
+
+A thin HTTP client to the running server's ``/api/pinterest/…``, like ``etsy-listings design``,
+so the server stays the only writer. It opens no workspace. Every command prints the server's
+JSON, ``{ok, pin?, errors[], render_errors[]}``, and exits 1 when ``ok`` is false.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Annotated, Any, Final
+
+import httpx
+import typer
+
+from etsy_listings.cli import design
+from etsy_listings.cli.design import DEFAULT_SERVER, SERVER_ENV_VAR
+
+_TIMEOUT_SECONDS: Final = 120.0
+_PIN_FIELDS: Final = (
+    "pattern",
+    "mockup",
+    "colour",
+    "title",
+    "description",
+    "variant",
+    "board",
+    "new_board",
+)
+
+app = typer.Typer(
+    no_args_is_help=True,
+    help="What the pin-week agent calls: add and replace pins and end its turns, through the "
+    "running server.",
+)
+pin_app = typer.Typer(no_args_is_help=True, help="Add a pin to a slot, or replace one.")
+week_app = typer.Typer(no_args_is_help=True, help="End a pin week's turn.")
+turn_app = typer.Typer(no_args_is_help=True, help="Say a turn can't be finished.")
+app.add_typer(pin_app, name="pin")
+app.add_typer(week_app, name="week")
+app.add_typer(turn_app, name="turn")
+
+Server = Annotated[
+    str,
+    typer.Option(
+        "--server",
+        envvar=SERVER_ENV_VAR,
+        show_envvar=True,
+        help="The running etsy-listings server.",
+    ),
+]
+Week = Annotated[str, typer.Option("--week", help="The week id from the brief: its Monday.")]
+Pattern = Annotated[
+    str, typer.Option("--pattern", help="mockup or artwork (AI scenes and slideshows come later).")
+]
+Mockup = Annotated[
+    str | None,
+    typer.Option("--mockup", help="For mockup: one of the listing's mockups in shortlist.json."),
+]
+Colour = Annotated[str | None, typer.Option("--colour", help="For artwork: #rrggbb.")]
+Title = Annotated[str, typer.Option("--title", help="Up to 100 characters.")]
+Description = Annotated[str, typer.Option("--description", help="Up to 500 characters.")]
+Variant = Annotated[
+    str | None, typer.Option("--variant", help="The listing's SEO variant this wording is.")
+]
+Board = Annotated[str, typer.Option("--board", help="The board's name.")]
+NewBoard = Annotated[
+    bool, typer.Option("--new-board", help="The board isn't in boards.json: propose it.")
+]
+
+
+def connect(server: str) -> httpx.Client:
+    """The test seam: tests pass a client on the app."""
+    return httpx.Client(base_url=server, timeout=_TIMEOUT_SECONDS)
+
+
+@pin_app.command("add")
+def add(  # noqa: PLR0913 -- the pin's fields
+    *,
+    week: Week,
+    slot: Annotated[int, typer.Option("--slot", help="The slot's number in mix.json.")],
+    listing: Annotated[str, typer.Option("--listing", help="A listing on the shortlist.")],
+    pattern: Pattern,
+    title: Title,
+    description: Description,
+    board: Board,
+    mockup: Mockup = None,
+    colour: Colour = None,
+    variant: Variant = None,
+    new_board: NewBoard = False,
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """Add a pin to an empty slot; the app checks it and queues its image."""
+    fields = _fields(locals())
+    _call(server, f"/api/pinterest/weeks/{week}/pins", {"slot": slot, "listing": listing, **fields})
+
+
+@pin_app.command("replace")
+def replace(  # noqa: PLR0913 -- the pin's fields
+    pin: Annotated[str, typer.Argument(help="The pin's id, <week>-<n>.", metavar="PIN")],
+    *,
+    pattern: Pattern,
+    mockup: Mockup = None,
+    colour: Colour = None,
+    title: Title,
+    description: Description,
+    variant: Variant = None,
+    board: Board,
+    new_board: NewBoard = False,
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """Replace a pin's image and wording; it keeps its slot and goes back to review."""
+    fields = _fields(locals())
+    _call(server, f"/api/pinterest/pins/{pin}/replace", fields)
+
+
+@week_app.command("ready")
+def ready(*, week: Week, server: Server = DEFAULT_SERVER) -> None:
+    """End the build: the week goes to the seller for review."""
+    _call(server, f"/api/pinterest/weeks/{week}/ready", None)
+
+
+@turn_app.command("failed")
+def failed(
+    *,
+    week: Week,
+    reason: Annotated[str, typer.Option("--reason", help="Why, for the seller's push.")],
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """Say this turn can't be finished, and why."""
+    _call(server, f"/api/pinterest/weeks/{week}/turn-failed", {"reason": reason})
+
+
+def _fields(values: dict[str, Any]) -> dict[str, Any]:
+    """The pin's fields from a command's arguments, by name."""
+    return {name: values[name] for name in _PIN_FIELDS}
+
+
+def _call(server: str, path: str, body: dict[str, Any] | None) -> None:
+    answer = design.answer(connect(server), server, "POST", path, json=body)
+    typer.echo(json.dumps(answer, indent=2))
+    if not answer.get("ok"):
+        raise typer.Exit(code=1)

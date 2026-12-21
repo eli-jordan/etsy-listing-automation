@@ -32,6 +32,7 @@ from etsy_listings.core.application.dependencies import (
 from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.application.job_gate import JobGate
+from etsy_listings.core.application.pinterest.jobs import PinterestPushes, pin_week_jobs
 from etsy_listings.core.application.pinterest.renders import PinRenders
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
@@ -71,6 +72,7 @@ from etsy_listings.server.api.mockup_previews import router as mockup_previews_r
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.pinterest import router as pinterest_router
+from etsy_listings.server.api.pinterest_weeks import router as pinterest_weeks_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
@@ -159,7 +161,14 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         if push_sender is None
         else push_jobs(workspace, push_devices, push_sender, backup=backups.overview)
     )
-    jobs = _timed_jobs(workspace, clients, timed_jobs, notifying)
+    # Not on the simulator until it plays the agent with a fake T3 client (plan, P5): a
+    # simulator's Saturday would otherwise start a real pin-week thread.
+    pin_weeks = (
+        ()
+        if simulator is not None
+        else pin_week_jobs(workspace, clients, PinterestPushes(push_devices, sender))
+    )
+    jobs = _timed_jobs(workspace, clients, timed_jobs, (*notifying, *pin_weeks))
     scheduler = Scheduler(workspace, jobs, gate=job_gate)
     renders = PinRenders(workspace) if pin_renders is None else pin_renders
 
@@ -239,12 +248,13 @@ def _timed_jobs(
     workspace: Workspace,
     clients: ClientFactories,
     timed_jobs: TimedJobFactory | None,
-    notifying: tuple[TimedJob, ...],
+    app_jobs: tuple[TimedJob, ...],
 ) -> tuple[TimedJob, ...]:
-    """The host's jobs and the ``push`` job, or none when the host runs no timed jobs."""
+    """The host's jobs and those that push with the app's sender (``push``, the pin weeks'),
+    or none when the host runs no timed jobs."""
     if timed_jobs is None:
         return ()
-    return (*timed_jobs(workspace, clients), *notifying)
+    return (*timed_jobs(workspace, clients), *app_jobs)
 
 
 API_ROUTERS = (
@@ -271,6 +281,7 @@ API_ROUTERS = (
     shop_router,
     workspace_settings_router,
     pinterest_router,
+    pinterest_weeks_router,
     backup_router,
     design_runs_router,
     order_list_router,

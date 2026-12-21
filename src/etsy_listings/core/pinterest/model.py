@@ -75,6 +75,15 @@ class ShortlistReasons(_Model):
         return tuple(kind for kind in REASON_ORDER if held[kind])
 
 
+class SeoVariant(_Model):
+    id: str
+    title: str = Field(max_length=100)
+    description: str = Field(max_length=500)
+    keywords: tuple[str, ...] = ()
+    created_at: datetime
+    used_at: datetime | None = None
+
+
 class ShortlistEntry(_Model):
     listing_name: str
     etsy_id: int
@@ -84,6 +93,12 @@ class ShortlistEntry(_Model):
     taken_as: ReasonKind
     """The reason whose quota took it."""
     reasons: ShortlistReasons
+    mockups: tuple[str, ...] = ()
+    """Its gallery images that exist, workspace-relative: what ``pin add --mockup`` takes."""
+    design: str | None = None
+    """Its design file, workspace-relative, for artwork alone; ``None`` for a custom listing."""
+    variants: tuple[SeoVariant, ...] = ()
+    """Its unused SEO variants."""
 
 
 class Shortlist(_Model):
@@ -206,12 +221,3 @@ class Board(_Model):
     url: str | None = None
     pin_count: int | None = None
     seen_at: datetime | None = None
-
-
-class SeoVariant(_Model):
-    id: str
-    title: str = Field(max_length=100)
-    description: str = Field(max_length=500)
-    keywords: tuple[str, ...] = ()
-    created_at: datetime
-    used_at: datetime | None = None

@@ -2946,6 +2946,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pinterest/pins/{pin}/replace": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Replace Pin
+     * @description ``pinterest pin replace``: a remake, its slot kept and back to review.
+     */
+    post: operations["replace_pin_api_pinterest_pins__pin__replace_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/settings": {
     parameters: {
       query?: never;
@@ -2966,6 +2986,66 @@ export interface paths {
      *     agent's T3 project, provider, model and options as the pin weeks' agent.
      */
     patch: operations["edit_settings_api_pinterest_settings_patch"];
+    trace?: never;
+  };
+  "/api/pinterest/weeks/{week}/pins": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Pin
+     * @description ``pinterest pin add``: a pin in an empty slot, its render queued.
+     */
+    post: operations["add_pin_api_pinterest_weeks__week__pins_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/weeks/{week}/ready": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Week Ready
+     * @description ``pinterest week ready``: ends the build and tells the seller.
+     */
+    post: operations["week_ready_api_pinterest_weeks__week__ready_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/weeks/{week}/turn-failed": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Turn Failed
+     * @description ``pinterest turn failed``: the agent can't finish its turn; the seller hears why.
+     */
+    post: operations["turn_failed_api_pinterest_weeks__week__turn_failed_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/api/preparation/coverage": {
@@ -3967,6 +4047,22 @@ export interface components {
       /** Text */
       text: string;
     };
+    /** AgentAnswer */
+    AgentAnswer: {
+      /**
+       * Errors
+       * @default []
+       */
+      errors: components["schemas"]["FieldError"][];
+      /** Ok */
+      ok: boolean;
+      pin?: components["schemas"]["Pin"] | null;
+      /**
+       * Render Errors
+       * @default []
+       */
+      render_errors: components["schemas"]["RenderError"][];
+    };
     /**
      * AgentSettings
      * @description The pin week's T3 thread. The first save copies ``t3_project``, ``provider``, ``model``
@@ -4400,6 +4496,13 @@ export interface components {
        * Format: date-time
        */
       started_at: string;
+    };
+    /** ArtworkSource */
+    ArtworkSource: {
+      /** Artwork */
+      artwork: string;
+      /** Colour */
+      colour: string;
     };
     /**
      * AskingCard
@@ -7154,6 +7257,13 @@ export interface components {
       /** Path */
       path: string;
     };
+    /** FieldError */
+    FieldError: {
+      /** Field */
+      field: string;
+      /** Message */
+      message: string;
+    };
     /**
      * FileScope
      * @description Where a file lives, and so what ``owner`` and ``path`` name.
@@ -8737,6 +8847,11 @@ export interface components {
       /** Template */
       template: string;
     };
+    /** MockupSource */
+    MockupSource: {
+      /** Mockup */
+      mockup: string;
+    };
     /**
      * MonthRule
      * @description A whole month, such as Black History Month: the occasion's day is the month's last.
@@ -8876,6 +8991,35 @@ export interface components {
       name: string;
       /** @description ``PushSubscription.toJSON()``; its ``expirationTime`` is ignored. */
       subscription: components["schemas"]["Subscription"];
+    };
+    /** NewPin */
+    NewPin: {
+      /** Board */
+      board: string;
+      /** Colour */
+      colour?: string | null;
+      /** Description */
+      description: string;
+      /** Listing */
+      listing: string;
+      /** Mockup */
+      mockup?: string | null;
+      /**
+       * New Board
+       * @default false
+       */
+      new_board: boolean;
+      /**
+       * Pattern
+       * @enum {string}
+       */
+      pattern: "model" | "flatlay" | "mockup" | "artwork" | "video";
+      /** Slot */
+      slot: number;
+      /** Title */
+      title: string;
+      /** Variant */
+      variant?: string | null;
     };
     /**
      * NextAction
@@ -9775,6 +9919,158 @@ export interface components {
        */
       scene: string;
     };
+    /** Pin */
+    Pin: {
+      /** Board */
+      board: string;
+      /** Description */
+      description: string;
+      /** Error */
+      error?: string | null;
+      /**
+       * History
+       * @default []
+       */
+      history: (
+        | components["schemas"]["MockupSource"]
+        | components["schemas"]["ArtworkSource"]
+        | components["schemas"]["SceneSource"]
+        | components["schemas"]["SlidesSource"]
+      )[];
+      /** Id */
+      id: string;
+      /** Link */
+      link?: string | null;
+      /** Listing Name */
+      listing_name: string;
+      /**
+       * @default {
+       *       "render": "pending"
+       *     }
+       */
+      media: components["schemas"]["PinMedia"];
+      /**
+       * New Board
+       * @default false
+       */
+      new_board: boolean;
+      /**
+       * Pattern
+       * @enum {string}
+       */
+      pattern: "model" | "flatlay" | "mockup" | "artwork" | "video";
+      /** Pinterest Id */
+      pinterest_id?: string | null;
+      /**
+       * @default {
+       *       "seasonal": [],
+       *       "units_sold": 0
+       *     }
+       */
+      reasons: components["schemas"]["ShortlistReasons"];
+      /** Slot At */
+      slot_at: string | null;
+      /** Source */
+      source:
+        | components["schemas"]["MockupSource"]
+        | components["schemas"]["ArtworkSource"]
+        | components["schemas"]["SceneSource"]
+        | components["schemas"]["SlidesSource"];
+      /**
+       * Stats
+       * @default []
+       */
+      stats: components["schemas"]["PinStats"][];
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "pending"
+        | "approved"
+        | "skipped"
+        | "uploading"
+        | "scheduled"
+        | "posted"
+        | "dropped"
+        | "removed";
+      /** Title */
+      title: string;
+      /** Url */
+      url?: string | null;
+      /** Variant Id */
+      variant_id?: string | null;
+      /**
+       * Week Id
+       * Format: date
+       */
+      week_id: string;
+    };
+    /**
+     * PinFields
+     * @description What ``pin add`` and ``pin replace`` give.
+     */
+    PinFields: {
+      /** Board */
+      board: string;
+      /** Colour */
+      colour?: string | null;
+      /** Description */
+      description: string;
+      /** Mockup */
+      mockup?: string | null;
+      /**
+       * New Board
+       * @default false
+       */
+      new_board: boolean;
+      /**
+       * Pattern
+       * @enum {string}
+       */
+      pattern: "model" | "flatlay" | "mockup" | "artwork" | "video";
+      /** Title */
+      title: string;
+      /** Variant */
+      variant?: string | null;
+    };
+    /** PinMedia */
+    PinMedia: {
+      /** Cover */
+      cover?: string | null;
+      /** File */
+      file?: string | null;
+      /**
+       * Render
+       * @default pending
+       * @enum {string}
+       */
+      render: "pending" | "done" | "failed";
+      /** Render Error */
+      render_error?: string | null;
+    };
+    /**
+     * PinStats
+     * @description One read-back's snapshot.
+     */
+    PinStats: {
+      /** Impressions */
+      impressions: number;
+      /** Outbound Clicks */
+      outbound_clicks: number;
+      /**
+       * Range End
+       * Format: date
+       */
+      range_end: string;
+      /**
+       * Read At
+       * Format: date-time
+       */
+      read_at: string;
+      /** Saves */
+      saves: number;
+    };
     /** PinterestSettingsChanges */
     PinterestSettingsChanges: {
       /** Agent */
@@ -10663,6 +10959,13 @@ export interface components {
       /** New Name */
       new_name: string;
     };
+    /** RenderError */
+    RenderError: {
+      /** Error */
+      error: string;
+      /** Pin */
+      pin: string;
+    };
     /**
      * RenderLayerSnapshot
      * @description One entry's layers, with a scene's ``state`` and ``preview`` meanings.
@@ -11377,6 +11680,13 @@ export interface components {
       /** Changed */
       changed: boolean;
     };
+    /** SceneSource */
+    SceneSource: {
+      /** Prompt */
+      prompt: string;
+      /** Scene */
+      scene: string;
+    };
     /** ScenesSettings */
     ScenesSettings: {
       /**
@@ -11497,6 +11807,20 @@ export interface components {
       url: string | null;
       /** Views Per Day */
       views_per_day: number | null;
+    };
+    /** SeasonalOccasion */
+    SeasonalOccasion: {
+      /**
+       * Day
+       * Format: date
+       */
+      day: string;
+      /** Days Until */
+      days_until: number;
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
     };
     /**
      * SellerTag
@@ -11797,6 +12121,24 @@ export interface components {
        */
       supported_currencies: components["schemas"]["CurrencyOption"][];
     };
+    /**
+     * ShortlistReasons
+     * @description Why a listing may be pinned: shown as "Why this pin".
+     */
+    ShortlistReasons: {
+      /** Created At */
+      created_at?: string | null;
+      /**
+       * Seasonal
+       * @default []
+       */
+      seasonal: components["schemas"]["SeasonalOccasion"][];
+      /**
+       * Units Sold
+       * @default 0
+       */
+      units_sold: number;
+    };
     /** SimAction */
     SimAction: {
       /**
@@ -11967,6 +12309,11 @@ export interface components {
       /** Renderer */
       renderer:
         components["schemas"]["PhotoWarpRenderer"] | components["schemas"]["MarigoldRenderer"];
+    };
+    /** SlidesSource */
+    SlidesSource: {
+      /** Slides */
+      slides: string[];
     };
     /** Stage */
     Stage: {
@@ -12485,6 +12832,14 @@ export interface components {
       versions: string[];
       /** Who */
       who: string;
+    };
+    /** TurnFailedRequest */
+    TurnFailedRequest: {
+      /**
+       * Reason
+       * @description Why the turn can't be finished, in the seller's words: it is the push's text.
+       */
+      reason: string;
     };
     /** Undo */
     Undo: {
@@ -19314,6 +19669,50 @@ export interface operations {
       };
     };
   };
+  replace_pin_api_pinterest_pins__pin__replace_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        pin: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PinFields"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentAnswer"];
+        };
+      };
+      /** @description No such pin */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   read_settings_api_pinterest_settings_get: {
     parameters: {
       query?: never;
@@ -19374,6 +19773,134 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+    };
+  };
+  add_pin_api_pinterest_weeks__week__pins_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewPin"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentAnswer"];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  week_ready_api_pinterest_weeks__week__ready_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentAnswer"];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  turn_failed_api_pinterest_weeks__week__turn_failed_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TurnFailedRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentAnswer"];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

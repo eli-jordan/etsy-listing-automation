@@ -287,7 +287,13 @@ def _call(server: str, method: str, run: str, endpoint: str, **request: Any) -> 
 
 def _request(server: str, method: str, path: str, **request: Any) -> None:
     """Print the answer as JSON, or the server's reason on stderr with exit 1."""
-    client = connect(server)
+    body = answer(connect(server), server, method, path, **request)
+    typer.echo(json.dumps(body, indent=2) if body is not None else "")
+
+
+def answer(client: httpx.Client, server: str, method: str, path: str, **request: Any) -> Any:
+    """The server's JSON answer (``None`` when empty), or its reason on stderr with exit 1;
+    ``etsy-listings pinterest`` calls the server the same way."""
     try:
         response = client.request(method, path, **request)
     except httpx.TransportError as exc:
@@ -299,7 +305,7 @@ def _request(server: str, method: str, path: str, **request: Any) -> None:
         client.close()
     if response.is_error:
         _fail(_detail(response))
-    typer.echo(json.dumps(response.json(), indent=2) if response.content else "")
+    return response.json() if response.content else None
 
 
 def _detail(response: httpx.Response) -> str:
