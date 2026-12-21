@@ -11356,6 +11356,33 @@
         "title": "NewPin",
         "type": "object"
       },
+      "NewVariant": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "keywords": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description"
+        ],
+        "title": "NewVariant",
+        "type": "object"
+      },
       "NextAction": {
         "additionalProperties": false,
         "description": "The Next card's main button: open the Etsy conversation through the extension (with the\nmessage it fills, if any), open the order in Printify, track the parcel, retry, or wait.",
@@ -18687,6 +18714,41 @@
         "title": "SentReport",
         "type": "object"
       },
+      "SeoAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "variants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SeoVariant"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "listing"
+        ],
+        "title": "SeoAnswer",
+        "type": "object"
+      },
       "SeoProposalSnapshot": {
         "description": "The generation inputs, frozen before the provider starts: the\nrequest's fields but the image, plus the design's name and content hash.",
         "properties": {
@@ -18904,6 +18966,24 @@
           "created_at"
         ],
         "title": "SeoVariant",
+        "type": "object"
+      },
+      "SeoVariants": {
+        "additionalProperties": false,
+        "description": "What ``seo set`` sends: the listing's new variants, replacing every stored one.",
+        "properties": {
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/NewVariant"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "variants"
+        ],
+        "title": "SeoVariants",
         "type": "object"
       },
       "SeoWarningEntry": {
@@ -31806,6 +31886,120 @@
           }
         },
         "summary": "Retry Pin",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/seo/{listing}": {
+      "get": {
+        "description": "``pinterest seo show``: the listing's SEO variants, used ones included.",
+        "operationId": "seo_show_api_pinterest_seo__listing__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing",
+            "required": true,
+            "schema": {
+              "title": "Listing",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seo Show",
+        "tags": [
+          "pinterest"
+        ]
+      },
+      "put": {
+        "description": "``pinterest seo set``: replaces the listing's variants, or answers every refusal.",
+        "operationId": "seo_set_api_pinterest_seo__listing__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing",
+            "required": true,
+            "schema": {
+              "title": "Listing",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeoVariants"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seo Set",
         "tags": [
           "pinterest"
         ]

@@ -3,7 +3,8 @@ ADR-0079).
 
 A thin HTTP client to the running server's ``/api/pinterest/…``, like ``etsy-listings design``,
 so the server stays the only writer. It opens no workspace. Every command prints the server's
-JSON, ``{ok, pin?, errors[], render_errors[]}``, and exits 1 when ``ok`` is false.
+JSON, ``{ok, pin?, errors[], render_errors[]}`` (``{ok, listing, variants[], errors[]}`` for
+``seo``), and exits 1 when ``ok`` is false.
 """
 
 from __future__ import annotations
@@ -40,9 +41,13 @@ app = typer.Typer(
 pin_app = typer.Typer(no_args_is_help=True, help="Add a pin to a slot, or replace one.")
 week_app = typer.Typer(no_args_is_help=True, help="End a pin week's turn.")
 turn_app = typer.Typer(no_args_is_help=True, help="Say a turn can't be finished.")
+seo_app = typer.Typer(
+    no_args_is_help=True, help="Read or replace a listing's Pinterest SEO variants."
+)
 app.add_typer(pin_app, name="pin")
 app.add_typer(week_app, name="week")
 app.add_typer(turn_app, name="turn")
+app.add_typer(seo_app, name="seo")
 
 Server = Annotated[
     str,
@@ -87,6 +92,7 @@ Description = Annotated[str, typer.Option("--description", help="Up to 500 chara
 Variant = Annotated[
     str | None, typer.Option("--variant", help="The listing's SEO variant this wording is.")
 ]
+Listing = Annotated[str, typer.Argument(help="The listing's name.", metavar="LISTING")]
 Board = Annotated[str, typer.Option("--board", help="The board's name.")]
 NewBoard = Annotated[
     bool, typer.Option("--new-board", help="The board isn't in boards.json: propose it.")
@@ -175,11 +181,7 @@ def verified(
     server: Server = DEFAULT_SERVER,
 ) -> None:
     """End a verify turn with each uploaded pin's status and the boards you saw."""
-    try:
-        report = json.loads(file.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        raise typer.BadParameter(f"{file} isn't JSON: {exc}", param_hint="--file") from exc
-    _call(server, f"/api/pinterest/weeks/{week}/verified", report)
+    _call(server, f"/api/pinterest/weeks/{week}/verified", _json_file(file))
 
 
 @turn_app.command("failed")
@@ -194,6 +196,31 @@ def failed(
 ) -> None:
     """Say this turn can't be finished, and why."""
     _call(server, f"/api/pinterest/weeks/{week}/turn-failed", {"reason": reason, "pin": pin})
+
+
+@seo_app.command("show")
+def seo_show(listing: Listing, *, server: Server = DEFAULT_SERVER) -> None:
+    """Print the listing's variants; a used one has its ``used_at``."""
+    _call(server, f"/api/pinterest/seo/{listing}", None, method="GET")
+
+
+@seo_app.command("set")
+def seo_set(
+    listing: Listing,
+    *,
+    file: Annotated[
+        Path,
+        typer.Option(
+            "--file",
+            exists=True,
+            dir_okay=False,
+            help='3 to 5 variants: {"variants": [{"title", "description", "keywords"}]}.',
+        ),
+    ],
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """Replace the listing's variants; the app checks every title and description."""
+    _call(server, f"/api/pinterest/seo/{listing}", _json_file(file), method="PUT")
 
 
 def _fields(values: dict[str, Any]) -> dict[str, Any]:
@@ -215,8 +242,15 @@ def _with_scene(server: str, week: str, fields: dict[str, Any]) -> dict[str, Any
     return {**fields, "image": stored["scene"]}
 
 
-def _call(server: str, path: str, body: dict[str, Any] | None) -> None:
-    answer = design.answer(connect(server), server, "POST", path, json=body)
+def _json_file(file: Path) -> Any:
+    try:
+        return json.loads(file.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise typer.BadParameter(f"{file} isn't JSON: {exc}", param_hint="--file") from exc
+
+
+def _call(server: str, path: str, body: Any, *, method: str = "POST") -> None:
+    answer = design.answer(connect(server), server, method, path, json=body)
     typer.echo(json.dumps(answer, indent=2))
     if not answer.get("ok"):
         raise typer.Exit(code=1)

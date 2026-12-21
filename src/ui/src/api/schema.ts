@@ -3184,6 +3184,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pinterest/seo/{listing}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Seo Show
+     * @description ``pinterest seo show``: the listing's SEO variants, used ones included.
+     */
+    get: operations["seo_show_api_pinterest_seo__listing__get"];
+    /**
+     * Seo Set
+     * @description ``pinterest seo set``: replaces the listing's variants, or answers every refusal.
+     */
+    put: operations["seo_set_api_pinterest_seo__listing__put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/settings": {
     parameters: {
       query?: never;
@@ -9465,6 +9489,18 @@ export interface components {
       /** Variant */
       variant?: string | null;
     };
+    /** NewVariant */
+    NewVariant: {
+      /** Description */
+      description: string;
+      /**
+       * Keywords
+       * @default []
+       */
+      keywords: string[];
+      /** Title */
+      title: string;
+    };
     /**
      * NextAction
      * @description The Next card's main button: open the Etsy conversation through the extension (with the
@@ -12658,6 +12694,23 @@ export interface components {
       /** Text */
       text: string;
     };
+    /** SeoAnswer */
+    SeoAnswer: {
+      /**
+       * Errors
+       * @default []
+       */
+      errors: components["schemas"]["FieldError"][];
+      /** Listing */
+      listing: string;
+      /** Ok */
+      ok: boolean;
+      /**
+       * Variants
+       * @default []
+       */
+      variants: components["schemas"]["SeoVariant"][];
+    };
     /**
      * SeoProposalSnapshot
      * @description The generation inputs, frozen before the provider starts: the
@@ -12758,6 +12811,14 @@ export interface components {
       title: string;
       /** Used At */
       used_at?: string | null;
+    };
+    /**
+     * SeoVariants
+     * @description What ``seo set`` sends: the listing's new variants, replacing every stored one.
+     */
+    SeoVariants: {
+      /** Variants */
+      variants: components["schemas"]["NewVariant"][];
     };
     /**
      * SeoWarningEntry
@@ -20970,6 +21031,90 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  seo_show_api_pinterest_seo__listing__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        listing: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SeoAnswer"];
+        };
+      };
+      /** @description No such listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  seo_set_api_pinterest_seo__listing__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        listing: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SeoVariants"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SeoAnswer"];
+        };
+      };
+      /** @description No such listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

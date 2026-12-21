@@ -8,8 +8,9 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Request, UploadFile
 
-from etsy_listings.core.application.pinterest import posting, weeks
+from etsy_listings.core.application.pinterest import posting, seo, weeks
 from etsy_listings.core.application.pinterest.posting import Uploaded, Verified
+from etsy_listings.core.application.pinterest.seo import SeoAnswer, SeoVariants
 from etsy_listings.core.application.pinterest.weeks import (
     AgentAnswer,
     NewPin,
@@ -23,6 +24,7 @@ from etsy_listings.server.api.schemas import ApiModel
 router = APIRouter(prefix="/api/pinterest", tags=["pinterest"])
 
 _NO_WEEK = refusals({404: "No such pin week"})
+_NO_LISTING = refusals({404: "No such listing"})
 
 
 class TurnFailedRequest(ApiModel):
@@ -96,3 +98,15 @@ def week_verified(request: Request, week: date, body: Verified) -> AgentAnswer:
     return posting.week_verified(
         app_state.workspace(request), _pushes(request), week, body, now=datetime.now(UTC)
     )
+
+
+@router.get("/seo/{listing}", responses=_NO_LISTING)
+def seo_show(request: Request, listing: str) -> SeoAnswer:
+    """``pinterest seo show``: the listing's SEO variants, used ones included."""
+    return seo.show(app_state.workspace(request), listing)
+
+
+@router.put("/seo/{listing}", responses=_NO_LISTING)
+def seo_set(request: Request, listing: str, body: SeoVariants) -> SeoAnswer:
+    """``pinterest seo set``: replaces the listing's variants, or answers every refusal."""
+    return seo.replace(app_state.workspace(request), listing, body, now=datetime.now(UTC))
