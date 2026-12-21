@@ -1,5 +1,6 @@
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
+import { PinterestLogoIcon } from "@phosphor-icons/react/dist/csr/PinterestLogo";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -35,8 +36,8 @@ function WarningDot() {
 
 type Entry = { to: string; label: string; hint: string; icon: ReactNode; dot?: boolean };
 
-/** The phone tab bar's last tab: Mockups, Listing templates and Admin, rarely needed on a
- * phone, in a glass popover above it. */
+/** The phone tab bar's last tab: Pinterest, Mockups, Listing templates and Admin, rarely
+ * needed on a phone, in a glass popover above it. */
 export function MoreTab({ warning }: { warning: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -44,6 +45,13 @@ export function MoreTab({ warning }: { warning: boolean }) {
   useMenuDismiss(open, panel, close);
   const { pathname } = useLocation();
   const entries: Entry[] = [
+    // Pinterest sits here on a phone (interactions, *Where it sits*).
+    {
+      to: "/pinterest",
+      label: "Pinterest",
+      hint: "Weekly pins to review",
+      icon: <PinterestLogoIcon />,
+    },
     { to: "/templates", label: "Mockups", hint: "Mockup templates", icon: <MockupsIcon /> },
     {
       to: "/listing-templates",
