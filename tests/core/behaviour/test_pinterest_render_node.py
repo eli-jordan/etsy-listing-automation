@@ -1,0 +1,58 @@
+"""A pin's logo drawn by the real Node layer renderer (``layers_node``; technical design, *Media
+and rendering*): 120 px, 40 px from the top and left, over the pin's image, in the JPEG."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from etsy_listings.core.layers.renderer import LayerRenderer
+from etsy_listings.core.pinterest.model import ArtworkSource, Pin
+from etsy_listings.core.pinterest.render import Logo, render_pin
+from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support.builders import FIXTURE_LISTING
+
+pytestmark = pytest.mark.layers_node
+
+GREEN = (0x2F, 0x4F, 0x2F)
+RED = (255, 0, 0)
+
+
+def _near(pixel: tuple[int, ...], colour: tuple[int, int, int]) -> bool:
+    return all(abs(a - b) <= 8 for a, b in zip(pixel, colour, strict=False))
+
+
+def test_the_logo_sits_120_px_square_40_px_from_the_top_left(
+    workspace_root: Path, layer_renderer: LayerRenderer, tmp_path: Path
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    logo = tmp_path / "logo.png"
+    Image.new("RGB", (300, 300), RED).save(logo)
+    pin = Pin(
+        id="2027-01-04-1",
+        week_id=date(2027, 1, 4),
+        slot_at=datetime(2027, 1, 4, 20, tzinfo=UTC),
+        listing_name=FIXTURE_LISTING,
+        status="pending",
+        pattern="artwork",
+        source=ArtworkSource(artwork="designs/take-a-hike.png", colour="#2f4f2f"),
+        title="t",
+        description="d",
+        board="b",
+    )
+    out = tmp_path / "pin.jpg"
+
+    render_pin(
+        workspace, pin, out, logo=Logo("common-media/logo.png", logo), renderer=layer_renderer
+    )
+
+    with Image.open(out) as image:
+        assert image.size == (1000, 1500)
+        inside = [(45, 45), (100, 100), (155, 155)]
+        outside = [(35, 100), (100, 35), (165, 100), (100, 165)]
+        assert all(_near(image.getpixel(p), RED) for p in inside)  # type: ignore[arg-type]  # -- RGB
+        assert all(_near(image.getpixel(p), GREEN) for p in outside)  # type: ignore[arg-type]  # -- RGB

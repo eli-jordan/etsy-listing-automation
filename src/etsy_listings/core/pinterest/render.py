@@ -1,0 +1,259 @@
+"""A pin's image (technical design, *Media and rendering*): the plain mockup cropped to 2:3 on its
+print area, artwork alone on a colour, or the agent's AI scene, at 1000 × 1500; then the logo
+through ``LayerRenderer`` and a JPEG. The slideshow is ``video.py`` (plan, PR 11).
+
+The geometry is pure, so it is tested without the Node renderer."""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Final
+
+from PIL import Image
+
+from etsy_listings.core.config.listing import TemplateMediaEntry
+from etsy_listings.core.config.template_positions import layer_boxes
+from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.layers.renderer import LayerRenderer, LayerScene, RenderJob
+from etsy_listings.core.pinterest.model import (
+    ArtworkSource,
+    MockupSource,
+    Pin,
+    PinSource,
+    SceneSource,
+)
+from etsy_listings.core.render.config import scene_boxes
+from etsy_listings.core.workspace.template_state import TemplateLoaded, template_state
+from etsy_listings.core.workspace.workspace import Workspace
+
+PIN_SIZE: Final = (1000, 1500)
+PORTRAIT: Final = 2 / 3
+SCENE_TOLERANCE: Final = 0.01
+"""An AI scene may be off 2:3 by 1% of the ratio: Kittl's 2K portrait is 1365 × 2048."""
+SCENE_MIN_WIDTH: Final = 1000
+ARTWORK_WIDTH: Final = 0.7
+ARTWORK_HEIGHT: Final = 0.6
+ARTWORK_CENTRE: Final = 0.45
+"""Of the height: "centred slightly above middle" (technical design), as the S4 artwork pin."""
+LOGO_SIDE: Final = 120
+LOGO_MARGIN: Final = 40
+"""The S3 pin's placement (technical design, *Media and rendering*)."""
+JPEG_QUALITY: Final = 90
+
+
+class PinRenderError(UserFacingError):
+    """Why a pin's image can't be made; recorded as its ``render_error``."""
+
+
+class CropCutsPrintError(PinRenderError):
+    def __init__(self) -> None:
+        super().__init__(
+            "the crop cuts the print: its print area doesn't fit in a 2:3 window of the mockup"
+        )
+
+
+class SceneRefusedError(PinRenderError):
+    pass
+
+
+@dataclass(frozen=True)
+class Box:
+    left: float
+    top: float
+    right: float
+    bottom: float
+
+    def contains(self, other: Box) -> bool:
+        return (
+            self.left <= other.left
+            and self.top <= other.top
+            and other.right <= self.right
+            and other.bottom <= self.bottom
+        )
+
+
+def _span(length: int, window: int, centre: float) -> tuple[int, int]:
+    """A ``window`` long run of ``length`` centred on ``centre``, stopped at either end."""
+    start = min(max(round(centre - window / 2), 0), length - window)
+    return start, start + window
+
+
+def crop_window(size: tuple[int, int], print_area: Box | None) -> Box:
+    """The largest 2:3 window of an image ``size``, centred on the print area (on the image
+    without one) across the side it trims; refused when the print area isn't inside it."""
+    width, height = size
+    area = print_area or Box(0, 0, width, height)
+    if width / height >= PORTRAIT:
+        left, right = _span(width, round(height * PORTRAIT), (area.left + area.right) / 2)
+        window = Box(left, 0, right, height)
+    else:
+        top, bottom = _span(height, round(width / PORTRAIT), (area.top + area.bottom) / 2)
+        window = Box(0, top, width, bottom)
+    if print_area is not None and not window.contains(print_area):
+        raise CropCutsPrintError
+    return window
+
+
+def artwork_box(size: tuple[int, int]) -> Box:
+    """Where a design ``size`` sits on the pin: fitted in 70% of its width and 60% of its
+    height, centred across and slightly above middle."""
+    pin_width, pin_height = PIN_SIZE
+    scale = min(pin_width * ARTWORK_WIDTH / size[0], pin_height * ARTWORK_HEIGHT / size[1])
+    width, height = size[0] * scale, size[1] * scale
+    x, y = pin_width / 2, pin_height * ARTWORK_CENTRE
+    return Box(x - width / 2, y - height / 2, x + width / 2, y + height / 2)
+
+
+def logo_layer(src: str) -> dict[str, Any]:
+    """The logo as an image layer; layers place an element by its centre."""
+    centre = LOGO_MARGIN + LOGO_SIDE / 2
+    return {
+        "id": "logo",
+        "type": "image",
+        "src": src,
+        "x": centre,
+        "y": centre,
+        "width": LOGO_SIDE,
+        "height": LOGO_SIDE,
+        "fit": "contain",
+    }
+
+
+def check_scene(size: tuple[int, int]) -> None:
+    """An AI scene is taken at 2:3 within 1% and at least 1000 px wide."""
+    width, height = size
+    if abs(width / height - PORTRAIT) > PORTRAIT * SCENE_TOLERANCE:
+        raise SceneRefusedError(f"the scene is {width} × {height}, not 2:3")
+    if width < SCENE_MIN_WIDTH:
+        raise SceneRefusedError(
+            f"the scene is {width} px wide; it needs at least {SCENE_MIN_WIDTH} px"
+        )
+
+
+def print_area(workspace: Workspace, listing: str, photo: Path) -> Box | None:
+    """The print area of the template a gallery ``photo`` of ``listing`` was rendered from, in
+    the photo's pixels and with the listing's own positions; ``None`` for a photo that isn't a
+    template's render (a common-media photo), which is cropped on its middle."""
+    template = _template_of(workspace, listing, photo)
+    if template is None:
+        return None
+    state = template_state(workspace, template)
+    if not isinstance(state, TemplateLoaded):
+        return None
+    positions = workspace.load_listing(listing).template_positions
+    points = [p for box in scene_boxes(state.config, layer_boxes(positions, template)) for p in box]
+    scale = _scale(workspace, template, state, photo)
+    return Box(
+        min(p.x for p in points) * scale,
+        min(p.y for p in points) * scale,
+        max(p.x for p in points) * scale,
+        max(p.y for p in points) * scale,
+    )
+
+
+def _template_of(workspace: Workspace, listing: str, photo: Path) -> str | None:
+    if photo.is_relative_to(workspace.renders_dir(listing)):
+        return photo.relative_to(workspace.renders_dir(listing)).parts[0]
+    if photo.is_relative_to(workspace.layer_renders_dir(listing)):
+        entries = workspace.load_listing(listing).media
+        return next(
+            (
+                e.template
+                for e in entries
+                if isinstance(e, TemplateMediaEntry) and e.id == photo.stem
+            ),
+            None,
+        )
+    return None
+
+
+def _scale(workspace: Workspace, template: str, state: TemplateLoaded, photo: Path) -> float:
+    """Bounding boxes are in the template photo's pixels; a render is usually that size."""
+    try:
+        main = workspace.template_main_photo(template, state.config)
+        with Image.open(main) as base, Image.open(photo) as rendered:
+            return float(rendered.width / base.width)
+    except FileNotFoundError:
+        return 1.0
+
+
+def plain_mockup(photo: Path, area: Box | None) -> Image.Image:
+    with Image.open(photo) as image:
+        window = crop_window(image.size, area)
+        box = (int(window.left), int(window.top), int(window.right), int(window.bottom))
+        cropped: Image.Image = image.convert("RGB").crop(box)
+    return cropped.resize(PIN_SIZE, Image.Resampling.LANCZOS)
+
+
+def artwork_alone(design: Path, colour: str) -> Image.Image:
+    """The design trimmed to what it draws, so a print file's empty margins don't shrink it."""
+    pin = Image.new("RGB", PIN_SIZE, colour)
+    with Image.open(design) as image:
+        art = image.convert("RGBA")
+    drawn = art.getchannel("A").getbbox()
+    if drawn is None:
+        raise PinRenderError(f"the design {design.name} is empty")
+    art = art.crop(drawn)
+    box = artwork_box(art.size)
+    size = (round(box.right - box.left), round(box.bottom - box.top))
+    fitted = art.resize(size, Image.Resampling.LANCZOS)
+    pin.paste(fitted, (round(box.left), round(box.top)), fitted)
+    return pin
+
+
+def ai_scene(scene: Path) -> Image.Image:
+    with Image.open(scene) as image:
+        check_scene(image.size)
+        converted: Image.Image = image.convert("RGB")
+    return converted.resize(PIN_SIZE, Image.Resampling.LANCZOS)
+
+
+@dataclass(frozen=True)
+class Logo:
+    src: str
+    """As ``pinterest.yaml`` names it: the layer's picture value."""
+    file: Path
+
+
+def render_pin(
+    workspace: Workspace, pin: Pin, out: Path, *, logo: Logo | None, renderer: LayerRenderer
+) -> None:
+    """Writes the pin's JPEG to ``out``, or raises :class:`PinRenderError` (or the
+    ``OSError`` of an unreadable image) with nothing written."""
+    base = _base(workspace, pin.listing_name, pin.source)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    temporary = out.with_name(f".{out.name}.{uuid.uuid4().hex}")
+    drawn = temporary.with_suffix(".png")
+    try:
+        if logo is not None:
+            base.save(temporary, format="PNG")
+            scene = LayerScene([logo_layer(logo.src)], components=[], context={})
+            renderer.render(RenderJob(PIN_SIZE, temporary, scene, {logo.src: logo.file}), drawn)
+            with Image.open(drawn) as image:
+                base = image.convert("RGB")
+        base.save(temporary, format="JPEG", quality=JPEG_QUALITY)
+        temporary.replace(out)
+    finally:
+        temporary.unlink(missing_ok=True)
+        drawn.unlink(missing_ok=True)
+
+
+def _base(workspace: Workspace, listing: str, source: PinSource) -> Image.Image:
+    match source:
+        case MockupSource(mockup=ref):
+            photo = _existing(workspace, ref)
+            return plain_mockup(photo, print_area(workspace, listing, photo))
+        case ArtworkSource(artwork=ref, colour=colour):
+            return artwork_alone(_existing(workspace, ref), colour)
+        case SceneSource(scene=ref):
+            return ai_scene(_existing(workspace, ref))
+    raise PinRenderError("a slideshow is not an image pin")
+
+
+def _existing(workspace: Workspace, ref: str) -> Path:
+    path = workspace.resolve(ref, workspace.root)
+    if not path.is_file():
+        raise PinRenderError(f"{ref} doesn't exist")
+    return path

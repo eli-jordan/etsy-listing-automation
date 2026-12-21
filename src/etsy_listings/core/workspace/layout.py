@@ -105,6 +105,10 @@ SIMULATOR_UPLOADS_DIR = "uploads"
 STATE_DIR = ".state"
 """The server's own records about the workspace that must outlive a restart
 but are not the seller's content."""
+PINTEREST_DIR = "pinterest"
+"""Inside :data:`STATE_DIR`: one folder per pin week, ``<Monday>/media/`` for its pins' images and
+``<Monday>/run/`` for the agent's files; the daily retention job deletes weeks older than 8 weeks
+(Pinterest technical design, *Media and rendering*)."""
 STATE_DB_FILE = "state.db"
 """Durable operational state SQLite database inside :data:`STATE_DIR` (ADR-0078)."""
 STATE_SNAPSHOT_FILE = "state.snapshot.db"
