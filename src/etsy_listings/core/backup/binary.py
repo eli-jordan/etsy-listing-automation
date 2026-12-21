@@ -39,6 +39,18 @@ class ReleaseAsset:
 
 # From the release's SHA256SUMS; the Windows zip's checked by download on 2026-11-23.
 ASSETS: dict[tuple[str, str], ReleaseAsset] = {
+    ("Darwin", "arm64"): ReleaseAsset(
+        name=f"restic_{RESTIC_VERSION}_darwin_arm64.bz2",
+        sha256="7be0a144ccc377880f294204aa271d76e4b79554b42a751151d425ce6ebac143",
+        member=f"restic_{RESTIC_VERSION}_darwin_arm64",
+        unpack="bz2",
+    ),
+    ("Darwin", "x86_64"): ReleaseAsset(
+        name=f"restic_{RESTIC_VERSION}_darwin_amd64.bz2",
+        sha256="c38d579622cf602f665234c5a8c315030b6cf70656028fe6dc29a786b60e5f35",
+        member=f"restic_{RESTIC_VERSION}_darwin_amd64",
+        unpack="bz2",
+    ),
     ("Windows", "AMD64"): ReleaseAsset(
         name=f"restic_{RESTIC_VERSION}_windows_amd64.zip",
         sha256="da948ad707ed690426473aaba2046cd61f8f90f6f0e7dab6be0d5796531de67d",

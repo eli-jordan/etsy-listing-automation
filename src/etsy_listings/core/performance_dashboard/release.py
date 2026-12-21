@@ -48,21 +48,38 @@ class Archives:
     connector: Archive
 
 
-PINNED: Final = Archives(
+def _grafana(build: str, sha256: str) -> Archive:
     # The digest is the one Grafana publishes beside the file, at <url>.sha256.
-    grafana=Archive(
+    return Archive(
         f"https://dl.grafana.com/grafana/release/{GRAFANA_VERSION}/"
-        f"grafana_{GRAFANA_VERSION}_47910217634_windows_amd64.tar.gz",
-        "f08399b77b1725de5bdd127d819c642ce8c90bd00ace72f7a7215916ce610029",
+        f"grafana_{GRAFANA_VERSION}_47910217634_{build}.tar.gz",
+        sha256,
         f"grafana-{GRAFANA_VERSION}",
-    ),
-    connector=Archive(
-        "https://github.com/fr-ser/grafana-sqlite-datasource/releases/download/"
-        f"v{CONNECTOR_VERSION}/frser-sqlite-datasource-{CONNECTOR_VERSION}.zip",
-        "bab71b796ecbb230bfe0fa66c32cde8693f4e014db24724c9c14702ff653d7ee",
-        "frser-sqlite-datasource",
-    ),
+    )
+
+
+_CONNECTOR: Final = Archive(
+    "https://github.com/fr-ser/grafana-sqlite-datasource/releases/download/"
+    f"v{CONNECTOR_VERSION}/frser-sqlite-datasource-{CONNECTOR_VERSION}.zip",
+    "bab71b796ecbb230bfe0fa66c32cde8693f4e014db24724c9c14702ff653d7ee",
+    "frser-sqlite-datasource",
 )
+"""Carries the connector's backend for every platform Grafana runs on."""
+
+PINNED: Final[dict[tuple[str, str], Archives]] = {
+    ("Windows", "AMD64"): Archives(
+        grafana=_grafana(
+            "windows_amd64", "f08399b77b1725de5bdd127d819c642ce8c90bd00ace72f7a7215916ce610029"
+        ),
+        connector=_CONNECTOR,
+    ),
+    ("Darwin", "arm64"): Archives(
+        grafana=_grafana(
+            "darwin_arm64", "254f19bbc0fd3ec8a6b120ae5e5225d3f553b73e3741f1effe825e7b0d6afcf5"
+        ),
+        connector=_CONNECTOR,
+    ),
+}
 
 
 def _kept(path: str) -> bool:
@@ -77,7 +94,7 @@ class GrafanaRelease:
         *,
         home: Path | None = None,
         fetch: Fetch = download,
-        archives: Archives = PINNED,
+        archives: Archives | None = None,
         on: tuple[str, str] | None = None,
     ) -> None:
         """``on`` is the platform as ``(system, machine)``, ``platform``'s own by default."""
@@ -86,12 +103,13 @@ class GrafanaRelease:
         self.data = self.root / "data"
         """Grafana's own database, settings and logs, kept when the release changes."""
         self._fetch = fetch
-        self._archives = archives
         self._platform = on or (platform.system(), platform.machine())
+        self._archives = archives or PINNED.get(self._platform)
 
     @property
     def binary(self) -> Path:
-        return self.folder / "bin" / "grafana.exe"
+        name = "grafana.exe" if self._platform[0] == "Windows" else "grafana"
+        return self.folder / "bin" / name
 
     @property
     def plugins(self) -> Path:
@@ -101,14 +119,20 @@ class GrafanaRelease:
         return self.binary.is_file()
 
     def install(self) -> None:
-        if self._platform != ("Windows", "AMD64"):
+        archives = self._archives
+        if self._platform not in PINNED or archives is None:
             raise GrafanaInstallError(
-                f"The performance dashboard runs on 64-bit Windows only, not {self._platform[0]} "
-                f"{self._platform[1]}. docs/guides/performance-timings.md has queries to run "
-                "instead."
+                "The performance dashboard runs on 64-bit Windows and Apple silicon Macs only, "
+                f"not {self._platform[0]} {self._platform[1]}. "
+                "docs/guides/performance-timings.md has queries to run instead."
             )
         try:
-            install_release(self.folder, self._fill, done=self.installed, label="Grafana")
+            install_release(
+                self.folder,
+                lambda staging: self._fill(archives, staging),
+                done=self.installed,
+                label="Grafana",
+            )
         except (InstallationError, OSError) as exc:
             raise GrafanaInstallError(
                 f"Could not install Grafana {GRAFANA_VERSION}: {exc}. Run the command again to "
@@ -116,9 +140,9 @@ class GrafanaRelease:
             ) from exc
         self._remove_other_releases()
 
-    def _fill(self, staging: Path) -> None:
-        self._unpack(self._archives.grafana, staging, _kept)
-        connector = self._archives.connector
+    def _fill(self, archives: Archives, staging: Path) -> None:
+        self._unpack(archives.grafana, staging, _kept)
+        connector = archives.connector
         # Every file stays: Grafana refuses a signed plugin that has one missing.
         self._unpack(connector, staging / "plugins" / connector.folder)
 

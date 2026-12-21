@@ -187,13 +187,17 @@ def test_the_environment_variable_wins_over_the_setting(
 
 
 def test_an_unsupported_platform_is_refused_by_name(tmp_path: Path) -> None:
-    with pytest.raises(ResticInstallError, match="Darwin arm64"):
-        ResticBinaries(home=tmp_path, system="Darwin", machine="arm64").install()
+    with pytest.raises(ResticInstallError, match="Linux aarch64"):
+        ResticBinaries(home=tmp_path, system="Linux", machine="aarch64").install()
 
 
 @pytest.mark.parametrize(
     ("system", "machine", "suffix"),
-    [("Windows", "AMD64", "windows_amd64.zip"), ("Linux", "x86_64", "linux_amd64.bz2")],
+    [
+        ("Windows", "AMD64", "windows_amd64.zip"),
+        ("Linux", "x86_64", "linux_amd64.bz2"),
+        ("Darwin", "arm64", "darwin_arm64.bz2"),
+    ],
 )
 def test_each_supported_platform_downloads_its_own_release(
     tmp_path: Path, system: str, machine: str, suffix: str
