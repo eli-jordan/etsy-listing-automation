@@ -106,12 +106,14 @@ describe("PinterestPage: the desktop week", () => {
     expect(screen.queryByRole("button", { name: /Approve all/ })).not.toBeInTheDocument();
   });
 
-  it("swaps two pins by dragging one card onto another", async () => {
+  it("swaps two pins by dragging one card onto another, landing once the answer is in", async () => {
     const pins = sevenPins();
     const server = serveWeek(pinWeek(pins));
-    server.on("POST", "/api/pinterest/pins/{pin}/move", () =>
-      pinWeek(pins.map((p) => ({ ...p, slot_at: SWAPPED[p.id] ?? p.slot_at }))),
-    );
+    // Slower than the landing: it must still play on the cards in their new places.
+    server.on("POST", "/api/pinterest/pins/{pin}/move", async () => {
+      await new Promise((done) => setTimeout(done, 600));
+      return pinWeek(pins.map((p) => ({ ...p, slot_at: SWAPPED[p.id] ?? p.slot_at })));
+    });
     renderWeek();
 
     const monday = await card("Monday Dec 28");
