@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from typing import Annotated, Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -153,16 +154,16 @@ class OccasionBody(ApiModel):
     never: list[str] = Field(default_factory=list)
 
 
-class MatchedListing(ApiModel):
-    name: str
-    title: str
-    reason: str
-    """``Always``, ``Section <name>`` or ``Keyword <keyword>``."""
-
-
 class NeveredListing(ApiModel):
     name: str
     title: str
+    thumbnail_url: str
+    """The listing's first gallery image; not found when it has none."""
+
+
+class MatchedListing(NeveredListing):
+    reason: str
+    """``Always``, ``Section <name>`` or ``Keyword <keyword>``."""
 
 
 class OccasionListings(ApiModel):
@@ -266,15 +267,27 @@ def occasion_listings(request: Request, occasion_id: str) -> OccasionListings:
     listings = config.shop_listings(app_state.workspace(request))
     return OccasionListings(
         matches=[
-            MatchedListing(name=m.listing.name, title=m.listing.title, reason=m.reason)
+            MatchedListing(
+                name=m.listing.name,
+                title=m.listing.title,
+                thumbnail_url=_thumbnail(m.listing.name),
+                reason=m.reason,
+            )
             for m in matches(occasion, listings)
         ],
         never=[
-            NeveredListing(name=listing.name, title=listing.title)
+            NeveredListing(
+                name=listing.name, title=listing.title, thumbnail_url=_thumbnail(listing.name)
+            )
             for listing in listings
             if listing.name in occasion.never
         ],
     )
+
+
+def _thumbnail(listing: str) -> str:
+    # Resolved when the dialog asks for it, so listing every match reads no listing files.
+    return f"/api/pinterest/listings/{quote(listing)}/thumbnail"
 
 
 class SuggestRequest(ApiModel):

@@ -195,3 +195,14 @@ def listing_mockup(request: Request, listing: str, path: str) -> Response:
         if_none_match=request.headers.get("if-none-match"),
         cache_dir=workspace.cache("thumbnails"),
     )
+
+
+@router.get("/listings/{listing}/thumbnail", responses=refusals({404: "No gallery image"}))
+def listing_thumbnail(request: Request, listing: str) -> Response:
+    """A thumbnail of the listing's first gallery image."""
+    workspace = app_state.workspace(request)
+    return thumbnail_response(
+        review.first_image(workspace, listing),
+        if_none_match=request.headers.get("if-none-match"),
+        cache_dir=workspace.cache("thumbnails"),
+    )

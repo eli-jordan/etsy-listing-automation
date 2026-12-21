@@ -2902,6 +2902,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pinterest/listings/{listing}/thumbnail": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listing Thumbnail
+     * @description A thumbnail of the listing's first gallery image.
+     */
+    get: operations["listing_thumbnail_api_pinterest_listings__listing__thumbnail_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/occasions": {
     parameters: {
       query?: never;
@@ -8894,6 +8914,11 @@ export interface components {
        * @description ``Always``, ``Section <name>`` or ``Keyword <keyword>``.
        */
       reason: string;
+      /**
+       * Thumbnail Url
+       * @description The listing's first gallery image; not found when it has none.
+       */
+      thumbnail_url: string;
       /** Title */
       title: string;
     };
@@ -9241,6 +9266,11 @@ export interface components {
     NeveredListing: {
       /** Name */
       name: string;
+      /**
+       * Thumbnail Url
+       * @description The listing's first gallery image; not found when it has none.
+       */
+      thumbnail_url: string;
       /** Title */
       title: string;
     };
@@ -19949,6 +19979,46 @@ export interface operations {
         };
       };
       /** @description Not one of the listing's mockups */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listing_thumbnail_api_pinterest_listings__listing__thumbnail_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        listing: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No gallery image */
       404: {
         headers: {
           [name: string]: unknown;

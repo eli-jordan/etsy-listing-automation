@@ -174,6 +174,14 @@ def mockup_file(workspace: Workspace, listing: str, path: str) -> Path:
     return workspace.resolve(path, workspace.root)
 
 
+def first_image(workspace: Workspace, listing: str) -> Path:
+    """The listing's first gallery image, which shows it in This Year's matched dialog."""
+    images = gallery(workspace, listing, workspace.load_listing(listing))
+    if not images:
+        raise MissingError(f"{listing} has no gallery image on disk")
+    return workspace.resolve(images[0], workspace.root)
+
+
 def options(workspace: Workspace, pin_id: str) -> PinOptions:
     store = PinterestStore(workspace)
     pin = _pin(store, pin_id)

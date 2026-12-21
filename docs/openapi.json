@@ -10435,6 +10435,11 @@
             "title": "Reason",
             "type": "string"
           },
+          "thumbnail_url": {
+            "description": "The listing's first gallery image; not found when it has none.",
+            "title": "Thumbnail Url",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -10443,6 +10448,7 @@
         "required": [
           "name",
           "title",
+          "thumbnail_url",
           "reason"
         ],
         "title": "MatchedListing",
@@ -11191,6 +11197,11 @@
             "title": "Name",
             "type": "string"
           },
+          "thumbnail_url": {
+            "description": "The listing's first gallery image; not found when it has none.",
+            "title": "Thumbnail Url",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -11198,7 +11209,8 @@
         },
         "required": [
           "name",
-          "title"
+          "title",
+          "thumbnail_url"
         ],
         "title": "NeveredListing",
         "type": "object"
@@ -30470,6 +30482,57 @@
           }
         },
         "summary": "Listing Mockup",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/listings/{listing}/thumbnail": {
+      "get": {
+        "description": "A thumbnail of the listing's first gallery image.",
+        "operationId": "listing_thumbnail_api_pinterest_listings__listing__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing",
+            "required": true,
+            "schema": {
+              "title": "Listing",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No gallery image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listing Thumbnail",
         "tags": [
           "pinterest"
         ]

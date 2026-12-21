@@ -12,6 +12,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from httpx import Response
+from PIL import Image
 
 from tests.support.builders import copy_listing
 
@@ -188,11 +189,38 @@ def test_an_occasions_listings_are_its_matches_with_the_nevered_apart(
     answer = client.get("/api/pinterest/occasions/new-years-eve/listings")
 
     assert answer.status_code == 200, answer.text
-    assert answer.json()["matches"] == [
+    assert [_without_thumbnail(m) for m in answer.json()["matches"]] == [
         {"name": "cheers-2027", "title": "Cheers to 2027 Shirt", "reason": "Keyword nye"},
         {"name": "take-a-hike", "title": "", "reason": "Always"},
     ]
-    assert answer.json()["never"] == [{"name": "party-tee", "title": "Happy New Year Party Shirt"}]
+    assert [_without_thumbnail(n) for n in answer.json()["never"]] == [
+        {"name": "party-tee", "title": "Happy New Year Party Shirt"}
+    ]
+
+
+def _without_thumbnail(listing: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in listing.items() if key != "thumbnail_url"}
+
+
+@pytest.mark.usefixtures("shop")
+def test_each_listing_an_occasion_lists_has_its_first_gallery_image_as_a_thumbnail(
+    workspace_root: Path, client: TestClient
+) -> None:
+    """The matched dialog shows each listing by its first gallery image (interactions, *This
+    Year*); a listing with none on disk answers not found, so the dialog shows no picture."""
+    mockup = workspace_root / ".cache/renders/take-a-hike/flat-lay-01/moss.png"
+    mockup.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (480, 480), (90, 110, 60)).save(mockup)
+    _put(client, "hikes", _fixed(date(2027, 5, 1), 30, name="Hikes", always=["take-a-hike"]))
+    _put(client, "parties", _fixed(date(2027, 12, 31), 30, name="Parties", never=["party-tee"]))
+
+    [hike] = client.get("/api/pinterest/occasions/hikes/listings").json()["matches"]
+    [party] = client.get("/api/pinterest/occasions/parties/listings").json()["never"]
+
+    thumbnail = client.get(hike["thumbnail_url"])
+    assert thumbnail.status_code == 200, thumbnail.text
+    assert thumbnail.headers["content-type"].startswith("image/")
+    assert client.get(party["thumbnail_url"]).status_code == 404
 
 
 def test_the_listings_of_an_occasion_there_isnt_are_not_found(client: TestClient) -> None:
