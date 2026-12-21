@@ -502,11 +502,28 @@ def _migrate_cache_v4(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migrate_cache_v5(conn: sqlite3.Connection) -> None:
+    """The shop's active listings' Etsy signals for the Pinterest shortlist (technical design,
+    *Signals*): a listing missing from the table is not active."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pinterest_signals (
+            listing_id INTEGER PRIMARY KEY,
+            created_at INTEGER,
+            views INTEGER,
+            favourites INTEGER,
+            fetched_at INTEGER
+        )
+        """
+    )
+
+
 CACHE_MIGRATIONS: tuple[Migration, ...] = (
     (1, _migrate_cache_v1),
     (2, _migrate_cache_v2),
     (3, _migrate_cache_v3),
     (4, _migrate_cache_v4),
+    (5, _migrate_cache_v5),
 )
 
 
@@ -651,17 +668,68 @@ def _migrate_state_v4(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
 
 
+# Pinterest pin weeks (technical design, *Data model*). "Pin week", never "batch": the listing
+# batches own ``batches`` and ``batch_rows`` (plan, P8).
+_STATE_V5_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS pinterest_weeks (
+        id TEXT PRIMARY KEY,
+        status TEXT NOT NULL,
+        thread_id TEXT,
+        created_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS pinterest_pins (
+        id TEXT PRIMARY KEY,
+        week_id TEXT NOT NULL REFERENCES pinterest_weeks(id) ON DELETE CASCADE,
+        slot_at TEXT,
+        listing_name TEXT NOT NULL,
+        status TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_pinterest_pins_week ON pinterest_pins(week_id)",
+    "CREATE INDEX IF NOT EXISTS idx_pinterest_pins_listing_status "
+    "ON pinterest_pins(listing_name, status)",
+    """
+    CREATE TABLE IF NOT EXISTS pinterest_boards (
+        name TEXT PRIMARY KEY,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS pinterest_seo (
+        listing_name TEXT PRIMARY KEY,
+        payload_json TEXT NOT NULL
+    )
+    """,
+)
+
+
+def _migrate_state_v5(conn: sqlite3.Connection) -> None:
+    for statement in _STATE_V5_TABLES:
+        conn.execute(statement)
+
+
 STATE_MIGRATIONS: tuple[Migration, ...] = (
     (1, _migrate_state_v1),
     (2, _migrate_state_v2),
     (3, _migrate_state_v3),
     (4, _migrate_state_v4),
+    (5, _migrate_state_v5),
 )
 
 _EXPORTABLE_STATE_TABLES: dict[str, tuple[str, ...]] = {
     "batches": ("id", "created_at", "label", "status", "payload_json"),
     "batch_rows": ("batch_id", "row_id", "position", "listing_name", "payload_json"),
     "proposals": ("listing_name", "updated_at", "payload_json"),
+    # Pins are about listings only (technical design, *Security and privacy*).
+    "pinterest_weeks": ("id", "status", "thread_id", "created_at", "payload_json"),
+    "pinterest_pins": ("id", "week_id", "slot_at", "listing_name", "status", "payload_json"),
+    "pinterest_boards": ("name", "payload_json"),
+    "pinterest_seo": ("listing_name", "payload_json"),
 }
 
 
@@ -732,6 +800,10 @@ KV_INTAKE_HEALTH = "intake_health"
 KV_FOLLOW_UPS_SYNC = "follow_ups_sync"
 KV_EXTENSION_HEALTH = "extension_health"
 KV_SEND_WATCH = "send_watch"
+KV_PINTEREST_SCENES = "pinterest_scenes"
+"""This month's Kittl AI scenes used, ``{month, used}`` (technical design, *The scene budget*)."""
+KV_PINTEREST_AUTO = "pinterest_auto"
+"""Auto-adjust's balance and mix with their reasons (technical design, *Auto-adjust*)."""
 
 
 def kv_get(conn: sqlite3.Connection, key: str) -> str | None:
