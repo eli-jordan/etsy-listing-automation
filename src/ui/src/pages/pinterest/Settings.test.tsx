@@ -26,6 +26,13 @@ function serveSettings(start: Settings = settings()) {
       mix: { ...current.mix, ...changes.mix },
       scenes: { ...current.scenes, ...changes.scenes },
     };
+    // As the server does: the scenes left follow the saved budget.
+    const { used } = current.scene_use;
+    const held = start.scenes.monthly_budget - start.scene_use.used - start.scene_use.left;
+    current.scene_use = {
+      ...current.scene_use,
+      left: Math.max(0, current.scenes.monthly_budget - used - held),
+    };
     return current;
   });
   return server;
@@ -208,6 +215,14 @@ describe("Settings: Adjusted from clicks", () => {
 });
 
 describe("Settings: AI scenes", () => {
+  it("counts a remake on its way among the scenes no longer left", async () => {
+    const used = { month: "2026-12", used: 1, left: 0, renews: "2027-01-01" };
+    serveSettings({ ...settings(), scenes: { monthly_budget: 2 }, scene_use: used });
+    renderSettings();
+
+    expect(await screen.findByText(/^1 used in December, 0 left\./)).toBeInTheDocument();
+  });
+
   it("steps the monthly budget and meters the scenes used", async () => {
     const used = { month: "2026-12", used: 4, left: 11, renews: "2027-01-01" };
     const server = serveSettings({ ...settings(), scene_use: used });
