@@ -5,7 +5,8 @@ import type { PushDevice } from "../../api/push";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { deviceName, isAppleMobile } from "../../push/support";
-import { usePush } from "../../push/usePush";
+import { type SampleKind, usePush } from "../../push/usePush";
+import { useAppConfig } from "../../api/appConfig";
 import { Panel } from "./Panel";
 import { errorMessage } from "../../errors";
 import { Spinner } from "../../components/ui/Spinner";
@@ -201,7 +202,64 @@ function On({ push }: { push: Push }) {
           {`Turn off on ${thisDevice()}`}
         </button>
       </Actions>
+      <Samples push={push} />
     </>
+  );
+}
+
+const SAMPLES: [SampleKind, string][] = [
+  ["order", "An order"],
+  ["late", "Ship-by at risk"],
+  ["reply", "A buyer's reply"],
+  ["follow_up", "A follow-up"],
+  ["summary", "Several orders"],
+  ["rollup", "Morning roll-up"],
+  ["alert", "Shop alert"],
+  ["test", "Test"],
+];
+
+/** A buyer simulator's sample notifications, folded away under the test: one made-up push of
+ * each kind, to see how it looks on this device. */
+function Samples({ push }: { push: Push }) {
+  const simulator = useAppConfig().simulator;
+  const [sent, setSent] = useState<SampleKind | null>(null);
+  const [refused, setRefused] = useState("");
+  useEffect(() => {
+    if (!sent) return;
+    const timer = window.setTimeout(() => setSent(null), SENT_MS);
+    return () => window.clearTimeout(timer);
+  }, [sent]);
+  if (!simulator) return null;
+  const send = async (kind: SampleKind) => {
+    setRefused("");
+    try {
+      const delivery = await push.sample(kind);
+      if (delivery?.ok) setSent(kind);
+      else if (delivery) setRefused(`The sample didn't go: ${delivery.reason}`);
+    } catch (failure) {
+      setRefused(`The sample didn't go: ${errorMessage(failure, "")}`);
+    }
+  };
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer text-base font-semibold">Sample notifications</summary>
+      <p className="hint mt-2 mb-2">
+        The simulator only: one made-up notification of each kind, to this device.
+      </p>
+      {refused && <Warn className="mb-2">{refused}</Warn>}
+      <Actions>
+        {SAMPLES.map(([kind, label]) => (
+          <button
+            key={kind}
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void send(kind)}
+          >
+            {sent === kind ? "Sent" : label}
+          </button>
+        ))}
+      </Actions>
+    </details>
   );
 }
 

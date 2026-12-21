@@ -140,6 +140,11 @@ or restore), they are disabled like the rest of Admin.
   notifications on this <its name>? It can turn them on again from its Listings app."). It
   removes that device on the server; that phone stops receiving pushes and keeps its old badge
   until the app is opened there.
+- **Sample notifications** (buyer simulator only): a folded section under **Send a test**
+  with a button per kind (an order, ship-by at risk, a buyer's reply, a follow-up, several
+  orders, the morning roll-up, a shop alert, the test). Each sends one made-up push of that
+  kind to this device alone (`POST /api/push/devices/{id}/sample/{kind}`, 404 off the
+  simulator), in the real wording; the button shows "Sent" for 3 seconds.
 - **Check again** re-reads `Notification.permission`. If it is now `granted`, it runs Turning
   on from step 2. If still `denied`, the steps stay.
 

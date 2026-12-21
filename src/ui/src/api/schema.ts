@@ -3705,6 +3705,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/push/devices/{device_id}/sample/{kind}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send Sample
+     * @description The simulator's sample buttons: one made-up push of that kind to that device alone, to
+     *     see how it looks. Only a buyer simulator sends them, so the seller's real devices never
+     *     get a made-up order.
+     */
+    post: operations["send_sample_api_push_devices__device_id__sample__kind__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/push/devices/{device_id}/test": {
     parameters: {
       query?: never;
@@ -22335,6 +22357,47 @@ export interface operations {
         content?: never;
       };
       /** @description No device with that id has notifications on */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  send_sample_api_push_devices__device_id__sample__kind__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        device_id: string;
+        kind: "order" | "late" | "reply" | "follow_up" | "summary" | "rollup" | "alert" | "test";
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PushDelivery"];
+        };
+      };
+      /** @description No device with that id has notifications on, or this server isn't a buyer simulator */
       404: {
         headers: {
           [name: string]: unknown;

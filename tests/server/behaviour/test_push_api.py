@@ -5,15 +5,18 @@ sends a test. ``pywebpush.webpush`` is patched where a real sender is used (plan
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.push.keys import vapid_keys
+from etsy_listings.core.push.samples import SAMPLE_KINDS
 from etsy_listings.core.push.sender import PushSender, RecordingSender, WebPushSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
+from etsy_listings.server.api.simulator import SimulatorMode
 
 ORIGIN = "https://studio.tailnet.ts.net"
 ENDPOINT = "https://web.push.apple.com/QAbc"
@@ -150,3 +153,35 @@ def test_a_server_without_a_sender_says_so(client: TestClient) -> None:
 
     assert delivery["ok"] is False
     assert "--push" in delivery["reason"]
+
+
+def test_only_a_simulator_sends_sample_pushes(workspace: Workspace) -> None:
+    client = _client(workspace, RecordingSender())
+    device = _subscribe(client).json()
+
+    refused = client.post(f"/api/push/devices/{device['id']}/sample/order")
+
+    assert refused.status_code == 404
+
+
+def test_a_simulator_sends_each_sample_to_that_device_alone(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    sender = RecordingSender()
+    page = tmp_path / "simulator.html"
+    page.write_text("<html></html>", encoding="utf-8")
+    simulator = SimulatorMode(base_url="http://localhost:8100", page=page)
+    client = TestClient(create_app(workspace, push_sender=sender, simulator=simulator))
+    device = _subscribe(client).json()
+    _subscribe(client, "https://web.push.apple.com/Other", auth="a2")
+
+    for kind in SAMPLE_KINDS:
+        sent = client.post(f"/api/push/devices/{device['id']}/sample/{kind}")
+        assert sent.json()["ok"] is True
+
+    assert {pushed_to.id for pushed_to, _ in sender.sent} == {device["id"]}
+    assert [push.title for _, push in sender.sent][:2] == [
+        "Sarah's proof is ready to send",
+        "Priya's order may ship late",
+    ]
+    assert client.post(f"/api/push/devices/{device['id']}/sample/nope").status_code == 422

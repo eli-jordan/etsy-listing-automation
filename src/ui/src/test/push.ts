@@ -161,6 +161,8 @@ export interface PushServer {
   removeDevice: Mock<(id: string) => Promise<Response | undefined>>;
   /** `POST /api/push/devices/{id}/test`. */
   sendTest: Mock<(id: string) => Answer<PushDelivery>>;
+  /** `POST /api/push/devices/{id}/sample/{kind}`: a buyer simulator's sample. */
+  sendSample: Mock<(id: string, kind: string) => Answer<PushDelivery>>;
 }
 
 let served: { server: FakeApi; push: PushServer } | null = null;
@@ -175,6 +177,7 @@ export function pushServer(): PushServer {
     addDevice: vi.fn(async () => device()),
     removeDevice: vi.fn(async () => undefined),
     sendTest: vi.fn(async () => ({ ok: true, status: 201, gone: false, reason: "" })),
+    sendSample: vi.fn(async () => ({ ok: true, status: 201, gone: false, reason: "" })),
   };
   const id = (params: Record<string, string | undefined>) => params.device_id ?? "";
   server
@@ -190,7 +193,10 @@ export function pushServer(): PushServer {
     .on("DELETE", "/api/push/devices/{device_id}", async ({ params }) => {
       return (await push.removeDevice(id(params))) ?? new Response(null, { status: 204 });
     })
-    .on("POST", "/api/push/devices/{device_id}/test", ({ params }) => push.sendTest(id(params)));
+    .on("POST", "/api/push/devices/{device_id}/test", ({ params }) => push.sendTest(id(params)))
+    .on("POST", "/api/push/devices/{device_id}/sample/{kind}", ({ params }) =>
+      push.sendSample(id(params), params.kind ?? ""),
+    );
   served = { server, push };
   return push;
 }

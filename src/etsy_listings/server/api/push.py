@@ -9,9 +9,11 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field
 
+from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.push.devices import Device, Subscription
 from etsy_listings.core.push.keys import vapid_keys
+from etsy_listings.core.push.samples import SampleKind, sample_push
 from etsy_listings.core.push.sender import deliver
 from etsy_listings.core.push.wording import turned_on
 from etsy_listings.server.api import app_state
@@ -135,4 +137,23 @@ def send_test(request: Request, device_id: str) -> PushDelivery:
         turned_on(needs_you),
         now=now,
     )
+    return from_object(PushDelivery, delivery)
+
+
+@router.post(
+    "/devices/{device_id}/sample/{kind}",
+    responses=refusals({404: f"{_NO_DEVICE}, or this server isn't a buyer simulator"}),
+)
+def send_sample(request: Request, device_id: str, kind: SampleKind) -> PushDelivery:
+    """The simulator's sample buttons: one made-up push of that kind to that device alone, to
+    see how it looks. Only a buyer simulator sends them, so the seller's real devices never
+    get a made-up order."""
+    if app_state.services(request).simulator is None:
+        raise HTTPException(status_code=404, detail="This server isn't a buyer simulator.")
+    device = _found(request, device_id)
+    images = sync_state(app_state.workspace(request)).listing_images
+    now = datetime.now(UTC)
+    push = sample_push(kind, image=next(iter(images.values()), None), now=now)
+    services = app_state.services(request)
+    delivery = deliver(services.push_devices, services.push_sender, device, push, now=now)
     return from_object(PushDelivery, delivery)

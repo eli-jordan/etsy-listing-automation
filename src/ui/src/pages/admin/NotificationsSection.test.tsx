@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/workspaceSettings";
+import { loadAppConfig } from "../../api/appConfig";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { NOTIFICATIONS } from "../../test/customDesigns";
-import { refusal } from "../../test/api";
+import { fakeApi, refusal } from "../../test/api";
 import { device, type FakePush, installPush, pushServer } from "../../test/push";
 import { serveSettings, workspaceSettings } from "../../test/settings";
 import { SettingsPanel } from "./SettingsPanel";
@@ -140,6 +141,38 @@ describe("the top of the section, by device", () => {
     fireEvent.click(await within(panel).findByRole("button", { name: "Turn off on this iPhone" }));
     expect(await within(panel).findByText("Off on this iPhone")).toBeInTheDocument();
     expect(pushServer().removeDevice).toHaveBeenCalledWith("d1");
+  });
+
+  it("on, in a buyer simulator: sample notifications of each kind, folded away", async () => {
+    fakeApi().on("GET", "/api/app-config", () => ({
+      etsy_url: "http://localhost:8100",
+      simulator: true,
+      telemetry: false,
+    }));
+    await loadAppConfig();
+    install({ where: "mac-app", permission: "granted", subscribed: true });
+    const panel = await section();
+    const samples = (await within(panel).findByText("Sample notifications")).closest("details");
+    expect(samples).not.toBeNull();
+    expect(samples).not.toHaveAttribute("open");
+    fireEvent.click(
+      within(samples as HTMLElement).getByRole("button", { name: "Ship-by at risk" }),
+    );
+    await waitFor(() => expect(pushServer().sendSample).toHaveBeenCalledWith("d1", "late"));
+    expect(await within(panel).findByRole("button", { name: "Sent" })).toBeInTheDocument();
+  });
+
+  it("on, outside a simulator: no sample notifications", async () => {
+    fakeApi().on("GET", "/api/app-config", () => ({
+      etsy_url: "https://www.etsy.com",
+      simulator: false,
+      telemetry: false,
+    }));
+    await loadAppConfig();
+    install({ permission: "granted", subscribed: true });
+    const panel = await section();
+    await within(panel).findByRole("button", { name: "Send a test" });
+    expect(within(panel).queryByText("Sample notifications")).toBeNull();
   });
 
   it("on: Send a test shows Sent for 3 seconds", async () => {
