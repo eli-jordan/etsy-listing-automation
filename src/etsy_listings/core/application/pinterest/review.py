@@ -124,6 +124,8 @@ class PinOptions(_Model):
     artwork: bool
     """The listing has a design file, so artwork alone can be made."""
     variants: tuple[SeoVariant, ...]
+    boards: tuple[str, ...]
+    """The account's boards, for the board picker."""
 
 
 class PinRefusedError(RefusedError):
@@ -183,6 +185,7 @@ def options(workspace: Workspace, pin_id: str) -> PinOptions:
         colours=_swatches(workspace, listing),
         artwork=design_ref(workspace, name, listing) is not None,
         variants=store.seo(name),
+        boards=tuple(sorted(_names(store.boards()))),
     )
 
 

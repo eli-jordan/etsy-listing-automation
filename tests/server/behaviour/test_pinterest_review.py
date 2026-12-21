@@ -277,8 +277,11 @@ def test_an_image_change_re_renders_the_pin(workspace: Workspace, client: TestCl
     assert refused.status_code == 422
 
 
-def test_options_list_the_listing_s_mockups_colours_and_variants(client: TestClient) -> None:
+def test_options_list_the_listing_s_mockups_colours_variants_and_the_boards(
+    workspace: Workspace, client: TestClient
+) -> None:
     pin = _add(client, 1)["id"]
+    PinterestStore(workspace).put_board(Board(name="Hiking Shirts"))
 
     options = client.get(f"/api/pinterest/options/{pin}").json()
 
@@ -289,6 +292,7 @@ def test_options_list_the_listing_s_mockups_colours_and_variants(client: TestCli
     assert names[-3:] == ["Black", "White", "Cream"]
     assert options["artwork"] is True
     assert [v["id"] for v in options["variants"]] == [pin]
+    assert options["boards"] == ["Hiking Shirts"]
 
 
 # Approve all and fill

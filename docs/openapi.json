@@ -13856,6 +13856,14 @@
             "title": "Artwork",
             "type": "boolean"
           },
+          "boards": {
+            "description": "The account's boards by name, for the board picker.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Boards",
+            "type": "array"
+          },
           "colours": {
             "description": "The shirt colours, then black, white and cream.",
             "items": {
@@ -13883,7 +13891,8 @@
           "mockups",
           "colours",
           "artwork",
-          "variants"
+          "variants",
+          "boards"
         ],
         "title": "PinOptionsView",
         "type": "object"

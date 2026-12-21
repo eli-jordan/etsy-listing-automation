@@ -10336,6 +10336,11 @@ export interface components {
        */
       artwork: boolean;
       /**
+       * Boards
+       * @description The account's boards by name, for the board picker.
+       */
+      boards: string[];
+      /**
        * Colours
        * @description The shirt colours, then black, white and cream.
        */

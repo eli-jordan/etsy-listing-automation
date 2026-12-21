@@ -73,6 +73,8 @@ class PinOptionsView(ApiModel):
     artwork: bool
     """Artwork alone can be made: the listing has a design file."""
     variants: list[SeoVariant]
+    boards: list[str]
+    """The account's boards by name, for the board picker."""
 
 
 class MoveRequest(ApiModel):
@@ -178,6 +180,7 @@ def pin_options(request: Request, pin: str) -> PinOptionsView:
         colours=list(found.colours),
         artwork=found.artwork,
         variants=list(found.variants),
+        boards=list(found.boards),
     )
 
 
