@@ -45,4 +45,6 @@ The app keeps 3–5 **variants** per listing: a title and a description written 
 
    It prints `{ok, listing, variants, errors}`. With `ok: false` nothing was stored: `errors` names every refused field at once (`variants[2].title` is the second variant's title), so fix them all and run it again. With `ok: true`, `variants` holds each new variant's `id`.
 
+   When it exits 1 saying the listing's variants are still on pins not yet uploaded, nothing was stored: those pins would lose their wording. Don't retry. In a build, pin the listing with one of its unused `variants` if it has any, else leave it for another week; when the seller asked, tell them which pins hold the variants and that new ones can be set once those pins are uploaded or removed, or their day has passed.
+
 Done when `seo set` answered `ok: true`. In a pin week's build, go back to the `pinterest-week` skill and pin the listing with one of the new variants: its `id` as `--variant`, its title and description word for word.

@@ -3,6 +3,7 @@ ADR-0078): key columns for the queries, each record whole in ``payload_json``.""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Final
 
@@ -92,6 +93,17 @@ class PinterestStore:
                 "SELECT payload_json FROM pinterest_pins WHERE week_id = ? "
                 "ORDER BY slot_at IS NULL, slot_at, id",
                 (week_id.isoformat(),),
+            ).fetchall()
+        return [Pin.model_validate_json(str(row[0])) for row in rows]
+
+    def listing_pins(self, listing_name: str, statuses: Sequence[PinStatus]) -> list[Pin]:
+        """The listing's pins at any of ``statuses``, in any week."""
+        marks = ", ".join("?" for _ in statuses)
+        with self._db.read() as conn:
+            rows = conn.execute(
+                "SELECT payload_json FROM pinterest_pins "
+                f"WHERE listing_name = ? AND status IN ({marks}) ORDER BY id",
+                (listing_name, *statuses),
             ).fetchall()
         return [Pin.model_validate_json(str(row[0])) for row in rows]
 

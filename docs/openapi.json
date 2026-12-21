@@ -31988,6 +31988,16 @@
             },
             "description": "No such listing"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A pin not yet uploaded holds one of its variants"
+          },
           "422": {
             "content": {
               "application/json": {
