@@ -263,7 +263,7 @@ describe("Notifications in the Admin nav", () => {
       "?section=notifications",
     );
     expect(await screen.findByRole("region", { name: "Notifications" })).toBeVisible();
-    expect(await screen.findByText("No iPhone has notifications on yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No device has notifications on yet.")).toBeInTheDocument();
   });
 });
 

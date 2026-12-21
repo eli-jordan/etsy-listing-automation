@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import type { PushDevice } from "../../api/push";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { deviceName, isAppleMobile } from "../../push/support";
 import { usePush } from "../../push/usePush";
 import { Panel } from "./Panel";
 import { errorMessage } from "../../errors";
@@ -32,7 +33,7 @@ export function NotificationsSection({
     <Panel
       id="pn-title"
       title="Notifications"
-      lede="A notification when an order or follow-up needs you, and the count on the Listings icon. Each iPhone turns them on for itself."
+      lede="A notification when an order or follow-up needs you, and the count on the Listings icon. Each device turns them on for itself."
     >
       <ThisDevice push={push} />
       <Kinds settings={settings} locked={locked} onSave={onSave} />
@@ -55,7 +56,7 @@ function Actions({ children, className = "" }: { children: ReactNode; className?
   return <div className={`flex flex-wrap gap-2 ${className}`}>{children}</div>;
 }
 
-/** This iPhone's state: a bell, green when on. */
+/** This device's state: a bell, green when on. */
 function State({ on, children }: { on: boolean; children: string }) {
   const Icon = on ? BellRingingIcon : BellSlashIcon;
   return (
@@ -111,6 +112,11 @@ function Busy({ busy, label }: { busy: boolean; label: string }) {
   );
 }
 
+/** "this iPhone", "this Mac", or "this device" when the browser doesn't say. */
+function thisDevice(): string {
+  return `this ${deviceName()}`;
+}
+
 function ThisDevice({ push }: { push: Push }) {
   switch (push.state) {
     case "loading":
@@ -118,8 +124,9 @@ function ThisDevice({ push }: { push: Push }) {
     case "unsupported":
       return (
         <p className={NOTE}>
-          Notifications go to iPhones. Turn them on from the Listings app on your iPhone's Home
-          Screen.
+          Notifications go to the installed Listings app. Install it from your browser (the install
+          icon in Chrome's address bar), or add it to an iPhone's Home Screen, then turn them on
+          from there.
         </p>
       );
     case "browser":
@@ -141,7 +148,7 @@ function ThisDevice({ push }: { push: Push }) {
 function Off({ push }: { push: Push }) {
   return (
     <>
-      <State on={false}>Off on this iPhone</State>
+      <State on={false}>{`Off on ${thisDevice()}`}</State>
       {push.error && <Warn className="mb-3">{push.error}</Warn>}
       <Actions>
         <button
@@ -177,7 +184,8 @@ function On({ push }: { push: Push }) {
   };
   return (
     <>
-      <State on>On for this iPhone</State>
+      <State on>{`On for ${thisDevice()}`}</State>
+      <MacHint />
       {refused && <Warn className="mb-3">{refused}</Warn>}
       {push.error && <Warn className={refused ? "" : "mb-3"}>{push.error}</Warn>}
       <Actions>
@@ -190,23 +198,51 @@ function On({ push }: { push: Push }) {
           disabled={push.busy}
           onClick={() => void push.turnOff()}
         >
-          Turn off on this iPhone
+          {`Turn off on ${thisDevice()}`}
         </button>
       </Actions>
     </>
   );
 }
 
+/** On a Mac the browser's permission isn't the last word: macOS has its own switch, off by
+ * default for a browser that has never notified. */
+function MacHint() {
+  if (deviceName() !== "Mac") return null;
+  const app = /Chrome/.test(navigator.userAgent) ? "Google Chrome" : "Listings";
+  return (
+    <p className="hint mb-3">
+      {`Nothing showing up? Turn on ${app} in System Settings → Notifications, and check Focus is off.`}
+    </p>
+  );
+}
+
 function Blocked({ push }: { push: Push }) {
+  const apple = isAppleMobile();
   return (
     <>
       <Warn>
-        Notifications are blocked for Listings on this iPhone, and only Settings can allow them now.
+        {apple
+          ? `Notifications are blocked for Listings on ${thisDevice()}, and only Settings can allow them now.`
+          : "Notifications are blocked for Listings in this browser, and only its settings can allow them now."}
       </Warn>
       <ol className="my-3 pl-[1.3em] text-md leading-[1.6]">
-        <li>Open the Settings app</li>
-        <li>Tap Notifications, then Listings</li>
-        <li>Turn on Allow Notifications and Badges</li>
+        {apple ? (
+          <>
+            <li>Open the Settings app</li>
+            <li>Tap Notifications, then Listings</li>
+            <li>Turn on Allow Notifications and Badges</li>
+          </>
+        ) : (
+          <>
+            <li>
+              Open the browser's notification settings (in Chrome: Settings → Privacy and security →
+              Site settings → Notifications)
+            </li>
+            <li>Under Not allowed, find this site and change it to Allow</li>
+            <li>Come back here and click Check again</li>
+          </>
+        )}
       </ol>
       <Actions className="mb-3">
         <button
@@ -295,8 +331,8 @@ function Kinds({
         />
       </Row>
       <p className="hint">
-        The badge counts every order that needs you, even kinds switched off here. Use Focus on the
-        iPhone for quiet hours.
+        The badge counts every order that needs you, even kinds switched off here. Use Focus on each
+        device for quiet hours.
       </p>
     </>
   );
@@ -328,15 +364,16 @@ function Devices({ push }: { push: Push }) {
       setFailed(errorMessage(failure, "Could not remove the device"));
     }
   };
+  const removingName = push.devices.find((d) => d.id === removing)?.name ?? "device";
   return (
     <>
       <Group>Devices</Group>
       {failed && <Warn>{failed}</Warn>}
-      {newest.length === 0 && <p className="hint">No iPhone has notifications on yet.</p>}
+      {newest.length === 0 && <p className="hint">No device has notifications on yet.</p>}
       {newest.map((device) => (
         <Row
           key={device.id}
-          label={device.id === push.thisDevice ? "This iPhone" : device.name}
+          label={device.id === push.thisDevice ? `This ${deviceName()}` : device.name}
           hint={deviceLine(device)}
           testId="push-device"
         >
@@ -353,13 +390,13 @@ function Devices({ push }: { push: Push }) {
       ))}
       {removing && (
         <ConfirmDialog
-          title="Stop notifications on this iPhone?"
+          title={`Stop notifications on this ${removingName}?`}
           confirmLabel="Remove"
           danger
           onConfirm={() => void remove(removing)}
           onCancel={() => setRemoving(null)}
         >
-          <p>It can turn them on again from its Home Screen app.</p>
+          <p>It can turn them on again from its Listings app.</p>
         </ConfirmDialog>
       )}
     </>

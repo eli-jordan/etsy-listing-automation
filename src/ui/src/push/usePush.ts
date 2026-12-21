@@ -11,6 +11,7 @@ import {
 import {
   announcePushChanged,
   currentSubscription,
+  deviceName,
   keyBytes,
   pushSupport,
   readyRegistration,
@@ -20,8 +21,12 @@ import { errorMessage } from "../errors";
 
 export type PushState = "loading" | "unsupported" | "browser" | "denied" | "off" | "on";
 
-/** What the server calls a device turned on from here (interactions, *Admin → Notifications*). */
-const DEVICE_NAME = "iPhone";
+/** What the server calls a device turned on from here (interactions, *Admin → Notifications*):
+ * "iPhone", "Mac", "PC" and so on. */
+function serverName(): string {
+  const name = deviceName();
+  return name === "device" ? "Device" : name;
+}
 
 /** This device's subscription as the server knows it: its id, or null after dropping a
  * subscription the server has forgotten (technical design, *Push module*). */
@@ -40,7 +45,7 @@ async function subscribeAndSave(publicKey: Promise<string>): Promise<PushDevice>
     userVisibleOnly: true,
     applicationServerKey: keyBytes(await publicKey),
   });
-  const body = { subscription: subscription.toJSON() as PushSubscriptionBody, name: DEVICE_NAME };
+  const body = { subscription: subscription.toJSON() as PushSubscriptionBody, name: serverName() };
   return dataOf(client.POST("/api/push/devices", { body }));
 }
 

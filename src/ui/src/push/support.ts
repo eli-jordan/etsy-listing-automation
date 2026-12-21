@@ -1,6 +1,6 @@
-/** What this browser can do about push (technical design, *Push module*). Only the Home Screen
- * app can subscribe on an iPhone, so the desktop reads as unsupported even where its browser
- * has push: notifications go to iPhones. */
+/** What this browser can do about push (technical design, *Push module*). Only the installed
+ * app subscribes: the Home Screen app on an iPhone, or the app a desktop browser such as
+ * Chrome installs. A browser tab reads as unsupported even where it has push. */
 export type PushSupport = "unsupported" | "browser" | "denied" | "available";
 
 const WORKER = "/sw.js";
@@ -15,8 +15,25 @@ export function isHomeScreenApp(): boolean {
   );
 }
 
-function isAppleMobile(): boolean {
-  return /iPhone|iPad|iPod/.test(navigator.userAgent);
+/** What this device is called in the app's wording and on the server: "iPhone", "iPad",
+ * "Mac", "PC", "Chromebook", "Android phone", or "device" when the user agent doesn't say. */
+export function deviceName(): string {
+  const agent = navigator.userAgent;
+  if (/iPhone|iPod/.test(agent)) return "iPhone";
+  // iPadOS Safari reports a Mac; only the touch screen gives it away.
+  if (/iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1))
+    return "iPad";
+  if (/Android/.test(agent)) return "Android phone";
+  if (/CrOS/.test(agent)) return "Chromebook";
+  if (/Macintosh|Mac OS X/.test(agent)) return "Mac";
+  if (/Windows/.test(agent)) return "PC";
+  return "device";
+}
+
+/** An iPhone or iPad: push only in the Home Screen app, allowed in the Settings app. */
+export function isAppleMobile(): boolean {
+  const name = deviceName();
+  return name === "iPhone" || name === "iPad";
 }
 
 function hasPush(): boolean {

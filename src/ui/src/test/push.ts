@@ -20,11 +20,14 @@ export interface FakePush {
 
 export const ENDPOINT = "https://web.push.apple.com/abc";
 
-type Where = "home-screen" | "iphone-safari" | "desktop";
+/** home-screen: the iPhone's Home Screen app. mac-app: Chrome's installed app on a Mac.
+ * desktop: a Chrome tab on Windows. */
+type Where = "home-screen" | "iphone-safari" | "mac-app" | "desktop";
 
 const UA = {
   iphone:
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1",
+  mac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
   desktop:
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
 };
@@ -90,9 +93,17 @@ export function installPush({
     removeEventListener: (_type: string, listener: (event: MessageEvent) => void) =>
       listeners.delete(listener),
   };
-  const standalone = where === "home-screen";
+  const standalone = where === "home-screen" || where === "mac-app";
+  const agents: Record<Where, string> = {
+    "home-screen": UA.iphone,
+    "iphone-safari": UA.iphone,
+    "mac-app": UA.mac,
+    desktop: UA.desktop,
+  };
+  const agent = agents[where];
   const undo = [
-    define(navigator, "userAgent", where === "desktop" ? UA.desktop : UA.iphone),
+    define(navigator, "userAgent", agent),
+    define(navigator, "maxTouchPoints", where === "mac-app" || where === "desktop" ? 0 : 5),
     define(navigator, "standalone", standalone),
     define(navigator, "setAppBadge", fake.setAppBadge),
     define(navigator, "clearAppBadge", fake.clearAppBadge),
