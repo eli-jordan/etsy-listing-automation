@@ -54,6 +54,9 @@ class SimulatorMode:
     """The built simulator page, ``simulator.html`` beside the SPA's ``index.html``."""
     seed_pin_week: bool = False
     """Seed a ready pin week at start-up when the coming week has none (plan, P5)."""
+    pin_agent: bool = False
+    """Pin weeks run on the real T3 agent, in the simulator workspace's T3 project, rather than
+    recording their turns: for trying real builds and AI scenes against the simulator."""
 
 
 def _mode(request: Request) -> SimulatorMode:

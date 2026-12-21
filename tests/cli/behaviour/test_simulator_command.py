@@ -64,6 +64,28 @@ def test_copies_the_workspace_and_serves_a_simulator_on_it(
     assert (served["host"], served["port"]) == ("127.0.0.1", 8123)
 
 
+def test_pin_agent_runs_real_pin_weeks_without_the_sample_week(
+    served: dict[str, Any], workspace_root: Path, tmp_path: Path
+) -> None:
+    copy = tmp_path / "sim"
+    result = runner.invoke(
+        app,
+        [
+            "simulator",
+            "--static",
+            "--pin-agent",
+            "--root",
+            str(workspace_root),
+            "--workspace",
+            str(copy),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    mode = served["app"].state.services.simulator
+    assert (mode.pin_agent, mode.seed_pin_week) == (True, False)
+
+
 def test_never_takes_the_live_apps_port(served: dict[str, Any], workspace_root: Path) -> None:
     result = runner.invoke(app, ["simulator", "--root", str(workspace_root), "--port", "8000"])
 

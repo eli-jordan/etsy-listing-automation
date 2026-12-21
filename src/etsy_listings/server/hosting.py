@@ -131,13 +131,14 @@ def serve(
         uvicorn.run(app, host=host, port=port)
 
 
-def serve_simulator(
+def serve_simulator(  # noqa: PLR0913 -- each argument is one of the command's options
     workspace: Workspace,
     *,
     port: int,
     host: str = SIMULATOR_HOST,
     push: bool = False,
     static: bool = False,
+    pin_agent: bool = False,
 ) -> None:
     """The buyer simulator: this machine only unless ``host`` says otherwise (``0.0.0.0`` for
     a phone on the network), fake Etsy and Printify kept in ``workspace``, the real timed jobs,
@@ -152,7 +153,12 @@ def serve_simulator(
         clients=simulator_clients(workspace.root, base_url),
         context_factory=local_only_context,
         timed_jobs=server_jobs,
-        simulator=SimulatorMode(base_url=base_url, page=SIMULATOR_PAGE, seed_pin_week=True),
+        simulator=SimulatorMode(
+            base_url=base_url,
+            page=SIMULATOR_PAGE,
+            seed_pin_week=not pin_agent,
+            pin_agent=pin_agent,
+        ),
         push_sender=WebPushSender(workspace) if push else NoSender(),
     )
     ui = SIMULATOR_PAGE.parents[1]

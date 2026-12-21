@@ -256,8 +256,8 @@ def _pin_weeks(
     simulator: SimulatorMode | None,
 ) -> tuple[T3Client, tuple[TimedJob, ...]]:
     """The pin weeks' T3 Code, for their jobs and the remake route; the simulator's records
-    their turns instead of starting T3 threads (plan, P5)."""
-    simulated = simulator is not None
+    their turns instead of starting T3 threads (plan, P5), unless it runs the real agent."""
+    simulated = simulator is not None and not simulator.pin_agent
     t3 = RecordingT3(SimulatorState(workspace.root)) if simulated else T3Client(clients.cli_host)
     return t3, pin_week_jobs(workspace, clients, pushes, t3=t3)
 
