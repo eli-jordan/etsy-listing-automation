@@ -16,8 +16,8 @@ export function OrderPage({ receipt, overview }: { receipt: number; overview: Ov
       <main className="sim-orders">
         {kind && (
           <div className="sim-handoff" role="status">
-            Studio assist will offer the <strong>{kind.replaceAll("-", " ")}</strong> in this
-            buyer's conversation. Open it with <em>Message buyer</em>.
+            The Listings extension will offer the <strong>{kind.replaceAll("-", " ")}</strong> in
+            this buyer's conversation. Open it with <em>Message buyer</em>.
           </div>
         )}
         <div className="sim-order-row">

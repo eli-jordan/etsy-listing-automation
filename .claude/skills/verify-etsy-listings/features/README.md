@@ -1,6 +1,6 @@
 # etsy-listings verification map
 
-This directory is the maintained source for verifying the user-facing behaviour of the etsy-listings app: the web UI, the `etsy-listings` CLI and the Studio assist Chrome extension. Read this index before driving the app, then use the matching feature file as the recipe. `verify.py` is the command [SKILL.md](../SKILL.md) defines.
+This directory is the maintained source for verifying the user-facing behaviour of the etsy-listings app: the web UI, the `etsy-listings` CLI and the Listings Chrome extension. Read this index before driving the app, then use the matching feature file as the recipe. `verify.py` is the command [SKILL.md](../SKILL.md) defines.
 
 ## Baseline preconditions
 
@@ -123,7 +123,7 @@ Other surfaces:
 
 - [Phone layouts](./phone.md): where phones differ: the bottom bar and More menu, cards and swipes, filters, pull-to-refresh, portrait and sideways.
 - [The CLI](./cli.md): `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `backup`, `marigold` and `design`.
-- [Studio assist extension](./extension.md): the popup, the chip and tray on a conversation and the order-page hand-off.
+- [Listings extension](./extension.md): the popup, the chip and tray on a conversation and the order-page hand-off.
 
 ## Proven live
 

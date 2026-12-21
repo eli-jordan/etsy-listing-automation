@@ -57,10 +57,10 @@ function Popup() {
   const host = status.appUrl.replace(/^https?:\/\//, "");
   const waiting = status.needsYou;
   return (
-    <section className="sa-popup" aria-label="Studio assist">
+    <section className="sa-popup" aria-label="Listings">
       <header className="sa-head">
         <AppMark />
-        <div className="sa-head__title">Studio assist</div>
+        <div className="sa-head__title">Listings</div>
         <span className="sa-version" title="This build">{status.build}</span>
       </header>
       {waiting && (
