@@ -12,6 +12,7 @@ import { useIsPhone } from "../../phone/usePhone";
 import { loadFailure, useData } from "../../shell/query";
 import { DesktopWeek } from "./DesktopWeek";
 import { PhoneWeek } from "./PhoneWeek";
+import { SettingsTab } from "./Settings";
 import { YearTab } from "./Year";
 import {
   approvable,
@@ -140,6 +141,7 @@ export function PinterestPage() {
       {tab === "week" && <WeekBody read={read} />}
       {tab === "year" && <YearTab />}
       {tab === "stats" && <EmptyState>{STATS_LATER}</EmptyState>}
+      {tab === "settings" && <SettingsTab />}
     </div>
   );
 }
