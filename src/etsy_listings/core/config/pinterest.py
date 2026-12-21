@@ -10,6 +10,7 @@ import calendar
 import re
 from typing import Annotated, Final, Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -100,104 +101,38 @@ class Occasion(_Model):
         return tuple(k.strip() for k in value if k.strip())
 
 
-_SEEDS: Final[list[tuple[str, str, Rule, int, list[str], list[str]]]] = [
-    # (id, name, rule, lead days, sections, keywords). Names, rules and leads from the
-    # prototype's occasions.ts (feat/pinterest-pin-prototypes-1); its sections and keywords
-    # are suggestions the seller changes on This Year (spec, *This Year*).
-    (
-        "new-years-eve",
-        "New Year's Eve",
-        FixedRule(month=12, day=31),
-        30,
-        ["New Years Eve"],
-        ["new year", "nye"],
-    ),
-    (
-        "valentines",
-        "Valentine's Day",
-        FixedRule(month=2, day=14),
-        45,
-        ["Valentine's Day"],
-        ["valentine", "galentine", "love"],
-    ),
-    (
-        "black-history-month",
-        "Black History Month",
-        MonthRule(month=2),
-        30,
-        ["Black History Month"],
-        ["black history", "melanin"],
-    ),
-    (
-        "st-patricks",
-        "St Patrick's Day",
-        FixedRule(month=3, day=17),
-        45,
-        [],
-        ["st patrick", "shamrock", "irish"],
-    ),
-    ("easter", "Easter", EasterRule(), 30, [], ["easter", "bunny"]),
-    (
-        "mothers-day",
-        "Mother's Day",
-        NthWeekdayRule(month=5, weekday="sun", n=2),
-        45,
-        [],
-        ["mom", "mother", "mama"],
-    ),
-    ("pride", "Pride", MonthRule(month=6), 21, [], ["pride", "rainbow", "lgbtq"]),
-    (
-        "fathers-day",
-        "Father's Day",
-        NthWeekdayRule(month=6, weekday="sun", n=3),
-        45,
-        [],
-        ["dad", "father"],
-    ),
-    (
-        "halloween",
-        "Halloween",
-        FixedRule(month=10, day=31),
-        60,
-        [],
-        ["halloween", "spooky", "skeleton"],
-    ),
-    (
-        "thanksgiving",
-        "Thanksgiving",
-        NthWeekdayRule(month=11, weekday="thu", n=4),
-        30,
-        [],
-        ["thanksgiving", "thankful"],
-    ),
-    (
-        "black-friday",
-        "Black Friday",
-        NthWeekdayRule(month=11, weekday="thu", n=4, offset_days=1),
-        14,
-        ["Artistic", "Geek Humor"],
-        ["gift"],
-    ),
-    (
-        "christmas",
-        "Christmas",
-        FixedRule(month=12, day=25),
-        60,
-        ["Christmas"],
-        ["christmas", "xmas", "santa"],
-    ),
-]
+_SEEDS: Final = """\
+- {id: new-years-eve, name: New Year's Eve, rule: {kind: fixed, month: 12, day: 31}, lead_days: 30,
+   sections: [New Years Eve], keywords: [new year, nye]}
+- {id: valentines, name: Valentine's Day, rule: {kind: fixed, month: 2, day: 14}, lead_days: 45,
+   sections: [Valentine's Day], keywords: [valentine, galentine, love]}
+- {id: black-history-month, name: Black History Month, rule: {kind: month, month: 2},
+   lead_days: 30, sections: [Black History Month], keywords: [black history, melanin]}
+- {id: st-patricks, name: St Patrick's Day, rule: {kind: fixed, month: 3, day: 17}, lead_days: 45,
+   keywords: [st patrick, shamrock, irish]}
+- {id: easter, name: Easter, rule: {kind: easter}, lead_days: 30, keywords: [easter, bunny]}
+- {id: mothers-day, name: Mother's Day, rule: {kind: nth_weekday, month: 5, weekday: sun, n: 2},
+   lead_days: 45, keywords: [mom, mother, mama]}
+- {id: pride, name: Pride, rule: {kind: month, month: 6}, lead_days: 21,
+   keywords: [pride, rainbow, lgbtq]}
+- {id: fathers-day, name: Father's Day, rule: {kind: nth_weekday, month: 6, weekday: sun, n: 3},
+   lead_days: 45, keywords: [dad, father]}
+- {id: halloween, name: Halloween, rule: {kind: fixed, month: 10, day: 31}, lead_days: 60,
+   keywords: [halloween, spooky, skeleton]}
+- {id: thanksgiving, name: Thanksgiving,
+   rule: {kind: nth_weekday, month: 11, weekday: thu, n: 4}, lead_days: 30,
+   keywords: [thanksgiving, thankful]}
+- {id: black-friday, name: Black Friday,
+   rule: {kind: nth_weekday, month: 11, weekday: thu, n: 4, offset_days: 1}, lead_days: 14,
+   sections: [Artistic, Geek Humor], keywords: [gift]}
+- {id: christmas, name: Christmas, rule: {kind: fixed, month: 12, day: 25}, lead_days: 60,
+   sections: [Christmas], keywords: [christmas, xmas, santa]}
+"""
+"""Names, rules and leads from the prototype's occasions.ts (feat/pinterest-pin-prototypes-1);
+its sections and keywords are suggestions the seller changes on This Year (spec, *This Year*)."""
 
 SEEDED_OCCASIONS: Final[tuple[Occasion, ...]] = tuple(
-    Occasion(
-        id=id_,
-        name=name,
-        rule=rule,
-        lead_days=lead,
-        sections=tuple(sections),
-        keywords=tuple(keywords),
-    )
-    for id_, name, rule, lead, sections, keywords in _SEEDS
+    Occasion.model_validate(row) for row in yaml.safe_load(_SEEDS)
 )
 
 
