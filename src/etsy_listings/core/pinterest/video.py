@@ -44,7 +44,7 @@ seconds, where the spike's default took 12 s for 9.5 s of video."""
 class TooFewSlidesError(PinRenderError):
     def __init__(self, count: int) -> None:
         super().__init__(
-            f"a slideshow needs at least {MIN_SLIDES} gallery images; the listing has {count}"
+            f"a slideshow needs at least {MIN_SLIDES} mockup photos; the listing has {count}"
         )
 
 

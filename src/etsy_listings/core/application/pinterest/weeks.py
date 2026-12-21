@@ -53,7 +53,7 @@ from etsy_listings.core.pinterest.model import (
     Upload,
     moved,
 )
-from etsy_listings.core.pinterest.render import PinRenderError, check_scene
+from etsy_listings.core.pinterest.render import PinRenderError, check_scene, is_template_render
 from etsy_listings.core.pinterest.scenes import scene_budget, use_scene
 from etsy_listings.core.pinterest.shortlist import Candidate, build_shortlist
 from etsy_listings.core.pinterest.signals import has_signals, listing_signals
@@ -600,17 +600,29 @@ def _source(
         return _artwork(workspace, entry, fields.colour, refused)
     if fields.pattern in AI_SCENES:
         return _scene(workspace, week, fields, refused)
-    return _slides(entry, mockup, refused)
+    return _slides(workspace, entry, mockup, refused)
+
+
+def slide_photos(workspace: Workspace, entry: ShortlistEntry) -> list[str]:
+    """The listing's gallery images a slideshow may show: its template renders."""
+    return [ref for ref in entry.mockups if is_template_render(workspace, entry.listing_name, ref)]
 
 
 def _slides(
-    entry: ShortlistEntry | None, first: str | None, refused: dict[str, str]
+    workspace: Workspace, entry: ShortlistEntry | None, first: str | None, refused: dict[str, str]
 ) -> SlidesSource | None:
-    """A slideshow of the listing's gallery, ``--mockup`` first when given (plan, PR 11)."""
+    """A slideshow of the listing's mockup photos, ``--mockup`` first when given (plan, PR 11).
+    Its cards (a size guide, an info card) are left out: they aren't photos to crop to 2:3."""
     if entry is None or "mockup" in refused:
         return None
+    photos = slide_photos(workspace, entry)
+    if first is not None and first not in photos:
+        refused["mockup"] = (
+            f"a slideshow opens on one of {entry.listing_name}'s mockup photos, not {first}"
+        )
+        return None
     try:
-        return SlidesSource(slides=pick_slides(entry.mockups, first))
+        return SlidesSource(slides=pick_slides(photos, first))
     except TooFewSlidesError as exc:
         refused.setdefault("pattern", f"{entry.listing_name}: {exc}")
         return None

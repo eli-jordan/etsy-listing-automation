@@ -153,6 +153,12 @@ def print_area(workspace: Workspace, listing: str, photo: Path) -> Box | None:
     )
 
 
+def is_template_render(workspace: Workspace, listing: str, ref: str) -> bool:
+    """A gallery image of ``listing`` that a template rendered: a mockup photo, not a card from
+    common-media (a size guide, an info card)."""
+    return _template_of(workspace, listing, workspace.resolve(ref, workspace.root)) is not None
+
+
 def _template_of(workspace: Workspace, listing: str, photo: Path) -> str | None:
     if photo.is_relative_to(workspace.renders_dir(listing)):
         return photo.relative_to(workspace.renders_dir(listing)).parts[0]

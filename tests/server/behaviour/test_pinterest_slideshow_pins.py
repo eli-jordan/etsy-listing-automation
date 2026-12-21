@@ -19,6 +19,7 @@ from tests.server.behaviour.test_pinterest_weeks import (
     _mockup,
     world,
 )
+from tests.support.builders import edit_listing
 
 __all__ = ["world"]  # the fixture, shared with the pin-week tests
 
@@ -78,6 +79,28 @@ def test_without_mockup_the_slideshow_follows_the_gallery(world: World) -> None:
     assert pin["source"] == {"slides": [*GALLERY, MOCKUP]}
 
 
+def test_the_slideshow_leaves_out_the_gallery_s_cards(world: World) -> None:
+    """A size guide or info card from common-media is not a mockup photo to crop."""
+    _whole_gallery(world)
+    card = "common-media/size-guide.png"
+    _mockup(world.workspace.root / card)
+    edit_listing(
+        world.workspace.root,
+        media=[
+            card,
+            *(
+                {"template": "flat-lay-01", "colour": c}
+                for c in ("black", "blue-jean", "ivory", "moss")
+            ),
+        ],
+    )
+    _built(world)
+
+    pin = _answer(_video())["pin"]
+
+    assert pin["source"] == {"slides": [*GALLERY, MOCKUP]}
+
+
 def test_a_listing_with_fewer_than_4_gallery_images_is_refused_with_the_reason(
     world: World,
 ) -> None:
@@ -88,7 +111,7 @@ def test_a_listing_with_fewer_than_4_gallery_images_is_refused_with_the_reason(
     assert answer["ok"] is False
     [error] = answer["errors"]
     assert error["field"] == "pattern"
-    assert "at least 4 gallery images" in error["message"]
+    assert "at least 4 mockup photos" in error["message"]
     assert "has 1" in error["message"]
 
 
