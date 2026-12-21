@@ -163,7 +163,7 @@ export function StatusTag({
 }
 
 /** A week row's chips, the desktop card's and the phone card's: the image's work under way,
- * the status once decided, why the pin and its type. */
+ * the status once decided, why the pin, its type and a board it would create. */
 export function PinChips({ pin }: { pin: Pin }) {
   const busy = imageBusy(pin);
   return (
@@ -172,6 +172,7 @@ export function PinChips({ pin }: { pin: Pin }) {
       {pin.status !== "pending" && <PinStatusTag pin={pin} />}
       <WhyChip pin={pin} />
       <TypeChip pattern={pin.pattern} />
+      {pin.new_board && <span className="tag tag-accent">New board · {pin.board}</span>}
     </span>
   );
 }

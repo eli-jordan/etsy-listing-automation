@@ -98,7 +98,8 @@ week's pins…" with the pins added so far.
 **The list.** One row per slot, in time order. The left column is the slot itself, fixed: the
 weekday and date ("Mon / Dec 28"). The card beside it is the pin: thumbnail, title (one line,
 ellipsis), and chips: the reason ("Seasonal · New Years Eve", "New", "Best seller") and the type
-("App-made", "AI scene", "App-made video"). **Skip** and **Approve** on the right while it waits;
+("App-made", "AI scene", "App-made video"), plus "New board · Programmer Shirts" when the pin's
+board is one the agent proposed. **Skip** and **Approve** on the right while it waits;
 afterwards the status. A slot with no pin shows "No pin" and **Fill**.
 
 **Selecting.** Clicking a card selects it (orange outline) and shows it in the panel. The first
@@ -177,7 +178,7 @@ uploaded the board is plain text.
 ![Phone list](mockups/phone-02-next-week.png)
 
 **The list**, built like the listing editor's phone images list: one row per slot with the
-weekday and date, a thumbnail, the title and the status or reason chip.
+weekday and date, a thumbnail, the title and the desktop row's chips.
 
 - **Reorder:** drag a row by its ⋮⋮ handle to another position; the pins take the slots in
   order. Uploading, scheduled and posted pins are locked.

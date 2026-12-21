@@ -117,6 +117,7 @@ describe("the week's list on a phone", () => {
         });
       if (p.id === "p3")
         return { ...p, pattern: "model" as const, media: { render: "pending" as const } };
+      if (p.id === "p4") return { ...p, board: "Programmer Shirts", new_board: true };
       return p;
     });
     serveWeek(pinWeek(pins));
@@ -129,6 +130,8 @@ describe("the week's list on a phone", () => {
     expect(chips(0)).toEqual(["Seasonal · New Years Eve", "App-made"]);
     expect(chips(1)).toEqual(["Approved", "Best seller", "App-made video"]);
     expect(chips(2)).toEqual(["Rendering…", "Seasonal · New Years Eve", "AI scene"]);
+    // A board the agent proposed, which the first post would create.
+    expect(chips(3)).toContain("New board · Programmer Shirts");
   });
 
   it("gives the pins the slots in order after a handle drag", async () => {
