@@ -124,12 +124,14 @@ def test_four_posted_weeks_before_it_have_read_back_stats_and_auto_adjust_s_valu
     through and screenshotted (plan, PR 13)."""
     with _simulator(workspace, tmp_path) as client:
         week = date.fromisoformat(client.get("/api/pinterest/weeks/current").json()["id"])
-        start, end = week - timedelta(weeks=4), week - timedelta(days=1)
+        # Read back each Monday up to this one, the Monday before the seeded week: last
+        # Sunday ends the latest snapshot, as on the live app.
+        start, end = week - timedelta(weeks=5), week - timedelta(days=8)
         stats = client.get(
             "/api/pinterest/stats", params={"from": start.isoformat(), "to": end.isoformat()}
         ).json()
         settings = client.get("/api/pinterest/settings").json()
-        last = client.get(f"/api/pinterest/weeks/{(week - timedelta(weeks=1)).isoformat()}").json()
+        last = client.get(f"/api/pinterest/weeks/{(week - timedelta(weeks=2)).isoformat()}").json()
 
     assert stats["read"] is True
     assert stats["pins"] == 24

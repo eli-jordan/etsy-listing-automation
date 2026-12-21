@@ -172,14 +172,15 @@ _CLICKS: Final[dict[Pattern, int]] = {
 
 
 def _seed_posted_weeks(workspace: Workspace, store: PinterestStore, week: PinWeek) -> None:
-    """Four weeks before the seeded one, their pins posted and read back each Monday since,
-    then auto-adjust run as a read-back would: Pin stats, a posted pin's details and Settings'
-    automatic values have something to show (plan, PR 13). Each repeats the seeded week's pins
-    that render, with their images."""
+    """The four weeks before this one (the seeded week is next week's), their pins posted and
+    read back each Monday since, then auto-adjust run as a read-back would: Pin stats, a posted
+    pin's details and Settings' automatic values have something to show (plan, PR 13). Each
+    repeats the seeded week's pins that render, with their images."""
     renderable = [slot for n, slot in enumerate(week.slots, start=1) if n != _FAILED_SLOT]
     pins = [p for p in store.pins(week.id) if p.slot_at in renderable]
     for back in range(_POSTED_WEEKS, 0, -1):
-        shift = timedelta(weeks=back)
+        # Before this week, which runs with no pins: the seeded one is next week.
+        shift = timedelta(weeks=back + 1)
         past = PinWeek(
             id=week.id - shift,
             status="done",
@@ -204,7 +205,8 @@ def _posted(pin: Pin, past: PinWeek, n: int, shift: timedelta, week: PinWeek) ->
         cover=f"{folder}-cover.jpg" if video else None,
         render="done",
     )
-    sundays = [week.id - timedelta(days=1 + 7 * k) for k in range(_POSTED_WEEKS)]
+    # Read back each Monday up to this one: last Sunday ends the latest snapshot.
+    sundays = [week.id - timedelta(days=8 + 7 * k) for k in range(_POSTED_WEEKS)]
     stats = tuple(
         PinStats(
             read_at=datetime.combine(sunday + timedelta(days=1), time(9), UTC),
