@@ -47,12 +47,12 @@ async function section() {
 }
 
 describe("the top of the section, by device", () => {
-  it("on the desktop says notifications go to iPhones, with no buttons", async () => {
+  it("in a desktop browser tab says to install the app, with no buttons", async () => {
     install({ where: "desktop" });
     const panel = await section();
     expect(
       within(panel).getByText(
-        "Notifications go to iPhones. Turn them on from the Listings app on your iPhone's Home Screen.",
+        "Notifications go to the installed Listings app. Install it from your browser (the install icon in Chrome's address bar), or add it to an iPhone's Home Screen, then turn them on from there.",
       ),
     ).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: /Turn on|Send a test/ })).toBeNull();
@@ -91,6 +91,36 @@ describe("the top of the section, by device", () => {
     ).toBeInTheDocument();
     expect(within(panel).getByText("Tap Notifications, then Listings")).toBeInTheDocument();
     expect(within(panel).getByRole("button", { name: "Check again" })).toBeInTheDocument();
+  });
+
+  it("in a Mac's installed app speaks of this Mac and names it so on the server", async () => {
+    install({ where: "mac-app" });
+    const panel = await section();
+    expect(await within(panel).findByText("Off on this Mac")).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: "Turn on notifications" }));
+    expect(await within(panel).findByText("On for this Mac")).toBeInTheDocument();
+    expect(pushServer().addDevice).toHaveBeenCalledWith(expect.anything(), "Mac");
+    expect(
+      within(panel).getByText(
+        "Nothing showing up? Turn on Google Chrome in System Settings → Notifications, and check Focus is off.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Turn off on this Mac" })).toBeInTheDocument();
+    expect(within(panel).queryByText(/iPhone/)).toBeNull();
+  });
+
+  it("blocked in a Mac's installed app shows the browser's steps, not the iPhone's", async () => {
+    install({ where: "mac-app", permission: "denied" });
+    const panel = await section();
+    expect(
+      await within(panel).findByText(
+        "Notifications are blocked for Listings in this browser, and only its settings can allow them now.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).getByText("Under Not allowed, find this site and change it to Allow"),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText("Tap Notifications, then Listings")).toBeNull();
   });
 
   it("a failed save says why above the button, which stays", async () => {
@@ -206,11 +236,11 @@ describe("the devices", () => {
     expect(other).toHaveTextContent("Turned on November 12 · last reached November 30");
   });
 
-  it("says when no iPhone has them on", async () => {
+  it("says when no device has them on", async () => {
     install({ where: "desktop" });
     const panel = await section();
     expect(
-      await within(panel).findByText("No iPhone has notifications on yet."),
+      await within(panel).findByText("No device has notifications on yet."),
     ).toBeInTheDocument();
   });
 
@@ -223,12 +253,12 @@ describe("the devices", () => {
     const panel = await section();
     fireEvent.click(await within(panel).findByRole("button", { name: "Remove" }));
     const dialog = screen.getByRole("dialog", { name: "Stop notifications on this iPhone?" });
-    expect(dialog).toHaveTextContent("It can turn them on again from its Home Screen app.");
+    expect(dialog).toHaveTextContent("It can turn them on again from its Listings app.");
     expect(pushServer().removeDevice).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(pushServer().removeDevice).toHaveBeenCalledWith("old"));
     expect(
-      await within(panel).findByText("No iPhone has notifications on yet."),
+      await within(panel).findByText("No device has notifications on yet."),
     ).toBeInTheDocument();
   });
 });
