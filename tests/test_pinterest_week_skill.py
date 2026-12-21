@@ -88,3 +88,21 @@ def test_each_example_is_a_request_its_route_accepts(
     model = ROUTES[path]
     if model is not None:
         model.model_validate(body)
+
+
+def test_ai_scenes_use_kittls_2k_nano_banana_not_the_1k_one() -> None:
+    # Spike S5: Nano Banana 3 2K gives 1664 x 2496 at 2:3; Nano Banana 2.1 is a fixed 1K model,
+    # below the 1000 x 1500 pin size.
+    text = SKILL.read_text(encoding="utf-8")
+
+    assert "Nano Banana 3 2K" in text
+    assert "cmxera3wh0plk0hcmm81hymap" in text
+    assert "with the Nano Banana 2.1 model" not in text
+
+
+def test_the_verify_turn_names_where_pinterest_lists_scheduled_pins() -> None:
+    # Seen on the real site on 2026-12-21: /_scheduled/ redirects home.
+    verify = SKILL.read_text(encoding="utf-8").split("## Turn: verify", 1)[1].split("\n## ", 1)[0]
+
+    assert "/_created/" in verify
+    assert "Scheduled Pins" in verify

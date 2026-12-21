@@ -69,7 +69,7 @@ Done when `pin replace` answered `ok: true`, or `turn failed --pin` did. The rem
 Each scene costs one of the shop's monthly AI scenes and about 20 Kittl tokens, so make each one count.
 
 1. **Write the prompt** as four labelled lines, which is also what you pass as `--prompt`: `Setting:` (the place and light), `Person:` (a model shot only: who wears the shirt and what they're doing), `Props:` (a flat lay's one prop, or what the person holds) and `Mood:`. Add to it for Kittl: "A photo of a person wearing the t-shirt in the reference image" (or "the t-shirt in the reference image laid flat on a surface"), "with the reference design printed on the chest exactly as it is, the same colours, undistorted", and "no text, no logos, no watermarks besides the print".
-2. **Generate** with the Kittl MCP: `kittl-get-ai-generation-guidance` first, then upload the brief's `Print` file through `kittl-upload-image` and call `kittl-generate-media` with the Nano Banana 2.1 model at **2K** and aspect ratio **2:3**, the upload as the reference image. Download the result to a file in the run folder.
+2. **Generate** with the Kittl MCP: `kittl-get-ai-generation-guidance` first, then upload the brief's `Print` file through `kittl-upload-image` and call `kittl-generate-media` with the **Nano Banana 3 2K** model (id `cmxera3wh0plk0hcmm81hymap`, 20 tokens, 1664 × 2496 at 2:3) and aspect ratio **2:3**, the upload as the reference image. Not Nano Banana 2.1: it is a 1K model, below the 1000 × 1500 pin size. Download the result to a file in the run folder.
 3. **Check it** by looking at it before you submit:
    - the print matches the listing's: the same design, colours and words, legible, not warped or cropped;
    - one shirt, worn or laid flat as the pattern says;
@@ -109,7 +109,7 @@ Done when Pinterest accepted the CSV and `week uploaded` answered `ok: true`. Th
 Check that Pinterest scheduled every pin of the last upload.
 
 1. **Read the check.** The brief names `verify-N.json` in the run folder: each uploaded pin's `id`, `title`, `board`, `new_board` (the CSV was to create the board) and `publish_date` (in the Pinterest account's time zone).
-2. **Look in Chrome.** Open the profile's scheduled pins on pinterest.com. Match each pin of the check to a scheduled pin by title and board; the publish date settles a tie. A matched pin is `scheduled`; its Pinterest id is the number in its link (`/pin/1093453/`), when the list shows one. A pin with no match is `failed`: give Pinterest's own reason when the page or the upload's notifications show one, else "not among the scheduled pins".
+2. **Look in Chrome.** Open the profile's **Created** tab (`https://www.pinterest.com/<account>/_created/`; Pinterest may move it to a locale host such as `no.pinterest.com`) and its "Scheduled Pins" row. `/_scheduled/` redirects to the home feed. Match each pin of the check to a scheduled pin by title and board; the publish date settles a tie. A matched pin is `scheduled`; its Pinterest id is the number in its link (`/pin/1093453/`), when the list shows one. A pin with no match is `failed`: give Pinterest's own reason when the page or the upload's notifications show one, else "not among the scheduled pins".
 3. **Read the boards.** Open the profile's boards and note each board's name and link, so a board the CSV created is recorded.
 4. **Write what you found** to the file the brief names, in this shape, one entry for every pin of the check:
 
