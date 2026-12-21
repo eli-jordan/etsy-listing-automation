@@ -57,12 +57,18 @@ Week = Annotated[str, typer.Option("--week", help="The week id from the brief: i
 Pattern = Annotated[
     str,
     typer.Option(
-        "--pattern", help="mockup, artwork, or an AI scene: model or flatlay (with --image)."
+        "--pattern",
+        help="mockup, artwork, video (a slideshow of the listing's mockups), or an AI scene: "
+        "model or flatlay (with --image).",
     ),
 ]
 Mockup = Annotated[
     str | None,
-    typer.Option("--mockup", help="For mockup: one of the listing's mockups in shortlist.json."),
+    typer.Option(
+        "--mockup",
+        help="For mockup: one of the listing's mockups in shortlist.json. For video: the one it "
+        "opens on, its cover.",
+    ),
 ]
 Colour = Annotated[str | None, typer.Option("--colour", help="For artwork: #rrggbb.")]
 Image = Annotated[

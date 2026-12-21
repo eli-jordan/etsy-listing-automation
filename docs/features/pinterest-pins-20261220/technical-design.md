@@ -334,7 +334,8 @@ prints JSON: `{ok, pin?, errors[], render_errors[]}`.
 **Validation in `pin add` / `pin replace`:** the slot exists and is empty (or is the pin's own),
 the listing is on the shortlist, the pattern is allowed by `mix.json` (with the scene budget
 left for AI patterns), the source exists in the workspace (a mockup from the listing's gallery,
-a design file of the listing), the title is 1–100 characters and the description 1–500, the
+a design file of the listing, at least 4 gallery images for a slideshow, which opens on
+`--mockup` when given and takes up to 6), the title is 1–100 characters and the description 1–500, the
 board is non-empty, and `--new-board` is set exactly when the board isn't in
 `pinterest_boards`. Every failure is returned at once, per field.
 

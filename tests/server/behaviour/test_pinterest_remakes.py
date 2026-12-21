@@ -118,7 +118,7 @@ def test_mix_json_has_no_ai_slots_once_the_month_s_scenes_are_used(world: World)
     run = world.workspace.pinterest_dir() / WEEK.isoformat() / "run"
     mix = (run / "mix.json").read_text(encoding="utf-8")
     assert '"scenes": 0' in mix
-    assert '"app_made": 7' in mix
+    assert '"app_made": 6' in mix  # and the week's 1 video
     assert '"scenes_left": 0' in mix
 
 

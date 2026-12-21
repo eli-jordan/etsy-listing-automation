@@ -47,6 +47,7 @@ from etsy_listings.core.pinterest.model import (
     SeoVariant,
     Shortlist,
     ShortlistEntry,
+    SlidesSource,
     Turn,
     TurnKind,
     Upload,
@@ -58,6 +59,7 @@ from etsy_listings.core.pinterest.shortlist import Candidate, build_shortlist
 from etsy_listings.core.pinterest.signals import has_signals, listing_signals
 from etsy_listings.core.pinterest.slots import week_slots
 from etsy_listings.core.pinterest.store import PinterestStore
+from etsy_listings.core.pinterest.video import TooFewSlidesError, pick_slides
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.needs import needs_you
 from etsy_listings.core.push.sender import Push, PushSender, deliver
@@ -313,24 +315,33 @@ def weekly_scenes(settings: PinterestSettings, slots: int) -> int:
     return min(settings.mix.scenes_per_week, slots)
 
 
-def _mix(slots: int, scenes: int) -> dict[str, int]:
-    """Slots per pattern type: AI scenes only while the month's budget has them, the rest
-    app-made (plan, P2). The slideshow arrives with PR 11."""
-    return {"app_made": slots - scenes, "scenes": scenes, "videos": 0}
+def weekly_videos(settings: PinterestSettings, slots: int, scenes: int) -> int:
+    """The week's slideshow slots: the stepper's, in the slots the week's AI scenes leave
+    before the budget, so scenes the budget can't make go to app-made pins, never to videos
+    (technical design, *Building a pin week*). Auto-adjust's values arrive with PR 13."""
+    return min(settings.mix.videos_per_week, slots - scenes)
+
+
+def _mix(slots: int, scenes: int, videos: int) -> dict[str, int]:
+    """Slots per pattern type: AI scenes only while the month's budget has them, the week's
+    videos, the rest app-made (plan, P2)."""
+    return {"app_made": slots - scenes - videos, "scenes": scenes, "videos": videos}
 
 
 def _write_run(workspace: Workspace, store: PinterestStore, week: PinWeek, left: int) -> str:
     """Writes ``.state/pinterest/<week>/run/`` and returns the brief, which is short like a
     design run's: the skill and the files say the rest. ``left`` is the month's scenes left."""
     settings = read_pinterest(workspace).model
-    scenes = min(weekly_scenes(settings, len(week.slots)), left)
+    weekly = weekly_scenes(settings, len(week.slots))
+    scenes = min(weekly, left)
+    videos = weekly_videos(settings, len(week.slots), weekly)
     run = run_folder(workspace, week.id)
     run.mkdir(parents=True, exist_ok=True)
     slots = [{"slot": n, "at": at.isoformat()} for n, at in enumerate(week.slots, start=1)]
     files = {
         "shortlist.json": week.shortlist.model_dump(mode="json"),
         "boards.json": [board.model_dump(mode="json") for board in store.boards()],
-        "mix.json": {"slots": slots, **_mix(len(week.slots), scenes), "scenes_left": left},
+        "mix.json": {"slots": slots, **_mix(len(week.slots), scenes, videos), "scenes_left": left},
     }
     for name, content in files.items():
         (run / name).write_bytes(json.dumps(content, indent=2).encode("utf-8"))
@@ -478,14 +489,17 @@ class _Scenes:
     """The week's AI-scene slots before the budget."""
     left: int
     """The month's scenes left for this pin."""
+    videos: int
+    """The week's slideshow slots, as ``mix.json`` gave them."""
 
 
 def _scenes(workspace: Workspace, week: PinWeek, own: Pin | None, now: datetime) -> _Scenes:
     settings = read_pinterest(workspace).model
-    left = scene_budget(workspace, settings.scenes.monthly_budget, now=now).left
+    budget = scene_budget(workspace, settings.scenes.monthly_budget, now=now).left
     # A remake on its way holds its own scene back: that one is this pin's.
     held = 1 if own is not None and own.remaking is not None else 0
-    return _Scenes(weekly_scenes(settings, len(week.slots)), left + held)
+    weekly = weekly_scenes(settings, len(week.slots))
+    return _Scenes(weekly, budget + held, weekly_videos(settings, len(week.slots), weekly))
 
 
 def _checked(  # noqa: PLR0913 -- the week, its pins and the pin's fields
@@ -539,8 +553,8 @@ def _mix_refusal(
 ) -> str | None:
     if pattern in APP_MADE:
         return None
-    if pattern not in AI_SCENES:  # the slideshow arrives with PR 11
-        return f"mix.json leaves no {pattern} pins this week: use mockup or artwork"
+    if pattern == "video":
+        return _video_refusal(others, scenes.videos)
     if scenes.left <= 0:
         return NO_SCENES
     # The seller's own remake isn't held to the agent's weekly mix, only to the budget.
@@ -549,6 +563,12 @@ def _mix_refusal(
     if sum(p.pattern in AI_SCENES for p in others) < scenes.weekly:
         return None
     return f"mix.json leaves no more AI scenes this week ({scenes.weekly}): use mockup or artwork"
+
+
+def _video_refusal(others: Sequence[Pin], videos: int) -> str | None:
+    if sum(p.pattern == "video" for p in others) < videos:
+        return None
+    return f"mix.json leaves no more videos this week ({videos}): use mockup or artwork"
 
 
 def _mockup_refusal(
@@ -580,7 +600,20 @@ def _source(
         return _artwork(workspace, entry, fields.colour, refused)
     if fields.pattern in AI_SCENES:
         return _scene(workspace, week, fields, refused)
-    return None  # Slideshows are refused by the mix until PR 11.
+    return _slides(entry, mockup, refused)
+
+
+def _slides(
+    entry: ShortlistEntry | None, first: str | None, refused: dict[str, str]
+) -> SlidesSource | None:
+    """A slideshow of the listing's gallery, ``--mockup`` first when given (plan, PR 11)."""
+    if entry is None or "mockup" in refused:
+        return None
+    try:
+        return SlidesSource(slides=pick_slides(entry.mockups, first))
+    except TooFewSlidesError as exc:
+        refused.setdefault("pattern", f"{entry.listing_name}: {exc}")
+        return None
 
 
 def _scene(

@@ -153,7 +153,8 @@ def _add(*extra: str, slot: int = 1, listing: str = FIXTURE_LISTING, **options: 
         "board": "New Years Eve Shirts",
         **options,
     }
-    argv = [part for key, value in fields.items() for part in (f"--{key}", value)]
+    # An option given as "" is left out.
+    argv = [part for key, value in fields.items() if value for part in (f"--{key}", value)]
     return _pinterest("pin", "add", *argv, *extra)
 
 
@@ -220,8 +221,8 @@ def test_the_brief_and_the_run_files(world: World) -> None:
     assert entry["variants"] == []
     assert json.loads((run / "boards.json").read_text(encoding="utf-8")) == []
     mix = json.loads((run / "mix.json").read_text(encoding="utf-8"))
-    # At 7 a week the mix's default 2 AI scenes, from 15 left this month; slideshows in PR 11.
-    assert (mix["app_made"], mix["scenes"], mix["videos"]) == (5, 2, 0)
+    # At 7 a week the mix's default 2 AI scenes, from 15 left this month, and 1 video.
+    assert (mix["app_made"], mix["scenes"], mix["videos"]) == (4, 2, 1)
     assert mix["scenes_left"] == 15
     assert len(mix["slots"]) == 7
 
@@ -297,7 +298,6 @@ def test_pin_add_returns_every_refusal_at_once(world: World) -> None:
     taken = _add(
         "--new-board",
         listing="no-such-listing",
-        pattern="video",
         mockup=".cache/renders/take-a-hike/flat-lay-01/black.png",
         title="t" * 101,
         description="d" * 501,
@@ -310,7 +310,6 @@ def test_pin_add_returns_every_refusal_at_once(world: World) -> None:
     assert {error["field"] for error in answer["errors"]} == {
         "slot",
         "listing",
-        "pattern",
         "mockup",
         "title",
         "description",
