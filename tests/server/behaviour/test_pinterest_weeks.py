@@ -27,6 +27,8 @@ from etsy_listings.core.application.pinterest.jobs import (
     pin_week_jobs,
 )
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, market_listing
+from etsy_listings.core.config.pinterest import Shares
+from etsy_listings.core.pinterest.adjust import AutoValues, MixShares, write_auto
 from etsy_listings.core.pinterest.model import Board, SeoVariant
 from etsy_listings.core.pinterest.store import PinterestStore
 from etsy_listings.core.push.devices import DeviceStore, Subscription, SubscriptionKeys
@@ -227,6 +229,33 @@ def test_the_brief_and_the_run_files(world: World) -> None:
     assert (mix["app_made"], mix["scenes"], mix["videos"]) == (4, 2, 1)
     assert mix["scenes_left"] == 15
     assert len(mix["slots"]) == 7
+
+
+@pytest.mark.parametrize(("switch", "mix"), [("true", (2, 1, 4)), ("false", (4, 2, 1))])
+def test_the_build_takes_auto_adjust_s_mix_while_auto_is_on(
+    world: World, switch: str, mix: tuple[int, int, int]
+) -> None:
+    """After a read-back the automatic mix replaces the hand-set one (technical design,
+    *Auto-adjust*); with auto-adjust off the hand-set one stays."""
+    write_auto(
+        world.workspace,
+        AutoValues(
+            at=PREPARE - timedelta(days=5),
+            clicks=40,
+            shares=Shares(seasonal=10, new=20, best=70),
+            balance_reason="Best sellers earned 4× the clicks of seasonal pins in 8 weeks",
+            mix=MixShares(app_made=30, scenes=10, videos=60),
+            mix_reason="Videos earned 3× the clicks of app-made pins in 8 weeks",
+        ),
+    )
+    with (world.workspace.root / "pinterest.yaml").open("ab") as file:
+        file.write(f"mix:\n  auto: {switch}\n".encode())
+
+    _built(world)
+
+    run = world.workspace.pinterest_dir() / WEEK.isoformat() / "run"
+    found = json.loads((run / "mix.json").read_text(encoding="utf-8"))
+    assert (found["app_made"], found["scenes"], found["videos"]) == mix
 
 
 USED = PREPARE - timedelta(days=30)

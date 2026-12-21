@@ -97,6 +97,7 @@ export function settings(over: Partial<Settings> = {}): Settings {
     mix: { auto: true, scenes_per_week: 2, videos_per_week: 1 },
     scenes: { monthly_budget: 15 },
     scene_use: { month: "2026-12", used: 0, left: 15, renews: "2027-01-01" },
+    automatic: null,
     agent: { t3_project: null, provider: null, model: null, options: {}, timeout_minutes: 60 },
     posting: {
       pages_repo: "r",

@@ -4976,6 +4976,30 @@ export interface components {
         | "blocked";
     };
     /**
+     * AutomaticView
+     * @description Auto-adjust's values after the latest read-back, with why (interactions, *Settings*):
+     *     shown while its switch is on, used by the next week's build.
+     */
+    AutomaticView: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Balance Reason */
+      balance_reason: string;
+      /** Mix Reason */
+      mix_reason: string;
+      /**
+       * Scenes Per Week
+       * @description The mix as slots of the current pins per week.
+       */
+      scenes_per_week: number;
+      shares: components["schemas"]["Shares"];
+      /** Videos Per Week */
+      videos_per_week: number;
+    };
+    /**
      * BackupConnectRequest
      * @description Connect an existing repository, such as a destination copy restored
      *     onto a new machine, by copying it to local disk first.
@@ -10740,6 +10764,8 @@ export interface components {
     /** PinterestSettingsResponse */
     PinterestSettingsResponse: {
       agent: components["schemas"]["AgentSettings"];
+      /** @description ``None`` until the first read-back. */
+      automatic: components["schemas"]["AutomaticView"] | null;
       balance: components["schemas"]["BalanceSettings"];
       /** Logo */
       logo: string;

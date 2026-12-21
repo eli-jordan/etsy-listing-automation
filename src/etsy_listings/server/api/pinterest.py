@@ -29,8 +29,10 @@ from etsy_listings.core.config.pinterest import (
     PostingSettings,
     ScenesSettings,
     ScheduleSettings,
+    Shares,
 )
 from etsy_listings.core.config.pinterest import Rule as OccasionRule
+from etsy_listings.core.pinterest.adjust import AutoValues, mix_slots, read_auto
 from etsy_listings.core.pinterest.occasions import ListingText, matches, next_occurrence
 from etsy_listings.core.pinterest.scenes import scene_budget
 from etsy_listings.server.api import app_state
@@ -57,6 +59,19 @@ class SceneUseView(ApiModel):
     """The 1st of next month."""
 
 
+class AutomaticView(ApiModel):
+    """Auto-adjust's values after the latest read-back, with why (interactions, *Settings*):
+    shown while its switch is on, used by the next week's build."""
+
+    at: datetime
+    shares: Shares
+    balance_reason: str
+    scenes_per_week: int
+    """The mix as slots of the current pins per week."""
+    videos_per_week: int
+    mix_reason: str
+
+
 class PinterestSettingsResponse(ApiModel):
     revision: str
     """Send it back as ``If-Match`` with the next write."""
@@ -68,6 +83,8 @@ class PinterestSettingsResponse(ApiModel):
     posting: PostingSettings
     logo: str
     scene_use: SceneUseView
+    automatic: AutomaticView | None
+    """``None`` until the first read-back."""
 
 
 class PinterestSettingsChanges(ApiModel):
@@ -100,6 +117,21 @@ def _settings(request: Request, view: DocumentView[PinterestSettings]) -> Pinter
         posting=model.posting,
         logo=model.logo,
         scene_use=SceneUseView(month=use.month, used=use.used, left=use.left, renews=use.resets_on),
+        automatic=_automatic(read_auto(workspace), model.schedule.pins_per_week),
+    )
+
+
+def _automatic(auto: AutoValues | None, per_week: int) -> AutomaticView | None:
+    if auto is None:
+        return None
+    scenes, videos = mix_slots(auto.mix, per_week)
+    return AutomaticView(
+        at=auto.at,
+        shares=auto.shares,
+        balance_reason=auto.balance_reason,
+        scenes_per_week=scenes,
+        videos_per_week=videos,
+        mix_reason=auto.mix_reason,
     )
 
 

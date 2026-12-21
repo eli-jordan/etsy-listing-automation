@@ -1107,6 +1107,46 @@
         "title": "AttachmentSaved",
         "type": "object"
       },
+      "AutomaticView": {
+        "description": "Auto-adjust's values after the latest read-back, with why (interactions, *Settings*):\nshown while its switch is on, used by the next week's build.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "balance_reason": {
+            "title": "Balance Reason",
+            "type": "string"
+          },
+          "mix_reason": {
+            "title": "Mix Reason",
+            "type": "string"
+          },
+          "scenes_per_week": {
+            "description": "The mix as slots of the current pins per week.",
+            "title": "Scenes Per Week",
+            "type": "integer"
+          },
+          "shares": {
+            "$ref": "#/components/schemas/Shares"
+          },
+          "videos_per_week": {
+            "title": "Videos Per Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "shares",
+          "balance_reason",
+          "scenes_per_week",
+          "videos_per_week",
+          "mix_reason"
+        ],
+        "title": "AutomaticView",
+        "type": "object"
+      },
       "BackupConnectRequest": {
         "description": "Connect an existing repository, such as a destination copy restored\nonto a new machine, by copying it to local disk first.",
         "properties": {
@@ -14348,6 +14388,17 @@
           "agent": {
             "$ref": "#/components/schemas/AgentSettings"
           },
+          "automatic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomaticView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``None`` until the first read-back."
+          },
           "balance": {
             "$ref": "#/components/schemas/BalanceSettings"
           },
@@ -14385,7 +14436,8 @@
           "agent",
           "posting",
           "logo",
-          "scene_use"
+          "scene_use",
+          "automatic"
         ],
         "title": "PinterestSettingsResponse",
         "type": "object"

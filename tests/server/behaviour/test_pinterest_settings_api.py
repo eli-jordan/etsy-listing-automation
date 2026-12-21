@@ -12,6 +12,8 @@ import yaml
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from etsy_listings.core.config.pinterest import Shares
+from etsy_listings.core.pinterest.adjust import AutoValues, MixShares, write_auto
 from etsy_listings.core.pinterest.scenes import use_scene
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -139,3 +141,30 @@ def test_the_settings_meter_the_month_s_ai_scenes(client: TestClient, workspace_
     assert (scenes["used"], scenes["left"]) == (4, 11)
     assert scenes["month"] == now.astimezone().strftime("%Y-%m")
     assert scenes["renews"].endswith("-01")
+
+
+def test_the_settings_carry_auto_adjust_s_values_and_reasons(
+    client: TestClient, workspace_root: Path
+) -> None:
+    assert client.get("/api/pinterest/settings").json()["automatic"] is None
+    write_auto(
+        Workspace.discover(root_override=workspace_root),
+        AutoValues(
+            at=datetime(2026, 12, 28, 14, tzinfo=UTC),
+            clicks=40,
+            shares=Shares(seasonal=55, new=25, best=20),
+            balance_reason="Seasonal pins earned 2.6× the clicks of new listings in 8 weeks",
+            mix=MixShares(app_made=57, scenes=29, videos=14),
+            mix_reason="Videos earned 2× the clicks of AI scenes in 8 weeks",
+        ),
+    )
+    _save(client, {"schedule": {"pins_per_week": 14}})
+
+    automatic = client.get("/api/pinterest/settings").json()["automatic"]
+
+    assert automatic["shares"] == {"seasonal": 55, "new": 25, "best": 20}
+    assert automatic["balance_reason"].startswith("Seasonal pins earned 2.6×")
+    # The mix's shares, as slots of this week's 14 pins.
+    assert (automatic["scenes_per_week"], automatic["videos_per_week"]) == (4, 2)
+    assert automatic["mix_reason"].startswith("Videos earned")
+    assert automatic["at"].startswith("2026-12-28")

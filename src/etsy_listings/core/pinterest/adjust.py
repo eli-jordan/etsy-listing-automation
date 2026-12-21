@@ -14,7 +14,7 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from etsy_listings.core.config.pinterest import Shares
+from etsy_listings.core.config.pinterest import PinterestSettings, Shares
 from etsy_listings.core.pinterest.model import REASON_ORDER, Pattern, Pin
 from etsy_listings.core.workspace.sqlite import KV_PINTEREST_AUTO
 from etsy_listings.core.workspace.state_kv import KvStore
@@ -208,3 +208,19 @@ def _largest_remainder(parts: Mapping[str, int], whole: int, into: int) -> dict[
     for key in by_remainder[: into - sum(found.values())]:
         found[key] += 1
     return found
+
+
+def effective(settings: PinterestSettings, auto: AutoValues | None) -> PinterestSettings:
+    """``settings`` with the automatic balance and mix wherever auto-adjust is on and a
+    read-back has given them: what the shortlist and ``mix.json`` use."""
+    if auto is None:
+        return settings
+    update: dict[str, object] = {}
+    if settings.balance.auto:
+        update["balance"] = settings.balance.model_copy(update={"shares": auto.shares})
+    if settings.mix.auto:
+        scenes, videos = mix_slots(auto.mix, settings.schedule.pins_per_week)
+        update["mix"] = settings.mix.model_copy(
+            update={"scenes_per_week": scenes, "videos_per_week": videos}
+        )
+    return settings.model_copy(update=update)

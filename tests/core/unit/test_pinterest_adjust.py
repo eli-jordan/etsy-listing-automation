@@ -10,8 +10,15 @@ from typing import Any
 
 import pytest
 
-from etsy_listings.core.config.pinterest import Shares
-from etsy_listings.core.pinterest.adjust import MixShares, adjust, mix_shares, mix_slots
+from etsy_listings.core.config.pinterest import PinterestSettings, Shares
+from etsy_listings.core.pinterest.adjust import (
+    AutoValues,
+    MixShares,
+    adjust,
+    effective,
+    mix_shares,
+    mix_slots,
+)
 from etsy_listings.core.pinterest.model import (
     MockupSource,
     Pattern,
@@ -174,3 +181,30 @@ def test_the_settings_mix_becomes_shares() -> None:
     assert mix_shares(scenes=2, videos=1, per_week=7) == MixShares(
         app_made=57, scenes=29, videos=14
     )
+
+
+def _auto() -> AutoValues:
+    return AutoValues(
+        at=NOW,
+        clicks=40,
+        shares=Shares(seasonal=30, new=20, best=50),
+        balance_reason="Best sellers earned 2× the clicks of seasonal pins in 8 weeks",
+        mix=MixShares(app_made=30, scenes=10, videos=60),
+        mix_reason="Videos earned 3× the clicks of app-made pins in 8 weeks",
+    )
+
+
+def test_auto_adjust_s_values_replace_the_hand_set_ones_while_auto_is_on() -> None:
+    settings = PinterestSettings()
+
+    used = effective(settings, _auto())
+
+    assert _shares(used.balance.shares) == (30, 20, 50)
+    assert (used.mix.scenes_per_week, used.mix.videos_per_week) == (1, 4)
+
+
+def test_the_hand_set_values_stay_with_auto_off_or_before_a_read_back() -> None:
+    off = PinterestSettings.model_validate({"balance": {"auto": False}, "mix": {"auto": False}})
+
+    assert effective(off, _auto()) == off
+    assert effective(PinterestSettings(), None) == PinterestSettings()

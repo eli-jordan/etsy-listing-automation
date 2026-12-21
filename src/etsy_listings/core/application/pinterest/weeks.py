@@ -34,6 +34,7 @@ from etsy_listings.core.config.pinterest import PinterestSettings
 from etsy_listings.core.engine.lock import to_workspace_relative_posix
 from etsy_listings.core.engine.stages.render import entry_image
 from etsy_listings.core.errors import MissingError
+from etsy_listings.core.pinterest.adjust import effective, read_auto
 from etsy_listings.core.pinterest.model import (
     ArtworkSource,
     MockupSource,
@@ -172,6 +173,12 @@ class PinterestPushes:
 # Building a week
 
 
+def pin_settings(workspace: Workspace) -> PinterestSettings:
+    """``pinterest.yaml``'s settings with auto-adjust's balance and mix wherever it is on:
+    what the shortlist and ``mix.json`` use."""
+    return effective(read_pinterest(workspace).model, read_auto(workspace))
+
+
 def coming_week(now: datetime) -> date:
     """The Monday after today, on the PC's clock."""
     today = now.astimezone().date()
@@ -197,7 +204,7 @@ def build_week(
     fills an empty signals cache first, so a wiped ``cache.db`` doesn't empty the shortlist.
     A thread that doesn't start leaves no week, so the next run tries again."""
     week_id = coming_week(now)
-    settings = read_pinterest(workspace).model
+    settings = pin_settings(workspace)
     store = PinterestStore(workspace)
     if now < prepare_at(week_id, settings.schedule.prepare) or store.week(week_id) is not None:
         return None
@@ -313,15 +320,15 @@ def _relative(workspace: Workspace, path: os.PathLike[str]) -> str:
 
 
 def weekly_scenes(settings: PinterestSettings, slots: int) -> int:
-    """The week's AI-scene slots before the budget. Auto-adjust's own values arrive with PR 13;
-    until then the stepper's (plan, PR 8)."""
+    """The week's AI-scene slots before the budget: auto-adjust's while it is on (see
+    :func:`pin_settings`), else the stepper's."""
     return min(settings.mix.scenes_per_week, slots)
 
 
 def weekly_videos(settings: PinterestSettings, slots: int, scenes: int) -> int:
     """The week's slideshow slots: the stepper's, in the slots the week's AI scenes leave
     before the budget, so scenes the budget can't make go to app-made pins, never to videos
-    (technical design, *Building a pin week*). Auto-adjust's values arrive with PR 13."""
+    (technical design, *Building a pin week*)."""
     return min(settings.mix.videos_per_week, slots - scenes)
 
 
@@ -334,7 +341,7 @@ def _mix(slots: int, scenes: int, videos: int) -> dict[str, int]:
 def _write_run(workspace: Workspace, store: PinterestStore, week: PinWeek, left: int) -> str:
     """Writes ``.state/pinterest/<week>/run/`` and returns the brief, which is short like a
     design run's: the skill and the files say the rest. ``left`` is the month's scenes left."""
-    settings = read_pinterest(workspace).model
+    settings = pin_settings(workspace)
     weekly = weekly_scenes(settings, len(week.slots))
     scenes = min(weekly, left)
     videos = weekly_videos(settings, len(week.slots), weekly)
@@ -508,7 +515,7 @@ class _Scenes:
 
 
 def _scenes(workspace: Workspace, week: PinWeek, own: Pin | None, now: datetime) -> _Scenes:
-    settings = read_pinterest(workspace).model
+    settings = pin_settings(workspace)
     budget = scene_budget(workspace, settings.scenes.monthly_budget, now=now).left
     # A remake on its way holds its own scene back: that one is this pin's.
     held = 1 if own is not None and own.remaking is not None else 0
