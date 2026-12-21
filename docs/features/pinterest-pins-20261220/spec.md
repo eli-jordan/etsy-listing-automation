@@ -172,8 +172,9 @@ access, posting works like this (proven in spikes, S3):
    (`naturallyinkedstudio-pins`), because Pinterest fetches the media from a URL.
 2. An agent uploads a CSV of the pins in the seller's Chrome, on Pinterest's **Bulk create
    Pins** page, with each pin's publish time. Pinterest schedules them.
-3. Three hours later an agent checks that every pin was scheduled. A pin that failed sends a push
-   and goes back to approved, so it is posted on the next try.
+3. An agent checks that every pin was scheduled: first within a minute or so, then with longer
+   waits (up to about 3 h 40 min) while any is still missing. A pin that failed, or never
+   appeared, sends a push and goes back to approved, so it is posted on the next try.
 
 This needs the PC on, with Chrome open and signed in to Pinterest. If an upload fails, the app
 says so and tries again on its next run. Media older than 4 weeks is deleted from the Pages site

@@ -212,6 +212,9 @@ def test_the_brief_and_the_run_files(world: World) -> None:
     assert "skills/pinterest-seo/SKILL.md" in hosted.replace("\\", "/")
     assert "pinterest-week skill" in brief
     assert "Turn: build" in brief
+    # The thread joins the seller's Pinterest group first, as an order's joins Etsy Orders.
+    assert brief.startswith("First, unless this thread is already grouped, call `t3_thread_group`")
+    assert '"name":"Listings • Pinterest"' in brief
     assert f"Week: {WEEK.isoformat()}" in brief
     assert str(run) in brief
     assert "etsy-listings pinterest week ready" in brief

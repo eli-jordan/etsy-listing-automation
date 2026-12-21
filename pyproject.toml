@@ -254,6 +254,8 @@ ignore = [
 # elsewhere logs, or renders through the CLI.
 "src/etsy_listings/cli/**" = ["T20"]
 "scripts/**" = ["T20"]
+# A skill's helper script is a CLI the agent runs: print is its output.
+".claude/skills/**" = ["T20"]
 # S06: the Codex gate decides on every shell command; os.path and open() spare
 # the 10ms pathlib import, about 6% of its skip path.
 "scripts/agent_lint_gate.py" = ["T20", "PTH"]

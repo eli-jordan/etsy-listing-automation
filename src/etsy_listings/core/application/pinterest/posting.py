@@ -56,8 +56,20 @@ from etsy_listings.core.workspace.workspace import Workspace
 _log = logging.getLogger(__name__)
 
 LEAD: Final = timedelta(hours=3)
-"""Pinterest takes about 2 hours to process a bulk CSV (spikes, S3), so a pin goes in an upload
-only while its slot is more than 3 hours away, and the check runs 3 hours after the upload."""
+"""Pinterest can take about 2 hours to process a bulk CSV (spikes, S3), so a pin goes in an
+upload only while its slot is more than 3 hours away."""
+VERIFY_BACKOFF: Final = (
+    timedelta(seconds=20),
+    timedelta(minutes=1),
+    timedelta(minutes=10),
+    timedelta(minutes=30),
+    timedelta(hours=1),
+    timedelta(hours=2),
+)
+"""The wait before each check after an upload. Pinterest often makes the pins within a minute,
+but a CSV can take about 2 hours, so the checks back off to 3 h 41 min in all; a pin still
+missing at the last one failed. The turns job runs each minute, so no wait is shorter than that
+in practice. The seller's choice, 2026-12-21."""
 DEBOUNCE: Final = timedelta(minutes=10)
 """A run of approvals goes in one upload: the post turn waits this long after the last."""
 RETRY_AFTER: Final = timedelta(minutes=30)
@@ -85,7 +97,8 @@ class Uploaded(_Model):
 
 class SeenPin(_Model):
     id: str
-    status: Literal["scheduled", "failed"]
+    status: Literal["scheduled", "missing", "failed"]
+    """``missing``: not among the scheduled pins yet, so a later check looks again."""
     pinterest_id: str | None = None
     error: str | None = None
     """Why it failed, in the seller's words: Pinterest's message when it gave one."""
@@ -385,7 +398,8 @@ def week_uploaded(
     workspace: Workspace, week_id: date, uploaded: Uploaded, *, now: datetime
 ) -> AgentAnswer:
     """Ends a post turn: the pins the agent uploaded go to ``uploading`` and their variants are
-    used; the check is due in 3 hours. Pins of the turn left out stay approved for the next."""
+    used; the first check is due shortly (``VERIFY_BACKOFF``). Pins of the turn left out stay
+    approved for the next."""
     store = PinterestStore(workspace)
     with WEEK_LOCK:
         week = existing_week(store, week_id)
@@ -400,7 +414,11 @@ def week_uploaded(
             store.put_pin(moved(pin, "uploading").model_copy(update={"error": None}))
             _use_variant(store, pin, now)
         done = upload.model_copy(
-            update={"pin_ids": uploaded.pins, "uploaded_at": now, "verify_due": now + LEAD}
+            update={
+                "pin_ids": uploaded.pins,
+                "uploaded_at": now,
+                "verify_due": now + VERIFY_BACKOFF[0],
+            }
         )
         update = {"uploads": (*week.uploads[:-1], done), "turn": None, "needs_you": None}
         store.put_week(week.model_copy(update=update))
@@ -442,7 +460,8 @@ def week_verified(
     now: datetime,
 ) -> AgentAnswer:
     """Ends a verify turn: each uploaded pin scheduled, or back to approved with its error and a
-    push, so the next post turn tries it again; the boards seen recorded."""
+    push, so the next post turn tries it again; the boards seen recorded. A pin not on Pinterest
+    yet stays uploading for the next check, until the last check fails it."""
     store = PinterestStore(workspace)
     with WEEK_LOCK:
         week = existing_week(store, week_id)
@@ -455,10 +474,11 @@ def week_verified(
         if strays:
             message = f"the upload didn't send {', '.join(strays)}"
             return AgentAnswer(ok=False, errors=(FieldError(field="pins", message=message),))
-        failed = _checked_pins(store, upload, seen)
+        last = upload.checks + 1 >= len(VERIFY_BACKOFF)
+        failed = _checked_pins(store, upload, seen, last=last)
         _record_boards(store, verified.boards, now)
         settle_new_boards(store, week_id)
-        done = upload.model_copy(update={"verified_at": now})
+        done = _checked_upload(store, upload, now)
         uploads = tuple(done if u == upload else u for u in week.uploads)
         store.put_week(
             week.model_copy(update={"uploads": uploads, "turn": None, "needs_you": None})
@@ -470,28 +490,58 @@ def week_verified(
     return AgentAnswer(ok=True)
 
 
-def _checked_pins(store: PinterestStore, upload: Upload, seen: dict[str, SeenPin]) -> list[Pin]:
+def _checked_pins(
+    store: PinterestStore, upload: Upload, seen: dict[str, SeenPin], *, last: bool
+) -> list[Pin]:
     """Each uploaded pin as the check found it; those that failed, back to approved."""
     checked = [
-        _checked(store, pin, seen.get(pin.id))
+        _checked(store, pin, seen.get(pin.id), last=last)
         for pin_id in upload.pin_ids
         if (pin := store.pin(pin_id)) is not None and pin.status == "uploading"
     ]
     return [pin for pin in checked if pin.status == "approved"]
 
 
-def _checked(store: PinterestStore, pin: Pin, found: SeenPin | None) -> Pin:
+def _checked_upload(store: PinterestStore, upload: Upload, now: datetime) -> Upload:
+    """The upload after a check: the next check due while a pin is still missing, else done.
+    The last check leaves none missing, so the backoff never runs out."""
+    checks = upload.checks + 1
+    waiting = any(
+        (pin := store.pin(pin_id)) is not None and pin.status == "uploading"
+        for pin_id in upload.pin_ids
+    )
+    if waiting:
+        return upload.model_copy(
+            update={"checks": checks, "verify_due": now + VERIFY_BACKOFF[checks]}
+        )
+    return upload.model_copy(update={"checks": checks, "verified_at": now})
+
+
+def _checked(store: PinterestStore, pin: Pin, found: SeenPin | None, *, last: bool) -> Pin:
     if found is not None and found.status == "scheduled":
-        update = {"pinterest_id": found.pinterest_id or pin.pinterest_id, "error": None}
-        scheduled = moved(pin, "scheduled").model_copy(update=update)
-        store.put_pin(scheduled)
-        if pin.new_board:  # the CSV made the board
-            store.put_board(Board(name=pin.board))
-        return scheduled
-    error = _NOT_FOUND if found is None else (found.error or "Pinterest didn't schedule it")
+        return _scheduled(store, pin, found)
+    error = _failure(found, last=last)
+    if error is None:
+        return pin  # not made yet: the next check looks again
     back = moved(pin, "approved").model_copy(update={"error": error})
     store.put_pin(back)
     return back
+
+
+def _scheduled(store: PinterestStore, pin: Pin, found: SeenPin) -> Pin:
+    update = {"pinterest_id": found.pinterest_id or pin.pinterest_id, "error": None}
+    scheduled = moved(pin, "scheduled").model_copy(update=update)
+    store.put_pin(scheduled)
+    if pin.new_board:  # the CSV made the board
+        store.put_board(Board(name=pin.board))
+    return scheduled
+
+
+def _failure(found: SeenPin | None, *, last: bool) -> str | None:
+    """Why a pin the check didn't find scheduled failed; ``None`` while it may yet appear."""
+    if found is not None and found.status == "failed":
+        return found.error or "Pinterest didn't schedule it"
+    return _NOT_FOUND if last else None
 
 
 def _record_boards(store: PinterestStore, boards: Sequence[SeenBoard], now: datetime) -> None:

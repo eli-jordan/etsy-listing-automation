@@ -12794,7 +12794,7 @@ export interface components {
        * Status
        * @enum {string}
        */
-      status: "scheduled" | "failed";
+      status: "scheduled" | "missing" | "failed";
     };
     /**
      * SellerTag
