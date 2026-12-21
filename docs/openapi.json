@@ -77,6 +77,62 @@
         "title": "ActionDone",
         "type": "object"
       },
+      "AgentSettings": {
+        "additionalProperties": false,
+        "description": "The pin week's T3 thread. The first save copies ``t3_project``, ``provider``, ``model``\nand ``options`` from ``custom_designs.design_runs``.",
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "object"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "t3_project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T3 Project"
+          },
+          "timeout_minutes": {
+            "default": 60,
+            "description": "How long a build turn may run before the week is marked ready as it stands.",
+            "maximum": 600.0,
+            "minimum": 5.0,
+            "title": "Timeout Minutes",
+            "type": "integer"
+          }
+        },
+        "title": "AgentSettings",
+        "type": "object"
+      },
       "AgentThread": {
         "additionalProperties": false,
         "description": "The owner's one T3 thread, which every design run of its is sent into.",
@@ -1680,6 +1736,23 @@
           "message"
         ],
         "title": "BackupWarning",
+        "type": "object"
+      },
+      "BalanceSettings": {
+        "additionalProperties": false,
+        "description": "Spec, *Which listings get pinned*: the What to pin split.",
+        "properties": {
+          "auto": {
+            "default": true,
+            "description": "Auto-adjust from clicks; ``shares`` is used only when this is off.",
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "shares": {
+            "$ref": "#/components/schemas/Shares"
+          }
+        },
+        "title": "BalanceSettings",
         "type": "object"
       },
       "BatchApplyRequest": {
@@ -5529,6 +5602,20 @@
         "title": "DriftDTO",
         "type": "object"
       },
+      "EasterRule": {
+        "additionalProperties": false,
+        "description": "Western Easter Sunday.",
+        "properties": {
+          "kind": {
+            "const": "easter",
+            "default": "easter",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "EasterRule",
+        "type": "object"
+      },
       "EditorModel": {
         "properties": {
           "cost": {
@@ -6947,6 +7034,36 @@
           "placeholder"
         ],
         "title": "FilledSegment",
+        "type": "object"
+      },
+      "FixedRule": {
+        "additionalProperties": false,
+        "description": "The same date every year, such as February 14.",
+        "properties": {
+          "day": {
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "fixed",
+            "default": "fixed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "month": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "day"
+        ],
+        "title": "FixedRule",
         "type": "object"
       },
       "FollowUpItem": {
@@ -10130,6 +10247,30 @@
         "title": "MaskHistoryStroke",
         "type": "object"
       },
+      "MatchedListing": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "description": "``Always``, ``Section <name>`` or ``Keyword <keyword>``.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "reason"
+        ],
+        "title": "MatchedListing",
+        "type": "object"
+      },
       "MediaChangeDTO": {
         "properties": {
           "after": {
@@ -10488,6 +10629,34 @@
         "title": "MessageSource",
         "type": "object"
       },
+      "MixSettings": {
+        "additionalProperties": false,
+        "description": "Spec, *What a pin looks like*: at 7 a week, 2 AI scenes and 1 slideshow.",
+        "properties": {
+          "auto": {
+            "default": true,
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "scenes_per_week": {
+            "default": 2,
+            "description": "Used when ``auto`` is off; the rest of the week is app-made.",
+            "maximum": 14.0,
+            "minimum": 0.0,
+            "title": "Scenes Per Week",
+            "type": "integer"
+          },
+          "videos_per_week": {
+            "default": 1,
+            "maximum": 14.0,
+            "minimum": 0.0,
+            "title": "Videos Per Week",
+            "type": "integer"
+          }
+        },
+        "title": "MixSettings",
+        "type": "object"
+      },
       "MockupChoice": {
         "additionalProperties": false,
         "description": "Always-explicit template reference -- there is no bare-colour\nshorthand. ``colour`` is required when the referenced template is\n``colour-matrix`` kind (which colour's photo) and must be omitted for\n``multiple``/``single`` kind (exactly one output each, nothing to\ndisambiguate).",
@@ -10522,6 +10691,29 @@
           "template"
         ],
         "title": "MockupChoice",
+        "type": "object"
+      },
+      "MonthRule": {
+        "additionalProperties": false,
+        "description": "A whole month, such as Black History Month: the occasion's day is the month's last.",
+        "properties": {
+          "kind": {
+            "const": "month",
+            "default": "month",
+            "title": "Kind",
+            "type": "string"
+          },
+          "month": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "title": "MonthRule",
         "type": "object"
       },
       "MultiplePreviewRequest": {
@@ -10767,6 +10959,24 @@
           "label"
         ],
         "title": "NeedsYouOrder",
+        "type": "object"
+      },
+      "NeveredListing": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title"
+        ],
+        "title": "NeveredListing",
         "type": "object"
       },
       "NewDevice": {
@@ -11075,6 +11285,335 @@
           }
         },
         "title": "NotificationsSettings",
+        "type": "object"
+      },
+      "NthWeekdayRule": {
+        "additionalProperties": false,
+        "description": "The nth weekday of a month (2nd Sunday in May), or the last one with ``n: -1``.",
+        "properties": {
+          "kind": {
+            "const": "nth_weekday",
+            "default": "nth_weekday",
+            "title": "Kind",
+            "type": "string"
+          },
+          "month": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month",
+            "type": "integer"
+          },
+          "n": {
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              -1
+            ],
+            "title": "N",
+            "type": "integer"
+          },
+          "offset_days": {
+            "default": 0,
+            "description": "Days after that weekday: Black Friday is the day after the 4th Thursday in November\n(the prototype's ``plus``).",
+            "maximum": 7.0,
+            "minimum": -7.0,
+            "title": "Offset Days",
+            "type": "integer"
+          },
+          "weekday": {
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "title": "Weekday",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "weekday",
+          "n"
+        ],
+        "title": "NthWeekdayRule",
+        "type": "object"
+      },
+      "Occasion": {
+        "additionalProperties": false,
+        "description": "An entry on This Year.",
+        "properties": {
+          "always": {
+            "default": [],
+            "description": "Listing names matched by hand.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Always",
+            "type": "array"
+          },
+          "id": {
+            "description": "Stable across renames: the routes and the YAML's row matching use it.",
+            "title": "Id",
+            "type": "string"
+          },
+          "keywords": {
+            "default": [],
+            "description": "Matched as whole words, case-insensitive, against each listing's title and tags.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "lead_days": {
+            "description": "Pinning starts this many days before the occasion's day (or its month's first day).",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Lead Days",
+            "type": "integer"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "never": {
+            "default": [],
+            "description": "Listing names kept out by hand, even when they match otherwise.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Never",
+            "type": "array"
+          },
+          "rule": {
+            "discriminator": {
+              "mapping": {
+                "easter": "#/components/schemas/EasterRule",
+                "fixed": "#/components/schemas/FixedRule",
+                "month": "#/components/schemas/MonthRule",
+                "nth_weekday": "#/components/schemas/NthWeekdayRule"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FixedRule"
+              },
+              {
+                "$ref": "#/components/schemas/NthWeekdayRule"
+              },
+              {
+                "$ref": "#/components/schemas/EasterRule"
+              },
+              {
+                "$ref": "#/components/schemas/MonthRule"
+              }
+            ],
+            "title": "Rule"
+          },
+          "sections": {
+            "default": [],
+            "description": "Shop sections whose listings all match, by name.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rule",
+          "lead_days"
+        ],
+        "title": "Occasion",
+        "type": "object"
+      },
+      "OccasionBody": {
+        "additionalProperties": false,
+        "description": "An occasion as the form saves it; its id is the path's.",
+        "properties": {
+          "always": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Always",
+            "type": "array"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "lead_days": {
+            "title": "Lead Days",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "never": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Never",
+            "type": "array"
+          },
+          "rule": {
+            "discriminator": {
+              "mapping": {
+                "easter": "#/components/schemas/EasterRule",
+                "fixed": "#/components/schemas/FixedRule",
+                "month": "#/components/schemas/MonthRule",
+                "nth_weekday": "#/components/schemas/NthWeekdayRule"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FixedRule"
+              },
+              {
+                "$ref": "#/components/schemas/NthWeekdayRule"
+              },
+              {
+                "$ref": "#/components/schemas/EasterRule"
+              },
+              {
+                "$ref": "#/components/schemas/MonthRule"
+              }
+            ],
+            "title": "Rule"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "rule",
+          "lead_days"
+        ],
+        "title": "OccasionBody",
+        "type": "object"
+      },
+      "OccasionListings": {
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/MatchedListing"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "never": {
+            "description": "Listings kept out by hand, which the matched dialog lists last, struck through.",
+            "items": {
+              "$ref": "#/components/schemas/NeveredListing"
+            },
+            "title": "Never",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches",
+          "never"
+        ],
+        "title": "OccasionListings",
+        "type": "object"
+      },
+      "OccasionRow": {
+        "description": "One row of This Year: the occasion and its next occurrence from today.",
+        "properties": {
+          "active": {
+            "description": "Today is inside the active window.",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "day": {
+            "description": "The occasion's day, which ends the window; a whole month's last day.",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "first": {
+            "description": "The occasion's first day; a whole month's 1st.",
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "matches": {
+            "description": "Listings the occasion matches, after Never.",
+            "title": "Matches",
+            "type": "integer"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "start": {
+            "description": "The active window's first day.",
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occasion",
+          "start",
+          "first",
+          "day",
+          "active",
+          "matches"
+        ],
+        "title": "OccasionRow",
+        "type": "object"
+      },
+      "OccasionsResponse": {
+        "properties": {
+          "occasions": {
+            "description": "By the next occurrence's day, soonest first.",
+            "items": {
+              "$ref": "#/components/schemas/OccasionRow"
+            },
+            "title": "Occasions",
+            "type": "array"
+          },
+          "revision": {
+            "description": "Send it back as ``If-Match`` with the next write.",
+            "title": "Revision",
+            "type": "string"
+          },
+          "sections": {
+            "description": "The shop sections the listings file under, for the form's chips.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision",
+          "occasions",
+          "sections"
+        ],
+        "title": "OccasionsResponse",
         "type": "object"
       },
       "OrderEvent": {
@@ -12602,6 +13141,140 @@
         "title": "PictureVersions",
         "type": "object"
       },
+      "PinterestSettingsChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
+          },
+          "mix": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mix"
+          },
+          "posting": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posting"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The keys to change; each replaces its value whole.",
+            "title": "Schedule"
+          }
+        },
+        "title": "PinterestSettingsChanges",
+        "type": "object"
+      },
+      "PinterestSettingsResponse": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentSettings"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/BalanceSettings"
+          },
+          "logo": {
+            "title": "Logo",
+            "type": "string"
+          },
+          "mix": {
+            "$ref": "#/components/schemas/MixSettings"
+          },
+          "posting": {
+            "$ref": "#/components/schemas/PostingSettings"
+          },
+          "revision": {
+            "description": "Send it back as ``If-Match`` with the next write.",
+            "title": "Revision",
+            "type": "string"
+          },
+          "scenes": {
+            "$ref": "#/components/schemas/ScenesSettings"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/ScheduleSettings"
+          }
+        },
+        "required": [
+          "revision",
+          "schedule",
+          "balance",
+          "mix",
+          "scenes",
+          "agent",
+          "posting",
+          "logo"
+        ],
+        "title": "PinterestSettingsResponse",
+        "type": "object"
+      },
       "PixelSize": {
         "properties": {
           "height": {
@@ -13135,6 +13808,46 @@
           "placements"
         ],
         "title": "PositionedListingResponse",
+        "type": "object"
+      },
+      "PostingSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "account_time_zone": {
+            "default": "America/New_York",
+            "description": "The Pinterest account's zone, which reads the CSV's publish dates.",
+            "title": "Account Time Zone",
+            "type": "string"
+          },
+          "link_base": {
+            "default": "https://naturallyinkedstudio.etsy.com/listing/",
+            "title": "Link Base",
+            "type": "string"
+          },
+          "pages_clone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The local clone the agent pushes media from; the skill asks for it once.",
+            "title": "Pages Clone"
+          },
+          "pages_repo": {
+            "default": "eli-jordan/naturallyinkedstudio-pins",
+            "title": "Pages Repo",
+            "type": "string"
+          },
+          "pages_url": {
+            "default": "https://eli-jordan.github.io/naturallyinkedstudio-pins/",
+            "title": "Pages Url",
+            "type": "string"
+          }
+        },
+        "title": "PostingSettings",
         "type": "object"
       },
       "PreferProofRequest": {
@@ -16017,6 +16730,90 @@
         "title": "SceneCheckResponse",
         "type": "object"
       },
+      "ScenesSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "monthly_budget": {
+            "default": 15,
+            "description": "Kittl AI scenes a month; each new or remade scene uses one.",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Monthly Budget",
+            "type": "integer"
+          }
+        },
+        "title": "ScenesSettings",
+        "type": "object"
+      },
+      "ScheduleSettings": {
+        "additionalProperties": false,
+        "description": "Spec, *Pins per week and posting time*.",
+        "properties": {
+          "days": {
+            "default": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "description": "The posting days; above 7 a week, some get a second pin at ``second_pin_at``.",
+            "items": {
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ],
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "pins_per_week": {
+            "default": 7,
+            "maximum": 14.0,
+            "minimum": 1.0,
+            "title": "Pins Per Week",
+            "type": "integer"
+          },
+          "post_at": {
+            "default": "20:00",
+            "description": "US Eastern.",
+            "enum": [
+              "20:00",
+              "12:00",
+              "09:00"
+            ],
+            "title": "Post At",
+            "type": "string"
+          },
+          "prepare": {
+            "default": "sat-09:00",
+            "description": "When next week's pins are built, in the PC's time zone.",
+            "enum": [
+              "sat-09:00",
+              "sun-09:00",
+              "fri-18:00"
+            ],
+            "title": "Prepare",
+            "type": "string"
+          },
+          "second_pin_at": {
+            "default": "12:00",
+            "description": "US Eastern, for the pins above one a day.",
+            "title": "Second Pin At",
+            "type": "string"
+          }
+        },
+        "title": "ScheduleSettings",
+        "type": "object"
+      },
       "ScoredListing": {
         "description": "One scored comparable listing, as the top listings panel shows it.",
         "properties": {
@@ -16569,6 +17366,34 @@
           }
         },
         "title": "ShadeConfig",
+        "type": "object"
+      },
+      "Shares": {
+        "additionalProperties": false,
+        "properties": {
+          "best": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Best",
+            "type": "integer"
+          },
+          "new": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "New",
+            "type": "integer"
+          },
+          "seasonal": {
+            "default": 60,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Seasonal",
+            "type": "integer"
+          }
+        },
+        "title": "Shares",
         "type": "object"
       },
       "ShipByMove": {
@@ -17781,6 +18606,46 @@
           "auth"
         ],
         "title": "SubscriptionKeys",
+        "type": "object"
+      },
+      "SuggestRequest": {
+        "properties": {
+          "name": {
+            "description": "The occasion's name as the form has it.",
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SuggestRequest",
+        "type": "object"
+      },
+      "SuggestResponse": {
+        "properties": {
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "sections": {
+            "description": "Only the shop's own sections.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections",
+          "keywords"
+        ],
+        "title": "SuggestResponse",
         "type": "object"
       },
       "SwatchResponse": {
@@ -28183,6 +29048,406 @@
         "summary": "Ship By Note",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/pinterest/occasions": {
+      "get": {
+        "description": "This Year: every occasion with its next occurrence and match count.",
+        "operationId": "list_occasions_api_pinterest_occasions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccasionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Occasions",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/occasions/suggest": {
+      "post": {
+        "description": "Asks AI, in one waited T3 turn, for the occasion's sections and keywords; nothing is\nsaved until the form is.",
+        "operationId": "suggest_sections_and_keywords_api_pinterest_occasions_suggest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The T3 turn failed or answered nonsense"
+          }
+        },
+        "summary": "Suggest Sections And Keywords",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/occasions/{occasion_id}": {
+      "delete": {
+        "operationId": "delete_occasion_api_pinterest_occasions__occasion_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occasion_id",
+            "required": true,
+            "schema": {
+              "title": "Occasion Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccasionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No occasion with that id"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "The file changed since the `If-Match` revision"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "An edit it refuses"
+          }
+        },
+        "summary": "Delete Occasion",
+        "tags": [
+          "pinterest"
+        ]
+      },
+      "get": {
+        "operationId": "read_occasion_api_pinterest_occasions__occasion_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occasion_id",
+            "required": true,
+            "schema": {
+              "title": "Occasion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccasionRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No occasion with that id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Occasion",
+        "tags": [
+          "pinterest"
+        ]
+      },
+      "put": {
+        "description": "Saves the occasion in its place, or adds it last. The first save writes the seeded\noccasions out with it.",
+        "operationId": "put_occasion_api_pinterest_occasions__occasion_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occasion_id",
+            "required": true,
+            "schema": {
+              "title": "Occasion Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OccasionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccasionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "The file changed since the `If-Match` revision"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "An edit it refuses"
+          }
+        },
+        "summary": "Put Occasion",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/occasions/{occasion_id}/listings": {
+      "get": {
+        "description": "The occasion's matches, by the same rule as its count and the shortlist.",
+        "operationId": "occasion_listings_api_pinterest_occasions__occasion_id__listings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occasion_id",
+            "required": true,
+            "schema": {
+              "title": "Occasion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccasionListings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No occasion with that id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Occasion Listings",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/settings": {
+      "get": {
+        "operationId": "read_settings_api_pinterest_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinterestSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Settings",
+        "tags": [
+          "pinterest"
+        ]
+      },
+      "patch": {
+        "description": "The first save writes every default and the seeded occasions out, with the design\nagent's T3 project, provider, model and options as the pin weeks' agent.",
+        "operationId": "edit_settings_api_pinterest_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinterestSettingsChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinterestSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "The file changed since the `If-Match` revision"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "An edit it refuses"
+          }
+        },
+        "summary": "Edit Settings",
+        "tags": [
+          "pinterest"
         ]
       }
     },

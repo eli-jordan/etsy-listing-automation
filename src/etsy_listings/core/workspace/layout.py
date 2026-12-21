@@ -7,6 +7,10 @@ EXCEPTIONS_FILE = "exceptions.yaml"
 SETTINGS_FILE = "settings.yaml"
 """The seller's tunable settings -- today the market scoring weights
 (features/market-seo-20260924/spec.md, *Scoring*). Optional: absent means every default."""
+PINTEREST_FILE = "pinterest.yaml"
+"""Weekly Pinterest pins: the schedule, balance, mix, scene budget, agent, posting and the
+seller's occasions (Pinterest technical design, *Configuration*). Optional: absent means every
+default, the seeded occasions included, until the first save writes them."""
 ENV_FILE = ".env"
 AUTH_DIR = ".auth"
 ETSY_TOKENS_FILE = "etsy-tokens.json"

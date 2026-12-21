@@ -2862,6 +2862,112 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pinterest/occasions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Occasions
+     * @description This Year: every occasion with its next occurrence and match count.
+     */
+    get: operations["list_occasions_api_pinterest_occasions_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/occasions/suggest": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Suggest Sections And Keywords
+     * @description Asks AI, in one waited T3 turn, for the occasion's sections and keywords; nothing is
+     *     saved until the form is.
+     */
+    post: operations["suggest_sections_and_keywords_api_pinterest_occasions_suggest_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/occasions/{occasion_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Occasion */
+    get: operations["read_occasion_api_pinterest_occasions__occasion_id__get"];
+    /**
+     * Put Occasion
+     * @description Saves the occasion in its place, or adds it last. The first save writes the seeded
+     *     occasions out with it.
+     */
+    put: operations["put_occasion_api_pinterest_occasions__occasion_id__put"];
+    post?: never;
+    /** Delete Occasion */
+    delete: operations["delete_occasion_api_pinterest_occasions__occasion_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/occasions/{occasion_id}/listings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Occasion Listings
+     * @description The occasion's matches, by the same rule as its count and the shortlist.
+     */
+    get: operations["occasion_listings_api_pinterest_occasions__occasion_id__listings_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Settings */
+    get: operations["read_settings_api_pinterest_settings_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Edit Settings
+     * @description The first save writes every default and the seeded occasions out, with the design
+     *     agent's T3 project, provider, model and options as the pin weeks' agent.
+     */
+    patch: operations["edit_settings_api_pinterest_settings_patch"];
+    trace?: never;
+  };
   "/api/preparation/coverage": {
     parameters: {
       query?: never;
@@ -3862,6 +3968,29 @@ export interface components {
       text: string;
     };
     /**
+     * AgentSettings
+     * @description The pin week's T3 thread. The first save copies ``t3_project``, ``provider``, ``model``
+     *     and ``options`` from ``custom_designs.design_runs``.
+     */
+    AgentSettings: {
+      /** Model */
+      model?: string | null;
+      /** Options */
+      options?: {
+        [key: string]: string;
+      };
+      /** Provider */
+      provider?: string | null;
+      /** T3 Project */
+      t3_project?: string | null;
+      /**
+       * Timeout Minutes
+       * @description How long a build turn may run before the week is marked ready as it stands.
+       * @default 60
+       */
+      timeout_minutes: number;
+    };
+    /**
      * AgentThread
      * @description The owner's one T3 thread, which every design run of its is sent into.
      */
@@ -4646,6 +4775,19 @@ export interface components {
       kind: "off" | "repository_missing" | "stale" | "failed" | "behind" | "changed";
       /** Message */
       message: string;
+    };
+    /**
+     * BalanceSettings
+     * @description Spec, *Which listings get pinned*: the What to pin split.
+     */
+    BalanceSettings: {
+      /**
+       * Auto
+       * @description Auto-adjust from clicks; ``shares`` is used only when this is off.
+       * @default true
+       */
+      auto: boolean;
+      shares?: components["schemas"]["Shares"];
     };
     /** BatchApplyRequest */
     BatchApplyRequest: {
@@ -6408,6 +6550,17 @@ export interface components {
       /** Path */
       path: string;
     };
+    /**
+     * EasterRule
+     * @description Western Easter Sunday.
+     */
+    EasterRule: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "easter";
+    };
     /** EditorModel */
     EditorModel: {
       /** Cost */
@@ -7033,6 +7186,21 @@ export interface components {
       placeholder: string | null;
       /** Text */
       text: string;
+    };
+    /**
+     * FixedRule
+     * @description The same date every year, such as February 14.
+     */
+    FixedRule: {
+      /** Day */
+      day: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "fixed";
+      /** Month */
+      month: number;
     };
     /** FollowUpItem */
     FollowUpItem: {
@@ -8362,6 +8530,18 @@ export interface components {
       before: string;
       operation: components["schemas"]["Stroke"];
     };
+    /** MatchedListing */
+    MatchedListing: {
+      /** Name */
+      name: string;
+      /**
+       * Reason
+       * @description ``Always``, ``Section <name>`` or ``Keyword <keyword>``.
+       */
+      reason: string;
+      /** Title */
+      title: string;
+    };
     /** MediaChangeDTO */
     MediaChangeDTO: {
       /** After */
@@ -8521,6 +8701,28 @@ export interface components {
       text?: string | null;
     };
     /**
+     * MixSettings
+     * @description Spec, *What a pin looks like*: at 7 a week, 2 AI scenes and 1 slideshow.
+     */
+    MixSettings: {
+      /**
+       * Auto
+       * @default true
+       */
+      auto: boolean;
+      /**
+       * Scenes Per Week
+       * @description Used when ``auto`` is off; the rest of the week is app-made.
+       * @default 2
+       */
+      scenes_per_week: number;
+      /**
+       * Videos Per Week
+       * @default 1
+       */
+      videos_per_week: number;
+    };
+    /**
      * MockupChoice
      * @description Always-explicit template reference -- there is no bare-colour
      *     shorthand. ``colour`` is required when the referenced template is
@@ -8534,6 +8736,19 @@ export interface components {
       sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
+    };
+    /**
+     * MonthRule
+     * @description A whole month, such as Black History Month: the occasion's day is the month's last.
+     */
+    MonthRule: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "month";
+      /** Month */
+      month: number;
     };
     /** MultiplePreviewRequest */
     MultiplePreviewRequest: {
@@ -8643,6 +8858,13 @@ export interface components {
         | null;
       /** Receipt */
       receipt: number;
+    };
+    /** NeveredListing */
+    NeveredListing: {
+      /** Name */
+      name: string;
+      /** Title */
+      title: string;
     };
     /** NewDevice */
     NewDevice: {
@@ -8793,6 +9015,171 @@ export interface components {
        * @default 10:00
        */
       rollup_time: string;
+    };
+    /**
+     * NthWeekdayRule
+     * @description The nth weekday of a month (2nd Sunday in May), or the last one with ``n: -1``.
+     */
+    NthWeekdayRule: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "nth_weekday";
+      /** Month */
+      month: number;
+      /**
+       * N
+       * @enum {integer}
+       */
+      n: 1 | 2 | 3 | 4 | 5 | -1;
+      /**
+       * Offset Days
+       * @description Days after that weekday: Black Friday is the day after the 4th Thursday in November
+       *     (the prototype's ``plus``).
+       * @default 0
+       */
+      offset_days: number;
+      /**
+       * Weekday
+       * @enum {string}
+       */
+      weekday: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+    };
+    /**
+     * Occasion
+     * @description An entry on This Year.
+     */
+    Occasion: {
+      /**
+       * Always
+       * @description Listing names matched by hand.
+       * @default []
+       */
+      always: string[];
+      /**
+       * Id
+       * @description Stable across renames: the routes and the YAML's row matching use it.
+       */
+      id: string;
+      /**
+       * Keywords
+       * @description Matched as whole words, case-insensitive, against each listing's title and tags.
+       * @default []
+       */
+      keywords: string[];
+      /**
+       * Lead Days
+       * @description Pinning starts this many days before the occasion's day (or its month's first day).
+       */
+      lead_days: number;
+      /** Name */
+      name: string;
+      /**
+       * Never
+       * @description Listing names kept out by hand, even when they match otherwise.
+       * @default []
+       */
+      never: string[];
+      /** Rule */
+      rule:
+        | components["schemas"]["FixedRule"]
+        | components["schemas"]["NthWeekdayRule"]
+        | components["schemas"]["EasterRule"]
+        | components["schemas"]["MonthRule"];
+      /**
+       * Sections
+       * @description Shop sections whose listings all match, by name.
+       * @default []
+       */
+      sections: string[];
+    };
+    /**
+     * OccasionBody
+     * @description An occasion as the form saves it; its id is the path's.
+     */
+    OccasionBody: {
+      /** Always */
+      always?: string[];
+      /** Keywords */
+      keywords?: string[];
+      /** Lead Days */
+      lead_days: number;
+      /** Name */
+      name: string;
+      /** Never */
+      never?: string[];
+      /** Rule */
+      rule:
+        | components["schemas"]["FixedRule"]
+        | components["schemas"]["NthWeekdayRule"]
+        | components["schemas"]["EasterRule"]
+        | components["schemas"]["MonthRule"];
+      /** Sections */
+      sections?: string[];
+    };
+    /** OccasionListings */
+    OccasionListings: {
+      /** Matches */
+      matches: components["schemas"]["MatchedListing"][];
+      /**
+       * Never
+       * @description Listings kept out by hand, which the matched dialog lists last, struck through.
+       */
+      never: components["schemas"]["NeveredListing"][];
+    };
+    /**
+     * OccasionRow
+     * @description One row of This Year: the occasion and its next occurrence from today.
+     */
+    OccasionRow: {
+      /**
+       * Active
+       * @description Today is inside the active window.
+       */
+      active: boolean;
+      /**
+       * Day
+       * Format: date
+       * @description The occasion's day, which ends the window; a whole month's last day.
+       */
+      day: string;
+      /**
+       * First
+       * Format: date
+       * @description The occasion's first day; a whole month's 1st.
+       */
+      first: string;
+      /**
+       * Matches
+       * @description Listings the occasion matches, after Never.
+       */
+      matches: number;
+      occasion: components["schemas"]["Occasion"];
+      /**
+       * Start
+       * Format: date
+       * @description The active window's first day.
+       */
+      start: string;
+    };
+    /** OccasionsResponse */
+    OccasionsResponse: {
+      /**
+       * Occasions
+       * @description By the next occurrence's day, soonest first.
+       */
+      occasions: components["schemas"]["OccasionRow"][];
+      /**
+       * Revision
+       * @description Send it back as ``If-Match`` with the next write.
+       */
+      revision: string;
+      /**
+       * Sections
+       * @description The shop sections the listings file under, for the form's chips.
+       */
+      sections: string[];
     };
     /**
      * OrderEvent
@@ -9382,6 +9769,54 @@ export interface components {
        */
       scene: string;
     };
+    /** PinterestSettingsChanges */
+    PinterestSettingsChanges: {
+      /** Agent */
+      agent?: {
+        [key: string]: unknown;
+      } | null;
+      /** Balance */
+      balance?: {
+        [key: string]: unknown;
+      } | null;
+      /** Logo */
+      logo?: string | null;
+      /** Mix */
+      mix?: {
+        [key: string]: unknown;
+      } | null;
+      /** Posting */
+      posting?: {
+        [key: string]: unknown;
+      } | null;
+      /** Scenes */
+      scenes?: {
+        [key: string]: unknown;
+      } | null;
+      /**
+       * Schedule
+       * @description The keys to change; each replaces its value whole.
+       */
+      schedule?: {
+        [key: string]: unknown;
+      } | null;
+    };
+    /** PinterestSettingsResponse */
+    PinterestSettingsResponse: {
+      agent: components["schemas"]["AgentSettings"];
+      balance: components["schemas"]["BalanceSettings"];
+      /** Logo */
+      logo: string;
+      mix: components["schemas"]["MixSettings"];
+      posting: components["schemas"]["PostingSettings"];
+      /**
+       * Revision
+       * @description Send it back as ``If-Match`` with the next write.
+       */
+      revision: string;
+      scenes: components["schemas"]["ScenesSettings"];
+      schedule: components["schemas"]["ScheduleSettings"];
+    };
     /** PixelSize */
     PixelSize: {
       /** Height */
@@ -9622,6 +10057,35 @@ export interface components {
       listing: string;
       /** Placements */
       placements: string[];
+    };
+    /** PostingSettings */
+    PostingSettings: {
+      /**
+       * Account Time Zone
+       * @description The Pinterest account's zone, which reads the CSV's publish dates.
+       * @default America/New_York
+       */
+      account_time_zone: string;
+      /**
+       * Link Base
+       * @default https://naturallyinkedstudio.etsy.com/listing/
+       */
+      link_base: string;
+      /**
+       * Pages Clone
+       * @description The local clone the agent pushes media from; the skill asks for it once.
+       */
+      pages_clone?: string | null;
+      /**
+       * Pages Repo
+       * @default eli-jordan/naturallyinkedstudio-pins
+       */
+      pages_repo: string;
+      /**
+       * Pages Url
+       * @default https://eli-jordan.github.io/naturallyinkedstudio-pins/
+       */
+      pages_url: string;
     };
     /** PreferProofRequest */
     PreferProofRequest: {
@@ -10907,6 +11371,60 @@ export interface components {
       /** Changed */
       changed: boolean;
     };
+    /** ScenesSettings */
+    ScenesSettings: {
+      /**
+       * Monthly Budget
+       * @description Kittl AI scenes a month; each new or remade scene uses one.
+       * @default 15
+       */
+      monthly_budget: number;
+    };
+    /**
+     * ScheduleSettings
+     * @description Spec, *Pins per week and posting time*.
+     */
+    ScheduleSettings: {
+      /**
+       * Days
+       * @description The posting days; above 7 a week, some get a second pin at ``second_pin_at``.
+       * @default [
+       *       "mon",
+       *       "tue",
+       *       "wed",
+       *       "thu",
+       *       "fri",
+       *       "sat",
+       *       "sun"
+       *     ]
+       */
+      days: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+      /**
+       * Pins Per Week
+       * @default 7
+       */
+      pins_per_week: number;
+      /**
+       * Post At
+       * @description US Eastern.
+       * @default 20:00
+       * @enum {string}
+       */
+      post_at: "20:00" | "12:00" | "09:00";
+      /**
+       * Prepare
+       * @description When next week's pins are built, in the PC's time zone.
+       * @default sat-09:00
+       * @enum {string}
+       */
+      prepare: "sat-09:00" | "sun-09:00" | "fri-18:00";
+      /**
+       * Second Pin At
+       * @description US Eastern, for the pins above one a day.
+       * @default 12:00
+       */
+      second_pin_at: string;
+    };
     /**
      * ScoredListing
      * @description One scored comparable listing, as the top listings panel shows it.
@@ -11180,6 +11698,24 @@ export interface components {
        * @default 0.6
        */
       opacity: number;
+    };
+    /** Shares */
+    Shares: {
+      /**
+       * Best
+       * @default 20
+       */
+      best: number;
+      /**
+       * New
+       * @default 20
+       */
+      new: number;
+      /**
+       * Seasonal
+       * @default 60
+       */
+      seasonal: number;
     };
     /** ShipByMove */
     ShipByMove: {
@@ -11648,6 +12184,24 @@ export interface components {
       auth: string;
       /** P256Dh */
       p256dh: string;
+    };
+    /** SuggestRequest */
+    SuggestRequest: {
+      /**
+       * Name
+       * @description The occasion's name as the form has it.
+       */
+      name: string;
+    };
+    /** SuggestResponse */
+    SuggestResponse: {
+      /** Keywords */
+      keywords: string[];
+      /**
+       * Sections
+       * @description Only the shop's own sections.
+       */
+      sections: string[];
     };
     /**
      * SwatchResponse
@@ -18511,6 +19065,309 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_occasions_api_pinterest_occasions_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OccasionsResponse"];
+        };
+      };
+    };
+  };
+  suggest_sections_and_keywords_api_pinterest_occasions_suggest_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SuggestRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SuggestResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description The T3 turn failed or answered nonsense */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  read_occasion_api_pinterest_occasions__occasion_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        occasion_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OccasionRow"];
+        };
+      };
+      /** @description No occasion with that id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  put_occasion_api_pinterest_occasions__occasion_id__put: {
+    parameters: {
+      query?: never;
+      header: {
+        "if-match": string;
+      };
+      path: {
+        occasion_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OccasionBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OccasionsResponse"];
+        };
+      };
+      /** @description The file changed since the `If-Match` revision */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+      /** @description An edit it refuses */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+    };
+  };
+  delete_occasion_api_pinterest_occasions__occasion_id__delete: {
+    parameters: {
+      query?: never;
+      header: {
+        "if-match": string;
+      };
+      path: {
+        occasion_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OccasionsResponse"];
+        };
+      };
+      /** @description No occasion with that id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed since the `If-Match` revision */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+      /** @description An edit it refuses */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+    };
+  };
+  occasion_listings_api_pinterest_occasions__occasion_id__listings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        occasion_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OccasionListings"];
+        };
+      };
+      /** @description No occasion with that id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  read_settings_api_pinterest_settings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PinterestSettingsResponse"];
+        };
+      };
+    };
+  };
+  edit_settings_api_pinterest_settings_patch: {
+    parameters: {
+      query?: never;
+      header: {
+        "if-match": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PinterestSettingsChanges"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PinterestSettingsResponse"];
+        };
+      };
+      /** @description The file changed since the `If-Match` revision */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+      /** @description An edit it refuses */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };

@@ -68,6 +68,7 @@ from etsy_listings.server.api.message_files import router as message_files_route
 from etsy_listings.server.api.mockup_previews import router as mockup_previews_router
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
+from etsy_listings.server.api.pinterest import router as pinterest_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
@@ -261,6 +262,7 @@ API_ROUTERS = (
     seo_router,
     shop_router,
     workspace_settings_router,
+    pinterest_router,
     backup_router,
     design_runs_router,
     order_list_router,

@@ -143,7 +143,8 @@ occasions:
     never: []
 ```
 
-Rule kinds: `fixed` (month, day), `nth_weekday` (month, weekday, n where -1 is last), `easter`
+Rule kinds: `fixed` (month, day), `nth_weekday` (month, weekday `mon`–`sun`, n where -1 is
+last, and `offset_days`, so Black Friday is the 4th Thursday in November plus one), `easter`
 (Western Easter Sunday, computed), `month` (month; the occasion's day is the month's last day).
 
 ## Occasions and matching
@@ -360,7 +361,7 @@ so the page doesn't refetch.
 | `POST /api/pinterest/weeks/{id}/fill` | `{slot, listing}`: an app-made plain-mockup pin, wording from the listing's next unused variant or its Etsy title, board matched by the same rules the skill uses (section and keyword overlap with board names), else `new_board` with the section's name |
 | `GET /api/pinterest/listings?q=` | Eligible listings for Fill, shortlist first |
 | `GET /api/pinterest/options/{pin}` | The listing's mockups, colours and variants for Change image and the wording list |
-| `GET/PATCH /api/pinterest/settings`, `GET/PUT/DELETE /api/pinterest/occasions/{id}` | `pinterest.yaml` |
+| `GET/PATCH /api/pinterest/settings`, `GET /api/pinterest/occasions` (This Year's rows: next occurrence, active, match count, the shop's sections), `GET/PUT/DELETE /api/pinterest/occasions/{id}` | `pinterest.yaml` |
 | `GET /api/pinterest/occasions/{id}/listings` | The occasion's matches, with Always and Never |
 | `POST /api/pinterest/occasions/suggest` | Suggest sections and keywords |
 | `GET /api/pinterest/stats?from=&to=` | Totals, the clicks series and clicks per pin |

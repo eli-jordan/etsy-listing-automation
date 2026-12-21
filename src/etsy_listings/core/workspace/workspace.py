@@ -734,6 +734,7 @@ class Workspace:
         return sorted(p for p in _listed(self.pricing_plans_dir(), "**/*.yaml") if p.is_file())
 
     settings_file = _at(layout.SETTINGS_FILE)
+    pinterest_file = _at(layout.PINTEREST_FILE)
     exceptions_file = _at(layout.EXCEPTIONS_FILE)
     templates_dir = _at(layout.MOCKUP_TEMPLATES_DIR)
 
