@@ -5,7 +5,7 @@ threads."""
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -14,12 +14,19 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from etsy_listings.core.application.follow_up_jobs import server_jobs
-from etsy_listings.core.application.pinterest.jobs import BUILD_JOB, TURNS_JOB
+from etsy_listings.core.application.pinterest.jobs import (
+    BUILD_JOB,
+    TURNS_JOB,
+    PinterestPushes,
+    pin_week_jobs,
+)
 from etsy_listings.core.application.pinterest.weeks import build_week
 from etsy_listings.core.application.simulator.pin_week import RecordingT3
 from etsy_listings.core.application.simulator.state import SimulatorState
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, market_listing
 from etsy_listings.core.pinterest.signals import refresh_signals
+from etsy_listings.core.push.devices import DeviceStore
+from etsy_listings.core.push.sender import RecordingSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.simulator import SimulatorMode
@@ -118,3 +125,22 @@ def test_its_t3_records_a_week_s_turns_instead_of_starting_a_thread(
     assert (start.thread, start.title) == (week.thread_id, "Pinterest pins · Dec 28 – Jan 3")
     assert "Turn: build" in start.message
     assert (remake.thread, remake.message) == (week.thread_id, "Turn: remake")
+
+
+def test_the_seeded_week_s_approved_pins_get_a_recorded_post_turn(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    with _simulator(workspace, tmp_path) as client:
+        week = client.get("/api/pinterest/weeks/current").json()
+        client.post(f"/api/pinterest/weeks/{week['id']}/approve-all")
+    state = SimulatorState(workspace.root)
+    later = datetime.now(UTC) + timedelta(minutes=11)
+    clients = FakeClients(cli_host=ScriptedCliHost(installed={})).factories()
+    pushes = PinterestPushes(DeviceStore(workspace), RecordingSender())
+    jobs = pin_week_jobs(workspace, clients, pushes, clock=lambda: later, t3=RecordingT3(state))
+
+    next(job.run for job in jobs if job.name == TURNS_JOB)()
+
+    [turn] = state.read().pinterest_turns
+    assert turn.thread == week["thread_id"]
+    assert "Turn: post" in turn.message

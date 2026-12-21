@@ -173,6 +173,9 @@ class Pin(_Model):
     pinterest_id: str | None = None
     url: str | None = None
     error: str | None = None
+    """Why it didn't post, or why it was missed."""
+    approved_at: datetime | None = None
+    """The seller's latest approval: a post turn waits 10 minutes after the week's last one."""
     stats: tuple[PinStats, ...] = ()
     history: tuple[PinSource, ...] = ()
     """Replaced sources, so remakes count against the scene budget."""
@@ -194,10 +197,24 @@ class Turn(_Model):
 
 
 class Upload(_Model):
+    """One post turn's CSV, from the turn that sends it to the check after Pinterest took it."""
+
     csv: str
+    """Workspace-relative."""
     sent_at: datetime
     pin_ids: tuple[str, ...]
+    """The pins the post turn sent; once uploaded, those the agent uploaded."""
+    uploaded_at: datetime | None = None
     verify_due: datetime | None = None
+    """3 hours after the upload, when Pinterest has processed the CSV (spikes, S3)."""
+    verified_at: datetime | None = None
+
+
+class NeedsYou(_Model):
+    """A post or verify turn that failed: shown on the week until a turn ends well."""
+
+    reason: str
+    at: datetime
 
 
 class PinWeek(_Model):
@@ -214,6 +231,7 @@ class PinWeek(_Model):
     timed_out: bool = False
     uploads: tuple[Upload, ...] = ()
     reminder_sent_at: datetime | None = None
+    needs_you: NeedsYou | None = None
 
 
 class Board(_Model):

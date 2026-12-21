@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from etsy_listings.core.application.dependencies import ClientFactories
+from etsy_listings.core.application.pinterest.posting import run_turns
 from etsy_listings.core.application.pinterest.weeks import (
     PinterestPushes,
     build_week,
@@ -58,8 +59,10 @@ def pin_week_jobs(
         )
 
     def turns() -> None:
-        """Only the build timeout until the post, verify and read-back turns (PRs 9, 13)."""
-        end_timed_out_builds(workspace, pushes, now=clock())
+        """The build timeout, then posting (PR 9); the read-back turn arrives with PR 13."""
+        now = clock()
+        end_timed_out_builds(workspace, pushes, now=now)
+        run_turns(workspace, agent, pushes, now=now)
 
     return (
         TimedJob(BUILD_JOB, timedelta(minutes=5), build, label="Building next week's pins"),

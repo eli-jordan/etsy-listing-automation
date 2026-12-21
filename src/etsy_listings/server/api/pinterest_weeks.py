@@ -8,7 +8,8 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Request
 
-from etsy_listings.core.application.pinterest import weeks
+from etsy_listings.core.application.pinterest import posting, weeks
+from etsy_listings.core.application.pinterest.posting import Uploaded, Verified
 from etsy_listings.core.application.pinterest.weeks import AgentAnswer, NewPin, PinFields
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
@@ -60,4 +61,18 @@ def turn_failed(request: Request, week: date, body: TurnFailedRequest) -> AgentA
     """``pinterest turn failed``: the agent can't finish its turn; the seller hears why."""
     return weeks.turn_failed(
         app_state.workspace(request), _pushes(request), week, body.reason, now=datetime.now(UTC)
+    )
+
+
+@router.post("/weeks/{week}/uploaded", responses=_NO_WEEK)
+def week_uploaded(request: Request, week: date, body: Uploaded) -> AgentAnswer:
+    """``pinterest week uploaded``: ends a post turn; the check follows in 3 hours."""
+    return posting.week_uploaded(app_state.workspace(request), week, body, now=datetime.now(UTC))
+
+
+@router.post("/weeks/{week}/verified", responses=_NO_WEEK)
+def week_verified(request: Request, week: date, body: Verified) -> AgentAnswer:
+    """``pinterest week verified``: ends a verify turn with what the agent found."""
+    return posting.week_verified(
+        app_state.workspace(request), _pushes(request), week, body, now=datetime.now(UTC)
     )

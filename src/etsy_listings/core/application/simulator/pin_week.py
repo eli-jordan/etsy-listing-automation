@@ -60,6 +60,8 @@ scene is the square mockup itself, which the real intake refuses, so one render 
 _NEW_BOARD_SLOT: Final = 5
 _FAILED_SLOT: Final = 7
 _COLOURS: Final = ("#1f2a44", "#f3ead8")
+SEEDED_THREAD: Final = "simulator-pin-week-seeded"
+"""The seeded week's thread, so its post and verify turns are recorded like a built week's."""
 
 
 class RecordingT3(T3Client):
@@ -123,7 +125,13 @@ def seed_pin_week(workspace: Workspace, renders: Renders, *, now: datetime) -> P
         return None
     slots = week_slots(week_id, settings.schedule)
     week = PinWeek(
-        id=week_id, status="ready", created_at=now, ready_at=now, slots=slots, shortlist=shortlist
+        id=week_id,
+        status="ready",
+        thread_id=SEEDED_THREAD,
+        created_at=now,
+        ready_at=now,
+        slots=slots,
+        shortlist=shortlist,
     )
     store.put_week(week)
     link_base = settings.posting.link_base

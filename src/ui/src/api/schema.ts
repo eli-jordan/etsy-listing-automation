@@ -3123,6 +3123,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pinterest/pins/{pin}/retry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Retry Pin
+     * @description Try again on a pin that didn't post: approved again, for the next post turn.
+     */
+    post: operations["retry_pin_api_pinterest_pins__pin__retry_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/settings": {
     parameters: {
       query?: never;
@@ -3262,6 +3282,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pinterest/weeks/{week}/retry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Retry Week
+     * @description The posting-needs-you banner's Try again: the turn goes again on the job's next run.
+     */
+    post: operations["retry_week_api_pinterest_weeks__week__retry_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/weeks/{week}/turn-failed": {
     parameters: {
       query?: never;
@@ -3276,6 +3316,46 @@ export interface paths {
      * @description ``pinterest turn failed``: the agent can't finish its turn; the seller hears why.
      */
     post: operations["turn_failed_api_pinterest_weeks__week__turn_failed_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/weeks/{week}/uploaded": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Week Uploaded
+     * @description ``pinterest week uploaded``: ends a post turn; the check follows in 3 hours.
+     */
+    post: operations["week_uploaded_api_pinterest_weeks__week__uploaded_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/weeks/{week}/verified": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Week Verified
+     * @description ``pinterest week verified``: ends a verify turn with what the agent found.
+     */
+    post: operations["week_verified_api_pinterest_weeks__week__verified_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -10214,6 +10294,8 @@ export interface components {
     };
     /** Pin */
     Pin: {
+      /** Approved At */
+      approved_at?: string | null;
       /** Board */
       board: string;
       /** Description */
@@ -10415,6 +10497,11 @@ export interface components {
        * @description The week's Monday.
        */
       id: string;
+      /**
+       * Needs You
+       * @description Why the last post or verify turn failed, until one ends well or Try again.
+       */
+      needs_you: string | null;
       /** Ready At */
       ready_at: string | null;
       /** Slots */
@@ -11584,6 +11671,8 @@ export interface components {
     };
     /** ReviewPin */
     ReviewPin: {
+      /** Approved At */
+      approved_at?: string | null;
       /** Board */
       board: string;
       /** Description */
@@ -12273,6 +12362,27 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+    };
+    /** SeenBoard */
+    SeenBoard: {
+      /** Name */
+      name: string;
+      /** Url */
+      url?: string | null;
+    };
+    /** SeenPin */
+    SeenPin: {
+      /** Error */
+      error?: string | null;
+      /** Id */
+      id: string;
+      /** Pinterest Id */
+      pinterest_id?: string | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "scheduled" | "failed";
     };
     /**
      * SellerTag
@@ -13329,6 +13439,11 @@ export interface components {
        */
       type: "undo";
     };
+    /** Uploaded */
+    Uploaded: {
+      /** Pins */
+      pins: string[];
+    };
     /** ValidationError */
     ValidationError: {
       /** Context */
@@ -13362,6 +13477,19 @@ export interface components {
       colour: string;
       /** Size */
       size: string;
+    };
+    /**
+     * Verified
+     * @description What the verify turn found on the account's scheduled pins.
+     */
+    Verified: {
+      /**
+       * Boards
+       * @default []
+       */
+      boards: components["schemas"]["SeenBoard"][];
+      /** Pins */
+      pins: components["schemas"]["SeenPin"][];
     };
     /**
      * Version
@@ -20533,6 +20661,46 @@ export interface operations {
       };
     };
   };
+  retry_pin_api_pinterest_pins__pin__retry_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        pin: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewPin"];
+        };
+      };
+      /** @description No such pin */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The pin can't change that way now */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
   read_settings_api_pinterest_settings_get: {
     parameters: {
       query?: never;
@@ -20834,6 +21002,46 @@ export interface operations {
       };
     };
   };
+  retry_week_api_pinterest_weeks__week__retry_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PinWeekView"];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   turn_failed_api_pinterest_weeks__week__turn_failed_post: {
     parameters: {
       query?: never;
@@ -20846,6 +21054,94 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["TurnFailedRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentAnswer"];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  week_uploaded_api_pinterest_weeks__week__uploaded_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Uploaded"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentAnswer"];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  week_verified_api_pinterest_weeks__week__verified_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Verified"];
       };
     };
     responses: {

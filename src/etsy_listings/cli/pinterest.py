@@ -9,6 +9,7 @@ JSON, ``{ok, pin?, errors[], render_errors[]}``, and exits 1 when ``ok`` is fals
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Annotated, Any, Final
 
 import httpx
@@ -119,6 +120,40 @@ def replace(  # noqa: PLR0913 -- the pin's fields
 def ready(*, week: Week, server: Server = DEFAULT_SERVER) -> None:
     """End the build: the week goes to the seller for review."""
     _call(server, f"/api/pinterest/weeks/{week}/ready", None)
+
+
+@week_app.command("uploaded")
+def uploaded(
+    *,
+    week: Week,
+    pins: Annotated[
+        str, typer.Option("--pins", help="The pins you uploaded, comma-separated: <week>-<n>,…")
+    ],
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """End a post turn: these pins went up in the CSV; the app checks them in 3 hours."""
+    ids = [pin.strip() for pin in pins.split(",") if pin.strip()]
+    _call(server, f"/api/pinterest/weeks/{week}/uploaded", {"pins": ids})
+
+
+@week_app.command("verified")
+def verified(
+    *,
+    week: Week,
+    file: Annotated[
+        Path,
+        typer.Option(
+            "--file", exists=True, dir_okay=False, help="What you found, as the skill shows."
+        ),
+    ],
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """End a verify turn with each uploaded pin's status and the boards you saw."""
+    try:
+        report = json.loads(file.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise typer.BadParameter(f"{file} isn't JSON: {exc}", param_hint="--file") from exc
+    _call(server, f"/api/pinterest/weeks/{week}/verified", report)
 
 
 @turn_app.command("failed")

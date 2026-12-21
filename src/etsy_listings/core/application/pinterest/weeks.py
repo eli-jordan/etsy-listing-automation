@@ -35,6 +35,7 @@ from etsy_listings.core.errors import MissingError
 from etsy_listings.core.pinterest.model import (
     ArtworkSource,
     MockupSource,
+    NeedsYou,
     Pattern,
     Pin,
     PinMedia,
@@ -45,6 +46,7 @@ from etsy_listings.core.pinterest.model import (
     ShortlistEntry,
     Turn,
     TurnKind,
+    Upload,
     moved,
 )
 from etsy_listings.core.pinterest.shortlist import Candidate, build_shortlist
@@ -140,12 +142,14 @@ class PinterestPushes:
     devices: DeviceStore
     sender: PushSender
 
-    def send(self, workspace: Workspace, title: str, body: str, *, now: datetime) -> None:
+    def send(
+        self, workspace: Workspace, title: str, body: str, *, now: datetime, path: str = PUSH_PATH
+    ) -> None:
         settings = workspace.settings_if_readable(skipping="a Pinterest push")
         if settings is None or not settings.notifications.pinterest:
             return
         # The badge counts orders in Needs you, as every push's does (ADR-0072).
-        push = Push(title, body, PUSH_PATH, badge=len(needs_you(workspace, now=now)))
+        push = Push(title, body, path, badge=len(needs_you(workspace, now=now)))
         for device in self.devices.all():
             deliver(self.devices, self.sender, device, push, now=now)
 
@@ -203,7 +207,7 @@ def build_week(
     started = t3.start_thread(
         ThreadStart(
             project=agent.t3_project or str(workspace.root),
-            brief=brief + _host_words(),
+            brief=brief + host_words(),
             provider=agent.provider,
             model=agent.model,
             options=agent.options,
@@ -331,7 +335,7 @@ def run_folder(workspace: Workspace, week: date) -> Path:
     return workspace.pinterest_dir() / week.isoformat() / "run"
 
 
-def _host_words() -> str:
+def host_words() -> str:
     """The checkout and the server that started the thread, as a design run's brief has."""
     repo, server = own_checkout(), os.environ.get(SERVER_VAR)
     lines = []
@@ -654,6 +658,7 @@ def _partly_ready(count: int, week: PinWeek) -> str:
     return f"{count} of {slots} pins ready, {empty} {noun}{'' if empty == 1 else 's'} to fill"
 
 
+POSTING_TURNS: Final[frozenset[TurnKind]] = frozenset({"post", "verify"})
 _FAILED_TITLES: Final[dict[TurnKind, str]] = {
     "build": "Next week's Pinterest pins need you",
     "remake": "A Pinterest remake needs you",
@@ -667,16 +672,35 @@ def turn_failed(
     workspace: Workspace, pushes: PinterestPushes, week_id: date, reason: str, *, now: datetime
 ) -> AgentAnswer:
     """The agent couldn't finish its turn (Chrome signed out, a Pages push refused): the seller
-    hears why. Retrying the turn arrives with the post and verify turns (PR 9); a build left
-    unfinished still ends at its timeout."""
+    hears why. A failed post or verify turn shows on the week, and ``pinterest_turns`` tries it
+    again; a build left unfinished still ends at its timeout."""
     store = PinterestStore(workspace)
-    week = existing_week(store, week_id)
     words = reason.strip()
     if not words:
         return _answer(store, week_id, errors=[FieldError(field="reason", message="say why")])
-    title = _FAILED_TITLES[week.turn.kind if week.turn else "build"]
-    pushes.send(workspace, title, words, now=now)
+    with WEEK_LOCK:
+        week = existing_week(store, week_id)
+        kind = week.turn.kind if week.turn else "build"
+        if kind in POSTING_TURNS:
+            store.put_week(failed_turn(week, words, now))
+    pushes.send(workspace, _FAILED_TITLES[kind], words, now=now)
     return _answer(store, week_id)
+
+
+def sending_upload(week: PinWeek) -> Upload | None:
+    """The upload a post turn in flight sent: the last, until the agent says it uploaded it."""
+    last = week.uploads[-1] if week.uploads else None
+    return last if last is not None and last.uploaded_at is None else None
+
+
+def failed_turn(week: PinWeek, reason: str, now: datetime) -> PinWeek:
+    """The week after a failed post or verify turn: no turn, the reason on the page, and a post
+    turn's upload forgotten, as it never reached Pinterest."""
+    uploads = week.uploads
+    if week.turn is not None and week.turn.kind == "post" and sending_upload(week) is not None:
+        uploads = uploads[:-1]
+    needs_you = NeedsYou(reason=reason, at=now)
+    return week.model_copy(update={"turn": None, "uploads": uploads, "needs_you": needs_you})
 
 
 def _placed(store: PinterestStore, week: PinWeek) -> int:

@@ -10,7 +10,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Request
 from starlette.responses import Response
 
-from etsy_listings.core.application.pinterest import review
+from etsy_listings.core.application.pinterest import posting, review
 from etsy_listings.core.application.pinterest.review import (
     EDITABLE,
     Fill,
@@ -54,6 +54,8 @@ class PinWeekView(ApiModel):
     ready_at: datetime | None
     timed_out: bool
     """The build ran out of time: some slots may have no pin."""
+    needs_you: str | None
+    """Why the last post or verify turn failed, until one ends well or Try again."""
     slots: list[WeekSlot]
     empty: int
     """Slots with no pin."""
@@ -103,6 +105,7 @@ def _view_week(request: Request, week: PinWeek) -> PinWeekView:
         thread_id=week.thread_id,
         ready_at=week.ready_at,
         timed_out=week.timed_out,
+        needs_you=None if week.needs_you is None else week.needs_you.reason,
         slots=slots,
         empty=sum(slot.pin is None for slot in slots),
     )
@@ -122,7 +125,8 @@ def read_week(request: Request, week: date) -> PinWeekView:
 @router.patch("/pins/{pin}", responses=_PIN)
 def edit_pin(request: Request, pin: str, body: PinChanges) -> ReviewPin:
     """Approve, Skip, Undo, Remove; the wording, a variant's wording, the board."""
-    return _view_pin(review.edit_pin(app_state.workspace(request), pin, body))
+    now = datetime.now(UTC)
+    return _view_pin(review.edit_pin(app_state.workspace(request), pin, body, now=now))
 
 
 @router.post("/pins/{pin}/move", responses=_PIN)
@@ -147,7 +151,8 @@ def pin_media(request: Request, pin: str) -> Response:
 @router.post("/weeks/{week}/approve-all", responses=_WEEK)
 def approve_all(request: Request, week: date) -> PinWeekView:
     """Approves every pin waiting for review whose image is done."""
-    return _view_week(request, review.approve_all(app_state.workspace(request), week))
+    now = datetime.now(UTC)
+    return _view_week(request, review.approve_all(app_state.workspace(request), week, now=now))
 
 
 @router.post("/weeks/{week}/fill", responses=_WEEK)
@@ -206,3 +211,15 @@ def listing_thumbnail(request: Request, listing: str) -> Response:
         if_none_match=request.headers.get("if-none-match"),
         cache_dir=workspace.cache("thumbnails"),
     )
+
+
+@router.post("/weeks/{week}/retry", responses=refusals({404: "No such pin week"}))
+def retry_week(request: Request, week: date) -> PinWeekView:
+    """The posting-needs-you banner's Try again: the turn goes again on the job's next run."""
+    return _view_week(request, posting.retry_week(app_state.workspace(request), week))
+
+
+@router.post("/pins/{pin}/retry", responses=_PIN)
+def retry_pin(request: Request, pin: str) -> ReviewPin:
+    """Try again on a pin that didn't post: approved again, for the next post turn."""
+    return _view_pin(posting.retry_pin(app_state.workspace(request), pin))

@@ -259,7 +259,7 @@ def _eligible(workspace: Workspace, week_id: date, now: datetime) -> list[Candid
 # Changing a pin
 
 
-def edit_pin(workspace: Workspace, pin_id: str, changes: PinChanges) -> Pin:
+def edit_pin(workspace: Workspace, pin_id: str, changes: PinChanges, *, now: datetime) -> Pin:
     store = PinterestStore(workspace)
     with WEEK_LOCK:
         pin = _pin(store, pin_id)
@@ -267,7 +267,7 @@ def edit_pin(workspace: Workspace, pin_id: str, changes: PinChanges) -> Pin:
         if wording:
             pin = _reworded(store, _editable(pin), changes)
         if changes.status is not None:
-            pin = _moved(pin, changes.status)
+            pin = _moved(pin, changes.status, now)
         store.put_pin(pin)
     return pin
 
@@ -304,10 +304,10 @@ def _hand_wording(changes: PinChanges) -> dict[str, object]:
     return update
 
 
-def _moved(pin: Pin, status: PinStatus) -> Pin:
+def _moved(pin: Pin, status: PinStatus, now: datetime) -> Pin:
     if status == "approved" and pin.media.render != "done":
         raise PinRefusedError(f"pin {pin.id} has no image to approve yet: change its image")
-    found = moved(pin, status)
+    found = approved(pin, now) if status == "approved" else moved(pin, status)
     return found.model_copy(update={"slot_at": None}) if status == "removed" else found
 
 
@@ -357,14 +357,14 @@ def _app_made(workspace: Workspace, name: str, change: ImageChange) -> PinSource
     return ArtworkSource(artwork=design, colour=change.colour.lower())
 
 
-def approve_all(workspace: Workspace, week_id: date) -> PinWeek:
+def approve_all(workspace: Workspace, week_id: date, *, now: datetime) -> PinWeek:
     """Every pin waiting for review whose image is done."""
     store = PinterestStore(workspace)
     with WEEK_LOCK:
         week = existing_week(store, week_id)
         for pin in store.pins(week_id):
             if pin.status == "pending" and pin.media.render == "done":
-                store.put_pin(moved(pin, "approved"))
+                store.put_pin(approved(pin, now))
     return week
 
 
@@ -452,6 +452,11 @@ def _names(boards: Iterable[Board]) -> set[str]:
 
 
 # ---------------------------------------------------------------------------
+
+
+def approved(pin: Pin, now: datetime) -> Pin:
+    """Approved now: the post turn waits 10 minutes after the week's last approval."""
+    return moved(pin, "approved").model_copy(update={"approved_at": now})
 
 
 def _pin(store: PinterestStore, pin_id: str) -> Pin:

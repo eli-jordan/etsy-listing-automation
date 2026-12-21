@@ -13470,6 +13470,18 @@
       "Pin": {
         "additionalProperties": false,
         "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
           "board": {
             "title": "Board",
             "type": "string"
@@ -13959,6 +13971,18 @@
             "title": "Id",
             "type": "string"
           },
+          "needs_you": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last post or verify turn failed, until one ends well or Try again.",
+            "title": "Needs You"
+          },
           "ready_at": {
             "anyOf": [
               {
@@ -14011,6 +14035,7 @@
           "thread_id",
           "ready_at",
           "timed_out",
+          "needs_you",
           "slots",
           "empty"
         ],
@@ -16571,6 +16596,18 @@
       "ReviewPin": {
         "additionalProperties": false,
         "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
           "board": {
             "title": "Board",
             "type": "string"
@@ -18118,6 +18155,76 @@
           "days_until"
         ],
         "title": "SeasonalOccasion",
+        "type": "object"
+      },
+      "SeenBoard": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SeenBoard",
+        "type": "object"
+      },
+      "SeenPin": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pinterest_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinterest Id"
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "SeenPin",
         "type": "object"
       },
       "SellerTag": {
@@ -20622,6 +20729,23 @@
         "title": "Undo",
         "type": "object"
       },
+      "Uploaded": {
+        "additionalProperties": false,
+        "properties": {
+          "pins": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pins"
+        ],
+        "title": "Uploaded",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -20732,6 +20856,32 @@
           "size"
         ],
         "title": "Variant",
+        "type": "object"
+      },
+      "Verified": {
+        "additionalProperties": false,
+        "description": "What the verify turn found on the account's scheduled pins.",
+        "properties": {
+          "boards": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SeenBoard"
+            },
+            "title": "Boards",
+            "type": "array"
+          },
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/SeenPin"
+            },
+            "title": "Pins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pins"
+        ],
+        "title": "Verified",
         "type": "object"
       },
       "Version": {
@@ -31211,6 +31361,59 @@
         ]
       }
     },
+    "/api/pinterest/pins/{pin}/retry": {
+      "post": {
+        "description": "Try again on a pin that didn't post: approved again, for the next post turn.",
+        "operationId": "retry_pin_api_pinterest_pins__pin__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "title": "Pin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPin"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The pin can't change that way now"
+          }
+        },
+        "summary": "Retry Pin",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
     "/api/pinterest/settings": {
       "get": {
         "operationId": "read_settings_api_pinterest_settings_get",
@@ -31614,6 +31817,60 @@
         ]
       }
     },
+    "/api/pinterest/weeks/{week}/retry": {
+      "post": {
+        "description": "The posting-needs-you banner's Try again: the turn goes again on the job's next run.",
+        "operationId": "retry_week_api_pinterest_weeks__week__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinWeekView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Week",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
     "/api/pinterest/weeks/{week}/turn-failed": {
       "post": {
         "description": "``pinterest turn failed``: the agent can't finish its turn; the seller hears why.",
@@ -31673,6 +31930,134 @@
           }
         },
         "summary": "Turn Failed",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/{week}/uploaded": {
+      "post": {
+        "description": "``pinterest week uploaded``: ends a post turn; the check follows in 3 hours.",
+        "operationId": "week_uploaded_api_pinterest_weeks__week__uploaded_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Uploaded"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Week Uploaded",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/{week}/verified": {
+      "post": {
+        "description": "``pinterest week verified``: ends a verify turn with what the agent found.",
+        "operationId": "week_verified_api_pinterest_weeks__week__verified_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Verified"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Week Verified",
         "tags": [
           "pinterest"
         ]
