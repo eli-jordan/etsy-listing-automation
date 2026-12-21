@@ -11182,7 +11182,7 @@
         "type": "object"
       },
       "OrderDraft": {
-        "description": "The message the order sends next, as the app drafts it: the end of the timeline, for the\nseller to edit and send (ADR-0079).",
+        "description": "The message the order sends next, as the app drafts it: the end of the timeline, for the\nseller to edit and send.",
         "properties": {
           "attachments": {
             "items": {
@@ -11561,14 +11561,21 @@
             "title": "Ship By To"
           },
           "state": {
-            "enum": [
-              "approved",
-              "sending",
-              "sent",
-              "failed"
+            "anyOf": [
+              {
+                "enum": [
+                  "approved",
+                  "sending",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "sent",
+                "type": "string"
+              }
             ],
-            "title": "State",
-            "type": "string"
+            "title": "State"
           },
           "tag": {
             "title": "Tag",
@@ -11938,7 +11945,6 @@
                 "enum": [
                   "approved",
                   "sending",
-                  "sent",
                   "failed"
                 ],
                 "type": "string"
@@ -12665,7 +12671,7 @@
         "type": "object"
       },
       "OutboxSend": {
-        "description": "A message the seller approved, for the extension to send on Etsy (ADR-0079).",
+        "description": "A message the seller approved, for the extension to send on Etsy.",
         "properties": {
           "attachments": {
             "description": "A proof's images, attached before the words.",
@@ -22994,7 +23000,7 @@
     },
     "/api/extension/outbox/{receipt}/sent": {
       "post": {
-        "description": "The approved message, read back from the conversation, moves the order as the kind the\nseller approved; a ship-by date Etsy took is recorded.",
+        "description": "The approved message, read back from the conversation, moves the order as the kind the\nseller approved; a ship-by date Etsy took is recorded. Without a message read back, the\nextension checks the order's conversation each minute and its read places the message.",
         "operationId": "outbox_sent_api_extension_outbox__receipt__sent_post",
         "parameters": [
           {
@@ -23055,7 +23061,7 @@
                 }
               }
             },
-            "description": "No message read back"
+            "description": "Etsy wouldn't take that ship-by date"
           }
         },
         "summary": "Outbox Sent",
@@ -23066,7 +23072,7 @@
     },
     "/api/extension/send-watch": {
       "get": {
-        "description": "Polled every minute: what to check after sends the extension couldn't see, and the\nmessages the seller approved for it to send (ADR-0079). Each poll marks the extension\nonline.",
+        "description": "Polled every minute: what to check after sends the extension couldn't see, and the\nmessages the seller approved for it to send. Each poll marks the extension\nonline.",
         "operationId": "extension_send_watch_api_extension_send_watch_get",
         "parameters": [
           {
@@ -28237,7 +28243,7 @@
         ]
       },
       "post": {
-        "description": "**Send**: the extension sends these words on Etsy at its next poll (ADR-0079).",
+        "description": "**Send**: the extension sends these words on Etsy at its next poll.",
         "operationId": "approve_message_api_orders__receipt__outbox_post",
         "parameters": [
           {

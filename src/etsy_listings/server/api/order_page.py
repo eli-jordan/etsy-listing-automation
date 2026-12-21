@@ -14,7 +14,7 @@ from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.orders import buyer_replies, proofs
 from etsy_listings.core.application.receipts import outbox
 from etsy_listings.core.application.receipts.outbox import Delivered, OutboxState
-from etsy_listings.core.application.receipts.panel import Proof, panel
+from etsy_listings.core.application.receipts.panel import panel
 from etsy_listings.core.application.receipts.receipt import Phase
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.application.receipts.sent import label
@@ -58,7 +58,7 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.orders.store import OrderNotFoundError
 from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.proof_attachments import proof_attachments
+from etsy_listings.server.api.proof_attachments import sent_with
 from etsy_listings.server.api.schemas import ExtensionAttachment, from_object
 
 
@@ -305,7 +305,7 @@ class FollowUpRow(BaseModel):
 
 class OrderDraft(BaseModel):
     """The message the order sends next, as the app drafts it: the end of the timeline, for the
-    seller to edit and send (ADR-0079)."""
+    seller to edit and send."""
 
     kind: PanelKind
     tag: str
@@ -409,19 +409,18 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
 
 
 def _sending(workspace: Workspace, receipt: int, now: datetime) -> dict[str, object]:
-    """The draft at the timeline's end, or the approved message on its way (ADR-0079)."""
+    """The draft at the timeline's end, or the approved message on its way."""
     going = outbox.outgoing(workspace, receipt, now=now)
-    attached = _proof_attachments(workspace, receipt)
     shown = None
     if going is not None:
         shown = from_object(
             OrderOutgoing,
             going,
             tag=label(going.kind),
-            attachments=attached if going.kind in proofs.PROOF_KINDS else [],
+            attachments=sent_with(workspace, receipt, going.kind),
         )
     return {
-        "draft": _draft(workspace, receipt, now, attached) if shown is None else None,
+        "draft": _draft(workspace, receipt, now) if shown is None else None,
         "outgoing": shown,
         "delivered": outbox.delivered(workspace, receipt),
         "extension": ExtensionPresence(
@@ -430,9 +429,7 @@ def _sending(workspace: Workspace, receipt: int, now: datetime) -> dict[str, obj
     }
 
 
-def _draft(
-    workspace: Workspace, receipt: int, now: datetime, attached: list[ExtensionAttachment]
-) -> OrderDraft | None:
+def _draft(workspace: Workspace, receipt: int, now: datetime) -> OrderDraft | None:
     shown = panel(workspace, receipt, None, now=now)
     message = shown.message if shown else None
     if message is None:
@@ -441,17 +438,8 @@ def _draft(
         kind=message.kind,
         tag=label(message.kind),
         text=message.text,
-        attachments=attached if message.kind in proofs.PROOF_KINDS else [],
+        attachments=sent_with(workspace, receipt, message.kind),
     )
-
-
-def _proof_attachments(workspace: Workspace, receipt: int) -> list[ExtensionAttachment]:
-    """The images a proof sent now attaches: the current version's."""
-    order = OrderStore(workspace).load_custom(receipt)
-    version = transitions.proof_version(order) if order else None
-    if order is None or version is None:
-        return []
-    return proof_attachments(workspace, Proof(order, version))
 
 
 def custom_listing(workspace: Workspace, name: str) -> CustomListing | None:

@@ -31,8 +31,13 @@ tagged with its kind (*Shipped note*, *Proof 1*), with the proof's images attach
 | Sending | dotted, muted | *Approved 3:05 pm · sending* |
 | Sent | an ordinary message | ✓ *Approved 3:05 pm · Sent 3:07 pm* |
 | Offline | dotted amber | *Approved · Chrome last checked in at 6:12 pm, sends when it's back* · Copy & open in Etsy · Cancel |
-| Failed | solid red | *Not sent: Etsy's error* · Try again · Copy & open in Etsy |
-| Couldn't confirm | solid red | *Couldn't confirm it went: check the conversation* · Open conversation · Try again |
+| Failed | solid red | *Not sent: Etsy's error* · Try again · Copy & open in Etsy · Put aside |
+| Couldn't confirm | solid red | *Couldn't confirm it went: check the conversation* · Open conversation · Try again · Put aside |
+
+Etsy's alert after the press means it took nothing, so it reads as *Failed*. A press followed by
+silence (no message read back, the tab closed, the PC slept) reads as *Couldn't confirm*, and
+offers no Copy & open, since the message may already be there. *Put aside* drops a failure
+without sending it.
 
 **Edit** turns the message into a text box; Send sends what it then says.
 
@@ -51,7 +56,12 @@ buyer*.
 **Every other send button opens the review.** The Orders list's send buttons and the phone's
 send swipe open the order at its draft instead of handing off to Etsy, so nothing is approved
 without the conversation in view. *Copy & open in Etsy* stays for when the extension is offline
-or failed.
+or failed, and pressing it withdraws the approval: the seller is sending it by hand.
+
+**An approval goes once, and only while it is due.** Mark as sent, Skip this message and *I
+changed it on Etsy* withdraw an approval of the same message that is still waiting. The
+extension's claim re-checks that the order still sends that message, so one the seller sent by
+hand and the app has since read is dropped rather than sent again.
 
 ## How it is sent
 

@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.receipts import send_watch
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders.model import PrintifyShip
@@ -225,18 +226,22 @@ def test_an_unknown_order_has_nothing_to_approve(client: TestClient) -> None:
     assert client.delete(f"{PAGE}/outbox").status_code == 404
 
 
-def test_a_new_ship_by_date_goes_with_its_note(client: TestClient, workspace: Workspace) -> None:
-    due = NOW + timedelta(hours=20)
+def _judys_suggested_date(client: TestClient, workspace: Workspace) -> datetime:
+    """Judy's order ships after its ship-by date: the page suggests a later one."""
     FollowUps(workspace).save(
         FollowUp(
             receipt=RECEIPT,
             ordered_at=NOW - timedelta(days=5),
             buyer_first_name="Judy",
-            ship_by=due,
+            ship_by=NOW + timedelta(hours=20),
             printify_ship=PrintifyShip(status="in-production", ships_at=NOW + timedelta(days=4)),
         )
     )
-    to = datetime.fromisoformat(client.get(PAGE).json()["ship_by"]["suggested"])
+    return datetime.fromisoformat(client.get(PAGE).json()["ship_by"]["suggested"])
+
+
+def test_a_new_ship_by_date_goes_with_its_note(client: TestClient, workspace: Workspace) -> None:
+    to = _judys_suggested_date(client, workspace)
     note = client.get(f"{PAGE}/ship-by/note", params={"to": to.isoformat()}).json()["note"]
 
     approved = _approve(client, kind="ship-by-extended", text=note, ship_by_to=to.isoformat())
@@ -272,3 +277,42 @@ def test_a_ship_by_date_etsy_wouldnt_take_is_refused(
     )
 
     assert answer.status_code == 422
+
+
+@pytest.mark.usefixtures("shipped")
+@pytest.mark.parametrize("route", ["sent", "skip"])
+def test_a_message_the_seller_settles_by_hand_is_never_sent_after(
+    client: TestClient, route: str
+) -> None:
+    _approve(client)
+
+    page = client.post(f"/api/follow-ups/{RECEIPT}/{route}", json={"kind": "shipped"}).json()
+
+    assert page["outgoing"] is None
+    assert _poll(client) == []
+    assert client.post(f"{OUTBOX}/claim").status_code == 409
+
+
+@pytest.mark.usefixtures("shipped")
+def test_an_approval_the_order_no_longer_sends_is_dropped_when_claimed(
+    client: TestClient, workspace: Workspace
+) -> None:
+    _approve(client)
+    actions.mark_sent_by_hand(workspace, RECEIPT, "shipped", text=EDITED, at=NOW)
+
+    assert client.post(f"{OUTBOX}/claim").status_code == 409
+
+    assert client.get(PAGE).json()["outgoing"] is None
+    assert _poll(client) == []
+
+
+def test_a_ship_by_date_moved_on_etsy_by_hand_isnt_moved_again(
+    client: TestClient, workspace: Workspace
+) -> None:
+    to = _judys_suggested_date(client, workspace)
+    _approve(client, kind="ship-by-extended", text="", ship_by_to=to.isoformat())
+
+    page = client.post(f"{PAGE}/ship-by", json={"to": to.isoformat()}).json()
+
+    assert page["outgoing"] is None
+    assert _poll(client) == []

@@ -91,7 +91,7 @@ export interface AppClient {
   image(path: string): Promise<Blob>;
   /** A buyer's photo, downloaded from Etsy, for the order's message `messageId`. */
   attachment(receipt: number, messageId: string, url: string, image: Blob): Promise<Ok<AttachmentOp>>;
-  /** Starts sending the order's approved message (ADR-0079); refused (409) unless it is still
+  /** Starts sending the order's approved message; refused (409) unless it is still
    * approved, so it goes once. */
   outboxClaim(receipt: number): Promise<void>;
   /** The approved message, read back from the conversation; none for a ship-by date. */

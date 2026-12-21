@@ -10,7 +10,7 @@ export type SendOutcome =
   | { ok: true; message: CapturedMessage | null; messages: CapturedMessage[] }
   | { ok: false; error: string; maybeSent: boolean };
 
-const failed = (error: string, maybeSent = false): SendOutcome => ({ ok: false, error, maybeSent });
+export const failed = (error: string, maybeSent = false): SendOutcome => ({ ok: false, error, maybeSent });
 
 const same = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
@@ -19,6 +19,12 @@ function etsyError(doc: Document): string | null {
   const alert = doc.querySelector<HTMLElement>('[role="alert"]');
   const said = alert?.textContent?.trim();
   return said ? `Etsy said: ${said}` : null;
+}
+
+/** After the press: Etsy's alert means it took nothing; silence means it may have. */
+function unsent(doc: Document, refused: boolean, unconfirmed: string): SendOutcome {
+  const said = refused ? etsyError(doc) : null;
+  return said ? failed(said) : failed(unconfirmed, true);
 }
 
 export interface SendOptions extends Timing {
@@ -61,8 +67,9 @@ export async function sendInConversation(
     },
     { timeoutMs: readBackMs, ...timing },
   );
-  if (shown === "refused") return failed(etsyError(doc) ?? "Etsy refused the message.", true);
-  if (!shown) return failed("Send was pressed, but the conversation didn't show the message.", true);
+  if (!shown || shown === "refused") {
+    return unsent(doc, shown === "refused", "Send was pressed, but the conversation didn't show the message.");
+  }
   return { ok: true, ...shown };
 }
 
@@ -83,8 +90,9 @@ export async function sendShipBy(
     timeoutMs: readBackMs,
     ...timing,
   });
-  if (closed === "refused") return failed(etsyError(doc) ?? "Etsy refused the date.", true);
-  if (!closed) return failed("The dialog's button was pressed, but the dialog stayed open.", true);
+  if (closed !== true) {
+    return unsent(doc, closed === "refused", "The dialog's button was pressed, but the dialog stayed open.");
+  }
   return { ok: true, message: null, messages: [] };
 }
 

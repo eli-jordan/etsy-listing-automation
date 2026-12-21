@@ -86,12 +86,12 @@ describe("sending in the conversation", () => {
     expect(outcome).toMatchObject({ ok: false, maybeSent: false });
   });
 
-  it("says Etsy's words when it refuses, and that it may have gone", async () => {
+  it("says Etsy's words when it refuses, as not sent", async () => {
     conversationPage("refuses");
 
     const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
 
-    expect(outcome).toEqual({ ok: false, error: "Etsy said: Message could not be sent", maybeSent: true });
+    expect(outcome).toEqual({ ok: false, error: "Etsy said: Message could not be sent", maybeSent: false });
   });
 
   it("can't confirm a press the thread never shows", async () => {

@@ -1,7 +1,8 @@
-"""The messages the seller approved on the order's timeline, for the extension to send on Etsy
-(ADR-0079): one per receipt, ``approved → sending → sent | failed``. The extension claims an
-approved message before it sends, and only an approved one can be claimed, so it goes once.
-Nothing is retried by itself: a failure waits for the seller."""
+"""The messages the seller approved on the order's timeline, one per receipt, for the extension
+to send on Etsy: ``approved → sending → sent | failed`` (ADR-0079).
+
+Only an approved message the order still sends can be claimed, and the extension claims before
+it presses Send, so a message never goes twice."""
 
 from __future__ import annotations
 
@@ -24,7 +25,8 @@ from etsy_listings.core.workspace.sqlite import KV_EXTENSION_SEEN, KV_OUTBOX
 from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.workspace import Workspace
 
-OutboxState = Literal["approved", "sending", "sent", "failed"]
+OnItsWay = Literal["approved", "sending", "failed"]
+OutboxState = OnItsWay | Literal["sent"]
 
 SHIP_BY: Final[PanelKind] = "ship-by-extended"
 CLAIM_TIMEOUT: Final = timedelta(minutes=5)
@@ -161,19 +163,47 @@ def approved(workspace: Workspace) -> list[Outgoing]:
 
 def claim(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing:
     """The extension starts sending: refused unless the message is still approved, so a second
-    Chrome or a retried poll never sends it twice."""
-    claimed: list[Outgoing] = []
+    Chrome or a retried poll never sends it twice. An approval the order no longer sends (the
+    seller sent it by hand, and its read placed it) goes instead."""
+    current = _of(_STORE.read(workspace, _Outbox()), receipt)
+    if current is not None and current.state == "approved" and not _due(workspace, current, now):
+        withdraw(workspace, receipt, current.kind, now=now)
 
     def take(box: _Outbox) -> _Outbox:
         current = _of(box, receipt)
         if current is None or current.state != "approved":
             raise ConflictError("This order has no approved message waiting to send.")
-        sending = current.model_copy(update={"state": "sending", "claimed_at": now})
-        claimed.append(sending)
-        return _with(box, sending, now)
+        return _with(box, current.model_copy(update={"state": "sending", "claimed_at": now}), now)
 
-    _change(workspace, receipt, take, now)
-    return claimed[0]
+    claimed = _of(_change(workspace, receipt, take, now), receipt)
+    assert claimed is not None, "the claim just stored it"
+    return claimed
+
+
+def _due(workspace: Workspace, record: Outgoing, now: datetime) -> bool:
+    try:
+        _check(workspace, _found(workspace, record.receipt), record, now)
+    except RefusedError:
+        return False
+    return True
+
+
+def withdraw(workspace: Workspace, receipt: int, kind: PanelKind, *, now: datetime) -> None:
+    """The order's ``kind`` went some other way (sent by hand, skipped, the date moved on Etsy):
+    its approval waiting, or failed, goes. One the extension is sending stays."""
+
+    def settled(box: _Outbox) -> bool:
+        current = _of(box, receipt)
+        return current is not None and current.kind == kind and _waiting(current, now)
+
+    if settled(_STORE.read(workspace, _Outbox())):
+        _change(
+            workspace, receipt, lambda box: _without(box, receipt) if settled(box) else box, now
+        )
+
+
+def _waiting(record: Outgoing, now: datetime) -> bool:
+    return record.shown(now).state in ("approved", "failed")
 
 
 def report_sent(
@@ -249,10 +279,10 @@ def _read_back(found: Receipt, record: Outgoing) -> bool:
     return any(m.sender == "seller" and m.recorded_at >= sent_at for m in conversation.messages())
 
 
-def state(workspace: Workspace, *, now: datetime) -> dict[int, OutboxState]:
+def state(workspace: Workspace, *, now: datetime) -> dict[int, OnItsWay]:
     """Each order's message not yet sent, for the Orders list."""
     box = _STORE.read(workspace, _Outbox())
-    return {o.receipt: o.shown(now).state for o in box.outgoing if o.state != "sent"}
+    return {o.receipt: s for o in box.outgoing if (s := o.shown(now).state) != "sent"}
 
 
 def delivered(workspace: Workspace, receipt: int) -> list[Delivered]:
@@ -314,7 +344,8 @@ def _with(box: _Outbox, record: Outgoing, now: datetime) -> _Outbox:
 
 def _change(
     workspace: Workspace, receipt: int, change: Callable[[_Outbox], _Outbox], now: datetime
-) -> None:
+) -> _Outbox:
     """``change`` under one write transaction; the order's open pages reload."""
-    _STORE.update(workspace, _Outbox, change, updated_at=now)
+    box = _STORE.update(workspace, _Outbox, change, updated_at=now)
     OrderStore(workspace).append(receipt, new_event(Changed(what="outbox"), now))
+    return box

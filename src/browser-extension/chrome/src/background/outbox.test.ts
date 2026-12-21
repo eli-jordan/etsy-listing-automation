@@ -98,6 +98,21 @@ describe("an approved send", () => {
     expect(await jobFor(deps, 7)).toBeNull();
   });
 
+  it("keeps what the conversation showed when the app didn't take the report", async () => {
+    const { deps, captured, closed } = setup({
+      outboxSent: async () => {
+        throw new Error("The app is restarting.");
+      },
+    });
+    await startOutbox(deps, [send()]);
+    const message = seller("m1", TEXT);
+
+    await outboxDone(deps, 7, { ok: true, message, messages: [message] }, "1489203317");
+
+    expect(captured).toEqual([{ receipt: RECEIPT, messages: [message], conversation: "1489203317" }]);
+    expect(closed).toEqual([7]);
+  });
+
   it("reports a failure in the page's words", async () => {
     const { deps, calls, closed } = setup();
     await startOutbox(deps, [send()]);

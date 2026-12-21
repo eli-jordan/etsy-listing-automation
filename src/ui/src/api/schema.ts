@@ -1207,7 +1207,8 @@ export interface paths {
     /**
      * Outbox Sent
      * @description The approved message, read back from the conversation, moves the order as the kind the
-     *     seller approved; a ship-by date Etsy took is recorded.
+     *     seller approved; a ship-by date Etsy took is recorded. Without a message read back, the
+     *     extension checks the order's conversation each minute and its read places the message.
      */
     post: operations["outbox_sent_api_extension_outbox__receipt__sent_post"];
     delete?: never;
@@ -1226,7 +1227,7 @@ export interface paths {
     /**
      * Extension Send Watch
      * @description Polled every minute: what to check after sends the extension couldn't see, and the
-     *     messages the seller approved for it to send (ADR-0079). Each poll marks the extension
+     *     messages the seller approved for it to send. Each poll marks the extension
      *     online.
      */
     get: operations["extension_send_watch_api_extension_send_watch_get"];
@@ -2710,7 +2711,7 @@ export interface paths {
     put?: never;
     /**
      * Approve Message
-     * @description **Send**: the extension sends these words on Etsy at its next poll (ADR-0079).
+     * @description **Send**: the extension sends these words on Etsy at its next poll.
      */
     post: operations["approve_message_api_orders__receipt__outbox_post"];
     /**
@@ -8929,7 +8930,7 @@ export interface components {
     /**
      * OrderDraft
      * @description The message the order sends next, as the app drafts it: the end of the timeline, for the
-     *     seller to edit and send (ADR-0079).
+     *     seller to edit and send.
      */
     OrderDraft: {
       /** Attachments */
@@ -9078,11 +9079,8 @@ export interface components {
       sent_at: string | null;
       /** Ship By To */
       ship_by_to: string | null;
-      /**
-       * State
-       * @enum {string}
-       */
-      state: "approved" | "sending" | "sent" | "failed";
+      /** State */
+      state: ("approved" | "sending" | "failed") | "sent";
       /** Tag */
       tag: string;
       /** Text */
@@ -9203,7 +9201,7 @@ export interface components {
        */
       ordered_at: string;
       /** Outbox */
-      outbox?: ("approved" | "sending" | "sent" | "failed") | null;
+      outbox?: ("approved" | "sending" | "failed") | null;
       people: components["schemas"]["OrderPeople"];
       /**
        * Phase
@@ -9477,7 +9475,7 @@ export interface components {
     };
     /**
      * OutboxSend
-     * @description A message the seller approved, for the extension to send on Etsy (ADR-0079).
+     * @description A message the seller approved, for the extension to send on Etsy.
      */
     OutboxSend: {
       /**
@@ -15057,7 +15055,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description No message read back */
+      /** @description Etsy wouldn't take that ship-by date */
       422: {
         headers: {
           [name: string]: unknown;

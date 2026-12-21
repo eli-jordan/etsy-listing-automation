@@ -1,6 +1,8 @@
 """The Chrome extension's endpoints (technical design, *Chrome extension*; ADR-0066;
 extension-updates.md). The extension's service worker reports what it sees on Etsy
-Messages; the app applies it through the transition table and never sends on Etsy.
+Messages; the app applies it through the transition table. The extension sends on Etsy only
+the messages the seller approved in the app (ADR-0079): ``/outbox/...`` claims and reports
+them.
 
 Every request but ``/version`` carries the extension's build in ``X-Extension-Version``;
 another build gets 409, so a stale extension reloads instead of writing (*No silent
@@ -18,27 +20,23 @@ from starlette.concurrency import run_in_threadpool
 from etsy_listings.core.application.orders import attachments, ship_by
 from etsy_listings.core.application.orders.buyer_replies import Captured
 from etsy_listings.core.application.orders.proofs import (
-    PROOF_KINDS,
     Sent,
 )
 from etsy_listings.core.application.receipts import outbox, panel, reports, send_watch, sent
 from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.application.receipts.outbox import Outgoing
-from etsy_listings.core.application.receipts.panel import Proof
 from etsy_listings.core.application.receipts.receipt import load
 from etsy_listings.core.application.receipts.reports import SentReport
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.core.clock import utc_now
-from etsy_listings.core.orders import transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.proof_attachments import proof_attachments
+from etsy_listings.server.api.proof_attachments import proof_attachments, sent_with
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     AttachmentSaved,
     CapturedMessages,
-    ExtensionAttachment,
     ExtensionNeedsYou,
     ExtensionOrder,
     ExtensionShipBy,
@@ -120,7 +118,7 @@ def extension_needs_you(request: Request) -> ExtensionNeedsYou:
 @checked.get("/send-watch")
 def extension_send_watch(request: Request) -> SendWatch:
     """Polled every minute: what to check after sends the extension couldn't see, and the
-    messages the seller approved for it to send (ADR-0079). Each poll marks the extension
+    messages the seller approved for it to send. Each poll marks the extension
     online."""
     workspace = app_state.workspace(request)
     now = utc_now()
@@ -132,19 +130,14 @@ def extension_send_watch(request: Request) -> SendWatch:
 
 def _outbox_send(workspace: Workspace, outgoing: Outgoing) -> OutboxSend:
     found = load(workspace, outgoing.receipt)
-    order = found.order if found else None
-    version = transitions.proof_version(order) if order else None
     to = outgoing.ship_by_to
-    attached: list[ExtensionAttachment] = []
-    if order is not None and version is not None and outgoing.kind in PROOF_KINDS:
-        attached = proof_attachments(workspace, Proof(order, version))
     return OutboxSend(
         receipt=outgoing.receipt,
         kind=outgoing.kind,
         text=outgoing.text,
         conversation_id=found.conversation_id if found else None,
         ship_by_to=int(to.timestamp()) if to else None,
-        attachments=attached,
+        attachments=sent_with(workspace, outgoing.receipt, outgoing.kind),
     )
 
 
@@ -226,6 +219,7 @@ def extension_ship_by_moved(request: Request, receipt: int, body: ShipByMoved) -
     workspace = app_state.workspace(request)
     date = datetime.fromtimestamp(body.to, UTC)
     ship_by.record_extension(workspace, receipt, date, at=utc_now())
+    outbox.withdraw(workspace, receipt, outbox.SHIP_BY, now=utc_now())
     return body
 
 

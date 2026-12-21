@@ -1,6 +1,6 @@
 // Reading and writing Etsy's Messages pages. No chrome.* here, so it runs in Vitest against
 // the fixtures and can be pasted into DevTools. Only etsy/send.ts presses Etsy's Send, for a
-// message the seller approved in the app (ADR-0079).
+// message the seller approved in the app.
 import { MESSAGE_KINDS, type CapturedMessage, type MessageKind } from "../api";
 import { LABEL, SEL, chipFor } from "./selectors";
 
@@ -16,7 +16,7 @@ export type Route =
 export const REFRESH_HASH = "#studio-assist-refresh";
 export const RESTORE_HASH = "#studio-assist-restore";
 
-/** The background tab that sends a message the seller approved in the app (ADR-0079), and
+/** The background tab that sends a message the seller approved in the app, and
  * the order it sends for. */
 export const OUTBOX_PARAM = "studio-assist-outbox";
 

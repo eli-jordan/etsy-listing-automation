@@ -1411,7 +1411,7 @@ class NeedsYouOrder(ApiModel):
 
 
 class OutboxSend(ApiModel):
-    """A message the seller approved, for the extension to send on Etsy (ADR-0079)."""
+    """A message the seller approved, for the extension to send on Etsy."""
 
     receipt: int
     kind: PanelKind

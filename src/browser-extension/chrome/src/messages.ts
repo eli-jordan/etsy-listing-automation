@@ -54,7 +54,7 @@ export type Request =
   | { type: "checkNow" }
   | { type: "setAppUrl"; url: string }
   | { type: "openApp"; path?: string }
-  // A background tab sending a message the seller approved (ADR-0079)
+  // A background tab sending a message the seller approved
   | { type: "outboxJob" }
   | { type: "outboxDone"; outcome: SendOutcome; conversation: string | null }
   | { [K in keyof TabResults]: { type: "refreshResult"; kind: K; data: TabResults[K] } }[keyof TabResults];

@@ -150,7 +150,7 @@ _SENDING: Final = {404: "No such order", 409: "The extension is sending the orde
     responses=refusals({**_SENDING, 422: "The order has no such message to send now"}),
 )
 def approve_message(request: Request, receipt: int, body: Approval) -> OrderPage:
-    """**Send**: the extension sends these words on Etsy at its next poll (ADR-0079)."""
+    """**Send**: the extension sends these words on Etsy at its next poll."""
     workspace = app_state.workspace(request)
     outbox.approve(
         workspace, receipt, body.kind, body.text, ship_by_to=body.ship_by_to, now=utc_now()
@@ -417,6 +417,7 @@ def record_ship_by(request: Request, receipt: int, body: ShipByMove) -> OrderPag
     """**I changed it on Etsy**: the seller moved the ship-by date without the extension."""
     workspace = app_state.workspace(request)
     ship_by.record_extension(workspace, receipt, body.to, at=utc_now())
+    outbox.withdraw(workspace, receipt, outbox.SHIP_BY, now=utc_now())
     return order_page(workspace, receipt)
 
 

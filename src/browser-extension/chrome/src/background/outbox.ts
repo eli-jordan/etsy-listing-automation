@@ -63,7 +63,7 @@ export async function startOutbox(deps: OutboxDeps, sends: OutboxSend[]): Promis
     const tab = await deps.tabs.open(outboxUrl(send, deps.etsyUrl));
     await deps.store.set(TASK, { ...task, tab });
   } catch (error) {
-    await finish(deps, task, { ok: false, error: `Chrome didn't open Etsy: ${describe(error)}`, maybeSent: false });
+    await finish(deps, task, { ok: false, error: `Chrome didn't open Etsy: ${error instanceof Error ? error.message : String(error)}`, maybeSent: false });
   }
   return send.receipt;
 }
@@ -102,10 +102,9 @@ async function report(deps: OutboxDeps, receipt: number, outcome: SendOutcome, c
     return;
   }
   const { message } = outcome;
-  await deps.app.outboxSent(receipt, message ? { message_id: message.id, text: message.text, at: message.at ?? null } : { text: "" });
-  if (outcome.messages.length) await deps.capture(receipt, outcome.messages, conversation);
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  try {
+    await deps.app.outboxSent(receipt, message ? { message_id: message.id, text: message.text, at: message.at ?? null } : { text: "" });
+  } finally {
+    if (outcome.messages.length) await deps.capture(receipt, outcome.messages, conversation);
+  }
 }

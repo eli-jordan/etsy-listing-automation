@@ -1,6 +1,6 @@
 // Etsy's "Update ship by date" dialog, which has no API: opened and filled for the seller,
 // who reads it and presses Etsy's own button. Only etsy/send.ts presses it, for a date the
-// seller approved in the app (ADR-0079).
+// seller approved in the app.
 import { fill, press, waitFor, type Timing } from "./page";
 import { SEL } from "./selectors";
 

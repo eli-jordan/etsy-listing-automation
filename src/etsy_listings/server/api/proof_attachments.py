@@ -5,10 +5,23 @@ from __future__ import annotations
 import json
 from urllib.parse import urlencode
 
-from etsy_listings.core.application.orders.proofs import colour_slug, proof_mockup
+from etsy_listings.core.application.orders.proofs import PROOF_KINDS, colour_slug, proof_mockup
 from etsy_listings.core.application.receipts.panel import Proof
+from etsy_listings.core.application.receipts.sendable import PanelKind
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import ORDER_DESIGN_REF, Workspace
 from etsy_listings.server.api.schemas import ExtensionAttachment
+
+
+def sent_with(workspace: Workspace, receipt: int, kind: PanelKind) -> list[ExtensionAttachment]:
+    """The pictures a message of ``kind`` goes with: a proof's current version's; none for
+    any other message."""
+    order = OrderStore(workspace).load_custom(receipt) if kind in PROOF_KINDS else None
+    version = transitions.proof_version(order) if order else None
+    if order is None or version is None:
+        return []
+    return proof_attachments(workspace, Proof(order, version))
 
 
 def proof_attachments(workspace: Workspace, proof: Proof) -> list[ExtensionAttachment]:
