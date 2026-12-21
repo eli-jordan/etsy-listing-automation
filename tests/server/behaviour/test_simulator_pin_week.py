@@ -86,6 +86,23 @@ def test_the_simulator_starts_with_a_seeded_ready_week_rendered_for_real(
                 assert client.get(pin["media_url"]).status_code == 200
 
 
+def test_a_listing_with_4_gallery_images_seeds_a_slideshow_with_its_cover(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    for colour in ("black", "blue-jean", "ivory"):
+        Image.new("RGB", (480, 480), (90, 110, 60)).save(
+            workspace.render_file("take-a-hike", "flat-lay-01", colour)
+        )
+
+    with _simulator(workspace, tmp_path) as client:
+        week = client.get("/api/pinterest/weeks/current").json()
+
+        [video] = [s["pin"] for s in week["slots"] if s["pin"]["pattern"] == "video"]
+        assert video["media"]["render"] == "done", video["media"]["render_error"]
+        assert client.get(video["media_url"]).headers["content-type"] == "video/mp4"
+        assert client.get(video["cover_url"]).headers["content-type"] == "image/jpeg"
+
+
 def test_a_restart_keeps_the_seeded_week_as_it_is(workspace: Workspace, tmp_path: Path) -> None:
     with _simulator(workspace, tmp_path) as client:
         first = client.get("/api/pinterest/weeks/current").json()

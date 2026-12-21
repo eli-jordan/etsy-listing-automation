@@ -35,11 +35,13 @@ from etsy_listings.core.pinterest.model import (
     PinWeek,
     SceneSource,
     ShortlistEntry,
+    SlidesSource,
 )
 from etsy_listings.core.pinterest.render import PIN_SIZE
 from etsy_listings.core.pinterest.signals import has_signals, refresh_signals
 from etsy_listings.core.pinterest.slots import week_slots
 from etsy_listings.core.pinterest.store import PinterestStore
+from etsy_listings.core.pinterest.video import MIN_SLIDES, pick_slides
 from etsy_listings.core.workspace.workspace import Workspace
 
 _log = logging.getLogger(__name__)
@@ -57,11 +59,12 @@ _SEEDED: Final[tuple[Pattern, ...]] = (
     "mockup",
     "artwork",
     "mockup",
-    "artwork",
+    "video",
     "model",
 )
-"""Slot by slot. Slideshows arrive with PR 11; the 5th pin proposes a new board and the 7th's
-scene is the square mockup itself, which the real intake refuses, so one render fails."""
+"""Slot by slot. The 5th pin proposes a new board, the 6th is a slideshow of the first listing
+with 4 gallery images (an app-made pin when none has), and the 7th's scene is the square
+mockup itself, which the real intake refuses, so one render fails."""
 _NEW_BOARD_SLOT: Final = 5
 _FAILED_SLOT: Final = 7
 _COLOURS: Final = ("#1f2a44", "#f3ead8")
@@ -141,13 +144,21 @@ def seed_pin_week(workspace: Workspace, renders: Renders, *, now: datetime) -> P
     store.put_week(week)
     link_base = settings.posting.link_base
     for n, pattern in enumerate(_SEEDED[: len(slots)], start=1):
-        entry = entries[(n - 1) % len(entries)]
+        entry = _entry(entries, n, pattern)
         pin = _seeded_pin(workspace, week, n, pattern=pattern, entry=entry, link_base=link_base)
         if not pin.new_board:
             store.put_board(Board(name=pin.board))
         store.put_pin(with_variant(store, pin, None, now))
         renders.submit(pin.id)
     return week
+
+
+def _entry(entries: list[ShortlistEntry], n: int, pattern: Pattern) -> ShortlistEntry:
+    """Each slot's listing in turn; a slideshow's, the first with enough gallery images."""
+    entry = entries[(n - 1) % len(entries)]
+    if pattern == "video":
+        return next((e for e in entries if len(e.mockups) >= MIN_SLIDES), entry)
+    return entry
 
 
 def _mark_deployed_active(workspace: Workspace, now: datetime) -> None:
@@ -184,7 +195,7 @@ def _seeded_pin(  # noqa: PLR0913 -- the week, the slot and what the pin is made
         slot_at=week.slots[n - 1],
         listing_name=entry.listing_name,
         status="pending",
-        pattern=pattern if pattern != "artwork" or entry.design else "mockup",
+        pattern=_pattern(pattern, entry),
         source=_source(workspace, week, n, pattern, entry),
         reasons=entry.reasons,
         title=entry.title[:100],
@@ -195,10 +206,21 @@ def _seeded_pin(  # noqa: PLR0913 -- the week, the slot and what the pin is made
     )
 
 
+def _pattern(pattern: Pattern, entry: ShortlistEntry) -> Pattern:
+    """``pattern``, or a plain mockup when the listing can't make it."""
+    if pattern == "artwork" and not entry.design:
+        return "mockup"
+    if pattern == "video" and len(entry.mockups) < MIN_SLIDES:
+        return "mockup"
+    return pattern
+
+
 def _source(
     workspace: Workspace, week: PinWeek, n: int, pattern: Pattern, entry: ShortlistEntry
 ) -> PinSource:
     mockup = entry.mockups[(n - 1) % len(entry.mockups)]
+    if _pattern(pattern, entry) == "video":
+        return SlidesSource(slides=pick_slides(entry.mockups))
     if pattern == "artwork" and entry.design:
         return ArtworkSource(artwork=entry.design, colour=_COLOURS[n % len(_COLOURS)])
     if pattern in {"model", "flatlay"}:
