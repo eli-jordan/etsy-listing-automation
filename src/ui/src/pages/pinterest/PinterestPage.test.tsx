@@ -341,6 +341,38 @@ describe("PinterestPage: the desktop week", () => {
     );
   });
 
+  it("lists every stored version, a used one marked Used", async () => {
+    const server = serveWeek(pinWeek(sevenPins()));
+    server.on("GET", "/api/pinterest/options/{pin}", () => ({
+      mockups: [],
+      colours: [],
+      artwork: false,
+      variants: [1, 2, 3].map((n) => ({
+        id: `v${n}`,
+        title: `Version ${n}`,
+        description: "Words",
+        keywords: [],
+        created_at: "2026-12-01T09:00:00Z",
+        used_at: n === 2 ? "2026-12-08T20:00:00Z" : null,
+      })),
+      boards: [],
+    }));
+    renderWeek();
+
+    await openDetails();
+    expect(
+      await within(panel()).findByText("Title and description · 3 versions"),
+    ).toBeInTheDocument();
+    const used = within(panel())
+      .getByRole("radio", { name: /Version 2/ })
+      .closest("label");
+    expect(used).toHaveTextContent("Used");
+    const fresh = within(panel())
+      .getByRole("radio", { name: /Version 3/ })
+      .closest("label");
+    expect(fresh).not.toHaveTextContent("Used");
+  });
+
   it("changes the board, or names a new one with New board…", async () => {
     const server = serveWeek(pinWeek(sevenPins()));
     server.on("PATCH", "/api/pinterest/pins/{pin}", ({ body }) => {

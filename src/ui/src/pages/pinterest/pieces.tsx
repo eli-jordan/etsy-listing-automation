@@ -376,10 +376,16 @@ export function PinFacts({ pin, boards }: { pin: Pin; boards: readonly string[] 
   );
 }
 
-type Variant = { id: string | null; title: string; description: string };
+type Variant = {
+  id: string | null;
+  title: string;
+  description: string;
+  used_at?: string | null;
+};
 
-/** The listing's title and description versions; picking one uses it. After Edit text the
- * pin's own words are a version of their own, "Edited" (interactions, *Pin details*). */
+/** Every stored title and description version of the listing; picking one uses it. One an
+ * earlier pin posted with says "Used". After Edit text the pin's own words are a version of
+ * their own, "Edited" (interactions, *Pin details*). */
 export function Variants({ pin, variants }: { pin: Pin; variants: readonly Variant[] }) {
   const { actions } = useWeek();
   const edited = pin.variant_id == null;
@@ -405,6 +411,7 @@ export function Variants({ pin, variants }: { pin: Pin; variants: readonly Varia
               <span className="pp-variant__title">
                 {v.title}
                 {v.id === null && <span className="tag tag-neutral ml-2">Edited</span>}
+                {v.used_at && <span className="tag tag-neutral ml-2">Used</span>}
               </span>
               {on && <span className="pp-variant__desc">{v.description}</span>}
             </span>
