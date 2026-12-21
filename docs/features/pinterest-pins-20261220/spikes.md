@@ -70,7 +70,7 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
   - Every production call returned 401 with code 3, "Your application consumer type is not supported, please contact support." That covered user_account, boards, pins, a single pin, user and pin analytics, and creating a board.
   - The same token against api-sandbox.pinterest.com returned 401 "Authentication failed", as expected, since sandbox and production tokens are separate.
   - So the API, sandbox included, can't be used before Trial approval. Pinterest's sandbox docs require Trial or Standard access to write in the sandbox.
-- **Blocked on:** Pinterest approving Trial access.
+- **Blocked on:** Pinterest approving Trial access (still "Trial access pending" on 2026-12-21 17:20 UTC; no new Pinterest email since the 2026-12-20 receipt).
 
 ## S2 – Link format and Rich Pins
 
@@ -95,6 +95,7 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
   - B, GPT Image flat lay upscaled to 1000×1500, links to the plain www URL: pin 1095289571915750797.
 - **Rich Pins:** none yet on pin A or on the relinked Canary pin (about 4 h after relinking). Check all six on or after 2026-12-22.
 - **Bonus for S1:** pin pages now load in Chrome and show 30-day impressions, saves and clicks, so Chrome can read stats if the API can't.
+- **Stats 2026-12-21 17:20 UTC** (profile grid: impressions / saves / outbound clicks): B 5/0/2, A 6/0/0, Canary 19/0/1, Duke Java 17/0/0, Serving The Algorithm 19/0/1, It works on my cluster 20/0/0. Profile: 26 monthly views.
 - **Blocked on:** Pinterest's 24–48 h scrape (check on or after 2026-12-22).
 
 ## S3 – CSV bulk upload via GitHub Pages, driven by Claude in Chrome
@@ -125,7 +126,9 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
   - Both pins go to the board New Years Eve Shirts and link to the Share & Save subdomain URL of the Starry listing.
   - Publish dates are `2026-12-21T19:00:00` (image) and `2026-12-22T19:00:00` (video), with no time zone given. S3 records which zone Pinterest uses.
 - **Upload:** Chrome found the page at Settings → Bulk create Pins (`/settings/bulk-create-pins`); the Create menu and the pin builder have no bulk option. The upload needed no help, and Pinterest replied "Upload successful… usually takes about 2 hours", with errors sent by email.
-- **Still to check:** that both pins appear as scheduled, publish on their dates with the right link, board and media, and that the video thumbnail URL is used.
+- **Check-in 2026-12-21 05:20 UTC:** both pins appear under profile → Created → Scheduled Pins ("2 Pins · Only visible to you", marked 0d and 1d), each showing its media: the plain mockup and the video's model-shot cover. No error email from Pinterest (Gmail, last 3 days: only the developer-app receipt).
+- **Check-in 2026-12-21 17:20 UTC:** both still under Scheduled Pins (0d and 1d), not yet due; still no error email.
+- **Still to check:** that both publish on their dates (the image is due 2026-12-21 19:00 in whatever zone Pinterest applies) with the right link, board and media, and that the video's cover comes from the thumbnail URL.
 - **Side finding:** the account switcher still shows "EKJTees" under the display name, probably the business name in account settings.
 
 
