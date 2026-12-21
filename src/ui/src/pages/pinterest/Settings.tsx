@@ -245,6 +245,7 @@ function WhatToPin({ settings, save }: { settings: PinterestSettings; save: Save
         />
       </div>
       <SplitBar
+        name="What to pin"
         labels={REASONS.map((r) => r.label)}
         colors={REASONS.map((r) => r.color)}
         shares={REASONS.map((r) => shares[r.key])}
@@ -344,11 +345,11 @@ function PinTypes({ settings, save }: { settings: PinterestSettings; save: Save 
 
 /* ——— AI scenes ——— */
 
-/** The month's scenes used, from the server's count (technical design, *The scene budget*);
- * the scenes left follow the budget as it steps. */
+/** The month's scenes used and left, from the server's count (technical design, *The scene
+ * budget*): a remake on its way holds one, so it isn't left. */
 function AiScenes({ settings, save }: { settings: PinterestSettings; save: Save }) {
   const budget = settings.scenes.monthly_budget;
-  const { used, month } = settings.scene_use;
+  const { used, left, month } = settings.scene_use;
   const thisMonth = Number(month.slice(5, 7)) - 1;
   const next = MONTHS[(thisMonth + 1) % 12];
   return (
@@ -379,7 +380,7 @@ function AiScenes({ settings, save }: { settings: PinterestSettings; save: Save 
           <span style={{ width: `${Math.min(100, (used / Math.max(1, budget)) * 100)}%` }} />
         </div>
         <p className="pp-note">
-          {`${used} used in ${MONTHS[thisMonth]}, ${Math.max(0, budget - used)} left. Model shots and flat lays, new or changed, each use one. Resets ${next} 1.`}
+          {`${used} used in ${MONTHS[thisMonth]}, ${left} left. Model shots and flat lays, new or changed, each use one. Resets ${next} 1.`}
         </p>
       </div>
     </section>

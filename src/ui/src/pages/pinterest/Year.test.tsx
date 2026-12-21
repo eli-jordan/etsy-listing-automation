@@ -287,6 +287,8 @@ describe("This Year's matched listings", () => {
       expect.stringContaining("Grinch Tee"),
     ]);
     expect(items[0]?.querySelector("img")).toHaveAttribute("src", "/t/santa");
+    expect(within(dialog).getByText("Santa Tee")).toHaveAttribute("title", "Santa Tee");
+    expect(within(dialog).getByText("Santa Tee")).toHaveClass("line-clamp-2");
     expect(items[2]).toHaveClass("is-never");
     expect(within(dialog).getByText("Grinch Tee").tagName).toBe("S");
     expect(within(item(dialog, "Elf Tee")).getByRole("button", { name: "Always" })).toHaveAttribute(
