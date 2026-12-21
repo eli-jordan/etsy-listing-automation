@@ -67,6 +67,56 @@ describe("Posting states on the desktop week", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
+  it("links a posted pin on Pinterest with its latest stats", async () => {
+    const pins = posting().map((p) =>
+      p.id === "p1"
+        ? {
+            ...p,
+            url: "https://www.pinterest.com/pin/101/",
+            stats: [
+              {
+                read_at: "2027-01-04T14:00:00Z",
+                range_end: "2027-01-03",
+                impressions: 1240,
+                saves: 9,
+                outbound_clicks: 6,
+              },
+            ],
+          }
+        : p,
+    );
+    serveWeek(pinWeek(pins, { status: "running" }));
+    renderWeek();
+
+    fireEvent.click(await card("Monday Dec 28"));
+    fireEvent.click(
+      within(screen.getByRole("complementary")).getByRole("tab", { name: "Details" }),
+    );
+
+    const panel = screen.getByRole("complementary");
+    expect(within(panel).getByRole("link", { name: "On Pinterest ↗" })).toHaveAttribute(
+      "href",
+      "https://www.pinterest.com/pin/101/",
+    );
+    expect(
+      within(panel).getByText("1,240 impressions · 9 saves · 6 outbound clicks"),
+    ).toBeInTheDocument();
+  });
+
+  it("says a posted pin's link arrives with Monday's read-back", async () => {
+    serveWeek(pinWeek(posting(), { status: "running" }));
+    renderWeek();
+
+    fireEvent.click(await card("Monday Dec 28"));
+    fireEvent.click(
+      within(screen.getByRole("complementary")).getByRole("tab", { name: "Details" }),
+    );
+
+    expect(
+      within(screen.getByRole("complementary")).getByText("Link arrives with Monday's read-back"),
+    ).toBeInTheDocument();
+  });
+
   it("says why a missed pin was missed", async () => {
     serveWeek(pinWeek(posting(), { status: "running" }));
     renderWeek();

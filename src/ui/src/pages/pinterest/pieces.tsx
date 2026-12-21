@@ -372,7 +372,38 @@ export function PinFacts({ pin, boards }: { pin: Pin; boards: readonly string[] 
           <dd>{postsAt(pin.slot_at)}</dd>
         </div>
       )}
+      {pin.status === "posted" && <OnPinterest pin={pin} />}
     </dl>
+  );
+}
+
+/** A posted pin's link and its latest read-back's numbers; the link waits for Monday's
+ * read-back (interactions, *Pin details*). */
+function OnPinterest({ pin }: { pin: Pin }) {
+  const latest = pin.stats?.at(-1);
+  const n = (count: number) => count.toLocaleString("en-US");
+  return (
+    <div>
+      <dt>
+        <PushPinIcon aria-hidden="true" />
+        Pinterest
+      </dt>
+      <dd>
+        {pin.url ? (
+          <a href={pin.url} target="_blank" rel="noreferrer">
+            On Pinterest ↗
+          </a>
+        ) : (
+          <span className="pp-note">Link arrives with Monday's read-back</span>
+        )}
+        {latest && (
+          <span className="pp-note block">
+            {n(latest.impressions)} impressions · {n(latest.saves)} saves ·{" "}
+            {n(latest.outbound_clicks)} outbound clicks
+          </span>
+        )}
+      </dd>
+    </div>
   );
 }
 
