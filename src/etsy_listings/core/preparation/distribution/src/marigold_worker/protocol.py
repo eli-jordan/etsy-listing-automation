@@ -26,6 +26,8 @@ MAX_LINE: Final = 64 * 1024
 
 Role = Literal["normals", "lighting", "depth"]
 ROLES: Final[tuple[Role, ...]] = ("normals", "lighting", "depth")
+Device = Literal["cuda", "mps"]
+"""Where inference runs: CUDA on Windows in production, MPS on a Mac for testing."""
 RequestId = Annotated[str, Field(min_length=1, max_length=128)]
 
 CHECKPOINT_REVISIONS: Final[dict[Role, str]] = {
@@ -124,14 +126,20 @@ class Capabilities(_Model):
     engine_version: str
     roles: list[Role]
     cuda: bool
+    device: Device = "cuda"
+    """Workers that predate macOS support omit it; they only ran on CUDA."""
     gpu: str
-    cuda_version: str
+    cuda_version: str | None
     model_ram_budget: int
     resident_models: int
     installed_packages: dict[str, str]
     """Every distribution in the worker environment, compared with its lock."""
     packages: dict[str, str]
     """The pinned model packages alone."""
+
+    @property
+    def has_gpu(self) -> bool:
+        return self.device == "mps" or self.cuda
 
 
 class HelloReply(_Message, Capabilities):

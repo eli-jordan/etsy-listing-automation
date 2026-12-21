@@ -38,6 +38,8 @@ dependencies = [
     # ADR-0072: the server signs and encrypts Web Push to the iPhone itself, with its own
     # VAPID key. Brings py-vapid, http-ece and cryptography.
     "pywebpush>=2,<3",
+    # Marigold verification evaluates the worker lock's platform markers.
+    "packaging>=24",
 ]
 
 [project.scripts]
