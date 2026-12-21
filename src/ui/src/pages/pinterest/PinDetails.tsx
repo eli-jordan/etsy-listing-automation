@@ -8,15 +8,26 @@ import { optionsQuery, type Pin, whyLine } from "./week";
 
 const NONE: readonly string[] = [];
 
-export function PinDetails({ pin }: { pin: Pin }) {
-  const [editing, setEditing] = useState(false);
+/** On a phone the pin's page passes its sheets: Change image and Edit text open them rather
+ * than a popover and an inline form (interactions, *Pin details*). */
+type Sheets = { changeImage: () => void; editText: () => void };
+
+export function PinDetails({ pin, sheets }: { pin: Pin; sheets?: Sheets }) {
+  const [inline, setEditing] = useState(false);
+  const editing = inline && !sheets;
   const options = useData(optionsQuery(pin.id)).data;
   return (
     <div className="pp-details">
       <p className="pp-why">
         <b>Why this pin</b> {whyLine(pin)}
       </p>
-      {!pin.locked && <PinTools pin={pin} onEdit={() => setEditing(true)} />}
+      {!pin.locked && (
+        <PinTools
+          pin={pin}
+          onEdit={sheets ? sheets.editText : () => setEditing(true)}
+          {...(sheets ? { onChangeImage: sheets.changeImage } : {})}
+        />
+      )}
       {!pin.locked && editing && (
         <EditText key={`${pin.id}-${pin.title}`} pin={pin} onDone={() => setEditing(false)} />
       )}

@@ -308,8 +308,18 @@ export function Variants({ pin, variants }: { pin: Pin; variants: readonly Varia
 
 /** The app-made Change image choices (interactions, *Pin details*): the listing's mockups as
  * thumbnails, then artwork alone on each colour. Both re-render at once. The AI choices arrive
- * with PR 10 (plan, P1). */
-function ChangeImageOptions({ pin, onPicked }: { pin: Pin; onPicked: () => void }) {
+ * with PR 10 (plan, P1). In the desktop popover they are menu items; in the phone's sheet,
+ * plain buttons. */
+export function ChangeImageOptions({
+  pin,
+  onPicked,
+  menu = true,
+}: {
+  pin: Pin;
+  onPicked: () => void;
+  menu?: boolean;
+}) {
+  const role = menu ? "menuitem" : undefined;
   const { actions } = useWeek();
   const options = useData(optionsQuery(pin.id)).data;
   const source = pin.source as { mockup?: string; colour?: string };
@@ -326,7 +336,7 @@ function ChangeImageOptions({ pin, onPicked }: { pin: Pin; onPicked: () => void 
           <button
             key={m.path}
             type="button"
-            role="menuitem"
+            role={role}
             className="pp-change__thumb"
             aria-label={`Mockup ${i + 1}`}
             aria-current={source.mockup === m.path || undefined}
@@ -344,7 +354,7 @@ function ChangeImageOptions({ pin, onPicked }: { pin: Pin; onPicked: () => void 
               <button
                 key={c.hex}
                 type="button"
-                role="menuitem"
+                role={role}
                 className="pp-change__thumb"
                 aria-label={`Artwork on ${c.name}`}
                 aria-current={source.colour === c.hex.toLowerCase() || undefined}
@@ -360,8 +370,17 @@ function ChangeImageOptions({ pin, onPicked }: { pin: Pin; onPicked: () => void 
   );
 }
 
-/** Change image (a popover) and Edit text, side by side. */
-export function PinTools({ pin, onEdit }: { pin: Pin; onEdit: () => void }) {
+/** Change image (a popover, or on a phone `onChangeImage`'s sheet) and Edit text, side by
+ * side. */
+export function PinTools({
+  pin,
+  onEdit,
+  onChangeImage,
+}: {
+  pin: Pin;
+  onEdit: () => void;
+  onChangeImage?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -376,7 +395,7 @@ export function PinTools({ pin, onEdit }: { pin: Pin; onEdit: () => void }) {
           disabled={rendering}
           aria-haspopup="menu"
           aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => (onChangeImage ? onChangeImage() : setOpen((v) => !v))}
         >
           <ArrowsClockwiseIcon aria-hidden="true" />
           {rendering ? "Rendering…" : "Change image"}

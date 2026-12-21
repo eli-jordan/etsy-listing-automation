@@ -108,6 +108,8 @@ export const routes: RouteObject[] = [
       { path: "/pinterest", element: <PinterestPage />, handle: "Pinterest" },
       { path: "/pinterest/year", element: <PinterestPage />, handle: "Pinterest year" },
       { path: "/pinterest/stats", element: <PinterestPage />, handle: "Pin stats" },
+      { path: "/pinterest/pin/:id", element: <PinterestPage />, handle: "Pinterest pin" },
+      { path: "/pinterest/fill/:slot", element: <PinterestPage />, handle: "Fill a pin day" },
       {
         path: "/pinterest/settings",
         element: <PinterestPage />,

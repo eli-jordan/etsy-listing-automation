@@ -1,15 +1,17 @@
 // The Pinterest page (interactions, *Page head and tabs*): the week under review, then This
-// Year, Pin stats and Settings, which PRs 8 and 13 fill (plan, PR 6). The phone layout arrives
-// with PR 7; until then a phone shows the desktop week.
+// Year, Pin stats and Settings, which PRs 8 and 13 fill (plan, PR 6). A phone shows the week as
+// a list with each pin's page over it (plan, PR 7).
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import type { ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { PageHead } from "../../components/ui/PageHead";
 import { Tabs } from "../../components/ui/Tabs";
+import { useIsPhone } from "../../phone/usePhone";
 import { loadFailure, useData } from "../../shell/query";
 import { DesktopWeek } from "./DesktopWeek";
+import { PhoneWeek } from "./PhoneWeek";
 import {
   approvable,
   type PinWeek,
@@ -91,6 +93,15 @@ function ApproveAll({ week, actions }: { week: PinWeek; actions: WeekActions }) 
  * the list like any other refusal. */
 function WeekView({ week }: { week: PinWeek }) {
   const actions = useWeekActions(week);
+  const isPhone = useIsPhone();
+  const { id, slot } = useParams();
+  if (isPhone)
+    return (
+      <>
+        <WeekHead week={week} tab="week" />
+        <PhoneWeek week={week} actions={actions} pin={id} fill={slot} />
+      </>
+    );
   return (
     <>
       <WeekHead week={week} tab="week" actions={<ApproveAll week={week} actions={actions} />} />
@@ -115,7 +126,8 @@ const TAB_AT = Object.fromEntries(
 );
 
 /** The tab is the address: `/pinterest`, `/pinterest/year`, `/pinterest/stats`,
- * `/pinterest/settings` (interactions, *Where it sits*). */
+ * `/pinterest/settings`; on a phone the week also has `/pinterest/pin/<id>` and
+ * `/pinterest/fill/<slot>` (interactions, *Where it sits*). */
 export function PinterestPage() {
   const tab = TAB_AT[useLocation().pathname.replace(/\/$/, "")] ?? "week";
   const read = useData(weekQuery);

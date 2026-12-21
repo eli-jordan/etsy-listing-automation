@@ -54,6 +54,19 @@ export function withPin(week: PinWeek, pin: Pin): PinWeek {
   return { ...week, slots, empty: slots.filter((s) => s.pin === null).length };
 }
 
+/** `week` with the row at `from` moved to `to` and every pin taking the slot its row lands
+ * on, as the phone list's reorder shows it (interactions, *The week on a phone*). */
+export function reordered(week: PinWeek, from: number, to: number): PinWeek {
+  const pins = week.slots.map((s) => s.pin);
+  const [picked] = pins.splice(from, 1);
+  pins.splice(to, 0, picked ?? null);
+  const slots = week.slots.map((slot, i) => {
+    const pin = pins[i] ?? null;
+    return { ...slot, pin: pin && { ...pin, slot_at: slot.at } };
+  });
+  return { ...week, slots };
+}
+
 const showWeek = (week: PinWeek) => showAnswer(weekQuery.queryKey, week);
 const showPin = (pin: Pin) =>
   showAnswer<PinWeek | null>(weekQuery.queryKey, (week) => (week ? withPin(week, pin) : null));
@@ -83,6 +96,26 @@ export function useWeekActions(week: PinWeek) {
           dataOf(client.POST("/api/pinterest/pins/{pin}/move", { ...path(pin), body: { slot } })),
         showWeek,
       ),
+    /** The phone's reorder: the pin steps one slot at a time to `to`, each step swapping it
+     * with its neighbour, so the rows between shift by one. The server only swaps two slots
+     * (`/move`), so the new order shows at once and the steps follow. */
+    reorder: (from: number, to: number) => {
+      const pin = week.slots[from]?.pin;
+      if (!pin || from === to) return Promise.resolve();
+      showWeek(reordered(week, from, to));
+      const step = from < to ? 1 : -1;
+      const steps = Array.from({ length: Math.abs(to - from) }, (_, i) => from + step * (i + 1));
+      return run(async () => {
+        let answer = week;
+        for (const at of steps) {
+          const slot = week.slots[at]?.slot ?? at + 1;
+          answer = await dataOf(
+            client.POST("/api/pinterest/pins/{pin}/move", { ...path(pin.id), body: { slot } }),
+          );
+        }
+        return answer;
+      }, showWeek);
+    },
     changeImage: (pin: string, body: ImageChange) =>
       run(
         () => dataOf(client.POST("/api/pinterest/pins/{pin}/image", { ...path(pin), body })),

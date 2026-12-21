@@ -238,14 +238,23 @@ function Slot({
 
 /** Fill an empty slot: a search over the listings Fill may use, the week's shortlist first
  * with its reason; picking one makes an app-made pin (interactions, *The week on a desktop*). */
-function FillPanel({ slot, onDone }: { slot: WeekSlot; onDone: () => void }) {
+export function FillPanel({
+  slot,
+  onDone,
+  titled = true,
+}: {
+  slot: WeekSlot;
+  onDone: () => void;
+  /** False on a phone's Fill page, whose bar already names the day. */
+  titled?: boolean;
+}) {
   const { actions } = useWeek();
   const [q, setQ] = useState("");
   const read = useData(fillListingsQuery(q.trim()));
   const day = `${longWeekday(slot.at)}, ${monthDay(slot.at)}`;
   return (
     <aside className="pp-panel" aria-label={`Fill ${day}`}>
-      <h2 className="pp-panel__title">Fill {day}</h2>
+      {titled && <h2 className="pp-panel__title">Fill {day}</h2>}
       <input
         className="input"
         type="search"
@@ -371,7 +380,7 @@ function PinPanel({ pin }: { pin: Pin }) {
 }
 
 /** The warnings above the list (interactions, *States and failures*). */
-function WeekAlerts({ week, failure }: { week: PinWeek; failure: string }) {
+export function WeekAlerts({ week, failure }: { week: PinWeek; failure: string }) {
   const days = week.empty === 1 ? "1 day has" : `${week.empty} days have`;
   return (
     <>
