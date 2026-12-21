@@ -12,7 +12,7 @@ from etsy_listings.core.preparation.installation import (
     locked_packages,
     worker_environment,
 )
-from etsy_listings.core.preparation.runtime import SetupError
+from etsy_listings.core.preparation.runtime import ENGINE_VERSION, SetupError
 
 from tests.support.marigold import capabilities_document
 
@@ -137,7 +137,7 @@ def test_the_worker_lock_is_read_for_the_platform_it_installs_on(
         (DISTRIBUTION / "uv.lock").read_text(encoding="utf-8"),
     )
     packages = locked_packages(lock, {**worker_environment(), **machine})
-    assert packages["etsy-marigold-worker"] == "1.0.0"
+    assert packages["etsy-marigold-worker"] == ENGINE_VERSION
     assert packages["torch"] == torch
     assert only_here in packages
     assert elsewhere not in packages
