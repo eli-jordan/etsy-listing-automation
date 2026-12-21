@@ -1,6 +1,6 @@
 ---
 name: pinterest-week
-description: Pick, word and board next week's Pinterest pins in the pin week's one T3 thread. Each turn the app sends (build, remake) names its week and ends with an `etsy-listings pinterest` command. Use when a brief names this skill or a pin week (its Monday's date, `2026-12-28`).
+description: Pick, word and board next week's Pinterest pins in the pin week's one T3 thread. Each turn the app sends (build, remake, post, verify) names its week and ends with an `etsy-listings pinterest` command. Use when a brief names this skill or a pin week (its Monday's date, `2026-12-28`).
 ---
 
 # Pinterest week
@@ -42,6 +42,60 @@ Done when every slot has a pin, or the shortlist has nothing left that fits one,
 
 Remakes arrive with AI scenes: until then the app sends no remake turn. If one comes, end it with `turn failed` and the reason "remakes aren't available yet".
 
+## Turn: post
+
+Put the approved pins on Pinterest's schedule with a bulk CSV. The seller approved every pin in it; the app wrote the CSV and decided when each posts. Pinterest fetches each pin's image from the shop's public GitHub Pages site, so the images go there first.
+
+1. **Read the upload.** The brief names `upload-N.csv` and its media list `upload-N.json` in the run folder: `pins` (their ids), `csv`, `pages_repo`, `pages_url`, `pages_clone` (the local clone of the Pages repo) and `media` (each file's `from` on this PC, `to` in the clone, and the `url` Pinterest will fetch).
+2. **Find the clone.** When `pages_clone` is null, end the turn with `turn failed` and the reason "Pinterest posting needs the Pages site's folder on this PC: set posting.pages_clone in pinterest.yaml". Otherwise bring it up to date with `git -C "CLONE" pull --ff-only`.
+3. **Publish the images.** Copy each `from` to `CLONE/to`, creating `media/WEEK/`. Delete each `media/<week>/` folder whose week (its folder name, a Monday) is more than 4 weeks before this turn's week: Pinterest keeps its own copy once a pin is made. Then commit and push with this shell's own git credentials:
+
+   ```text
+   git -C "CLONE" add -A media
+   git -C "CLONE" commit -m "Pins for the week of WEEK"
+   git -C "CLONE" push
+   ```
+
+   A push that is refused ends the turn with `turn failed`, saying what git said.
+4. **Wait for the site.** GitHub Pages serves new files about 2 minutes after a push. Check each `url` until all return 200 (`curl -s -o /dev/null -w "%{http_code}" URL`), every 30 seconds for up to 10 minutes. Any still failing ends the turn with `turn failed`, naming one.
+5. **Upload the CSV in Chrome.** Open `https://www.pinterest.com/settings/bulk-create-pins` with Claude in Chrome, choose the CSV file from `csv`, and upload it. Pinterest answers "Upload successful" and says processing takes about 2 hours. When Chrome isn't signed in to Pinterest, end the turn with `turn failed` and the reason "Chrome isn't signed in to Pinterest". Don't sign in or type a password yourself.
+6. **Say what went up.** End the turn with `week uploaded`, listing the pins in the CSV you uploaded (all of `pins`, unless Pinterest refused some rows at upload: leave those out, and the app tries them again):
+
+   ```sh
+   etsy-listings pinterest week uploaded --week 2026-12-28 --pins 2026-12-28-1,2026-12-28-2
+   ```
+
+Done when Pinterest accepted the CSV and `week uploaded` answered `ok: true`. The app sends a verify turn about 3 hours later.
+
+## Turn: verify
+
+Check that Pinterest scheduled every pin of the last upload.
+
+1. **Read the check.** The brief names `verify-N.json` in the run folder: each uploaded pin's `id`, `title`, `board`, `new_board` (the CSV was to create the board) and `publish_date` (in the Pinterest account's time zone).
+2. **Look in Chrome.** Open the profile's scheduled pins on pinterest.com. Match each pin of the check to a scheduled pin by title and board; the publish date settles a tie. A matched pin is `scheduled`; its Pinterest id is the number in its link (`/pin/1093453/`), when the list shows one. A pin with no match is `failed`: give Pinterest's own reason when the page or the upload's notifications show one, else "not among the scheduled pins".
+3. **Read the boards.** Open the profile's boards and note each board's name and link, so a board the CSV created is recorded.
+4. **Write what you found** to the file the brief names, in this shape, one entry for every pin of the check:
+
+   ```json
+   {
+     "pins": [
+       {"id": "2026-12-28-1", "status": "scheduled", "pinterest_id": "1093453"},
+       {"id": "2026-12-28-2", "status": "failed", "error": "Pinterest couldn't fetch the image"}
+     ],
+     "boards": [
+       {"name": "New Years Eve Shirts", "url": "https://www.pinterest.com/naturallyinkedstudio/new-years-eve-shirts/"}
+     ]
+   }
+   ```
+
+5. **End the turn**:
+
+   ```sh
+   etsy-listings pinterest week verified --week 2026-12-28 --file verified-1.json
+   ```
+
+Done when `week verified` answered `ok: true`. A failed pin goes back to the seller as approved with your reason, and the next post turn tries it again while its time is far enough off.
+
 ## Replacing a pin
 
 ```sh
@@ -52,7 +106,7 @@ The pin keeps its slot, gets the new image and words, and goes back to the selle
 
 ## Ending a turn
 
-End every turn with exactly one of these:
+End every turn with exactly one command: `week ready` for a build, `week uploaded` for a post, `week verified` for a verify, or `turn failed` for any turn you can't finish:
 
 ```sh
 etsy-listings pinterest week ready --week 2026-12-28
@@ -62,4 +116,4 @@ etsy-listings pinterest week ready --week 2026-12-28
 etsy-listings pinterest turn failed --week 2026-12-28 --reason "The shortlist is empty"
 ```
 
-`week ready` ends the build and tells the seller next week's pins are ready. `turn failed` is for a turn you can't finish; the reason goes to the seller's phone word for word, so write it as one plain sentence to them. When the app's time limit (an hour by default) runs out first, it sends the week to review as it stands; a `week ready` after that is accepted and changes nothing.
+`week ready` ends the build and tells the seller next week's pins are ready; `week uploaded` ends a post turn and `week verified` a verify turn (above). `turn failed` is for a turn you can't finish; the reason goes to the seller's phone and the Pinterest page word for word, so write it as one plain sentence to them. The app tries a failed post or verify turn again by itself later, or when the seller taps Try again. When the app's time limit (an hour by default) runs out first, it sends the week to review as it stands; a `week ready` after that is accepted and changes nothing.

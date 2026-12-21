@@ -16,16 +16,20 @@ from typer.testing import CliRunner
 
 from etsy_listings.cli import pinterest
 from etsy_listings.cli.app import app
+from etsy_listings.core.application.pinterest.posting import Uploaded, Verified
 from etsy_listings.core.application.pinterest.weeks import NewPin, PinFields
 from etsy_listings.server.api.pinterest_weeks import TurnFailedRequest
 
 SKILL = Path(__file__).parents[1] / ".claude/skills/pinterest-week/SKILL.md"
 EXAMPLE = re.compile(r"^ *```sh\n(.*?)^ *```", re.MULTILINE | re.DOTALL)
+REPORT = re.compile(r"^ *```json\n(.*?)^ *```", re.MULTILINE | re.DOTALL)
 ROUTES: dict[str, type[BaseModel] | None] = {
     "/api/pinterest/weeks/2026-12-28/pins": NewPin,
     "/api/pinterest/pins/2026-12-28-1/replace": PinFields,
     "/api/pinterest/weeks/2026-12-28/ready": None,
     "/api/pinterest/weeks/2026-12-28/turn-failed": TurnFailedRequest,
+    "/api/pinterest/weeks/2026-12-28/uploaded": Uploaded,
+    "/api/pinterest/weeks/2026-12-28/verified": Verified,
 }
 runner = CliRunner()
 
@@ -42,15 +46,21 @@ def test_the_skill_shows_each_command_the_agent_ends_or_fills_a_turn_with() -> N
         "etsy-listings pinterest pin add",
         "etsy-listings pinterest pin replace",
         "etsy-listings pinterest week ready",
+        "etsy-listings pinterest week uploaded",
+        "etsy-listings pinterest week verified",
         "etsy-listings pinterest turn failed",
     }
 
 
 @pytest.mark.parametrize("example", _examples())
 def test_each_example_is_a_request_its_route_accepts(
-    example: str, monkeypatch: pytest.MonkeyPatch
+    example: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     sent: list[tuple[str, Any]] = []
+    # A file the example names holds the skill's own example of it: the verify report.
+    monkeypatch.chdir(tmp_path)
+    [report] = REPORT.findall(SKILL.read_text(encoding="utf-8"))
+    (tmp_path / "verified-1.json").write_bytes(report.encode("utf-8"))
 
     def answer(request: httpx.Request) -> httpx.Response:
         sent.append((request.url.path, json.loads(request.content or b"null")))
