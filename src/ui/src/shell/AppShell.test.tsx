@@ -101,13 +101,14 @@ describe("AppShell", () => {
     expect(screen.getByText("editor content")).toBeInTheDocument();
   });
 
-  it("puts Batches after Listings, then the two template pages and Graphic components", () => {
+  it("puts Pinterest after Orders, then Batches, the two template pages and Graphic components", () => {
     renderAt("/");
     const names = screen.getAllByRole("link").map((link) => link.textContent);
     expect(names).toEqual([
       "Dashboard",
       "Listings",
       "Orders",
+      "Pinterest",
       "Batches",
       "Listing Templates",
       "Mockup Templates",

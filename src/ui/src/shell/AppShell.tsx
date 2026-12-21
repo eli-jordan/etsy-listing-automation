@@ -1,5 +1,6 @@
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
+import { PinterestLogoIcon } from "@phosphor-icons/react/dist/csr/PinterestLogo";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { ShapesIcon } from "@phosphor-icons/react/dist/csr/Shapes";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
@@ -114,6 +115,11 @@ export function AppShell() {
                 {needsYou}
               </span>
             )}
+          </NavLink>
+          {/* On a phone Pinterest sits under More (interactions, *Where it sits*; plan, PR 7). */}
+          <NavLink to="/pinterest" className={rareClass}>
+            <PinterestLogoIcon />
+            Pinterest
           </NavLink>
           <NavLink to="/batches" className={navClass}>
             <PackageIcon />

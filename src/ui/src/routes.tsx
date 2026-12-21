@@ -34,6 +34,7 @@ function deferred<K extends string>(
 const CalibratorPage = deferred(() => import("./App"), "CalibratorPage");
 const AdminPage = deferred(() => import("./pages/admin/AdminPage"), "AdminPage");
 const BatchDeployPage = deferred(() => import("./pages/BatchDeployPage"), "BatchDeployPage");
+const PinterestPage = deferred(() => import("./pages/pinterest/PinterestPage"), "PinterestPage");
 const GraphicComponentsPage = deferred(
   () => import("./pages/GraphicComponentsPage"),
   "GraphicComponentsPage",
@@ -104,6 +105,14 @@ export const routes: RouteObject[] = [
         handle: ({ receipt = "" }: Params) => `Order #${receipt}`,
       },
       { path: "/follow-ups", element: <Navigate to="/orders" replace /> },
+      { path: "/pinterest", element: <PinterestPage />, handle: "Pinterest" },
+      { path: "/pinterest/year", element: <PinterestPage />, handle: "Pinterest year" },
+      { path: "/pinterest/stats", element: <PinterestPage />, handle: "Pin stats" },
+      {
+        path: "/pinterest/settings",
+        element: <PinterestPage />,
+        handle: "Pinterest settings",
+      },
       { path: "/batches", element: <BatchesPage />, handle: "Batches" },
       { path: "/batches/new", element: <NewBatchPage />, handle: "New batch" },
       { path: "/batches/staging/:id", element: <StagingPage />, handle: "Staged designs" },

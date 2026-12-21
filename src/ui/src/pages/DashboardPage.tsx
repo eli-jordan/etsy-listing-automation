@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { listingsQuery } from "../api/queries";
 import { STATUS_LABELS } from "../components/StatusTag";
 import { TurnOnCard } from "./TurnOnCard";
+import { PinterestDashboardCard } from "./pinterest/DashboardCard";
 import { IntakeAlert } from "./orders/SyncOrders";
 import { useOrderList } from "./orders/useOrderList";
 import { useIsPhone } from "../phone/usePhone";
@@ -54,6 +55,7 @@ export function DashboardPage() {
 
       <TurnOnCard />
       <IntakeAlert list={orders.list} onSynced={orders.setList} />
+      <PinterestDashboardCard />
 
       {listings !== null && (
         <div className={ROW}>
