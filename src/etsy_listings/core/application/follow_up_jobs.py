@@ -8,6 +8,7 @@ from typing import Final
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.follow_ups.sync import SyncSources, sync_follow_ups
+from etsy_listings.core.application.pinterest.jobs import pinterest_jobs
 from etsy_listings.core.application.receipts.readings import send_readings
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
@@ -45,5 +46,9 @@ def follow_up_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[Time
 
 
 def server_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[TimedJob, ...]:
-    """Custom orders' jobs and the follow-ups'."""
-    return (*custom_design_jobs(workspace, clients), *follow_up_jobs(workspace, clients))
+    """Custom orders' jobs, the follow-ups' and the Pinterest pins'."""
+    return (
+        *custom_design_jobs(workspace, clients),
+        *follow_up_jobs(workspace, clients),
+        *pinterest_jobs(workspace, clients),
+    )
