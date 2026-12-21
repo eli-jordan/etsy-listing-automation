@@ -78,6 +78,14 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
             "Off by default, so a copy of the live workspace never reaches the seller's phone.",
         ),
     ] = False,
+    pin_agent: Annotated[
+        bool,
+        typer.Option(
+            "--pin-agent",
+            help="Build pin weeks with the real T3 agent (it makes real AI scenes, using Kittl "
+            "credits) instead of recording its turns and seeding a sample week.",
+        ),
+    ] = False,
 ) -> None:
     """Serve a buyer simulator: fake Etsy and Printify for testing orders and follow-ups by hand.
 
@@ -117,6 +125,7 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
             host=host,
             push=push,
             static=static,
+            pin_agent=pin_agent,
         )
     except UserFacingError as exc:
         typer.echo(str(exc), err=True)

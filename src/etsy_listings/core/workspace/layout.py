@@ -7,6 +7,10 @@ EXCEPTIONS_FILE = "exceptions.yaml"
 SETTINGS_FILE = "settings.yaml"
 """The seller's tunable settings -- today the market scoring weights
 (features/market-seo-20260924/spec.md, *Scoring*). Optional: absent means every default."""
+PINTEREST_FILE = "pinterest.yaml"
+"""Weekly Pinterest pins: the schedule, balance, mix, scene budget, agent, posting and the
+seller's occasions (Pinterest technical design, *Configuration*). Optional: absent means every
+default, the seeded occasions included, until the first save writes them."""
 ENV_FILE = ".env"
 AUTH_DIR = ".auth"
 ETSY_TOKENS_FILE = "etsy-tokens.json"
@@ -101,6 +105,10 @@ SIMULATOR_UPLOADS_DIR = "uploads"
 STATE_DIR = ".state"
 """The server's own records about the workspace that must outlive a restart
 but are not the seller's content."""
+PINTEREST_DIR = "pinterest"
+"""Inside :data:`STATE_DIR`: one folder per pin week, ``<Monday>/media/`` for its pins' images and
+``<Monday>/run/`` for the agent's files; the daily retention job deletes weeks older than 8 weeks
+(Pinterest technical design, *Media and rendering*)."""
 STATE_DB_FILE = "state.db"
 """Durable operational state SQLite database inside :data:`STATE_DIR` (ADR-0078)."""
 STATE_SNAPSHOT_FILE = "state.snapshot.db"

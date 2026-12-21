@@ -20,3 +20,17 @@ it("loads a page kept out of the first bundle when it is opened", async () => {
 
   expect(await screen.findByText("No graphic components yet", {}, { timeout: 5000 })).toBeVisible();
 });
+
+it("opens each Pinterest tab at its own address", async () => {
+  fakeApi().on("GET", "/api/pinterest/weeks/current", () =>
+    Response.json({ detail: "No pin week yet" }, { status: 404 }),
+  );
+
+  renderAt("/pinterest/settings", { "/pinterest/settings": pageAt("/pinterest/settings") });
+
+  expect(await screen.findByRole("tab", { name: "Settings" }, { timeout: 5000 })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  for (const path of ["/pinterest", "/pinterest/year", "/pinterest/stats"]) pageAt(path);
+});

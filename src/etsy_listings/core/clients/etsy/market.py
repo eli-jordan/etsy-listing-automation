@@ -28,6 +28,9 @@ BATCH_LIMIT = 100
 """Etsy's documented ceiling on `getListingsByListingIds`. About sixty
 candidates survive three searches, so one call normally covers them all."""
 
+SHOP_PAGE_SIZE = 100
+"""Etsy's ceiling on ``limit`` for `findAllActiveListingsByShop`."""
+
 _MISSING_IDS = re.compile(r"Missing listing_ids:\s*([\d,\s]+)")
 
 
@@ -41,10 +44,16 @@ class EtsyMarketClient(Protocol):
 
     def review_count(self, listing_id: int) -> int: ...
 
+    def shop_active_listings(self, shop_id: int) -> list[MarketCandidate]:
+        """Every active listing of ``shop_id``, with its views, favourites and first creation
+        time: the Pinterest signals (technical design, *Signals*)."""
+        ...
+
 
 class HttpEtsyMarketClient:
-    def __init__(self, transport: Transport) -> None:
+    def __init__(self, transport: Transport, *, page_size: int = SHOP_PAGE_SIZE) -> None:
         self._transport = transport
+        self._page_size = page_size
 
     def search_active(self, query: str, *, limit: int = 25) -> list[MarketCandidate]:
         response = self._transport.get(SEARCH_PATH, params=search_params(query, limit=limit))
@@ -100,6 +109,21 @@ class HttpEtsyMarketClient:
                 response.status_code, error=f"reviews for listing {listing_id} had no count"
             )
         return count
+
+    def shop_active_listings(self, shop_id: int) -> list[MarketCandidate]:
+        found: list[MarketCandidate] = []
+        offset = 0
+        while True:
+            body: Any = self._transport.get(
+                f"/v3/application/shops/{shop_id}/listings/active",
+                params={"limit": self._page_size, "offset": offset},
+            ).json()
+            rows = results_of(body)
+            found.extend(MarketCandidate.model_validate(row) for row in rows)
+            offset += len(rows)
+            total = body.get("count") if isinstance(body, dict) else None
+            if len(rows) < self._page_size or not isinstance(total, int) or offset >= total:
+                return found
 
 
 def search_params(query: str, *, limit: int) -> dict[str, str | int]:

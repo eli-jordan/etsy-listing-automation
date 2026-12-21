@@ -44,6 +44,16 @@ class SimConversation(BaseModel):
     messages: list[SimMessage] = []
 
 
+class RecordedTurn(BaseModel):
+    """A message a pin week's agent would have had: the simulator starts no T3 thread for it."""
+
+    at: datetime
+    thread: str
+    title: str | None = None
+    """Set on the message that started the thread."""
+    message: str
+
+
 class SimRecords(BaseModel):
     conversations: list[SimConversation] = []
     receipts: list[dict[str, Any]] = []
@@ -51,6 +61,7 @@ class SimRecords(BaseModel):
     printify_orders: list[dict[str, Any]] = []
     reviews: list[dict[str, Any]] = []
     """Etsy shop reviews as the API returns them, for the fake review client."""
+    pinterest_turns: list[RecordedTurn] = []
     printify_next: int = 0
     next_receipt: int = FIRST_RECEIPT
     next_message: int = 1

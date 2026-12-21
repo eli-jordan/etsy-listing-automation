@@ -79,7 +79,7 @@ def test_ui_passes_host_and_port_to_the_server(
     assert seen["port"] == 9000
 
 
-def test_the_served_app_runs_custom_orders_follow_ups_and_push_timed_jobs(
+def test_the_served_app_runs_custom_orders_follow_ups_pinterest_and_push_timed_jobs(
     monkeypatch: pytest.MonkeyPatch, workspace_root: Path
 ) -> None:
     seen = _capture_uvicorn(monkeypatch)
@@ -90,7 +90,7 @@ def test_the_served_app_runs_custom_orders_follow_ups_and_push_timed_jobs(
         return {name for name in scheduler.job_names if scheduler.last_completed(name) is not None}
 
     with TestClient(seen["app"]):
-        wait_for(lambda: len(completed()) == 10)
+        wait_for(lambda: len(completed()) == 13)
     assert completed() == {
         "etsy_receipts",
         "printify_orders",
@@ -101,6 +101,9 @@ def test_the_served_app_runs_custom_orders_follow_ups_and_push_timed_jobs(
         "retention",
         "follow_ups",
         "follow_up_replies",
+        "pinterest_signals",
+        "pinterest_build",
+        "pinterest_turns",
         PUSH_JOB,
     }
     assert not (workspace_root / ".state" / "schedule.json").exists()
