@@ -1,0 +1,70 @@
+# Sending from the order's timeline
+
+Status: agreed with the seller 2026-12-21. The seller approves a message on the order's
+timeline, on the phone or the PC, and the Chrome extension on the PC sends it on Etsy
+(ADR-0079).
+
+Design: the marver board *Send from your phone* (`src/ui/design/scenes/remote-send/`). Its
+brief and note hold the same decisions in short; earlier rounds are on the Archive board.
+
+## Why
+
+Most buyer messages are drafted by the app: shipped notes, check-ins, review requests, a custom
+order's proofs and reminders, and the note that goes with a new ship-by date. Sending one from
+the phone meant copying it, opening Etsy's app, pasting and marking it sent. The extension can
+press Send itself; what it needs is the seller's approval, given where the conversation can be
+read.
+
+## What the seller sees
+
+**The draft sits at the end of the timeline.** The order's timeline already holds every
+message with the buyer. The message the order would send next is its last entry, from *You*,
+tagged with its kind (*Shipped note*, *Proof 1*), with the proof's images attached. Under it:
+**Send** and **Edit**, and a quiet line saying whether the extension is online.
+
+**Its look says where it has got to.**
+
+| State | The message | The line under it |
+|---|---|---|
+| Draft | dashed border | Send · Edit · *Studio assist is online* |
+| Approved | dotted, muted | *Approved 3:05 pm · waiting for Chrome* · Cancel |
+| Sending | dotted, muted | *Approved 3:05 pm · sending* |
+| Sent | an ordinary message | ✓ *Approved 3:05 pm · Sent 3:07 pm* |
+| Offline | dotted amber | *Approved · Chrome last checked in at 6:12 pm, sends when it's back* · Copy & open in Etsy · Cancel |
+| Failed | solid red | *Not sent: Etsy's error* · Try again · Copy & open in Etsy |
+| Couldn't confirm | solid red | *Couldn't confirm it went: check the conversation* · Open conversation · Try again |
+
+**Edit** turns the message into a text box; Send sends what it then says.
+
+**The Next card points at it.** The Next card keeps its title and words, and its one button
+becomes **Review the note ↓** (or *the proof*), which scrolls the timeline to the draft. On the
+phone it is liquid glass; on the PC it is the app's orange button, with the card's other ways
+out (Mark as sent, Skip this message; Refine design, Adjust mockup) quiet under a hairline.
+**Send** in the timeline is blue glass on both.
+
+**A new ship-by date** is picked in the ship-by card as before. **Review the note ↓** puts the
+note at the end of the timeline with a read-only line above it, *Moves Etsy's ship-by date from
+Thu, Dec 17 to Mon, Dec 21 when it sends*, and its button reads **Move date and send**. The
+extension picks the date in Etsy's dialog, fills the note and presses *Update and message
+buyer*.
+
+**Every other send button opens the review.** The Orders list's send buttons and the phone's
+send swipe open the order at its draft instead of handing off to Etsy, so nothing is approved
+without the conversation in view. *Copy & open in Etsy* stays for when the extension is offline
+or failed.
+
+## How it is sent
+
+The extension asks the app every minute what to check (its existing send-watch poll); the answer
+now also lists approved messages. For each, the extension claims it, opens the order's
+conversation (or the order, for a ship-by date, or for a first message the order's *Message
+buyer*) in a background tab, checks the page is that order's, attaches and fills, presses Send,
+reads the conversation back and reports the message it found. The read-back is what marks the
+follow-up sent or moves the custom order, as the seller's own send would. A failure is reported
+with Etsy's words. Nothing is retried without the seller.
+
+## Out of scope
+
+- Pushing a failed send to the phone; the order's timeline shows it.
+- Expiring an approval while Chrome stays closed; the seller can cancel it.
+- Sending a message the app didn't draft (a reply in the seller's own words).

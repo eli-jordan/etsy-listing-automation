@@ -96,3 +96,4 @@ so the trade-off remains visible.
 | 0076 | [Record the app's timings in a local SQLite file](0076-record-the-apps-timings-in-a-local-sqlite-file.md) | 2026-12-17 |
 | 0077 | [Show the timings in a pinned Grafana that runs on demand](0077-show-the-timings-in-a-pinned-grafana.md) | 2026-12-17 |
 | 0078 | [Store workspace state and metadata caches in SQLite](0078-store-workspace-state-and-caches-in-sqlite.md) | 2026-12-17 |
+| 0079 | [Send the messages the seller approves from the extension](0079-send-the-messages-the-seller-approves-from-the-extension.md) | 2026-12-21 |
