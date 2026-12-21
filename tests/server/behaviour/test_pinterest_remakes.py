@@ -19,6 +19,7 @@ from PIL import Image
 from etsy_listings.cli import pinterest as pinterest_cli
 from etsy_listings.core.application.pinterest import weeks
 from etsy_listings.core.application.pinterest.jobs import TURNS_JOB
+from etsy_listings.core.pinterest.model import SeoVariant
 from etsy_listings.core.pinterest.scenes import scene_budget, use_scene
 from etsy_listings.core.pinterest.store import PinterestStore
 
@@ -33,6 +34,7 @@ from tests.server.behaviour.test_pinterest_weeks import (
     _pinterest,
     world,
 )
+from tests.support.builders import FIXTURE_LISTING
 from tests.support.pinterest import SynchronousPinRenders
 from tests.support.t3 import THREAD
 
@@ -44,6 +46,7 @@ PROMPT = {
     "props": "a trail map",
     "mood": "warm and candid",
 }
+TITLE, WORDS = "Hiking Shirt on the Trail", "Take a hike."
 SCENE_PROMPT = "Setting: a pine forest trail\nPerson: a hiker\nProps: a map\nMood: warm"
 
 
@@ -88,9 +91,9 @@ def _replace_with_scene(world: World, pin_id: str, *extra: str) -> Any:
         "--prompt",
         SCENE_PROMPT,
         "--title",
-        "Hiking Shirt on the Trail",
+        TITLE,
         "--description",
-        "Take a hike.",
+        WORDS,
         "--board",
         "Hiking Shirts",
         "--new-board",
@@ -260,6 +263,24 @@ def test_the_agent_s_new_scene_ends_the_remake_and_uses_one(world: World) -> Non
     assert pin["history"] == [{"mockup": MOCKUP}]
     assert _used_now(world) == 1
     assert scene_budget(world.workspace, 15, now=datetime.now(UTC)).left == 14
+
+
+def test_a_remake_that_keeps_the_words_keeps_the_pin_s_seo_variant(world: World) -> None:
+    """The remake turn's ``pin replace`` gives the pin's words but no ``--variant``: the same
+    words are the same variant, so it is still marked used at upload (plan, PR 12)."""
+    PinterestStore(world.workspace).put_seo(
+        FIXTURE_LISTING,
+        (SeoVariant(id="v1", title=TITLE, description=WORDS, created_at=PREPARE),),
+    )
+    _built(world)
+    pin_id = _answer(_add("--new-board", title=TITLE, description=WORDS, variant="v1"))["pin"]["id"]
+    _remake(world, pin_id, prompt=PROMPT)
+
+    kept = _answer(_replace_with_scene(world, pin_id))["pin"]
+    reworded = _answer(_replace_with_scene(world, pin_id, "--title", "My Own Title"))["pin"]
+
+    assert kept["variant_id"] == "v1"
+    assert (reworded["title"], reworded["variant_id"]) == ("My Own Title", None)
 
 
 def test_a_remake_is_refused_when_no_scenes_are_left(world: World) -> None:

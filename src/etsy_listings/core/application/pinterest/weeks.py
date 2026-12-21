@@ -451,7 +451,7 @@ def replace_pin(
                 "media": PinMedia(),
                 "title": fields.title.strip(),
                 "description": fields.description.strip(),
-                "variant_id": fields.variant or None,
+                "variant_id": fields.variant or _kept_variant(own, fields),
                 "board": fields.board.strip(),
                 "new_board": fields.new_board,
                 "history": (*own.history, own.source) if source != own.source else own.history,
@@ -463,6 +463,13 @@ def replace_pin(
             use_scene(workspace, now=now)
     renders.submit(pin_id)
     return _answer(store, own.week_id, pin_id=pin_id)
+
+
+def _kept_variant(own: Pin, fields: PinFields) -> str | None:
+    """A remake's ``pin replace`` that keeps the pin's words keeps its variant, so the variant
+    is still marked used at upload; new words are the agent's own."""
+    same = (fields.title.strip(), fields.description.strip()) == (own.title, own.description)
+    return own.variant_id if same else None
 
 
 def existing_week(store: PinterestStore, week_id: date) -> PinWeek:
