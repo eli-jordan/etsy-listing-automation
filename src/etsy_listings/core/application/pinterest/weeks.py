@@ -67,6 +67,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 _log = logging.getLogger(__name__)
 
 SKILL: Final = "pinterest-week"
+SEO_SKILL: Final = "pinterest-seo"
 PUSH_PATH: Final = "/pinterest"
 TITLE_MAX: Final = 100
 DESCRIPTION_MAX: Final = 500
@@ -372,9 +373,11 @@ def host_words() -> str:
     lines = []
     if repo is not None:
         lines.append(f'Run etsy-listings as `uv run --project "{repo}" etsy-listings`.')
-        # The workspace's T3 project links only the custom-order-design skill (t3_project).
-        skill = repo / ".claude" / "skills" / SKILL / "SKILL.md"
-        lines.append(f"The {SKILL} skill is `{skill}`.")
+        # The workspace's T3 project links only the custom-order-design skill (t3_project);
+        # pinterest-week calls pinterest-seo for a listing with no unused variant (PR 12).
+        for name in (SKILL, SEO_SKILL):
+            skill = repo / ".claude" / "skills" / name / "SKILL.md"
+            lines.append(f"The {name} skill is `{skill}`.")
     if server:
         lines.append(f"Give each `etsy-listings pinterest` command `--server {server}`.")
     return "".join(f"{line}\n" for line in lines)

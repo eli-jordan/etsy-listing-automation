@@ -204,9 +204,10 @@ def test_the_brief_and_the_run_files(world: World) -> None:
     sent = next(c.input_text for c in world.host.run_calls if c.argv[1:3] == ["thread", "start"])
     assert sent is not None
     assert brief in sent
-    assert "pinterest-week" in sent.removeprefix(
-        brief
-    )  # the skill file: not linked in the workspace
+    # The skill files, which the workspace doesn't link: the week's, and the SEO one it calls.
+    hosted = sent.removeprefix(brief)
+    assert "skills/pinterest-week/SKILL.md" in hosted.replace("\\", "/")
+    assert "skills/pinterest-seo/SKILL.md" in hosted.replace("\\", "/")
     assert "pinterest-week skill" in brief
     assert "Turn: build" in brief
     assert f"Week: {WEEK.isoformat()}" in brief

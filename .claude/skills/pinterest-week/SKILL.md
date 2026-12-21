@@ -11,7 +11,7 @@ A pin week is the pins for one Monday–Sunday. It has one T3 thread, and each m
 
 1. Read the brief: `Turn`, `Week`, `Run folder`, and the lines after it that say how to run `etsy-listings` (`uv run --project "REPO" etsy-listings …`) and which `--server` to give each `etsy-listings pinterest` command. Without those lines, use the ones from the thread's latest brief, or `etsy-listings` as it is.
 2. Read the run folder's files, again at the start of every turn:
-   - `shortlist.json`: the listings this week may use, each with `listing_name`, `etsy_id`, `title`, `tags`, `section`, `reasons` (`seasonal` occasions with `days_until`, `created_at` when new, `units_sold`), `taken_as` (the reason whose quota took it), `mockups` (gallery images you pass as `--mockup`), `design` (its print file) and `variants` (stored wording, empty for now);
+   - `shortlist.json`: the listings this week may use, each with `listing_name`, `etsy_id`, `title`, `tags`, `section`, `reasons` (`seasonal` occasions with `days_until`, `created_at` when new, `units_sold`), `taken_as` (the reason whose quota took it), `mockups` (gallery images you pass as `--mockup`), `design` (its print file), `variants` (its unused SEO wording, each with an `id`) and `needs_variants` (true when it has none left);
    - `mix.json`: the week's `slots` (number and time, US Eastern), how many are `app_made`, `scenes` (AI scenes) and `videos`, and `scenes_left`, the month's AI scenes left;
    - `boards.json`: the account's boards.
 
@@ -28,12 +28,12 @@ Fill every slot, then end the turn.
    - `model`: a person wearing the shirt in a setting, for a design with a clear audience (a hiker, a teacher, a dad at a barbecue).
    - `flatlay`: the shirt laid flat with one prop that names the occasion or hobby. Make both in Kittl (*Making an AI scene*), and give the best-selling or most seasonal listings the AI slots.
    - `video`: a slideshow the app makes from up to 6 of the listing's mockup photos (its `mockups` without size guides or info cards), for a listing with at least 4 whose photos differ (models, colours, settings). Pass `--mockup` for the photo it opens on, which is also its cover; the rest follow in the gallery's order. The app refuses a listing with fewer than 4.
-3. **Write the words.** Use one of the listing's `variants` with `--variant` when it has one. Otherwise write a title (up to 100 characters) and a description (up to 500) yourself, for Pinterest search: start the title with the phrase people type ("New Years Eve Shirt"), drawn from the listing's Etsy title and tags, then what makes it this design. The description leads with the same phrase, says who it's for and the occasion, in plain sentences. The app keeps your words as the pin's wording.
+3. **Word the pin from a variant.** Give the pin one of the listing's `variants`: its `id` as `--variant`, its `title` and `description` word for word. Pick the variant whose phrase fits the pin's occasion and image best. When the listing has `needs_variants: true`, run the `pinterest-seo` skill for it first and use one of the variants its `seo set` answer prints. The app refuses a variant already used on an earlier pin, and marks the one you give used when the pin is uploaded.
 4. **Pick the board.** Prefer a board in `boards.json` whose name fits the pin's occasion, section or theme. Propose a new board only when several shortlisted listings share a theme no board covers, named the way people search ("Valentines Day Shirts"), and pass `--new-board` with it. Pass `--new-board` on every pin you put on a board that isn't in `boards.json`, and never on one that is.
 5. **Add the pin**, one command a slot:
 
    ```sh
-   etsy-listings pinterest pin add --week 2026-12-28 --slot 1 --listing take-a-hike --pattern mockup --mockup .cache/renders/take-a-hike/flat-lay-01/moss.png --title "Hiking Shirt for National Park Lovers" --description "A retro hiking shirt for national park trips." --board "Hiking Shirts"
+   etsy-listings pinterest pin add --week 2026-12-28 --slot 1 --listing take-a-hike --pattern mockup --mockup .cache/renders/take-a-hike/flat-lay-01/moss.png --title "Hiking Shirt for National Park Lovers" --description "A retro hiking shirt for national park trips." --variant 3f2a9c1b --board "Hiking Shirts"
    ```
 
    It prints `{ok, pin, errors, render_errors}`. With `ok: false` nothing was added: `errors` lists every field's refusal at once, so fix them all and run it again.
@@ -46,7 +46,7 @@ Done when every slot has a pin, or the shortlist has nothing left that fits one,
 The seller asked for a new AI scene for one pin. The brief names the `Pin`, its `Listing`, the `Pattern` (`model` or `flatlay`), the `Print` file Kittl takes as its reference, the seller's `Prompt` as Setting, Person, Props and Mood lines, and the pin's title, description and board.
 
 1. **Make the scene** in Kittl from the seller's prompt (*Making an AI scene*). Keep every line the seller wrote; fill a missing one from the listing. With no prompt at all, write one as for a build.
-2. **Replace the pin** with the scene, the prompt you used, and the brief's title, description and board unless the new scene needs other words. Add `--new-board` when the brief's command has it.
+2. **Replace the pin** with the scene, the prompt you used, and the brief's title, description and board. Keep the words: they are the pin's SEO variant, or the seller's own. Add `--new-board` when the brief's command has it.
 
    ```sh
    etsy-listings pinterest pin replace 2026-12-28-1 --pattern model --image scene.png --prompt "Setting: a pine forest trail at golden hour
