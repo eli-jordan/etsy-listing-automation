@@ -165,7 +165,7 @@ def _worded(store: PinterestStore, pin: Pin, entry: ShortlistEntry, now: datetim
         variants = tuple(
             SeoVariant(
                 id=f"sim-{n}",
-                title=f"{lead}{entry.title}"[:100],
+                title=_phrases(lead, entry.title, 100),
                 description=f"{entry.title}. {tags}"[:500],
                 keywords=entry.tags[:5],
                 created_at=now,
@@ -177,6 +177,18 @@ def _worded(store: PinterestStore, pin: Pin, entry: ShortlistEntry, now: datetim
     variant = next((v for v in variants if v.id not in held), variants[0])
     update = {"variant_id": variant.id, "title": variant.title, "description": variant.description}
     return pin.model_copy(update=update)
+
+
+def _phrases(lead: str, title: str, longest: int) -> str:
+    """``lead`` and as many of the Etsy title's comma-separated phrases as fit, so a seeded
+    title never stops mid-word."""
+    phrases = title.split(", ")
+    text = lead + phrases[0]
+    for phrase in phrases[1:]:
+        if len(f"{text}, {phrase}") > longest:
+            break
+        text = f"{text}, {phrase}"
+    return text[:longest]
 
 
 def _entry(
