@@ -1,0 +1,67 @@
+"""``core/config/pinterest.py``: ``pinterest.yaml``'s models and their defaults (technical
+design, *Configuration: pinterest.yaml*; spec, *Pins per week and posting time*, *Which
+listings get pinned*, *What a pin looks like*)."""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from etsy_listings.core.config.pinterest import PinterestSettings
+
+
+def test_an_empty_document_takes_the_specs_defaults() -> None:
+    settings = PinterestSettings.model_validate({})
+
+    schedule = settings.schedule
+    assert (schedule.pins_per_week, schedule.post_at, schedule.prepare) == (7, "20:00", "sat-09:00")
+    assert len(schedule.days) == 7
+    shares = settings.balance.shares
+    assert (settings.balance.auto, shares.seasonal, shares.new, shares.best) == (True, 60, 20, 20)
+    assert (settings.mix.scenes_per_week, settings.mix.videos_per_week) == (2, 1)
+    assert settings.scenes.monthly_budget == 15
+    assert settings.agent.timeout_minutes == 60
+
+
+def test_the_twelve_common_occasions_are_seeded() -> None:
+    names = [occasion.name for occasion in PinterestSettings().occasions]
+
+    assert names == [
+        "New Year's Eve",
+        "Valentine's Day",
+        "Black History Month",
+        "St Patrick's Day",
+        "Easter",
+        "Mother's Day",
+        "Pride",
+        "Father's Day",
+        "Halloween",
+        "Thanksgiving",
+        "Black Friday",
+        "Christmas",
+    ]
+
+
+def test_occasions_written_empty_means_none() -> None:
+    assert PinterestSettings.model_validate({"occasions": None}).occasions == ()
+
+
+def test_shares_that_dont_total_100_are_refused() -> None:
+    with pytest.raises(ValidationError, match="total 90%"):
+        PinterestSettings.model_validate(
+            {"balance": {"shares": {"seasonal": 50, "new": 20, "best": 20}}}
+        )
+
+
+def test_two_occasions_with_one_id_are_refused() -> None:
+    row = {"id": "pi-day", "name": "Pi Day", "rule": {"kind": "fixed", "month": 3, "day": 14}}
+
+    with pytest.raises(ValidationError, match="unique: pi-day"):
+        PinterestSettings.model_validate({"occasions": [{**row, "lead_days": 7}] * 2})
+
+
+def test_a_date_the_month_doesnt_have_is_refused() -> None:
+    row = {"id": "x", "name": "X", "lead_days": 1, "rule": {"kind": "fixed", "month": 2, "day": 30}}
+
+    with pytest.raises(ValidationError, match="February has no day 30"):
+        PinterestSettings.model_validate({"occasions": [row]})

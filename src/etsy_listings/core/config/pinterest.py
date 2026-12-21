@@ -1,0 +1,323 @@
+"""``pinterest.yaml``: the weekly Pinterest pins' schedule, balance, mix, scene budget, agent,
+posting and the seller's occasions (technical design, *Configuration: pinterest.yaml*).
+
+Seller-edited YAML beside ``settings.yaml`` (ADR-0078). A missing file reads as these defaults,
+the twelve seeded occasions included; the first save writes them out."""
+
+from __future__ import annotations
+
+import calendar
+import re
+from typing import Annotated, Final, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+WEEKDAYS: Final[tuple[Weekday, ...]] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+"""In ``date.weekday()`` order."""
+
+Month = Annotated[int, Field(ge=1, le=12)]
+
+_HH_MM = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+_OCCASION_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
+
+
+class FixedRule(_Model):
+    """The same date every year, such as February 14."""
+
+    kind: Literal["fixed"] = "fixed"
+    month: Month
+    day: int = Field(ge=1, le=31)
+
+    @model_validator(mode="after")
+    def a_real_date(self) -> FixedRule:
+        # February 29 is refused: it has no day in most years.
+        if self.day > calendar.monthrange(2027, self.month)[1]:
+            raise ValueError(f"{calendar.month_name[self.month]} has no day {self.day}")
+        return self
+
+
+class NthWeekdayRule(_Model):
+    """The nth weekday of a month (2nd Sunday in May), or the last one with ``n: -1``."""
+
+    kind: Literal["nth_weekday"] = "nth_weekday"
+    month: Month
+    weekday: Weekday
+    n: Literal[1, 2, 3, 4, 5, -1]
+    offset_days: int = Field(0, ge=-7, le=7)
+    """Days after that weekday: Black Friday is the day after the 4th Thursday in November
+    (the prototype's ``plus``)."""
+
+
+class EasterRule(_Model):
+    """Western Easter Sunday."""
+
+    kind: Literal["easter"] = "easter"
+
+
+class MonthRule(_Model):
+    """A whole month, such as Black History Month: the occasion's day is the month's last."""
+
+    kind: Literal["month"] = "month"
+    month: Month
+
+
+Rule = Annotated[FixedRule | NthWeekdayRule | EasterRule | MonthRule, Field(discriminator="kind")]
+
+
+class Occasion(_Model):
+    """An entry on This Year."""
+
+    id: str
+    """Stable across renames: the routes and the YAML's row matching use it."""
+    name: str = Field(min_length=1)
+    rule: Rule
+    lead_days: int = Field(ge=0, le=180)
+    """Pinning starts this many days before the occasion's day (or its month's first day)."""
+    sections: tuple[str, ...] = ()
+    """Shop sections whose listings all match, by name."""
+    keywords: tuple[str, ...] = ()
+    """Matched as whole words, case-insensitive, against each listing's title and tags."""
+    always: tuple[str, ...] = ()
+    """Listing names matched by hand."""
+    never: tuple[str, ...] = ()
+    """Listing names kept out by hand, even when they match otherwise."""
+
+    @field_validator("id")
+    @classmethod
+    def a_slug(cls, value: str) -> str:
+        if not _OCCASION_ID.fullmatch(value):
+            raise ValueError("use lower-case letters, digits and hyphens, such as mothers-day")
+        return value
+
+    @field_validator("keywords")
+    @classmethod
+    def no_blank_keywords(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(k.strip() for k in value if k.strip())
+
+
+_SEEDS: Final[list[tuple[str, str, Rule, int, list[str], list[str]]]] = [
+    # (id, name, rule, lead days, sections, keywords). Names, rules and leads from the
+    # prototype's occasions.ts (feat/pinterest-pin-prototypes-1); its sections and keywords
+    # are suggestions the seller changes on This Year (spec, *This Year*).
+    (
+        "new-years-eve",
+        "New Year's Eve",
+        FixedRule(month=12, day=31),
+        30,
+        ["New Years Eve"],
+        ["new year", "nye"],
+    ),
+    (
+        "valentines",
+        "Valentine's Day",
+        FixedRule(month=2, day=14),
+        45,
+        ["Valentine's Day"],
+        ["valentine", "galentine", "love"],
+    ),
+    (
+        "black-history-month",
+        "Black History Month",
+        MonthRule(month=2),
+        30,
+        ["Black History Month"],
+        ["black history", "melanin"],
+    ),
+    (
+        "st-patricks",
+        "St Patrick's Day",
+        FixedRule(month=3, day=17),
+        45,
+        [],
+        ["st patrick", "shamrock", "irish"],
+    ),
+    ("easter", "Easter", EasterRule(), 30, [], ["easter", "bunny"]),
+    (
+        "mothers-day",
+        "Mother's Day",
+        NthWeekdayRule(month=5, weekday="sun", n=2),
+        45,
+        [],
+        ["mom", "mother", "mama"],
+    ),
+    ("pride", "Pride", MonthRule(month=6), 21, [], ["pride", "rainbow", "lgbtq"]),
+    (
+        "fathers-day",
+        "Father's Day",
+        NthWeekdayRule(month=6, weekday="sun", n=3),
+        45,
+        [],
+        ["dad", "father"],
+    ),
+    (
+        "halloween",
+        "Halloween",
+        FixedRule(month=10, day=31),
+        60,
+        [],
+        ["halloween", "spooky", "skeleton"],
+    ),
+    (
+        "thanksgiving",
+        "Thanksgiving",
+        NthWeekdayRule(month=11, weekday="thu", n=4),
+        30,
+        [],
+        ["thanksgiving", "thankful"],
+    ),
+    (
+        "black-friday",
+        "Black Friday",
+        NthWeekdayRule(month=11, weekday="thu", n=4, offset_days=1),
+        14,
+        ["Artistic", "Geek Humor"],
+        ["gift"],
+    ),
+    (
+        "christmas",
+        "Christmas",
+        FixedRule(month=12, day=25),
+        60,
+        ["Christmas"],
+        ["christmas", "xmas", "santa"],
+    ),
+]
+
+SEEDED_OCCASIONS: Final[tuple[Occasion, ...]] = tuple(
+    Occasion(
+        id=id_,
+        name=name,
+        rule=rule,
+        lead_days=lead,
+        sections=tuple(sections),
+        keywords=tuple(keywords),
+    )
+    for id_, name, rule, lead, sections, keywords in _SEEDS
+)
+
+
+class ScheduleSettings(_Model):
+    """Spec, *Pins per week and posting time*."""
+
+    pins_per_week: int = Field(7, ge=1, le=14)
+    days: tuple[Weekday, ...] = WEEKDAYS
+    """The posting days; above 7 a week, some get a second pin at ``second_pin_at``."""
+    post_at: Literal["20:00", "12:00", "09:00"] = "20:00"
+    """US Eastern."""
+    second_pin_at: str = "12:00"
+    """US Eastern, for the pins above one a day."""
+    prepare: Literal["sat-09:00", "sun-09:00", "fri-18:00"] = "sat-09:00"
+    """When next week's pins are built, in the PC's time zone."""
+
+    @field_validator("days")
+    @classmethod
+    def some_days_once_each(cls, value: tuple[Weekday, ...]) -> tuple[Weekday, ...]:
+        if not value:
+            raise ValueError("choose at least one posting day")
+        return tuple(day for day in WEEKDAYS if day in value)
+
+    @field_validator("second_pin_at")
+    @classmethod
+    def twenty_four_hour(cls, value: str) -> str:
+        if not _HH_MM.fullmatch(value):
+            raise ValueError("give a 24-hour time such as 12:00")
+        return value
+
+
+class Shares(_Model):
+    seasonal: int = Field(60, ge=0, le=100)
+    new: int = Field(20, ge=0, le=100)
+    best: int = Field(20, ge=0, le=100)
+
+    @model_validator(mode="after")
+    def whole(self) -> Shares:
+        total = self.seasonal + self.new + self.best
+        if total != 100:  # noqa: PLR2004 -- percent
+            raise ValueError(f"the shares total {total}%, not 100%")
+        return self
+
+
+class BalanceSettings(_Model):
+    """Spec, *Which listings get pinned*: the What to pin split."""
+
+    auto: bool = True
+    """Auto-adjust from clicks; ``shares`` is used only when this is off."""
+    shares: Shares = Field(default_factory=Shares)
+
+
+class MixSettings(_Model):
+    """Spec, *What a pin looks like*: at 7 a week, 2 AI scenes and 1 slideshow."""
+
+    auto: bool = True
+    scenes_per_week: int = Field(2, ge=0, le=14)
+    """Used when ``auto`` is off; the rest of the week is app-made."""
+    videos_per_week: int = Field(1, ge=0, le=14)
+
+
+class ScenesSettings(_Model):
+    monthly_budget: int = Field(15, ge=0, le=500)
+    """Kittl AI scenes a month; each new or remade scene uses one."""
+
+
+class AgentSettings(_Model):
+    """The pin week's T3 thread. The first save copies ``t3_project``, ``provider``, ``model``
+    and ``options`` from ``custom_designs.design_runs``."""
+
+    t3_project: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    options: dict[str, str] = Field(default_factory=dict)
+    timeout_minutes: int = Field(60, ge=5, le=600)
+    """How long a build turn may run before the week is marked ready as it stands."""
+
+
+class PostingSettings(_Model):
+    pages_repo: str = "eli-jordan/naturallyinkedstudio-pins"
+    pages_url: str = "https://eli-jordan.github.io/naturallyinkedstudio-pins/"
+    pages_clone: str | None = None
+    """The local clone the agent pushes media from; the skill asks for it once."""
+    link_base: str = "https://naturallyinkedstudio.etsy.com/listing/"
+    account_time_zone: str = "America/New_York"
+    """The Pinterest account's zone, which reads the CSV's publish dates."""
+
+
+DEFAULT_LOGO: Final = "common-media/pinterest-logo.png"
+
+
+class PinterestSettings(_Model):
+    schedule: ScheduleSettings = Field(default_factory=ScheduleSettings)
+    balance: BalanceSettings = Field(default_factory=BalanceSettings)
+    mix: MixSettings = Field(default_factory=MixSettings)
+    scenes: ScenesSettings = Field(default_factory=ScenesSettings)
+    agent: AgentSettings = Field(default_factory=AgentSettings)
+    posting: PostingSettings = Field(default_factory=PostingSettings)
+    logo: str = DEFAULT_LOGO
+    """Workspace-relative."""
+    occasions: tuple[Occasion, ...] = SEEDED_OCCASIONS
+
+    @field_validator("schedule", "balance", "mix", "scenes", "agent", "posting", mode="before")
+    @classmethod
+    def absent_is_empty(cls, value: object) -> object:
+        return {} if value is None else value
+
+    @field_validator("occasions", mode="before")
+    @classmethod
+    def absent_is_none(cls, value: object) -> object:
+        # ``occasions:`` written empty means none, not the seeded twelve.
+        return () if value is None else value
+
+    @field_validator("occasions")
+    @classmethod
+    def unique_ids(cls, value: tuple[Occasion, ...]) -> tuple[Occasion, ...]:
+        ids = [occasion.id for occasion in value]
+        if duplicated := sorted({i for i in ids if ids.count(i) > 1}):
+            raise ValueError(f"occasion ids must be unique: {', '.join(duplicated)}")
+        return value
+
+    def occasion(self, occasion_id: str) -> Occasion | None:
+        return next((o for o in self.occasions if o.id == occasion_id), None)
