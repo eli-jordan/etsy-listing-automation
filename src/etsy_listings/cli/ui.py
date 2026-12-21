@@ -93,7 +93,7 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
     leaving out orders, follow-ups, buyer conversations, the server's state, the Etsy sign-in
     and backups; later runs reuse that copy.
     Purchases, Etsy and Printify are faked and kept there; design runs are real. Open the
-    printed URL in the Chrome with Studio assist installed, and buy as a fake buyer.
+    printed URL in the Chrome with the Listings extension installed, and buy as a fake buyer.
     """
     from etsy_listings.server.hosting import (  # noqa: PLC0415 -- only the servers pay the server's import cost (ADR-0052)
         serve_simulator,

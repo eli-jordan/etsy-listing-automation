@@ -1,4 +1,4 @@
-"""Build the Studio assist Chrome extension into its fixed install folder.
+"""Build the Listings Chrome extension into its fixed install folder.
 
 The seller loaded that folder once with *Load unpacked* (Developer mode on). Every build
 after that stamps a new ``version_name``; the app serves it from

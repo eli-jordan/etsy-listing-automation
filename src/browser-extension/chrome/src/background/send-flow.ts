@@ -175,7 +175,7 @@ export function sendFlow({ app, store, now = Date.now, download = fetchImage }: 
       try {
         await app.attachment(receipt, messageId, url, await download(url));
       } catch (error) {
-        console.warn("studio assist: an attachment didn't reach the app", url, error);
+        console.warn("listings extension: an attachment didn't reach the app", url, error);
       }
     }
   }

@@ -1,6 +1,6 @@
-# The Studio assist Chrome extension
+# The Listings Chrome extension
 
-Studio assist puts custom orders' proofs into Etsy Messages and brings buyers' replies back
+The Listings extension puts custom orders' proofs into Etsy Messages and brings buyers' replies back
 to the app. It runs in the seller's Chrome and talks only to the app on this computer
 ([ADR-0066](../adr/0066-ship-a-chrome-extension-as-a-local-client.md)). It never presses
 Etsy's Send, or the button that moves a ship-by date.
@@ -15,7 +15,7 @@ profile:
    by hand, run `uv run python scripts/build_extension.py`.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose that `chrome` folder.
-4. Pin **Studio assist** from the puzzle-piece menu, open its popup and press **Test
+4. Pin **Listings** from the puzzle-piece menu, open its popup and press **Test
    connection**. If Chrome asks whether the extension may reach devices on your local
    network, allow it: that is how it reaches the app on `localhost:8000`.
 

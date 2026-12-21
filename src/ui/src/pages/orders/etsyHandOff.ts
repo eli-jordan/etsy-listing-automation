@@ -45,7 +45,7 @@ const ON_COMPUTER =
 const CUSTOM_OPENED =
   "Opened the order on Etsy in a new tab. Open the buyer's conversation from it to send the message; the status moves on when the app sees it sent.";
 const STUDIO_ASSIST =
-  "Studio assist fills it into the Etsy conversation, and this moves on once you press Send there.";
+  "The Listings extension fills it into the Etsy conversation, and this moves on once you press Send there.";
 
 function customHandOff(
   sending: Extract<Sending, { part: "custom" }>,
@@ -109,8 +109,8 @@ function followUpHandOff(
     before: STUDIO_ASSIST,
     after: () =>
       linked
-        ? `Opened the conversation with ${name}. Use Studio assist to insert the message, then press Send.`
-        : `Opened the order on Etsy. Open the conversation with ${name} and use Studio assist to insert the message.`,
+        ? `Opened the conversation with ${name}. Use the Listings extension to insert the message, then press Send.`
+        : `Opened the order on Etsy. Open the conversation with ${name} and use the Listings extension to insert the message.`,
     done: "Opened on Etsy",
   };
 }

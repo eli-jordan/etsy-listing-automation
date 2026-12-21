@@ -1,4 +1,4 @@
-// Studio assist in Etsy's reply box (interactions, *Etsy extension*; marver board
+// The Listings extension in Etsy's reply box (interactions, *Etsy extension*; marver board
 // chrome-extension, direction B "Tray"). A status chip in the reply box's toolbar names the
 // order's state and opens a tray just above the box: the proof and the message it fills, the
 // buyer's captured reply, or a price reply. After Insert the tray is one line with Undo; after
@@ -52,8 +52,8 @@ export function Assist({ receipt, chipRoot }: { receipt: number; chipRoot: HTMLE
       type="button"
       className={`sa-chip sa-chip--${tone}`}
       aria-expanded={open}
-      aria-label={`Studio assist: ${label}`}
-      title={open ? "Hide Studio assist" : "Show Studio assist"}
+      aria-label={`Listings: ${label}`}
+      title={open ? "Hide Listings" : "Show Listings"}
       onClick={() => setChosen(!open)}
     >
       <AppMark size={11} />
@@ -65,14 +65,14 @@ export function Assist({ receipt, chipRoot }: { receipt: number; chipRoot: HTMLE
 
   if (!chipRoot) {
     return (
-      <section className="sa-root sa-floating" aria-label="Studio assist">
+      <section className="sa-root sa-floating" aria-label="Listings">
         <div className="sa-floating__head">{chip}</div>
         {body}
       </section>
     );
   }
   return (
-    <div className="sa-root" aria-label="Studio assist">
+    <div className="sa-root" aria-label="Listings">
       {createPortal(chip, chipRoot)}
       {body}
     </div>
