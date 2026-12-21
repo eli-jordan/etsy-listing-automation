@@ -226,7 +226,8 @@ class PostingSettings(_Model):
     pages_repo: str = "eli-jordan/naturallyinkedstudio-pins"
     pages_url: str = "https://eli-jordan.github.io/naturallyinkedstudio-pins/"
     pages_clone: str | None = None
-    """The local clone the agent pushes media from; the skill asks for it once."""
+    """The local clone the agent pushes media from. While it is unset, every post turn fails
+    and tells the seller to set it here."""
     link_base: str = "https://naturallyinkedstudio.etsy.com/listing/"
     account_time_zone: str = "America/New_York"
     """The Pinterest account's zone, which reads the CSV's publish dates."""

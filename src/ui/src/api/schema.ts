@@ -11082,7 +11082,8 @@ export interface components {
       link_base: string;
       /**
        * Pages Clone
-       * @description The local clone the agent pushes media from; the skill asks for it once.
+       * @description The local clone the agent pushes media from. While it is unset, every post turn fails
+       *     and tells the seller to set it here.
        */
       pages_clone?: string | null;
       /**
