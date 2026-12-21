@@ -71,10 +71,13 @@ conversation (or the order, for a ship-by date, or for a first message the order
 buyer*) in a background tab, checks the page is that order's, attaches and fills, presses Send,
 reads the conversation back and reports the message it found. The read-back is what marks the
 follow-up sent or moves the custom order, as the seller's own send would. A failure is reported
-with Etsy's words. Nothing is retried without the seller.
+with Etsy's words. A failure before Send was pressed goes back to the extension after 1, 2, 4, 8
+and then 15 minutes, the last half an hour after the first failure; the order reads *Not sent yet,
+trying again* meanwhile. A failure after the press, or one after the last retry, waits for the
+seller: the order joins Needs you and the phone gets one push, *A message to {name} didn't
+send*. Trying again by hand starts the count afresh.
 
 ## Out of scope
 
-- Pushing a failed send to the phone; the order's timeline shows it.
 - Expiring an approval while Chrome stays closed; the seller can cancel it.
 - Sending a message the app didn't draft (a reply in the seller's own words).

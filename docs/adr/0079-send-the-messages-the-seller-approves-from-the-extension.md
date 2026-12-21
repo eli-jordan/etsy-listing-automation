@@ -16,14 +16,17 @@ message buyer* in the ship-by dialog, in a background tab. Nothing is sent witho
 naming the order, the message kind and its words, and an approval sends once.
 
 - **The app keeps an outbox.** An approval is a record per receipt (`approved → sending →
-  sent | failed`). The extension's per-minute send-watch poll returns what is approved; it
+  sent | retrying | failed`). The extension's per-minute send-watch poll returns what is approved; it
   claims one before sending, and a claim is refused unless the record is still approved, so a
   second Chrome or a retried poll can't send it twice.
 - **Sent means read back.** A message counts as sent once the extension reads it back from the
   conversation, and that read is what moves the order (the kind the seller approved, applied as
   ADR-0070 applies a send). A claim with no report within five minutes, or a press with no read
-  back, shows as *couldn't confirm*: the seller checks the conversation before trying again. No
-  approval is retried by itself.
+  back, shows as *couldn't confirm*: the seller checks the conversation before trying again, so
+  it is never retried by itself.
+- **A failure before the press is retried.** Etsy never had it, so it goes back to the
+  extension with doubling gaps for half an hour. Then it waits for the seller: the order joins
+  Needs you and the phone gets a push.
 - **The page must be the order's.** The extension sends only on a conversation whose sidebar
   names the approved receipt, and moves only that order's date, so no other buyer gets it.
 - **Polling, not a stream.** The poll already runs every minute, survives the service worker
@@ -38,8 +41,8 @@ naming the order, the message kind and its words, and an approval sends once.
   the friction this removes.
 - *Send straight from the list or a swipe.* Approval belongs where the conversation is
   readable, so every send button now opens the order's timeline at the draft.
-- *Automatic retries.* A failure may come after Etsy took the message; a retry could send it
-  twice. The seller decides.
+- *Retrying every failure.* A failure after the press may come after Etsy took the message; a
+  retry could send it twice.
 
 **Consequences.** Sending leans on Etsy's markup for Send, the conversation's order link and the
 ship-by dialog, as capture does; a markup change fails a send visibly rather than silently. The

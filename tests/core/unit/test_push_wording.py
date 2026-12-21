@@ -37,6 +37,7 @@ def test_the_test_push_counts_what_needs_the_seller() -> None:
         ("printify_approval", "Sarah's order needs Printify approval", ITEM),
         ("reply_to_read", "Sarah replied", "Open the order to read it"),
         ("asking", "A message to Sarah needs a look", ITEM),
+        ("send_failed", "A message to Sarah didn't send", ITEM),
         ("shipped", "Sarah's shipped note is ready", ITEM),
         ("delivered", "Sarah's check-in is ready", ITEM),
         ("review-request", "Sarah's review request is ready", ITEM),

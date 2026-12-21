@@ -18,6 +18,7 @@ Kind = Literal["orders", "follow_ups"]
 """Which Admin switch mutes the push: *Orders that need you* or *Follow-ups due*."""
 
 Reason = Literal[
+    "send_failed",
     "ship_by_risk",
     "question",
     "needs_photo",
@@ -34,9 +35,9 @@ Reason = Literal[
     "delivered",
     "review-request",
 ]
-"""An order that may miss its ship-by date, a custom order's needs-you status, a follow-up's
-needs-you standing, a seller message the app couldn't place, or the follow-up message that is
-due."""
+"""A message the seller approved that failed for good, an order that may miss its ship-by date,
+a custom order's needs-you status, a follow-up's needs-you standing, a seller message the app
+couldn't place, or the follow-up message that is due."""
 
 REASONS: Final[frozenset[Reason]] = frozenset(get_args(Reason))
 _REASON_OF: Final[dict[str, Reason]] = {reason: reason for reason in REASONS}
@@ -78,10 +79,13 @@ def _need(shown: ReceiptShown) -> Need:
 
 
 def _reason(shown: ReceiptShown) -> Reason:
-    """A ship-by date at risk first, whatever else the order needs, because it can't wait; then
-    as ``ReceiptShown.group`` decides it: an unplaced seller message, then the phase's own
+    """A failed send first, because the seller already approved it, then a ship-by date at
+    risk, whatever else the order needs, because neither can wait; then as
+    ``ReceiptShown.group`` decides it: an unplaced seller message, then the phase's own
     record."""
     found = shown.receipt
+    if shown.send_failed:
+        return "send_failed"
     if shown.ship_by_risk is not None:
         return "ship_by_risk"
     if found.asking is not None:

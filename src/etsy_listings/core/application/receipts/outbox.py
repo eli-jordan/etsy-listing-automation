@@ -1,5 +1,5 @@
 """The messages the seller approved on the order's timeline, one per receipt, for the extension
-to send on Etsy: ``approved → sending → sent | failed`` (ADR-0079).
+to send on Etsy: ``approved → sending → sent | retrying | failed`` (ADR-0079).
 
 Only an approved message the order still sends can be claimed, and the extension claims before
 it presses Send, so a message never goes twice."""
@@ -25,7 +25,7 @@ from etsy_listings.core.workspace.sqlite import KV_EXTENSION_SEEN, KV_OUTBOX
 from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.workspace import Workspace
 
-OnItsWay = Literal["approved", "sending", "failed"]
+OnItsWay = Literal["approved", "sending", "retrying", "failed"]
 OutboxState = OnItsWay | Literal["sent"]
 
 SHIP_BY: Final[PanelKind] = "ship-by-extended"
@@ -36,6 +36,10 @@ ONLINE_WITHIN: Final = timedelta(minutes=3)
 """Three missed one-minute polls: the extension is offline."""
 KEEP_SENT: Final = timedelta(days=30)
 UNCONFIRMED: Final = "Couldn't confirm it went: check the conversation before trying again."
+RETRY_FIRST: Final = timedelta(minutes=1)
+"""The first retry's wait; each one after waits twice as long as the last."""
+RETRY_FOR: Final = timedelta(minutes=30)
+"""From the first failure: the last retry goes then, and a failure after it is given up."""
 
 
 class Outgoing(BaseModel):
@@ -57,6 +61,11 @@ class Outgoing(BaseModel):
     error: str | None = None
     maybe_sent: bool = False
     """Failed after the press: Etsy may have taken it."""
+    attempts: int = 0
+    """Failed tries since the approval."""
+    first_failed_at: datetime | None = None
+    retry_at: datetime | None = None
+    """When a ``retrying`` message goes back to the extension."""
 
     def shown(self, now: datetime) -> Outgoing:
         """A claim past :data:`CLAIM_TIMEOUT` with no report reads as failed, maybe sent."""
@@ -70,6 +79,7 @@ class Outgoing(BaseModel):
                 "failed_at": self.claimed_at + CLAIM_TIMEOUT,
                 "error": UNCONFIRMED,
                 "maybe_sent": True,
+                "retry_at": None,
             }
         )
 
@@ -155,25 +165,32 @@ def cancel(workspace: Workspace, receipt: int, *, now: datetime) -> None:
     _change(workspace, receipt, drop, now)
 
 
-def approved(workspace: Workspace) -> list[Outgoing]:
-    """What the extension sends next, oldest approval first."""
+def approved(workspace: Workspace, *, now: datetime) -> list[Outgoing]:
+    """What the extension sends next, oldest approval first: approved, or a retry that is due."""
     box = _STORE.read(workspace, _Outbox())
-    return sorted((o for o in box.outgoing if o.state == "approved"), key=lambda o: o.approved_at)
+    return sorted((o for o in box.outgoing if _claimable(o, now)), key=lambda o: o.approved_at)
+
+
+def _claimable(record: Outgoing, now: datetime) -> bool:
+    if record.state == "retrying":
+        return record.retry_at is not None and record.retry_at <= now
+    return record.state == "approved"
 
 
 def claim(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing:
-    """The extension starts sending: refused unless the message is still approved, so a second
-    Chrome or a retried poll never sends it twice. An approval the order no longer sends (the
-    seller sent it by hand, and its read placed it) goes instead."""
+    """The extension starts sending: refused unless the message is still approved, or a retry is
+    due, so a second Chrome or a repeated poll never sends it twice. An approval the order no
+    longer sends (the seller sent it by hand, and its read placed it) goes instead."""
     current = _of(_STORE.read(workspace, _Outbox()), receipt)
-    if current is not None and current.state == "approved" and not _due(workspace, current, now):
+    if current is not None and _claimable(current, now) and not _due(workspace, current, now):
         withdraw(workspace, receipt, current.kind, now=now)
 
     def take(box: _Outbox) -> _Outbox:
         current = _of(box, receipt)
-        if current is None or current.state != "approved":
-            raise ConflictError("This order has no approved message waiting to send.")
-        return _with(box, current.model_copy(update={"state": "sending", "claimed_at": now}), now)
+        if current is None or not _claimable(current, now):
+            raise ConflictError("This order has no approved message due to send.")
+        taken = current.model_copy(update={"state": "sending", "claimed_at": now, "retry_at": None})
+        return _with(box, taken, now)
 
     claimed = _of(_change(workspace, receipt, take, now), receipt)
     assert claimed is not None, "the claim just stored it"
@@ -203,7 +220,7 @@ def withdraw(workspace: Workspace, receipt: int, kind: PanelKind, *, now: dateti
 
 
 def _waiting(record: Outgoing, now: datetime) -> bool:
-    return record.shown(now).state in ("approved", "failed")
+    return record.shown(now).state in ("approved", "retrying", "failed")
 
 
 def report_sent(
@@ -233,6 +250,7 @@ def report_sent(
             "failed_at": None,
             "error": None,
             "maybe_sent": False,
+            "retry_at": None,
         }
     )
     _change(workspace, receipt, lambda box: _with(box, done, now), now)
@@ -242,14 +260,36 @@ def report_sent(
 def report_failed(
     workspace: Workspace, receipt: int, error: str, *, maybe_sent: bool, now: datetime
 ) -> Outgoing:
-    """The extension couldn't send it, in Etsy's words where it had some. ``maybe_sent`` when
-    it pressed Send but read nothing back."""
+    """The extension couldn't send it, in Etsy's words where it had some: it goes back to the
+    extension after doubling gaps for :data:`RETRY_FOR`, then waits for the seller. ``maybe_sent``
+    when it pressed Send but read nothing back, which is never retried: Etsy may have it."""
     current = _claimed(workspace, receipt)
+    attempts = current.attempts + 1
+    first = current.first_failed_at or now
+    retry_at = None if maybe_sent else _retry_at(attempts, first, now)
     failed = current.model_copy(
-        update={"state": "failed", "failed_at": now, "error": error, "maybe_sent": maybe_sent}
+        update={
+            "state": "failed" if retry_at is None else "retrying",
+            "failed_at": now,
+            "error": error,
+            "maybe_sent": maybe_sent,
+            "attempts": attempts,
+            "first_failed_at": first,
+            "retry_at": retry_at,
+        }
     )
     _change(workspace, receipt, lambda box: _with(box, failed, now), now)
     return failed
+
+
+def _retry_at(attempts: int, first: datetime, now: datetime) -> datetime | None:
+    """:data:`RETRY_FIRST`, doubled for each failure before, and never past
+    :data:`RETRY_FOR`; ``None`` once that has passed."""
+    last = first + RETRY_FOR
+    if now >= last:
+        return None
+    wait: timedelta = RETRY_FIRST * 2 ** (attempts - 1)
+    return min(now + wait, last)
 
 
 def _claimed(workspace: Workspace, receipt: int) -> Outgoing:
@@ -283,6 +323,11 @@ def state(workspace: Workspace, *, now: datetime) -> dict[int, OnItsWay]:
     """Each order's message not yet sent, for the Orders list."""
     box = _STORE.read(workspace, _Outbox())
     return {o.receipt: s for o in box.outgoing if (s := o.shown(now).state) != "sent"}
+
+
+def given_up(workspace: Workspace, *, now: datetime) -> frozenset[int]:
+    """The orders whose message failed for good: the seller decides what happens to it."""
+    return frozenset(r for r, s in state(workspace, now=now).items() if s == "failed")
 
 
 def delivered(workspace: Workspace, receipt: int) -> list[Delivered]:

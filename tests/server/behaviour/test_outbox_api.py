@@ -149,6 +149,20 @@ def test_a_failure_waits_for_the_seller_who_can_put_it_aside(client: TestClient)
 
 
 @pytest.mark.usefixtures("shipped")
+def test_a_failure_before_the_press_is_retried_in_a_minute(client: TestClient) -> None:
+    _approve(client)
+    client.post(f"{OUTBOX}/claim")
+
+    client.post(f"{OUTBOX}/failed", json={"error": "No Send button"})
+
+    outgoing = client.get(PAGE).json()["outgoing"]
+    assert (outgoing["state"], outgoing["error"]) == ("retrying", "No Send button")
+    assert outgoing["retry_at"] is not None
+    assert client.get("/api/orders").json()["orders"][0]["outbox"] == "retrying"
+    assert _poll(client) == []
+
+
+@pytest.mark.usefixtures("shipped")
 def test_trying_again_approves_it_anew(client: TestClient) -> None:
     _approve(client)
     client.post(f"{OUTBOX}/claim")

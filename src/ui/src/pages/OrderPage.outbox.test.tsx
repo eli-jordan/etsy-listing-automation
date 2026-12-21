@@ -41,6 +41,7 @@ const going = (overrides: Partial<OrderOutgoing> = {}): OrderOutgoing => ({
   failed_at: null,
   error: null,
   maybe_sent: false,
+  retry_at: null,
   attachments: [],
   ...overrides,
 });
@@ -163,6 +164,24 @@ describe("the message to send", () => {
     const entry = await outgoing();
     expect(entry).toHaveTextContent("Not sent: Etsy said: try later");
     expect(within(entry).getByRole("button", { name: /Send on Etsy/ })).toBeInTheDocument();
+  });
+
+  it("says it tries again by itself, and may still be sent by hand or cancelled", async () => {
+    renderOrderPage(
+      due({
+        draft: null,
+        outgoing: going({
+          state: "retrying",
+          error: "No Send button",
+          retry_at: "2026-12-03T11:08:00Z",
+        }),
+      }),
+    );
+
+    const entry = await outgoing();
+    expect(entry).toHaveTextContent(/Not sent yet: No Send button\. Trying again at .*\d\d:\d\d/);
+    expect(within(entry).getByRole("button", { name: /Send on Etsy/ })).toBeInTheDocument();
+    expect(within(entry).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
   });
 
   it("says when a message the extension sent was approved and sent", async () => {

@@ -42,7 +42,7 @@ function when(iso: string): string {
   return today ? timeOfDay(iso) : `${dayHeading(iso)} ${timeOfDay(iso)}`;
 }
 
-type Look = "draft" | "approved" | "offline" | "sent" | "failed";
+type Look = "draft" | "approved" | "offline" | "retrying" | "sent" | "failed";
 
 /** What the entry shows, whichever record it comes from. */
 interface Shown {
@@ -139,7 +139,7 @@ function Entry({
   time: string;
   children: ReactNode;
 }) {
-  const pending = look === "draft" || look === "approved" || look === "offline";
+  const pending = look !== "sent" && look !== "failed";
   return (
     <li
       id={OUTGOING}
@@ -323,6 +323,20 @@ function Going({ page, going, shown }: { page: OrderPage; going: OrderOutgoing; 
       <ArrowCounterClockwiseIcon aria-hidden="true" /> Try again
     </button>
   );
+  const unsent = (why: ReactNode) => (
+    <Line
+      tone="offline"
+      icon={<ClockIcon weight="bold" />}
+      links={
+        <>
+          <Fallback page={page} shown={shown} withdraw={withdraw} />
+          {cancel("Cancel")}
+        </>
+      }
+    >
+      {approved} · {why}
+    </Line>
+  );
   const lines: Record<Look, ReactNode> = {
     draft: null,
     approved:
@@ -333,20 +347,13 @@ function Going({ page, going, shown }: { page: OrderPage; going: OrderOutgoing; 
           {approved} · waiting for Chrome · {cancel("Cancel")}
         </Line>
       ),
-    offline: (
-      <Line
-        tone="offline"
-        icon={<ClockIcon weight="bold" />}
-        links={
-          <>
-            <Fallback page={page} shown={shown} withdraw={withdraw} />
-            {cancel("Cancel")}
-          </>
-        }
-      >
-        {approved} · {presence(page)}
-      </Line>
+    retrying: unsent(
+      <>
+        Not sent yet: {going.error ?? "the extension couldn't send it"}. Trying again at{" "}
+        {going.retry_at ? when(going.retry_at) : "the next check"}
+      </>,
     ),
+    offline: unsent(presence(page)),
     sent: (
       <Line tone="sent" icon={<CheckIcon weight="bold" />}>
         {approved} · Sent {going.sent_at ? when(going.sent_at) : ""}

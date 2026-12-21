@@ -11,6 +11,7 @@ from functools import cached_property
 from typing import Final, Literal
 
 from etsy_listings.core.application.follow_ups.messages import draft
+from etsy_listings.core.application.receipts import outbox
 from etsy_listings.core.application.receipts.receipt import Phase, Receipt, load, load_all
 from etsy_listings.core.application.receipts.stages import Stage, custom_stages, follow_up_stages
 from etsy_listings.core.application.receipts.timeline import (
@@ -79,6 +80,8 @@ class _Context:
     settings: Settings
     currency: str
     now: datetime
+    given_up: frozenset[int]
+    """The orders whose approved message failed for good."""
 
 
 @dataclass(frozen=True)
@@ -126,8 +129,13 @@ class ReceiptShown:
         return self.ship_by_risk is not None and self._own_group != "needs_you"
 
     @property
+    def send_failed(self) -> bool:
+        """The message the seller approved failed for good: it waits for them."""
+        return self.receipt.receipt in self._context.given_up
+
+    @property
     def group(self) -> Group:
-        if self.receipt.asking or self.ship_by_risk is not None:
+        if self.receipt.asking or self.ship_by_risk is not None or self.send_failed:
             return "needs_you"
         return self._own_group
 
@@ -229,7 +237,13 @@ def waiting_on_seller(workspace: Workspace, *, now: datetime) -> list[ReceiptSho
 
 
 def _context(workspace: Workspace, now: datetime) -> _Context:
-    return _Context(workspace, workspace.capture_settings(), workspace.defaults.etsy.currency, now)
+    return _Context(
+        workspace,
+        workspace.capture_settings(),
+        workspace.defaults.etsy.currency,
+        now,
+        outbox.given_up(workspace, now=now),
+    )
 
 
 def _shown(context: _Context, found: Receipt) -> ReceiptShown:

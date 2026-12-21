@@ -124,7 +124,7 @@ def extension_send_watch(request: Request) -> SendWatch:
     now = utc_now()
     outbox.seen(workspace, now=now)
     watching = send_watch.watching(workspace, now=now)
-    sends = [_outbox_send(workspace, o) for o in outbox.approved(workspace)]
+    sends = [_outbox_send(workspace, o) for o in outbox.approved(workspace, now=now)]
     return from_object(SendWatch, watching, outbox=sends)
 
 

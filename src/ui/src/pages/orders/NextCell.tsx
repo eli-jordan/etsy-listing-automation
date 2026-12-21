@@ -81,6 +81,7 @@ function Mini({
 const OUTBOX: Record<NonNullable<OrderRow["outbox"]>, string> = {
   approved: "Approved, sending soon",
   sending: "Sending…",
+  retrying: "Not sent yet, trying again",
   failed: "Not sent: open the order",
 };
 

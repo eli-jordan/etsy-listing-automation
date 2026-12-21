@@ -328,6 +328,8 @@ class OrderOutgoing(BaseModel):
     error: str | None
     maybe_sent: bool
     """It failed after the press: the seller checks the conversation first."""
+    retry_at: datetime | None
+    """When a ``retrying`` message goes back to the extension."""
     attachments: list[ExtensionAttachment]
 
 

@@ -35,7 +35,8 @@
 .og-msg--sent {
   background: var(--color-neutral-100);
 }
-.og-msg--offline {
+.og-msg--offline,
+.og-msg--retrying {
   border: 1.5px dotted color-mix(in srgb, var(--color-warning) 85%, var(--color-warning-ink));
   background: color-mix(in srgb, var(--color-warning) 7%, #fff);
   color: var(--ink-muted);

@@ -9098,12 +9098,14 @@ export interface components {
         | ("ship-by-extended" | "shipped" | "delivered" | "review-request");
       /** Maybe Sent */
       maybe_sent: boolean;
+      /** Retry At */
+      retry_at: string | null;
       /** Sent At */
       sent_at: string | null;
       /** Ship By To */
       ship_by_to: string | null;
       /** State */
-      state: ("approved" | "sending" | "failed") | "sent";
+      state: ("approved" | "sending" | "retrying" | "failed") | "sent";
       /** Tag */
       tag: string;
       /** Text */
@@ -9224,7 +9226,7 @@ export interface components {
        */
       ordered_at: string;
       /** Outbox */
-      outbox?: ("approved" | "sending" | "failed") | null;
+      outbox?: ("approved" | "sending" | "retrying" | "failed") | null;
       people: components["schemas"]["OrderPeople"];
       /**
        * Phase

@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from etsy_listings.core import connections
 from etsy_listings.core.application.backup_overview import BackupOverview, BackupWarning
+from etsy_listings.core.application.receipts import outbox
 from etsy_listings.core.browser_extension import CaptureReport, report_health
 from etsy_listings.core.clients.etsy.tokens import StoredTokens
 from etsy_listings.core.conversations import ConversationStore, Message
@@ -46,6 +47,7 @@ CUSTOM_REASONS: dict[Reason, Status] = {
 """A custom order's needs-you statuses, which are their own reasons."""
 FOLLOW_UP_REASONS: tuple[Reason, ...] = (
     "ship_by_risk",
+    "send_failed",
     "printify_approval",
     "reply_to_read",
     "asking",
@@ -82,6 +84,7 @@ class Orders:
             return self.custom(status, name)
         made: dict[Reason, Callable[[str | None], int]] = {
             "ship_by_risk": self.late,
+            "send_failed": self.send_failed,
             "printify_approval": self._printify_approval,
             "reply_to_read": self._reply_to_read,
             "asking": self._asking,
@@ -150,6 +153,17 @@ class Orders:
 
     def _printify_approval(self, name: str | None) -> int:
         return self.follow_up(name, printify_approval_url="https://printify.example/o/1")
+
+    def send_failed(self, name: str | None = "Sarah", *, maybe_sent: bool = True) -> int:
+        """A shipped note the seller approved that the extension couldn't send: given up at
+        once when Etsy may have taken it, else on its first try and retried."""
+        receipt = self._shipped(name)
+        outbox.approve(self.workspace, receipt, "shipped", "The shipped message.", now=self.now)
+        outbox.claim(self.workspace, receipt, now=self.now)
+        outbox.report_failed(
+            self.workspace, receipt, "Etsy didn't load", maybe_sent=maybe_sent, now=self.now
+        )
+        return receipt
 
     def _shipped(self, name: str | None) -> int:
         return self.follow_up(name, shipped_at=self.now - timedelta(days=1))

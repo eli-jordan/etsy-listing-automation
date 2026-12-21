@@ -11548,6 +11548,18 @@
             "title": "Maybe Sent",
             "type": "boolean"
           },
+          "retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
           "sent_at": {
             "anyOf": [
               {
@@ -11578,6 +11590,7 @@
                 "enum": [
                   "approved",
                   "sending",
+                  "retrying",
                   "failed"
                 ],
                 "type": "string"
@@ -11609,6 +11622,7 @@
           "failed_at",
           "error",
           "maybe_sent",
+          "retry_at",
           "attachments"
         ],
         "title": "OrderOutgoing",
@@ -11957,6 +11971,7 @@
                 "enum": [
                   "approved",
                   "sending",
+                  "retrying",
                   "failed"
                 ],
                 "type": "string"

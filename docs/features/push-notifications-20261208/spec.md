@@ -78,6 +78,7 @@ holding the phone.
 | Buyer asked a question | Sarah has a question | About the Western Pet Portrait Tee |
 | Photo needed | Mei's order needs a photo | Western Pet Portrait Tee |
 | Proof ready to send | Priya's proof is ready to send | Metal Pet Portrait Tee |
+| A message the seller approved failed for good | A message to Sarah didn't send | Western Pet Portrait Tee |
 | Ship-by date at risk | Sarah's order may ship late | Printify expects to ship it on 26 Dec |
 | Follow-up due | Tom's shipped note is ready | Hiking Club Tee |
 | Several | 3 orders need you | Tom's shipped note, Priya's proof and Mei's photo |

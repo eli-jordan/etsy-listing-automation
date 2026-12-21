@@ -11,6 +11,7 @@ import pytest
 
 from etsy_listings.core.application.receipts import outbox
 from etsy_listings.core.application.receipts.sent import SellerMessage
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -92,3 +93,64 @@ def test_sent_messages_are_forgotten_after_thirty_days(workspace: Workspace) -> 
     outbox.approve(workspace, RECEIPT, "delivered", TEXT, now=later)
 
     assert outbox.delivered(workspace, RECEIPT) == []
+
+
+def _fail_at(workspace: Workspace, minutes: int, *, maybe_sent: bool = False) -> outbox.Outgoing:
+    at = NOW + timedelta(minutes=minutes)
+    outbox.claim(workspace, RECEIPT, now=at)
+    return outbox.report_failed(
+        workspace, RECEIPT, "Etsy didn't load", maybe_sent=maybe_sent, now=at
+    )
+
+
+def test_a_failed_send_is_tried_again_with_doubling_gaps_for_half_an_hour(
+    workspace: Workspace,
+) -> None:
+    outbox.approve(workspace, RECEIPT, "shipped", TEXT, now=NOW)
+    tries = [0, 1, 3, 7, 15]
+
+    retries = [_fail_at(workspace, minutes).retry_at for minutes in tries]
+
+    assert retries == [NOW + timedelta(minutes=m) for m in (1, 3, 7, 15, 30)]
+    assert outbox.state(workspace, now=NOW + timedelta(minutes=16)) == {RECEIPT: "retrying"}
+    gave_up = _fail_at(workspace, 30)
+    assert (gave_up.state, gave_up.retry_at, gave_up.attempts) == ("failed", None, 6)
+    assert outbox.state(workspace, now=NOW + timedelta(minutes=30)) == {RECEIPT: "failed"}
+    assert outbox.approved(workspace, now=NOW + timedelta(hours=1)) == []
+
+
+def test_a_retry_goes_back_to_the_extension_only_once_it_is_due(workspace: Workspace) -> None:
+    outbox.approve(workspace, RECEIPT, "shipped", TEXT, now=NOW)
+    _fail_at(workspace, 0)
+    early = NOW + timedelta(seconds=59)
+
+    assert outbox.approved(workspace, now=early) == []
+    with pytest.raises(ConflictError):
+        outbox.claim(workspace, RECEIPT, now=early)
+    [due] = outbox.approved(workspace, now=NOW + timedelta(minutes=1))
+    assert due.receipt == RECEIPT
+    assert outbox.claim(workspace, RECEIPT, now=NOW + timedelta(minutes=1)).attempts == 1
+
+
+def test_a_send_that_may_have_gone_is_never_tried_again(workspace: Workspace) -> None:
+    outbox.approve(workspace, RECEIPT, "shipped", TEXT, now=NOW)
+
+    failed = _fail_at(workspace, 0, maybe_sent=True)
+
+    assert (failed.state, failed.retry_at) == ("failed", None)
+    assert outbox.approved(workspace, now=NOW + timedelta(hours=1)) == []
+
+
+def test_a_retry_may_be_cancelled_and_try_again_starts_the_count_afresh(
+    workspace: Workspace,
+) -> None:
+    outbox.approve(workspace, RECEIPT, "shipped", TEXT, now=NOW)
+    _fail_at(workspace, 0)
+
+    outbox.approve(workspace, RECEIPT, "shipped", TEXT, now=NOW + timedelta(seconds=30))
+    fresh = outbox.outgoing(workspace, RECEIPT, now=NOW + timedelta(seconds=30))
+    outbox.cancel(workspace, RECEIPT, now=NOW + timedelta(seconds=40))
+
+    assert fresh is not None
+    assert (fresh.state, fresh.attempts, fresh.first_failed_at) == ("approved", 0, None)
+    assert outbox.outgoing(workspace, RECEIPT, now=NOW + timedelta(seconds=40)) is None
