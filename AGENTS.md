@@ -85,7 +85,7 @@ A new T3 worktree runs `scripts/setup_worktree.py` (`uv sync`, `npm install` in 
 
 Human-facing setup, calibrator usage and contributor docs live in [README.md](README.md); this file holds only what an agent needs to act correctly. Keep the two commands lists in step.
 
-CLI surface (`etsy-listings`): registered in `cli/app.py`, with `ui` in `cli/ui.py` and the `marigold`, `backup` and `design` groups in their own modules. `etsy-listings --help` is the authority; do not assume a command exists because a historical plan lists it.
+CLI surface (`etsy-listings`): registered in `cli/app.py`, with `ui` in `cli/ui.py` and the `marigold`, `backup`, `design` and `pinterest` groups in their own modules. `etsy-listings --help` is the authority; do not assume a command exists because a historical plan lists it.
 
 ```
 auth [printify|etsy] store and check the Printify and Etsy credentials
@@ -99,6 +99,7 @@ simulator [--workspace --reset --port --host --static] serve a buyer simulator: 
 perf-dashboard [--port --no-browser] show the recorded timings as charts in Grafana, downloaded on the first run
 backup init|run|check|snapshots|restore|status the workspace's restic backup
 marigold setup|status|update install or check the template-preparation worker (Windows CUDA; macOS arm64 for testing)
+pinterest pin|week|seo|turn ... what the pin-week agent calls in its T3 thread: a thin HTTP client to the running server (--server, else ETSY_LISTINGS_SERVER, else localhost:8000) that prints JSON; the seller never runs it
 ```
 </important>
 

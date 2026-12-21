@@ -20,6 +20,7 @@ from etsy_listings.cli.marigold import app as marigold_app
 from etsy_listings.cli.new import run_new
 from etsy_listings.cli.options import RootOption, open_workspace
 from etsy_listings.cli.performance import perf_dashboard
+from etsy_listings.cli.pinterest import app as pinterest_app
 from etsy_listings.cli.render import format_blocked, format_plan
 from etsy_listings.cli.setup import run_setup
 from etsy_listings.cli.ui import simulator, ui
@@ -59,7 +60,7 @@ _ENVIRONMENT = {
     PRINTIFY_TOKEN_VAR: "the Printify API token",
     BACKUP_PASSWORD_VAR: "the backup repository's password",
     RESTIC_BINARY_ENV_VAR: "a restic to run instead of the pinned download",
-    SERVER_ENV_VAR: "the running server `design` commands call (http://localhost:8000)",
+    SERVER_ENV_VAR: "the running server `design` and `pinterest` commands call (http://localhost:8000)",
     "NO_COLOR": "turn off the colour swatches apply prints",
     "FORCE_COLOR": "print them when stdout is not a terminal, as in cygwin",
 }
@@ -81,6 +82,7 @@ app = typer.Typer(no_args_is_help=True, epilog=EPILOG)
 app.add_typer(marigold_app, name="marigold")
 app.add_typer(backup_app, name="backup")
 app.add_typer(design_app, name="design")
+app.add_typer(pinterest_app, name="pinterest")
 
 
 @app.callback(epilog=EPILOG)

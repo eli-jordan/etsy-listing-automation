@@ -400,3 +400,25 @@ def test_a_failing_review_count_is_raised_not_read_as_zero() -> None:
 
     with pytest.raises(EtsyApiError):
         _retrying(seen, []).review_count(1)
+
+
+def test_the_shop_s_active_listings_are_read_page_by_page() -> None:
+    """``findAllActiveListingsByShop`` for the Pinterest signals (technical design, *Signals*):
+    the shop's own listings with their views, favourites and first creation time."""
+    seen: list[dict[str, str]] = []
+    rows = [{**SEARCH_ROW, "listing_id": 4400000000 + n} for n in range(3)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v3/application/shops/67961328/listings/active"
+        seen.append(dict(request.url.params))
+        offset = int(request.url.params["offset"])
+        return httpx.Response(200, json=_results(*rows[offset : offset + 2], count=3))
+
+    client = HttpEtsyMarketClient(etsy_transport(handler, bearer=None), page_size=2)
+
+    found = client.shop_active_listings(67961328)
+
+    assert [c.listing_id for c in found] == [4400000000, 4400000001, 4400000002]
+    assert found[0].views == SEARCH_ROW["views"]
+    assert found[0].num_favorers == SEARCH_ROW["num_favorers"]
+    assert seen == [{"limit": "2", "offset": "0"}, {"limit": "2", "offset": "2"}]

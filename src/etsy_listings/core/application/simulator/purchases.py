@@ -75,7 +75,9 @@ def place(
     now: datetime,
 ) -> int:
     """The new receipt's id. Nothing is taken in here, the next intake run reads it, unless
-    the design is skipped: then the order is made at once, approved with a stand-in."""
+    the design is skipped: then the order is made at once, approved with a stand-in, before
+    the receipt is recorded, so a receipts run going at the time (the one at start-up) can't
+    take it in as well."""
     listing = shop_listing(workspace, purchase.listing)
     _check_variant(listing, purchase)
     photos = {
@@ -92,9 +94,11 @@ def place(
         *_answers(listing, purchase, photos),
     )
 
-    def record(records: SimRecords) -> int:
-        receipt_id = records.next_receipt
+    def reserve(records: SimRecords) -> int:
         records.next_receipt += 1
+        return records.next_receipt - 1
+
+    def record(records: SimRecords, receipt_id: int) -> None:
         stamp = int(now.timestamp())
         transaction = Transaction(
             transaction_id=receipt_id * 10 + 1,
@@ -130,9 +134,8 @@ def place(
                 created_at=now,
             )
         )
-        return receipt_id
 
-    receipt = state.apply(record)
+    receipt = state.apply(reserve)
     if purchase.stand_in and listing.custom:
         approve_with_stand_in(
             workspace,
@@ -144,6 +147,7 @@ def place(
             ship_by=now + SHIP_WITHIN,
             now=now,
         )
+    state.apply(lambda records: record(records, receipt))
     return receipt
 
 

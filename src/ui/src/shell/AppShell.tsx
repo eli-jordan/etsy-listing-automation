@@ -1,5 +1,6 @@
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
+import { PinterestLogoIcon } from "@phosphor-icons/react/dist/csr/PinterestLogo";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { ShapesIcon } from "@phosphor-icons/react/dist/csr/Shapes";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
@@ -32,9 +33,13 @@ function rareClass(state: { isActive: boolean }): string {
   return `${navClass(state)} phone:hidden`;
 }
 
-/** A page below a section's list (an order, a listing, a batch): a phone hides the tab bar. */
+/** Pages whose second segment is a tab of the first, not a page below it. */
+const TABBED = /^\/pinterest\/(year|stats|settings)\/?$/;
+
+/** A page below a section's list (an order, a listing, a batch, a pin): a phone hides the tab
+ * bar. Pinterest's tabs have addresses of their own and keep it. */
 function isDetail(pathname: string): boolean {
-  return pathname.split("/").filter(Boolean).length >= 2;
+  return pathname.split("/").filter(Boolean).length >= 2 && !TABBED.test(pathname);
 }
 
 export function AppShell() {
@@ -114,6 +119,11 @@ export function AppShell() {
                 {needsYou}
               </span>
             )}
+          </NavLink>
+          {/* On a phone Pinterest sits under More (interactions, *Where it sits*). */}
+          <NavLink to="/pinterest" className={rareClass}>
+            <PinterestLogoIcon />
+            Pinterest
           </NavLink>
           <NavLink to="/batches" className={navClass}>
             <PackageIcon />

@@ -94,6 +94,10 @@ class CachedEtsyMarketClient:
         self._write_stats_updates([(listing_id, "reviews", {"fetched_at": now, "data": count})])
         return count
 
+    def shop_active_listings(self, shop_id: int) -> list[MarketCandidate]:
+        """Not cached here: ``pinterest_signals`` keeps the daily answer."""
+        return self._inner.shop_active_listings(shop_id)
+
     def _read_search(
         self, query_key: str, params: dict[str, str | int]
     ) -> list[MarketCandidate] | None:
