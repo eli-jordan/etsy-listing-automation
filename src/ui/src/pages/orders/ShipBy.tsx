@@ -43,7 +43,7 @@ export function ExtendShipBy({ receipt, shipBy }: { receipt: number; shipBy: Shi
     : `${pick}.`;
   const after = phone
     ? onPhone
-    : "Studio assist fills in the date and your message. Check them, then press Update and message buyer.";
+    : "The Listings extension fills in the date and your message. Check them, then press Update and message buyer.";
   const open = () => {
     if (!phone || !note) return setOpened({ copied: false });
     void copyText(note).then((copied) => setOpened({ copied }));

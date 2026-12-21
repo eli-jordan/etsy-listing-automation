@@ -118,9 +118,9 @@ describe("etsyHandOff", () => {
       url: `https://www.etsy.com/messages/${CONVERSATION}#studio-assist=shipped&order_id=${RECEIPT}`,
       copies: null,
       before:
-        "Studio assist fills it into the Etsy conversation, and this moves on once you press Send there.",
+        "The Listings extension fills it into the Etsy conversation, and this moves on once you press Send there.",
       after:
-        "Opened the conversation with Meagan. Use Studio assist to insert the message, then press Send.",
+        "Opened the conversation with Meagan. Use the Listings extension to insert the message, then press Send.",
       done: "Opened on Etsy",
     },
     {
@@ -132,9 +132,9 @@ describe("etsyHandOff", () => {
       url: `https://www.etsy.com/your/orders/sold?order_id=${RECEIPT}#studio-assist=shipped`,
       copies: null,
       before:
-        "Studio assist fills it into the Etsy conversation, and this moves on once you press Send there.",
+        "The Listings extension fills it into the Etsy conversation, and this moves on once you press Send there.",
       after:
-        "Opened the order on Etsy. Open the conversation with Meagan and use Studio assist to insert the message.",
+        "Opened the order on Etsy. Open the conversation with Meagan and use the Listings extension to insert the message.",
       done: "Opened on Etsy",
     },
   ])(

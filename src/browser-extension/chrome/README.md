@@ -1,4 +1,4 @@
-# Studio assist (Chrome extension)
+# Listings (Chrome extension)
 
 The custom-designs extension (plan PR 15, ADR-0066). Seller guide:
 [docs/guides/chrome-extension.md](../../../docs/guides/chrome-extension.md).
@@ -15,6 +15,7 @@ uv run python scripts/extension_dev_server.py --receipt <id>   # the app on :876
 | Path | What |
 |---|---|
 | `public/manifest.json` | Manifest V3. Keep the `key`: it pins the extension id |
+| `public/icons/` | The toolbar and extensions-page icons, made by `scripts/make_extension_icons.py` |
 | `src/api.ts` | The app's `/api/extension/*` endpoints, typed from the generated schema |
 | `src/etsy/selectors.ts` | Every dependency on Etsy's markup (spike 6) |
 | `src/etsy/page.ts` | Reading the inbox and threads, inserting a proof, marking unread |

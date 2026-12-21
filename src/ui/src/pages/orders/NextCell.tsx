@@ -100,7 +100,7 @@ function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step:
         className="btn btn-primary btn-sm"
         disabled={busy}
         compact
-        title="Open Etsy and use Studio assist to insert the message"
+        title="Open Etsy and use the Listings extension to insert the message"
       />
       <button
         type="button"

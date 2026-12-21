@@ -1,4 +1,4 @@
-"""Studio assist on synthetic Etsy pages: the popup connects to the run's app and lists the
+"""The Listings extension on synthetic Etsy pages: the popup connects to the run's app and lists the
 orders waiting on the seller, and on a conversation fixture for Hannah's order the chip in
 Etsy's reply toolbar opens the tray with her proof. Needs ``launch --extension``.
 
@@ -28,7 +28,7 @@ def run(j: Any) -> None:
 
     popup = context.new_page()
     popup.goto(f"chrome-extension://{EXTENSION_ID}/popup.html")
-    panel = popup.get_by_role("region", name="Studio assist")
+    panel = popup.get_by_role("region", name="Listings")
     panel.get_by_text("Connected to", exact=False).wait_for()
     panel.get_by_text("Waiting on you", exact=False).wait_for()
     j.check(popup.get_by_label("App URL").input_value() == j.state.url, "App URL is the run's app")
@@ -40,9 +40,9 @@ def run(j: Any) -> None:
     j.etsy_fixture(context, CONVERSATION, ETSY_FIXTURES / "conversation.html")
     page = context.new_page()
     page.goto(CONVERSATION)
-    # Etsy's reply box is recognised, so Studio assist is a chip in its toolbar that opens a
+    # Etsy's reply box is recognised, so the extension is a chip in its toolbar that opens a
     # tray above the box (a floating panel is only the fallback).
-    chip = page.get_by_role("button", name="Studio assist: Pick a proof")
+    chip = page.get_by_role("button", name="Listings: Pick a proof")
     chip.wait_for()
     if chip.get_attribute("aria-expanded") != "true":
         chip.click()

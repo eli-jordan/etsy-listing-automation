@@ -26,7 +26,7 @@ from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT, swipe
 
 ETSY = ("etsy.com", "etsystatic.com")
 EXTENSION_ID = "gldimlijihppolajjcnaokplbapnimfj"
-"""Studio assist's id, pinned by the key in its manifest."""
+"""The Listings extension's id, pinned by the key in its manifest."""
 ETSY_FIXTURES = REPO / "src" / "browser-extension" / "chrome" / "src" / "etsy" / "fixtures"
 BLOCKED_PAGE = "<title>Etsy (blocked)</title><p>verify-etsy-listings answered this, not Etsy.</p>"
 
