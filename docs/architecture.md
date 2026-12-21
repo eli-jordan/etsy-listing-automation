@@ -2098,7 +2098,7 @@ The [workspace-backup spec](features/workspace-backup-20261123/spec.md) backs
 the workspace up with restic, run as a subprocess (ADR-0060). Which restic runs
 is `core/backup/binary.py`'s `ResticBinaries`: `ETSY_LISTINGS_RESTIC_BINARY`,
 then the `backup.restic_binary` setting, then restic 0.19.1 pinned by the
-SHA-256 of its Windows amd64 and Linux amd64 release files. Only `backup init`
+SHA-256 of its Windows amd64, Linux amd64 and macOS release files. Only `backup init`
 installs the pinned release. It downloads into a staging directory beside
 `<home>/.etsy-listings/restic/0.19.1/`, checks the digest, unpacks and renames
 the directory into place, and removes the staging directory on any failure
