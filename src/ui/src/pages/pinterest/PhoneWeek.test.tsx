@@ -44,11 +44,15 @@ const rows = () => within(list()).getAllByRole("listitem");
 const row = (index: number) => must(rows()[index]);
 const page = () => screen.getByRole("dialog", { name: /^\w{3} \w{3} \d+ · \d+ of \d+$/ });
 
-/** Rows 90px tall, 10px apart, from the top of the page. */
+/** A slot's card: what a drag moves, without the slot's day and time. */
+const card = (index: number) => must(row(index).querySelector<HTMLElement>(".pl-row"));
+const dates = () => rows().map((r) => r.firstChild?.textContent);
+
+/** Cards 90px tall, 10px apart, from the top of the page. */
 function layRowsOut() {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const index =
-      this.tagName === "LI" ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;
+    const slot = this.classList.contains("pl-row") ? this.parentElement : null;
+    const index = slot ? [...(slot.parentElement?.children ?? [])].indexOf(slot) : 0;
     const top = index * 100;
     return {
       top,
@@ -72,22 +76,59 @@ afterEach(() => {
 });
 
 describe("the week's list on a phone", () => {
-  it("shows a row per slot with its day and time, picture, title and status", async () => {
+  it("shows a row per slot with its day and time over a card of picture, title and chips", async () => {
     serveWeek(pinWeek(sevenPins().filter((p) => p.id !== "p3")));
     renderPhone();
 
     await screen.findByRole("list", { name: "The week's pins" });
     expect(rows()).toHaveLength(7);
+    expect(dates()).toEqual([
+      "Mon Dec 28 · 8 pm",
+      "Tue Dec 29 · 8 pm",
+      "Wed Dec 30 · 8 pm",
+      "Thu Dec 31 · 8 pm",
+      "Fri Jan 1 · 8 pm",
+      "Sat Jan 2 · 8 pm",
+      "Sun Jan 3 · 8 pm",
+    ]);
     const monday = within(row(0)).getByRole("button", {
       name: "Open Mon Dec 28 · 8 pm: Pin title 1",
     });
     expect(within(monday).getByText("Pin title 1")).toBeInTheDocument();
-    expect(within(monday).getByText("To review")).toBeInTheDocument();
     expect(within(monday).getByRole("img", { name: "listing-1 pin" })).toBeInTheDocument();
+    // The day and time stay in the slot, outside the card a drag moves.
+    expect(card(0)).toContainElement(within(row(0)).getByTitle("Drag to another day"));
+    expect(card(0)).not.toContainElement(within(row(0)).getByText("Mon Dec 28 · 8 pm"));
     expect(
       within(row(2)).getByRole("button", { name: "Wed Dec 30: no pin, tap to fill" }),
     ).toHaveTextContent("No pin");
     expect(row(2)).toHaveTextContent("Tap to fill");
+    expect(within(row(2)).getByText("Wed Dec 30 · 8 pm")).toBeInTheDocument();
+  });
+
+  it("shows the desktop row's chips on each card", async () => {
+    const pins = sevenPins().map((p) => {
+      if (p.id === "p2")
+        return videoPin({
+          ...p,
+          pattern: "video",
+          status: "approved",
+          reasons: { seasonal: [], units_sold: 4 },
+        });
+      if (p.id === "p3")
+        return { ...p, pattern: "model" as const, media: { render: "pending" as const } };
+      return p;
+    });
+    serveWeek(pinWeek(pins));
+    renderPhone();
+    await screen.findByRole("list", { name: "The week's pins" });
+
+    const chips = (index: number) =>
+      [...card(index).querySelectorAll(".pad-chips > *")].map((chip) => chip.textContent);
+    // A pin waiting for review has no status chip, as on the desktop.
+    expect(chips(0)).toEqual(["Seasonal · New Years Eve", "App-made"]);
+    expect(chips(1)).toEqual(["Approved", "Best seller", "App-made video"]);
+    expect(chips(2)).toEqual(["Rendering…", "Seasonal · New Years Eve", "AI scene"]);
   });
 
   it("gives the pins the slots in order after a handle drag", async () => {
@@ -129,6 +170,13 @@ describe("the week's list on a phone", () => {
       "Open Tue Dec 29 · 8 pm: Pin title 3",
       "Open Wed Dec 30 · 8 pm: Pin title 1",
     ]);
+    // The days stayed in their slots; Monday's card now sits under Wednesday.
+    expect(dates().slice(0, 3)).toEqual([
+      "Mon Dec 28 · 8 pm",
+      "Tue Dec 29 · 8 pm",
+      "Wed Dec 30 · 8 pm",
+    ]);
+    expect(within(card(2)).getByText("Pin title 1")).toBeInTheDocument();
     held.resolve(null);
     await waitFor(() =>
       expect(server.sent("POST", "/api/pinterest/pins/p1/move").map((t) => t.body)).toEqual([

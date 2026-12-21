@@ -1,8 +1,8 @@
 // The week on a phone (interactions, *The week on a phone*), lifted from the prototype's
-// PhoneWeek.tsx and built like the listing editor's phone images list: a row per slot whose ⋮⋮
-// handle drags it to another day (`useReorder`), a swipe left that shows Remove (`SwipeReveal`),
-// and a tap that opens the pin's full-screen page (`PinnedScreen`), whose picture a sideways
-// swipe pages through the week (`usePager`). Swiping never approves or skips.
+// PhoneWeek.tsx and built like the listing editor's phone images list: a fixed slot per day
+// whose card's ⋮⋮ handle drags it to another day (`useReorder`), a swipe left that shows Remove
+// (`SwipeReveal`), and a tap that opens the pin's full-screen page (`PinnedScreen`), whose
+// picture a sideways swipe pages through the week (`usePager`). Swiping never approves or skips.
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/csr/CalendarBlank";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
@@ -28,6 +28,7 @@ import {
   DayChips,
   EditText,
   PatternLabel,
+  PinChips,
   PinImage,
   PinStatusTag,
   PostingNote,
@@ -95,13 +96,14 @@ function RowGrip({ pin, handle }: { pin: Pin | null; handle: Handle }) {
   );
 }
 
-function PinRow({
+/** A slot's card, the part of the row that moves when a pin is dragged to another day. */
+function PinCard({
   slot,
-  rowRef,
+  cardRef,
   handle,
 }: {
   slot: WeekSlot;
-  rowRef: (element: HTMLElement | null) => (() => void) | undefined;
+  cardRef: (element: HTMLElement | null) => (() => void) | undefined;
   handle: Handle;
 }) {
   const { actions } = useWeek();
@@ -124,14 +126,14 @@ function PinRow({
         ]
       : [];
   return (
-    <li
-      ref={rowRef}
+    <div
+      ref={cardRef}
       className={`pl-row relative rounded-[12px] data-lifted:[box-shadow:var(--shadow-md)] is-${pin?.status ?? "empty"}`}
     >
       <SwipeReveal
         actions={remove}
         reachable
-        className="flex items-center rounded-[12px] border border-divider bg-surface"
+        className="flex h-full items-center rounded-[12px] border border-divider bg-surface"
       >
         <RowGrip pin={pin} handle={handle} />
         <button
@@ -146,19 +148,19 @@ function PinRow({
         >
           {pin ? <RowThumb pin={pin} /> : <span className="pl-thumb pl-thumb--gap" />}
           <span className="pl-row__text">
-            <span className="pl-row__when">{when(slot.at)}</span>
             <span className="pl-row__title">{pin ? pin.title : "No pin"}</span>
-            {pin ? <PinStatusTag pin={pin} /> : <span className="pp-note">Tap to fill</span>}
+            {pin ? <PinChips pin={pin} /> : <span className="pp-note">Tap to fill</span>}
           </span>
           <CaretRightIcon className="flex-none text-ink-faint" aria-hidden="true" />
         </button>
       </SwipeReveal>
-    </li>
+    </div>
   );
 }
 
-/** The week as a list in slot order. A drop that would move a pin gone to Pinterest slides
- * back; any other takes the pins' slots in their new order (`actions.reorder`). */
+/** The week as a list of fixed slots, as on the desktop: each day and time stays put and only
+ * the cards move. A drop that would move a pin gone to Pinterest slides back; any other takes
+ * the pins' slots in their new order (`actions.reorder`). */
 function PhoneWeekList({ week, actions }: { week: PinWeek; actions: WeekActions }) {
   const { slots } = week;
   const reorder = useReorder({
@@ -177,12 +179,15 @@ function PhoneWeekList({ week, actions }: { week: PinWeek; actions: WeekActions 
     <>
       <ol className="pl-list" aria-label="The week's pins">
         {slots.map((slot, i) => (
-          <PinRow
-            key={slot.pin?.id ?? `slot-${slot.slot}`}
-            slot={slot}
-            rowRef={reorder.row(i).ref}
-            handle={reorder.handle(i)}
-          />
+          <li key={slot.slot} className="pl-slot">
+            <span className="pl-slot__when">{when(slot.at)}</span>
+            <PinCard
+              key={slot.pin?.id ?? "empty"}
+              slot={slot}
+              cardRef={reorder.row(i).ref}
+              handle={reorder.handle(i)}
+            />
+          </li>
         ))}
       </ol>
       {count > 0 && (

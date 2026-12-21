@@ -54,12 +54,15 @@ def test_the_phone_week_reorders_by_handle_and_pages_through_a_pin_s_page(
     expect(_rows(page).nth(0).get_by_text(re.compile(r"^Mon \w{3} \d+ · 8 pm$"))).to_be_visible()
     first, second, third, *rest = _slot_pins(page, calibrator_server)
 
-    # Monday's handle dragged until its row's centre is past Wednesday's: it lands third.
+    # Monday's handle dragged until its card's centre is past Wednesday's: it lands third.
     start = _centre(_rows(page).nth(0).get_by_title("Drag to another day"))
-    target = _centre(_rows(page).nth(2))
+    target = _centre(_rows(page).nth(2).get_by_role("button", name=re.compile(r"^Open ")))
     swipe(page, start, (start[0], target[1] + 10), steps=20)
     # One move per slot stepped over (each a swap with its neighbour), then the server holds it.
     _until(lambda: _slot_pins(page, calibrator_server) == [second, third, first, *rest], page)
+    # The days stayed in their slots; Monday's card now sits under Wednesday's.
+    expect(_rows(page).nth(0).get_by_text(re.compile(r"^Mon \w{3} \d+ · 8 pm$"))).to_be_visible()
+    expect(_rows(page).nth(2).get_by_text(re.compile(r"^Wed \w{3} \d+ · 8 pm$"))).to_be_visible()
 
     _rows(page).nth(1).get_by_role("button", name=re.compile(r"^Open Tue ")).click()
     pin_page = page.get_by_role("dialog", name=re.compile(r"^Tue \w{3} \d+ · 2 of 7$"))

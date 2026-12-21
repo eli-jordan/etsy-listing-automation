@@ -83,7 +83,7 @@ const REASON_CHIP: Record<Reason, [string, string]> = {
 };
 
 /** The row card's why chip: "Seasonal · New Years Eve", "New" or "Best seller". */
-export function WhyChip({ pin }: { pin: Pin }) {
+function WhyChip({ pin }: { pin: Pin }) {
   const reason = reasonOf(pin);
   if (reason === null) return <span className="tag tag-neutral">Your pick</span>;
   const [cls, text] = REASON_CHIP[reason];
@@ -158,6 +158,20 @@ export function StatusTag({
     <span className={`${cls} pp-status`}>
       {icon}
       {at ? `${text} · ${weekday(at)} ${monthDay(at)}` : text}
+    </span>
+  );
+}
+
+/** A week row's chips, the desktop card's and the phone card's: the image's work under way,
+ * the status once decided, why the pin and its type. */
+export function PinChips({ pin }: { pin: Pin }) {
+  const busy = imageBusy(pin);
+  return (
+    <span className="pad-chips">
+      {busy && <span className="tag tag-neutral">{busy}</span>}
+      {pin.status !== "pending" && <PinStatusTag pin={pin} />}
+      <WhyChip pin={pin} />
+      <TypeChip pattern={pin.pattern} />
     </span>
   );
 }
