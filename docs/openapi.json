@@ -1803,12 +1803,13 @@
         "properties": {
           "auto": {
             "default": true,
-            "description": "Auto-adjust from clicks; ``shares`` is used only when this is off.",
+            "description": "Auto-adjust from clicks: each Monday's read-back moves ``shares`` toward the reasons\nthat earn more clicks. Nothing moves them yet, so the shortlist uses ``shares`` whatever\nthis says.",
             "title": "Auto",
             "type": "boolean"
           },
           "shares": {
-            "$ref": "#/components/schemas/Shares"
+            "$ref": "#/components/schemas/Shares",
+            "description": "The split the shortlist uses, on or off."
           }
         },
         "title": "BalanceSettings",
