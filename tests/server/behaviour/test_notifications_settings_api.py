@@ -21,6 +21,7 @@ def test_every_kind_is_on_with_the_roll_up_at_ten(client: TestClient) -> None:
         "orders": True,
         "follow_ups": True,
         "alerts": True,
+        "pinterest": True,
         "rollup": True,
         "rollup_time": "10:00",
     }

@@ -11271,6 +11271,12 @@
             "title": "Orders",
             "type": "boolean"
           },
+          "pinterest": {
+            "default": true,
+            "description": "Weekly Pinterest pins: next week's pins ready, and a turn the agent couldn't finish.",
+            "title": "Pinterest",
+            "type": "boolean"
+          },
           "rollup": {
             "default": true,
             "description": "The morning roll-up.",

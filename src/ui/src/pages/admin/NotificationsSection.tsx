@@ -222,7 +222,7 @@ function Blocked({ push }: { push: Push }) {
   );
 }
 
-type Kind = "orders" | "follow_ups" | "alerts" | "rollup";
+type Kind = "orders" | "follow_ups" | "alerts" | "pinterest" | "rollup";
 
 const KINDS: [Kind, string, string][] = [
   [
@@ -239,6 +239,11 @@ const KINDS: [Kind, string, string][] = [
     "alerts",
     "Shop alerts",
     "Etsy sync failing, buyer messages not reaching the app, Etsy sign-in ending, backups failing. Once each, then in the roll-up until fixed.",
+  ],
+  [
+    "pinterest",
+    "Pinterest pins",
+    "Next week's pins ready to review, and a Pinterest task the agent couldn't finish.",
   ],
   ["rollup", "Morning roll-up", "What's still waiting, once a day. Skipped when nothing is."],
 ];

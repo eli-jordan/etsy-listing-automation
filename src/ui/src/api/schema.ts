@@ -9004,6 +9004,12 @@ export interface components {
        */
       orders: boolean;
       /**
+       * Pinterest
+       * @description Weekly Pinterest pins: next week's pins ready, and a turn the agent couldn't finish.
+       * @default true
+       */
+      pinterest: boolean;
+      /**
        * Rollup
        * @description The morning roll-up.
        * @default true

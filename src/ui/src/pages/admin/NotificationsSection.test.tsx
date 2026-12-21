@@ -153,6 +153,17 @@ describe("what to be notified about", () => {
     );
   });
 
+  it("has a Pinterest switch for next week's pins", async () => {
+    install({ where: "desktop" });
+    const panel = await section();
+    fireEvent.click(within(panel).getByRole("switch", { name: "Pinterest pins" }));
+    await waitFor(() =>
+      expect(api.saveSettings).toHaveBeenCalledWith("s1", {
+        notifications: { pinterest: false },
+      }),
+    );
+  });
+
   it("saves the roll-up time when the field is left, and disables it with the roll-up off", async () => {
     install({ where: "desktop" });
     vi.mocked(api.getSettings).mockResolvedValue(
