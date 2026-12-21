@@ -6,6 +6,7 @@ import gc
 import importlib.metadata
 import platform
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -189,6 +190,8 @@ class Models:
             pipe.enable_model_cpu_offload()
         else:
             pipe.to("mps")
+            if role == "lighting":
+                pipe.ensemble_intrinsics = _on_cpu(pipe.ensemble_intrinsics)
         pipe.vae.enable_tiling()
         pipe.set_progress_bar_config(disable=True)
         self.pipe, self.role = pipe, role
@@ -216,6 +219,19 @@ class Models:
             return torch.cuda.max_memory_allocated(), torch.cuda.max_memory_reserved()
         # MPS keeps no peak statistics; these are the levels after the call.
         return torch.mps.current_allocated_memory(), torch.mps.driver_allocated_memory()
+
+
+def _on_cpu(ensemble: Callable[..., tuple[Any, Any]]) -> Callable[..., tuple[Any, Any]]:
+    """MPS's sort kernel aborts the process on the 5-D tensor whose median the
+    intrinsics pipeline takes, so that median runs on the CPU. A median picks
+    one member, so the float32 round trip returns the fp16 value unchanged."""
+
+    def ensemble_on_cpu(targets: Any, *args: Any, **kwargs: Any) -> tuple[Any, Any]:
+        prediction, uncertainty = ensemble(targets.float().cpu(), *args, **kwargs)
+        back = {"device": targets.device, "dtype": targets.dtype}
+        return prediction.to(**back), None if uncertainty is None else uncertainty.to(**back)
+
+    return ensemble_on_cpu
 
 
 def _device() -> Device:
