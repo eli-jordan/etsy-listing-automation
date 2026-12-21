@@ -348,6 +348,9 @@ def _verify_brief(
         turn_head("verify", week.id, run)
         + f"Check: verify-{number}.json, the pins upload-{number}.csv "
         "sent.\n"
+        # Said in the brief too: a thread that read the skill before it changed misses it.
+        "A pin not among the scheduled pins yet is `missing`: the app checks again later. "
+        "Use `failed` only with Pinterest's own reason.\n"
         f"Write what you find to {report}, then end this turn with `etsy-listings pinterest "
         f"week verified --week {day} --file {report}`, or with `etsy-listings pinterest turn "
         f'failed --week {day} --reason "..."` if you can\'t.\n'
