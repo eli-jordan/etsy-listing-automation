@@ -2417,8 +2417,9 @@ when it is unset. The parity test (browser layer) holds the browser and Node to 
 and edge-only pixel differences. Its Chromium runs with `--font-render-hinting=none`: Linux
 Chromium otherwise hints fonts, rounding glyph advances that napi-skia and Chrome on Windows and macOS
 leave fractional, so a browser on a Linux desktop can place letter-spaced and curved text a pixel
-or two away from the deploy render. The goldens in `tests/core/golden/layers/` pin the Node output on
-Windows and ubuntu. Everything else uses `tests/support/fake_layer_worker.py`, which replays recorded
+or two away from the deploy render. Chrome on macOS strokes outlined text thinner than napi-skia, so
+there the parity test expects its outlined scene to differ. The goldens in `tests/core/golden/layers/`
+pin the Node output on Windows and ubuntu, and match on an Apple silicon Mac. Everything else uses `tests/support/fake_layer_worker.py`, which replays recorded
 answers.
 
 ## Image editor tools and assets

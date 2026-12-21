@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -12,7 +13,7 @@ import pytest
 import yaml
 from PIL import Image
 
-from tests.support.browser import eventually, listing_yaml
+from tests.support.browser import LINE_END, eventually, listing_yaml
 from tests.support.builders import (
     FIXTURE_LISTING,
     edit_listing,
@@ -263,7 +264,7 @@ def test_a_text_reads_the_chosen_samples_answer(page, workspace_root: Path, real
     content = panel.get_by_role("textbox", name="Content")
     before = dialog.locator(".layer-canvas canvas").first.screenshot()
     content.fill("Hi ")
-    content.press("End")
+    content.press(LINE_END)
     content.press_sequentially("{Pet name")
     page.get_by_role(
         "option", name="Pet name listing.sample.answer.name Rocky", exact=True
@@ -1001,7 +1002,7 @@ def test_one_blank_line_in_a_text_box_is_saved_as_one(page, workspace_root: Path
     dialog.get_by_role("list", name="Layers").get_by_role("button", name="Hello").first.click()
     content = dialog.get_by_role("textbox", name="Content")
     content.click()
-    page.keyboard.press("Control+a")
+    page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("a\n\nb")
     eventually(
         page,
@@ -1246,6 +1247,9 @@ def page_with_scrollbars(browser_type, calibrator_server: str):
     browser.close()
 
 
+@pytest.mark.skipif(
+    sys.platform == "darwin", reason="macOS draws overlay scrollbars, which take no room"
+)
 def test_the_strips_scrollbar_stands_beside_its_pictures(
     page_with_scrollbars, workspace_root: Path
 ) -> None:
