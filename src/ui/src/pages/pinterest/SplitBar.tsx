@@ -12,7 +12,8 @@ function SegLabel({ label, share }: { label: string | undefined; share: number }
   if (share < 12) return <>{`${share}%`}</>;
   return (
     <>
-      <span className="phone:hidden">{`${label} `}</span>
+      {/* A flex segment trims a plain trailing space. */}
+      <span className="phone:hidden">{`${label}\u00a0`}</span>
       {`${share}%`}
     </>
   );
