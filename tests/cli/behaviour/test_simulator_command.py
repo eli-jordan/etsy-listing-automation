@@ -57,7 +57,9 @@ def test_copies_the_workspace_and_serves_a_simulator_on_it(
     assert isinstance(server, FastAPI)
     assert server.state.services.workspace.root == copy.resolve()
     assert server.state.services.simulator == SimulatorMode(
-        base_url="http://localhost:8123", page=server.state.services.simulator.page
+        base_url="http://localhost:8123",
+        page=server.state.services.simulator.page,
+        seed_pin_week=True,
     )
     assert (served["host"], served["port"]) == ("127.0.0.1", 8123)
 
