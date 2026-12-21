@@ -115,12 +115,17 @@ def test_the_test_push_reaches_the_device_through_the_real_sender(
     assert delivery.json() == {"ok": True, "status": 201, "gone": False, "reason": ""}
     (call,) = sent
     assert call["subscription_info"]["endpoint"] == ENDPOINT
-    assert json.loads(call["data"])["notification"] == {
+    payload = json.loads(call["data"])
+    assert payload["web_push"] == 8030
+    assert payload["notification"] == {
         "title": "Notifications are on",
         "body": "Nothing needs you right now",
         "navigate": f"{ORIGIN}/orders",
         "app_badge": "0",
+        "tag": "test",
     }
+    # Outside the declarative notification Safari validates: for Chrome's service worker.
+    assert payload["extras"] == {"actions": [{"action": "open", "title": "Open Orders"}]}
     (listed,) = client.get("/api/push").json()["devices"]
     assert listed["last_reached_at"] is not None
 

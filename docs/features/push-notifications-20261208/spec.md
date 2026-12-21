@@ -75,12 +75,21 @@ holding the phone.
 
 | Reason | Title | Body |
 |---|---|---|
-| Buyer asked a question | Sarah has a question | About the Western Pet Portrait Tee |
-| Photo needed | Mei's order needs a photo | Western Pet Portrait Tee |
-| Proof ready to send | Priya's proof is ready to send | Metal Pet Portrait Tee |
-| Ship-by date at risk | Sarah's order may ship late | Printify expects to ship it on 26 Dec |
-| Follow-up due | Tom's shipped note is ready | Hiking Club Tee |
-| Several | 3 orders need you | Tom's shipped note, Priya's proof and Mei's photo |
+| Buyer asked a question | Sarah has a question | About the Western Pet Portrait Tee<br>Ivory · L · Ship by 27 Dec |
+| Photo needed | Mei's order needs a photo | Western Pet Portrait Tee<br>Ivory · L |
+| Proof ready to send | Priya's proof is ready to send | Metal Pet Portrait Tee<br>Black · M · Ship by 30 Dec |
+| Ship-by date at risk | Sarah's order may ship late | Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · Ivory · L |
+| Follow-up due | Tom's shipped note is ready | Hiking Club Tee<br>Sand · XL |
+| Several | 3 orders need you | Tom's shipped note · Hiking Club Tee<br>Priya's proof · Metal Pet Portrait Tee<br>Mei's photo · Western Pet Portrait Tee |
+
+A push about one order carries the order card's facts on a second line: colour and size, and
+the ship-by day while the order still waits to ship (amended 2026-12-22). A newer push about
+the same order, alert, summary or roll-up replaces the one still showing instead of stacking.
+
+**On a computer (Chrome's installed app)** the notification also shows the order's listing
+picture beside the text and an **Open order** button (**Open Orders** for a summary, the
+roll-up and the test; **Open** for an alert). Safari draws the iPhone's notifications itself
+from the title and body, so the iPhone gets neither.
 
 The full wording table, one row per needs-you reason, is in the technical design
 (*Wording*). A buyer without a first name on record is "A buyer".

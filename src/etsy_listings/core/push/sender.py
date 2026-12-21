@@ -1,5 +1,7 @@
 """Sending one push to one device: the Declarative Web Push payload Safari shows and badges by
-itself (iOS 18.4+), signed with the server's VAPID key."""
+itself (iOS 18.4+), signed with the server's VAPID key. Chrome has no declarative push, so the
+app's service worker shows it there, with the ``extras`` Safari never reads: the order's
+picture and a button."""
 
 from __future__ import annotations
 
@@ -36,6 +38,13 @@ class Push:
     path: str
     """An app path, such as ``/orders/4270000101``, opened on the device's own origin."""
     badge: int
+    tag: str = ""
+    """A newer push with the same tag replaces the one still showing: one per order, alert,
+    summary or roll-up, so stale ones don't pile up. Empty: never replaced."""
+    image: str | None = None
+    """A public picture URL, shown beside the text where the browser can (Chrome)."""
+    action: str = ""
+    """The label of the one button that opens ``path`` (Chrome); empty for none."""
 
 
 @dataclass(frozen=True)
@@ -86,15 +95,24 @@ class WebPushSender:
 
 
 def _payload(device: Device, push: Push) -> dict[str, object]:
-    return {
-        "web_push": DECLARATIVE,
-        "notification": {
-            "title": push.title,
-            "body": push.body,
-            "navigate": device.origin + push.path,
-            "app_badge": str(push.badge),
-        },
+    notification: dict[str, object] = {
+        "title": push.title,
+        "body": push.body,
+        "navigate": device.origin + push.path,
+        "app_badge": str(push.badge),
     }
+    if push.tag:
+        notification["tag"] = push.tag
+    # Outside ``notification``, which Safari validates: what only the service worker reads.
+    extras: dict[str, object] = {}
+    if push.image:
+        extras["icon"] = push.image
+    if push.action:
+        extras["actions"] = [{"action": "open", "title": push.action}]
+    payload: dict[str, object] = {"web_push": DECLARATIVE, "notification": notification}
+    if extras:
+        payload["extras"] = extras
+    return payload
 
 
 def _subject(device: Device) -> str:

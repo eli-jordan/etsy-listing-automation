@@ -88,7 +88,10 @@ Screen, or the subscription expired).
   fresh claims dict per send (`{"sub": "https://<origin host>"}`, no port; pywebpush mutates it), `ttl` 12 hours,
   `Urgency: high`, a 15-second timeout. The payload is the declarative JSON:
   `{"web_push": 8030, "notification": {"title", "body", "navigate": origin + path,
-  "app_badge": str(badge)}}`. Network errors return `ok=False` and never raise into the job.
+  "app_badge": str(badge), "tag"}, "extras": {"icon", "actions"}}`. `tag` (when set) lets a
+  newer push replace the one showing on both platforms. `extras` sits outside the
+  `notification` Safari validates and only the service worker reads it: the order's Etsy
+  listing image as the icon and one `{"action": "open", "title"}` button. Network errors return `ok=False` and never raise into the job.
 - `RecordingSender`: the test fake; keeps every `(device, push)` and can be told to answer 410.
 - `NoSender`: sends nothing. The simulator's app is built with it (`etsy-listings simulator`
   and any other non-live hosting path), so a simulator never reaches a phone unless asked. Its
@@ -138,7 +141,7 @@ status label in `presentation.py` and keep the two consistent.
 | `on_hold_in_printify` | {name}'s order is on hold in Printify | {item} | Printify hold |
 | `blocked` | {name}'s order is blocked | {item} | blocked order |
 | `printify_approval` | {name}'s order needs Printify approval | {item} | Printify approval |
-| `reply_to_read` | {name} replied | Open the order to read it | reply |
+| `reply_to_read` | {name} replied | {item} | reply |
 | `asking` | A message to {name} needs a look | {item} | message |
 | due `shipped` | {name}'s shipped note is ready | {item} | shipped note |
 | due `delivered` | {name}'s check-in is ready | {item} | check-in |
@@ -146,11 +149,19 @@ status label in `presentation.py` and keep the two consistent.
 
 Pronouns are unknown, so no push says "her" or "his".
 
-- **Summary** (more than one new order): title "{n} orders need you"; body joins
-  "{name}'s {noun}" with commas and "and", at most four, then "and {k} more".
+A push about one order adds the order card's line under the body: "{item} · " when the body
+doesn't name the item, then the colour and size ("Ivory · L"), then "Ship by {day}" while the
+order waits to ship (the late push's body already says it). `Need` carries `variant`,
+`ship_by` and `image` (the first item's listing image from the follow-ups sync's
+`listing_images`) for it. Tags: `order-{receipt}`, `needs-you` (summary), `rollup`,
+`alert-{id}`, `test`. Buttons: "Open order", "Open Orders" (summary, roll-up, test), "Open"
+(alert).
+
+- **Summary** (more than one new order): title "{n} orders need you"; body a line each,
+  "{name}'s {noun} · {item}", at most four, then "and {k} more".
 - **Roll-up**: title "{n} order(s) need(s) you"; body "Oldest: {name}'s {noun}, since {when}"
   (`when` = "today", "yesterday", or the weekday within a week, else "Dec 2"), then
-  " Also: {alert line}" per open alert. With no orders, the first alert's title and the rest as
+  a line "Also: {alert line}" per open alert. With no orders, the first alert's title and the rest as
   "Also:" lines.
 - **Test**: "Notifications are on" / "Orders that need you: {n}" or "Nothing needs you right
   now".
@@ -256,8 +267,9 @@ Registered once from `main.tsx` when `serviceWorker` is in `navigator` and the c
 secure. It does three things, from the POC's `sw.js`:
 
 - `push`: on WebKit, a declarative payload is left to Safari (don't call `showNotification`).
-  Elsewhere, show it and set the badge. No `via` flag: the live app always uses Safari's path.
-- `notificationclick` (non-WebKit, and WebKit's declarative tap when the app is already open):
+  Elsewhere, show it with the payload's `tag` (and `renotify`, so a replacement still alerts),
+  `extras.icon` (else the app icon) and `extras.actions`, and set the badge. No `via` flag: the live app always uses Safari's path.
+- `notificationclick` (the notification or its Open button; non-WebKit, and WebKit's declarative tap when the app is already open):
   focus an open window and `postMessage({ open: path })`, or `openWindow(path)`.
 - `install`/`activate`: `skipWaiting` and `clients.claim`.
 

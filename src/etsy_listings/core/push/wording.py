@@ -35,7 +35,7 @@ _WORDS: Final[dict[Reason, tuple[str, str, str]]] = {
     "on_hold_in_printify": ("{whose} order is on hold in Printify", "{item}", "Printify hold"),
     "blocked": ("{whose} order is blocked", "{item}", "blocked order"),
     "printify_approval": ("{whose} order needs Printify approval", "{item}", "Printify approval"),
-    "reply_to_read": ("{name} replied", "Open the order to read it", "reply"),
+    "reply_to_read": ("{name} replied", "{item}", "reply"),
     "asking": ("A message to {object} needs a look", "{item}", "message"),
     "shipped": ("{whose} shipped note is ready", "{item}", "shipped note"),
     "delivered": ("{whose} check-in is ready", "{item}", "check-in"),
@@ -43,31 +43,64 @@ _WORDS: Final[dict[Reason, tuple[str, str, str]]] = {
 }
 
 
+OPEN_ORDER: Final = "Open order"
+OPEN_ORDERS: Final = "Open Orders"
+
+
 def turned_on(needs_you: int) -> Push:
     """**Send a test**: proves the device is reached, and sets the badge like any push."""
     body = f"Orders that need you: {needs_you}" if needs_you else "Nothing needs you right now"
-    return Push(title="Notifications are on", body=body, path=ORDERS_PATH, badge=needs_you)
-
-
-def needs_you_push(need: Need, *, badge: int) -> Push:
-    """One order that joined Needs you; the tap opens it."""
-    title, body, _noun = _WORDS[need.reason]
     return Push(
-        title=_fill(title, need),
-        body=_fill(body, need),
-        path=f"{ORDERS_PATH}/{need.receipt}",
-        badge=badge,
+        title="Notifications are on",
+        body=body,
+        path=ORDERS_PATH,
+        badge=needs_you,
+        tag="test",
+        action=OPEN_ORDERS,
     )
 
 
+def needs_you_push(need: Need, *, badge: int) -> Push:
+    """One order that joined Needs you; the tap opens it. Under what it needs, the order card's
+    facts: the item, its colour and size, and the ship-by day while it waits to ship."""
+    title, body, _noun = _WORDS[need.reason]
+    lines = [_fill(body, need), _facts(need, item="{item}" not in body)]
+    return Push(
+        title=_fill(title, need),
+        body="\n".join(line for line in lines if line),
+        path=f"{ORDERS_PATH}/{need.receipt}",
+        badge=badge,
+        tag=f"order-{need.receipt}",
+        image=need.image,
+        action=OPEN_ORDER,
+    )
+
+
+def _facts(need: Need, *, item: bool) -> str:
+    """ "Ivory · L · Ship by 27 Dec", led by the item when the line above doesn't name it. The
+    late push's line above already gives the ship-by day."""
+    ship_by = f"Ship by {need.ship_by}" if need.ship_by and need.reason != "ship_by_risk" else ""
+    parts = [need.item if item else "", need.variant, ship_by]
+    return " · ".join(part for part in parts if part)
+
+
 def summary(needs: Sequence[Need], *, badge: int) -> Push:
-    """Several orders that joined Needs you in one check: one push, opening Orders."""
-    named = [f"{_whose(need)} {_WORDS[need.reason][2]}" for need in needs[:SUMMARY_NAMES]]
+    """Several orders that joined Needs you in one check: one push, opening Orders, a line
+    each."""
+    named = [
+        f"{_whose(need)} {_WORDS[need.reason][2]} · {need.item}" for need in needs[:SUMMARY_NAMES]
+    ]
     rest = len(needs) - len(named)
     if rest:
-        named.append(f"{rest} more")
-    body = named[0] if len(named) == 1 else f"{', '.join(named[:-1])} and {named[-1]}"
-    return Push(title=f"{len(needs)} orders need you", body=body, path=ORDERS_PATH, badge=badge)
+        named.append(f"and {rest} more")
+    return Push(
+        title=f"{len(needs)} orders need you",
+        body="\n".join(named),
+        path=ORDERS_PATH,
+        badge=badge,
+        tag="needs-you",
+        action=OPEN_ORDERS,
+    )
 
 
 def rollup(
@@ -90,7 +123,14 @@ def rollup(
         noun = _WORDS[need.reason][2]
         when = _since(since.astimezone().date(), today)
         sentences = [f"Oldest: {_whose(need)} {noun}, since {when}.", *also]
-    return Push(title=title, body=" ".join(sentences), path=ORDERS_PATH, badge=badge)
+    return Push(
+        title=title,
+        body="\n".join(sentences),
+        path=ORDERS_PATH,
+        badge=badge,
+        tag="rollup",
+        action=OPEN_ORDERS,
+    )
 
 
 def _since(day: date, today: date) -> str:
@@ -106,7 +146,14 @@ def _since(day: date, today: date) -> str:
 
 def alert_push(alert: Alert, *, badge: int) -> Push:
     """A shop alert that just opened; the tap opens what fixes it."""
-    return Push(title=alert.title, body=alert.body, path=alert.path, badge=badge)
+    return Push(
+        title=alert.title,
+        body=alert.body,
+        path=alert.path,
+        badge=badge,
+        tag=f"alert-{alert.id}",
+        action="Open",
+    )
 
 
 def _fill(template: str, need: Need) -> str:
