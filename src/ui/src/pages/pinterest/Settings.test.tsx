@@ -168,6 +168,18 @@ describe("Settings: Adjusted from clicks", () => {
     expect(within(card).getByText(/20 outbound clicks over the last 8 weeks/)).toBeInTheDocument();
   });
 
+  it("names each share in a legend under the bar, for a phone too narrow for the labels", async () => {
+    serveSettings();
+    renderSettings();
+
+    const legend = within(await whatToPin()).getByRole("list", { name: "What to pin shares" });
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Seasonal 60%", "New 20%", "Best sellers 20%"]);
+  });
+
   it("turns auto-adjust off, then moves a divider keeping the shares at 100", async () => {
     const server = serveSettings();
     renderSettings();
