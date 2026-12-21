@@ -152,7 +152,7 @@ def serve_simulator(
         clients=simulator_clients(workspace.root, base_url),
         context_factory=local_only_context,
         timed_jobs=server_jobs,
-        simulator=SimulatorMode(base_url=base_url, page=SIMULATOR_PAGE),
+        simulator=SimulatorMode(base_url=base_url, page=SIMULATOR_PAGE, seed_pin_week=True),
         push_sender=WebPushSender(workspace) if push else NoSender(),
     )
     ui = SIMULATOR_PAGE.parents[1]

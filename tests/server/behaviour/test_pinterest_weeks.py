@@ -33,7 +33,6 @@ from etsy_listings.core.push.devices import DeviceStore, Subscription, Subscript
 from etsy_listings.core.push.sender import Push, RecordingSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
-from etsy_listings.server.api.simulator import SimulatorMode
 
 from tests.support.builders import FIXTURE_LISTING, copy_listing, edit_listing, set_etsy_shop_id
 from tests.support.cli_host import ScriptedCliHost
@@ -250,19 +249,10 @@ def test_a_week_with_nothing_to_pin_starts_no_thread(world: World) -> None:
     assert PinterestStore(world.workspace).week(WEEK) is None
 
 
-def test_the_week_jobs_run_with_the_server_s_jobs_but_not_on_the_simulator(
-    world: World, tmp_path: Path
-) -> None:
+def test_the_week_jobs_run_with_the_server_s_jobs(world: World) -> None:
     live = create_app(world.workspace, timed_jobs=server_jobs, push_sender=RecordingSender())
-    simulator = create_app(
-        world.workspace,
-        timed_jobs=server_jobs,
-        simulator=SimulatorMode(base_url="http://localhost:8100", page=tmp_path / "index.html"),
-    )
 
-    jobs = live.state.services.scheduler.job_names
-    assert {BUILD_JOB, TURNS_JOB} <= jobs
-    assert not {BUILD_JOB, TURNS_JOB} & simulator.state.services.scheduler.job_names
+    assert {BUILD_JOB, TURNS_JOB} <= live.state.services.scheduler.job_names
 
 
 # pin add and pin replace

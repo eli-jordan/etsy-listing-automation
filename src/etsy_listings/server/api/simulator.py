@@ -52,6 +52,8 @@ class SimulatorMode:
     """What the tester opens, such as ``http://localhost:8100``."""
     page: Path
     """The built simulator page, ``simulator.html`` beside the SPA's ``index.html``."""
+    seed_pin_week: bool = False
+    """Seed a ready pin week at start-up when the coming week has none (plan, P5)."""
 
 
 def _mode(request: Request) -> SimulatorMode:

@@ -1,0 +1,120 @@
+"""The simulator's pin weeks (plan, PR 5, P5; technical design, *Simulator and tests*): it starts
+with a ready week seeded from its listings and rendered for real, so the review can be clicked
+through, and it runs the pin-week jobs with a T3 client that records turns instead of starting
+threads."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from etsy_listings.core.application.follow_up_jobs import server_jobs
+from etsy_listings.core.application.pinterest.jobs import BUILD_JOB, TURNS_JOB
+from etsy_listings.core.application.pinterest.weeks import build_week
+from etsy_listings.core.application.simulator.pin_week import RecordingT3
+from etsy_listings.core.application.simulator.state import SimulatorState
+from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, market_listing
+from etsy_listings.core.pinterest.signals import refresh_signals
+from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api.app import create_app
+from etsy_listings.server.api.simulator import SimulatorMode
+
+from tests.support.builders import set_etsy_shop_id
+from tests.support.cli_host import ScriptedCliHost
+from tests.support.clients import FakeClients
+from tests.support.listings import applied
+from tests.support.pinterest import SynchronousPinRenders
+
+SHOP_ID = 67961328
+HIKE = 4630158848
+MOCKUP = ".cache/renders/take-a-hike/flat-lay-01/moss.png"
+PREPARE = datetime(2026, 12, 26, 9, 0).astimezone()
+
+
+@pytest.fixture
+def workspace(workspace_root: Path) -> Workspace:
+    set_etsy_shop_id(workspace_root, SHOP_ID)
+    workspace = Workspace.discover(root_override=workspace_root)
+    applied(workspace, etsy_listing_id=HIKE)
+    mockup = workspace_root / MOCKUP
+    mockup.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (2048, 2048), (90, 110, 60)).save(mockup)
+    return workspace
+
+
+def _simulator(workspace: Workspace, tmp_path: Path, **options: Any) -> TestClient:
+    page = tmp_path / "simulator.html"
+    page.write_text("<!doctype html>", encoding="utf-8")
+    app = create_app(
+        workspace,
+        clients=FakeClients(cli_host=ScriptedCliHost(installed={})).factories(),
+        simulator=SimulatorMode(base_url="http://localhost:8100", page=page, seed_pin_week=True),
+        pin_renders=SynchronousPinRenders(workspace),
+        **options,
+    )
+    return TestClient(app)
+
+
+def test_the_simulator_starts_with_a_seeded_ready_week_rendered_for_real(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    with _simulator(workspace, tmp_path) as client:
+        week = client.get("/api/pinterest/weeks/current").json()
+
+        assert week["status"] == "ready"
+        pins = [slot["pin"] for slot in week["slots"]]
+        assert len(pins) == 7
+        assert all(pin is not None for pin in pins)
+        assert {"model", "flatlay", "mockup", "artwork"} <= {pin["pattern"] for pin in pins}
+        assert sum(pin["new_board"] for pin in pins) == 1
+        renders = [pin["media"]["render"] for pin in pins]
+        assert (renders.count("failed"), renders.count("done")) == (1, 6)
+        for pin in pins:
+            if pin["media_url"] is not None:
+                assert client.get(pin["media_url"]).status_code == 200
+
+
+def test_a_restart_keeps_the_seeded_week_as_it_is(workspace: Workspace, tmp_path: Path) -> None:
+    with _simulator(workspace, tmp_path) as client:
+        first = client.get("/api/pinterest/weeks/current").json()
+        pin = first["slots"][0]["pin"]["id"]
+        client.patch(f"/api/pinterest/pins/{pin}", json={"status": "skipped"})
+
+    with _simulator(workspace, tmp_path) as client:
+        again = client.get("/api/pinterest/weeks/current").json()
+
+    assert again["id"] == first["id"]
+    assert again["slots"][0]["pin"]["status"] == "skipped"
+
+
+def test_the_simulator_runs_the_pin_week_jobs(workspace: Workspace, tmp_path: Path) -> None:
+    client = _simulator(workspace, tmp_path, timed_jobs=server_jobs)
+    jobs = client.app.state.services.scheduler.job_names  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
+
+    assert {BUILD_JOB, TURNS_JOB} <= jobs
+
+
+def test_its_t3_records_a_week_s_turns_instead_of_starting_a_thread(
+    workspace: Workspace,
+) -> None:
+    market = FakeEtsyMarketClient()
+    created = int((PREPARE - timedelta(days=10)).timestamp())  # new, so it's shortlisted
+    market.seed_listing(market_listing(HIKE, shop_id=SHOP_ID, original_creation_timestamp=created))
+    refresh_signals(workspace, market, SHOP_ID, now=PREPARE)
+    t3 = RecordingT3(SimulatorState(workspace.root))
+
+    week = build_week(workspace, t3, now=PREPARE, refresh=lambda: None)
+    sent = t3.send(week.thread_id if week else "", "Turn: remake")
+
+    assert week is not None
+    assert week.thread_id is not None
+    assert sent.outcome == "started"
+    [start, remake] = SimulatorState(workspace.root).read().pinterest_turns
+    assert (start.thread, start.title) == (week.thread_id, "Pinterest pins · Dec 28 – Jan 3")
+    assert "Turn: build" in start.message
+    assert (remake.thread, remake.message) == (week.thread_id, "Turn: remake")

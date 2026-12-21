@@ -46,11 +46,16 @@ def pin_week_jobs(
     pushes: PinterestPushes,
     *,
     clock: Callable[[], datetime] = utc_now,
+    t3: T3Client | None = None,
 ) -> tuple[TimedJob, ...]:
-    t3 = T3Client(clients.cli_host)
+    """``t3`` defaults to T3 Code through the clients' command host; the simulator passes one
+    that records turns instead (plan, P5)."""
+    agent = T3Client(clients.cli_host) if t3 is None else t3
 
     def build() -> None:
-        build_week(workspace, t3, now=clock(), refresh=lambda: _refresh_signals(workspace, clients))
+        build_week(
+            workspace, agent, now=clock(), refresh=lambda: _refresh_signals(workspace, clients)
+        )
 
     def turns() -> None:
         """Only the build timeout until the post, verify and read-back turns (PRs 9, 13)."""

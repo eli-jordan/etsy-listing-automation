@@ -185,7 +185,7 @@ def build_week(
         return None
     if not has_signals(workspace):
         refresh()
-    shortlist = _shortlist(workspace, store, week_id, settings, now)
+    shortlist = week_shortlist(workspace, store, week_id, settings, now)
     if not shortlist.entries:
         # No agent turn with nothing to pin: no listing deployed and active, or all rested.
         _log.info("pin week %s has an empty shortlist; it waits for the next run", week_id)
@@ -225,7 +225,7 @@ def build_week(
     return built
 
 
-def _shortlist(
+def week_shortlist(
     workspace: Workspace,
     store: PinterestStore,
     week: date,

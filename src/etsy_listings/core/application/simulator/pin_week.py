@@ -1,0 +1,207 @@
+"""The simulator's pin weeks (plan, P5; technical design, *Simulator and tests*): a ready week
+seeded from the simulator workspace's listings when it starts, so the review can be clicked
+through on the simulator's port, and a T3 client that records each turn instead of starting a
+thread, so the pin-week jobs run there without reaching T3 Code."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Final, override
+
+from PIL import Image
+
+from etsy_listings.core.ai.host import LOCAL_CLI_HOST
+from etsy_listings.core.application.pinterest.config import read_pinterest
+from etsy_listings.core.application.pinterest.weeks import (
+    Renders,
+    coming_week,
+    week_shortlist,
+    with_variant,
+)
+from etsy_listings.core.application.simulator.state import RecordedTurn, SimRecords, SimulatorState
+from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, market_listing
+from etsy_listings.core.clients.t3 import Activity, T3Client, ThreadRun, ThreadStart, Wait
+from etsy_listings.core.clock import utc_now
+from etsy_listings.core.engine.status import remote_ids
+from etsy_listings.core.pinterest.model import (
+    ArtworkSource,
+    Board,
+    MockupSource,
+    Pattern,
+    Pin,
+    PinSource,
+    PinWeek,
+    SceneSource,
+    ShortlistEntry,
+)
+from etsy_listings.core.pinterest.render import PIN_SIZE
+from etsy_listings.core.pinterest.signals import has_signals, refresh_signals
+from etsy_listings.core.pinterest.slots import week_slots
+from etsy_listings.core.pinterest.store import PinterestStore
+from etsy_listings.core.workspace.workspace import Workspace
+
+_log = logging.getLogger(__name__)
+
+_NO_THREADS: Final = "the simulator starts no T3 threads for pin weeks"
+_PROMPT: Final = "A seeded scene: the simulator's stand-in for a Kittl model shot."
+_SEEDED: Final[tuple[Pattern, ...]] = (
+    "model",
+    "flatlay",
+    "mockup",
+    "artwork",
+    "mockup",
+    "artwork",
+    "model",
+)
+"""Slot by slot. Slideshows arrive with PR 11; the 5th pin proposes a new board and the 7th's
+scene is the square mockup itself, which the real intake refuses, so one render fails."""
+_NEW_BOARD_SLOT: Final = 5
+_FAILED_SLOT: Final = 7
+_COLOURS: Final = ("#1f2a44", "#f3ead8")
+
+
+class RecordingT3(T3Client):
+    """Records each turn in the simulator's records and answers as T3 Code would, with a
+    thread of its own naming that no agent will ever act in."""
+
+    def __init__(self, state: SimulatorState, *, clock: Callable[[], datetime] = utc_now) -> None:
+        super().__init__(LOCAL_CLI_HOST)
+        self._state = state
+        self._clock = clock
+
+    @override
+    def start_thread(self, start: ThreadStart) -> ThreadRun:
+        def record(records: SimRecords) -> str:
+            thread = f"simulator-pin-week-{len(records.pinterest_turns) + 1}"
+            turn = RecordedTurn(
+                at=self._clock(), thread=thread, title=start.title, message=start.brief
+            )
+            records.pinterest_turns.append(turn)
+            return thread
+
+        return ThreadRun("started", self._state.apply(record))
+
+    @override
+    def send(self, thread_id: str, message: str) -> ThreadRun:
+        turn = RecordedTurn(at=self._clock(), thread=thread_id, message=message)
+        self._state.apply(lambda records: records.pinterest_turns.append(turn))
+        return ThreadRun("started", thread_id)
+
+    @override
+    def start_and_wait(self, start: ThreadStart, wait: Wait) -> ThreadRun:
+        return ThreadRun("failed", error=_NO_THREADS)
+
+    @override
+    def send_and_wait(self, thread_id: str, message: str, wait: Wait) -> ThreadRun:
+        return ThreadRun("failed", error=_NO_THREADS)
+
+    @override
+    def activity(self, thread_id: str) -> Activity:
+        return "idle"
+
+    @override
+    def link(self, thread_id: str) -> str | None:
+        return None
+
+
+def seed_pin_week(workspace: Workspace, renders: Renders, *, now: datetime) -> PinWeek | None:
+    """The coming week, ready for review with seven pins, unless it exists already: a restart
+    keeps what the tester did. Its renders are queued on ``renders``."""
+    store = PinterestStore(workspace)
+    week_id = coming_week(now)
+    if store.week(week_id) is not None:
+        return None
+    if not has_signals(workspace):
+        _mark_deployed_active(workspace, now)
+    settings = read_pinterest(workspace).model
+    shortlist = week_shortlist(workspace, store, week_id, settings, now)
+    entries = [entry for entry in shortlist.entries if entry.mockups]
+    if not entries:
+        _log.info("no deployed listing with a mockup: the simulator seeds no pin week")
+        return None
+    slots = week_slots(week_id, settings.schedule)
+    week = PinWeek(
+        id=week_id, status="ready", created_at=now, ready_at=now, slots=slots, shortlist=shortlist
+    )
+    store.put_week(week)
+    link_base = settings.posting.link_base
+    for n, pattern in enumerate(_SEEDED[: len(slots)], start=1):
+        entry = entries[(n - 1) % len(entries)]
+        pin = _seeded_pin(workspace, week, n, pattern=pattern, entry=entry, link_base=link_base)
+        if not pin.new_board:
+            store.put_board(Board(name=pin.board))
+        store.put_pin(with_variant(store, pin, None, now))
+        renders.submit(pin.id)
+    return week
+
+
+def _mark_deployed_active(workspace: Workspace, now: datetime) -> None:
+    """The simulator reaches no Etsy, so every deployed listing counts as active and created a
+    month ago: each is new, so the shortlist has listings to seed from."""
+    shop_id = workspace.defaults.etsy.shop_id or 1
+    market = FakeEtsyMarketClient()
+    created = int((now - timedelta(days=30)).timestamp())
+    for name in workspace.listing_names():
+        etsy_id, _product = remote_ids(workspace, name)
+        if etsy_id is not None:
+            listing = market_listing(etsy_id, shop_id=shop_id, original_creation_timestamp=created)
+            market.seed_listing(listing)
+    refresh_signals(workspace, market, shop_id, now=now)
+
+
+def _seeded_pin(  # noqa: PLR0913 -- the week, the slot and what the pin is made from
+    workspace: Workspace,
+    week: PinWeek,
+    n: int,
+    *,
+    pattern: Pattern,
+    entry: ShortlistEntry,
+    link_base: str,
+) -> Pin:
+    pin_id = f"{week.id.isoformat()}-{n}"
+    tags = ", ".join(entry.tags)
+    board = entry.section or "Graphic Tees"
+    if n == _NEW_BOARD_SLOT:
+        board = f"{board} Gift Ideas"
+    return Pin(
+        id=pin_id,
+        week_id=week.id,
+        slot_at=week.slots[n - 1],
+        listing_name=entry.listing_name,
+        status="pending",
+        pattern=pattern if pattern != "artwork" or entry.design else "mockup",
+        source=_source(workspace, week, n, pattern, entry),
+        reasons=entry.reasons,
+        title=entry.title[:100],
+        description=f"{entry.title}. {tags}"[:500],
+        board=board,
+        new_board=n == _NEW_BOARD_SLOT,
+        link=f"{link_base}{entry.etsy_id}",
+    )
+
+
+def _source(
+    workspace: Workspace, week: PinWeek, n: int, pattern: Pattern, entry: ShortlistEntry
+) -> PinSource:
+    mockup = entry.mockups[(n - 1) % len(entry.mockups)]
+    if pattern == "artwork" and entry.design:
+        return ArtworkSource(artwork=entry.design, colour=_COLOURS[n % len(_COLOURS)])
+    if pattern in {"model", "flatlay"}:
+        scene = mockup if n == _FAILED_SLOT else _scene(workspace, week, n, mockup)
+        return SceneSource(scene=scene, prompt=_PROMPT)
+    return MockupSource(mockup=mockup)
+
+
+def _scene(workspace: Workspace, week: PinWeek, n: int, mockup: str) -> str:
+    """A 2:3 crop of the mockup, standing in for the scene Kittl would make."""
+    out = workspace.pinterest_dir() / week.id.isoformat() / "run" / f"scene-{n}.jpg"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with Image.open(workspace.resolve(mockup, workspace.root)) as photo:
+        width, height = photo.size
+        crop = min(width, height * 2 // 3)
+        left = (width - crop) // 2
+        window = (left, 0, left + crop, min(height, crop * 3 // 2))
+        photo.convert("RGB").crop(window).resize(PIN_SIZE).save(out, "JPEG", quality=90)
+    return out.relative_to(workspace.root).as_posix()

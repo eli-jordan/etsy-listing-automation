@@ -39,6 +39,8 @@ from etsy_listings.core.application.preparation.dependencies import PreparationR
 from etsy_listings.core.application.push_jobs import push_jobs
 from etsy_listings.core.application.scene_warming import SceneWarmer, warm_scene
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
+from etsy_listings.core.application.simulator.pin_week import RecordingT3, seed_pin_week
+from etsy_listings.core.application.simulator.state import SimulatorState
 from etsy_listings.core.application.state_import import ensure_state_imported
 from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
@@ -162,15 +164,12 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         if push_sender is None
         else push_jobs(workspace, push_devices, push_sender, backup=backups.overview)
     )
-    # Not on the simulator until it plays the agent with a fake T3 client (plan, P5): a
-    # simulator's Saturday would otherwise start a real pin-week thread.
-    pin_weeks = (
-        ()
-        if simulator is not None
-        else pin_week_jobs(workspace, clients, PinterestPushes(push_devices, sender))
+    pin_weeks = _pin_weeks(workspace, clients, PinterestPushes(push_devices, sender), simulator)
+    scheduler = Scheduler(
+        workspace,
+        _timed_jobs(workspace, clients, timed_jobs, (*notifying, *pin_weeks)),
+        gate=job_gate,
     )
-    jobs = _timed_jobs(workspace, clients, timed_jobs, (*notifying, *pin_weeks))
-    scheduler = Scheduler(workspace, jobs, gate=job_gate)
     renders = PinRenders(workspace) if pin_renders is None else pin_renders
 
     @asynccontextmanager
@@ -178,6 +177,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         await run_in_threadpool(ensure_state_imported, workspace)
         await run_in_threadpool(preparations.start)
         staging_store.sweep(now=datetime.now(UTC))
+        await run_in_threadpool(_seed_simulator, workspace, simulator, renders)
         started: tuple[_Starts, ...] = (deployments, ai, scene_warmer, backups, scheduler, renders)
         for worker in started:
             worker.start()
@@ -243,6 +243,25 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         _serve_frontend(app, FRONTEND_DIST)
 
     return app
+
+
+def _pin_weeks(
+    workspace: Workspace,
+    clients: ClientFactories,
+    pushes: PinterestPushes,
+    simulator: SimulatorMode | None,
+) -> tuple[TimedJob, ...]:
+    """The pin weeks' jobs; the simulator's record their turns instead of starting T3 threads
+    (plan, P5)."""
+    t3 = None if simulator is None else RecordingT3(SimulatorState(workspace.root))
+    return pin_week_jobs(workspace, clients, pushes, t3=t3)
+
+
+def _seed_simulator(
+    workspace: Workspace, simulator: SimulatorMode | None, renders: PinRenders
+) -> None:
+    if simulator is not None and simulator.seed_pin_week:
+        seed_pin_week(workspace, renders, now=datetime.now(UTC))
 
 
 def _timed_jobs(
