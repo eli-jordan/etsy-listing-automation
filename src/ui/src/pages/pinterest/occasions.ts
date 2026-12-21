@@ -167,6 +167,12 @@ export function dateLine(row: OccasionRow): string {
   return `${named} · ${short(row.day, true)}`;
 }
 
+/** The phone row's date, short: "Dec 25", or "December" for a whole month. */
+export const shortDate = (row: OccasionRow): string =>
+  row.occasion.rule.kind === "month"
+    ? (MONTHS[row.occasion.rule.month - 1] ?? short(row.day))
+    : short(row.day);
+
 export const matchCount = (n: number) => `${n} listing${n === 1 ? "" : "s"} match`;
 
 /** Soonest first. The server sends them so; a list shown after a write keeps the order too. */

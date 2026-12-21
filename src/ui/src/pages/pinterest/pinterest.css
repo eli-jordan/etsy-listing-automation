@@ -2082,3 +2082,52 @@ ul.ps-tiles {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The phone's This Year: a plain grouped list. */
+.py-phone {
+  display: grid;
+  gap: var(--space-3);
+}
+.py-phone__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.py-phone h3 {
+  margin: 0 0 4px;
+}
+.py-phone__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--color-surface, #fff);
+  overflow: hidden;
+}
+.py-phone__list li + li {
+  border-top: 1px solid var(--color-divider);
+}
+.py-phone__row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.py-phone__row b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.py-phone__row svg {
+  color: var(--ink-faint, var(--ink-muted));
+}

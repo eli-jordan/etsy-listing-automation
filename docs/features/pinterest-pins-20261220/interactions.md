@@ -215,6 +215,10 @@ weekday and date, a thumbnail, the title and the desktop row's chips.
 - **N listings match** opens `MatchedDialog`: the matching listings with thumbnails, each with
   **Always** / **Never** toggles, and Never-ed listings listed at the end, struck through.
 - **Add occasion** at the top opens an empty form.
+- **On a phone** the tab is a plain list: one line under the tabs ("Active occasions lead next
+  week's pins.") with a small **Add**, then **Active now** and **Coming up** groups, each line
+  the name, a short date and the listing count ("Dec 25 · 25 listings"). No timeline, lead or
+  count button: tapping a line opens the form, whose **N listings match** opens `MatchedDialog`.
 
 ## Pin stats
 

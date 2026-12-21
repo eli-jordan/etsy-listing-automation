@@ -1,6 +1,7 @@
 // The This Year tab (interactions, *This Year*; spec, *This Year: occasions*), lifted from the
 // prototype's Year.tsx: the next 12 months' occasions with today marked, the occasion form and
 // the matched-listings dialog, rewired to `/api/pinterest/occasions`.
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
@@ -11,6 +12,7 @@ import { Dialog } from "../../components/ui/Dialog";
 import { LoadingLine } from "../../components/ui/EmptyState";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { Spinner } from "../../components/ui/Spinner";
+import { useIsPhone } from "../../phone/usePhone";
 import { loadFailure, useData } from "../../shell/query";
 import {
   bodyOf,
@@ -28,6 +30,7 @@ import {
   occasionsQuery,
   refusedText,
   type Rule,
+  shortDate,
   useOccasionActions,
   WEEKDAYS,
 } from "./occasions";
@@ -99,6 +102,50 @@ function Row({
         <span className="py-track__today" style={{ left: `${at(today)}%` }} />
       </div>
     </li>
+  );
+}
+
+/** The phone's list: active occasions, then the rest, one tappable line each (name, date,
+ * listing count). The timeline, lead times and the explainer stay on the desktop. */
+function PhoneList({
+  rows,
+  onAdd,
+  onEdit,
+}: {
+  rows: readonly OccasionRow[];
+  onAdd: () => void;
+  onEdit: (row: OccasionRow) => void;
+}) {
+  const groups = [
+    { title: "Active now", rows: rows.filter((r) => r.active) },
+    { title: "Coming up", rows: rows.filter((r) => !r.active) },
+  ].filter((g) => g.rows.length > 0);
+  return (
+    <div className="py-phone">
+      <div className="py-phone__top">
+        <span className="pp-note">Active occasions lead next week's pins.</span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onAdd}>
+          <PlusIcon aria-hidden="true" />
+          Add
+        </button>
+      </div>
+      {groups.map((g) => (
+        <section key={g.title} aria-label={g.title}>
+          <h3 className="pp-label">{g.title}</h3>
+          <ol className="py-phone__list" aria-label={`${g.title}: occasions`}>
+            {g.rows.map((r) => (
+              <li key={r.occasion.id}>
+                <button type="button" className="py-phone__row" onClick={() => onEdit(r)}>
+                  <b>{r.occasion.name}</b>
+                  <span className="pp-note">{`${shortDate(r)} · ${r.matches} listing${r.matches === 1 ? "" : "s"}`}</span>
+                  <CaretRightIcon aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -356,12 +403,15 @@ function OccasionForm({
   taken,
   actions,
   onClose,
+  matched,
 }: {
   start: Occasion | null;
   sections: string[];
   taken: string[];
   actions: OccasionActions;
   onClose: () => void;
+  /** On a phone, whose list has no count button: the count, opening the matched listings. */
+  matched: { count: number; onView: () => void } | undefined;
 }) {
   const [draft, setDraft] = useState<Occasion>(start ?? EMPTY);
   const [busy, setBusy] = useState(false);
@@ -400,6 +450,11 @@ function OccasionForm({
       className="pn-sheet"
     >
       <div className="pn-sheet__body">
+        {matched && (
+          <button type="button" className="py-count py-count--big" onClick={matched.onView}>
+            {matchCount(matched.count)}
+          </button>
+        )}
         <label className="ps-field">
           Name
           <input
@@ -513,6 +568,7 @@ export function YearTab() {
   const actions = useOccasionActions();
   const [editing, setEditing] = useState<Occasion | "new" | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const isPhone = useIsPhone();
   if (read.isPending) return <LoadingLine>Loading the year's occasions…</LoadingLine>;
   const failed = loadFailure(read);
   if (failed || !read.data) return <ErrorText>{failed}</ErrorText>;
@@ -526,6 +582,44 @@ export function YearTab() {
     setEditing(null);
     setViewing(null);
   };
+  const editingRow =
+    editing && editing !== "new" ? rows.find((r) => r.occasion.id === editing.id) : undefined;
+  const sheets = (
+    <>
+      {editing && (
+        <OccasionForm
+          start={editing === "new" ? null : editing}
+          sections={read.data.sections}
+          taken={rows.map((r) => r.occasion.id)}
+          actions={actions}
+          onClose={close}
+          matched={
+            isPhone && editingRow
+              ? {
+                  count: editingRow.matches,
+                  onView: () => {
+                    setEditing(null);
+                    setViewing(editingRow.occasion.id);
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
+      {seen && <MatchedDialog occasion={seen} actions={actions} onClose={close} />}
+    </>
+  );
+  if (isPhone)
+    return (
+      <>
+        <PhoneList
+          rows={rows}
+          onAdd={() => setEditing("new")}
+          onEdit={(r) => setEditing(r.occasion)}
+        />
+        {sheets}
+      </>
+    );
   return (
     <div className="py-page">
       <div className="py-top">
@@ -554,16 +648,7 @@ export function YearTab() {
           ))}
         </ol>
       </div>
-      {editing && (
-        <OccasionForm
-          start={editing === "new" ? null : editing}
-          sections={read.data.sections}
-          taken={rows.map((r) => r.occasion.id)}
-          actions={actions}
-          onClose={close}
-        />
-      )}
-      {seen && <MatchedDialog occasion={seen} actions={actions} onClose={close} />}
+      {sheets}
     </div>
   );
 }

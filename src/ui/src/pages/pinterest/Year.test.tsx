@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { refusal } from "../../test/api";
 import { occasion, row, serveYear, yearRows } from "../../test/pinterestYear";
 import { renderAt } from "../../test/router";
+import { onPhone } from "../../test/touch";
 import { PinterestPage } from "./PinterestPage";
 
 function renderYear() {
@@ -347,5 +348,41 @@ describe("This Year's matched listings", () => {
     fireEvent.click(within(item(dialog, "Santa Tee")).getByRole("button", { name: "Never" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("pinterest.yaml changed");
+  });
+});
+
+describe("This Year on a phone", () => {
+  beforeEach(() => onPhone());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("lists the active occasions, then the rest, one line each with no timeline", async () => {
+    serveYear();
+    renderYear();
+
+    const names = async (group: string) =>
+      within(await screen.findByRole("list", { name: `${group}: occasions` }))
+        .getAllByRole("listitem")
+        .map((li) => li.querySelector("b")?.textContent);
+    expect(await names("Active now")).toEqual(["Christmas", "New Year's Eve"]);
+    expect(await names("Coming up")).toEqual(["Valentine's Day", "Mother's Day"]);
+    expect(screen.getByRole("button", { name: /^Mother's Day/ })).toHaveTextContent(
+      "May 9 · 1 listing",
+    );
+    expect(screen.queryByRole("list", { name: "This year's occasions" })).not.toBeInTheDocument();
+  });
+
+  it("opens an occasion's form from its line, with its listings a tap away", async () => {
+    serveYear().on("GET", "/api/pinterest/occasions/{occasion_id}/listings", () => ({
+      matches: [],
+      never: [],
+    }));
+    renderYear();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Christmas/ }));
+    const form = await screen.findByRole("dialog", { name: "Edit Christmas" });
+    fireEvent.click(within(form).getByRole("button", { name: "35 listings match" }));
+
+    expect(await screen.findByRole("dialog", { name: /^Christmas: / })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Edit Christmas" })).not.toBeInTheDocument();
   });
 });
