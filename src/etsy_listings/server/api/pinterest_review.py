@@ -38,7 +38,9 @@ class ReviewPin(Pin):
     locked: bool
     """Gone to Pinterest, missed or removed: it doesn't move and nothing on it changes."""
     media_url: str | None
-    """The rendered image, once there is one."""
+    """The rendered image, or a slideshow's MP4, once there is one."""
+    cover_url: str | None
+    """A slideshow's cover, its first slide: the picture shown wherever it doesn't play."""
 
 
 class WeekSlot(ApiModel):
@@ -91,12 +93,18 @@ class MoveRequest(ApiModel):
 
 
 def _view_pin(pin: Pin) -> ReviewPin:
-    url = None
-    if pin.media.file is not None:
-        # A new source is a new URL, so the page never shows the old picture from its cache.
-        version = hashlib.sha256(pin.source.model_dump_json().encode()).hexdigest()[:12]
-        url = f"/api/pinterest/pins/{quote(pin.id)}/media?v={version}"
-    return ReviewPin(**pin.model_dump(), locked=pin.status not in EDITABLE, media_url=url)
+    # A new source is a new URL, so the page never shows the old picture from its cache.
+    version = hashlib.sha256(pin.source.model_dump_json().encode()).hexdigest()[:12]
+
+    def url(part: str, file: str | None) -> str | None:
+        return None if file is None else f"/api/pinterest/pins/{quote(pin.id)}/{part}?v={version}"
+
+    return ReviewPin(
+        **pin.model_dump(),
+        locked=pin.status not in EDITABLE,
+        media_url=url("media", pin.media.file),
+        cover_url=url("cover", pin.media.cover),
+    )
 
 
 def _view_week(request: Request, week: PinWeek) -> PinWeekView:
@@ -161,6 +169,13 @@ def remake_pin(request: Request, pin: str, body: RemakeRequest) -> ReviewPin:
 @router.get("/pins/{pin}/media", responses=refusals({404: "No such pin, or no image yet"}))
 def pin_media(request: Request, pin: str) -> Response:
     found = review.media_file(app_state.workspace(request), pin)
+    return serve_file(found, if_none_match=request.headers.get("if-none-match"))
+
+
+@router.get("/pins/{pin}/cover", responses=refusals({404: "No such pin, or no cover"}))
+def pin_cover(request: Request, pin: str) -> Response:
+    """A slideshow's cover."""
+    found = review.media_file(app_state.workspace(request), pin, cover=True)
     return serve_file(found, if_none_match=request.headers.get("if-none-match"))
 
 

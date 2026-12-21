@@ -160,11 +160,13 @@ def week_pins(workspace: Workspace, week: PinWeek) -> list[Pin]:
     return [pin for pin in PinterestStore(workspace).pins(week.id) if pin.slot_at is not None]
 
 
-def media_file(workspace: Workspace, pin_id: str) -> Path:
+def media_file(workspace: Workspace, pin_id: str, *, cover: bool = False) -> Path:
+    """The pin's image or MP4, or with ``cover`` a slideshow's cover."""
     pin = _pin(PinterestStore(workspace), pin_id)
-    if pin.media.file is None:
-        raise MissingError(f"pin {pin_id} has no image yet")
-    return workspace.resolve(pin.media.file, workspace.root)
+    file = pin.media.cover if cover else pin.media.file
+    if file is None:
+        raise MissingError(f"pin {pin_id} has no {'cover' if cover else 'image'} yet")
+    return workspace.resolve(file, workspace.root)
 
 
 def mockup_file(workspace: Workspace, listing: str, path: str) -> Path:

@@ -156,6 +156,30 @@ def test_a_pin_s_media_is_served_for_the_review(client: TestClient) -> None:
     assert pin["id"] in url
 
 
+def test_a_video_pin_serves_its_mp4_and_its_cover(workspace: Workspace, client: TestClient) -> None:
+    store = PinterestStore(workspace)
+    pin = store.pin(_add(client, 1)["id"])
+    assert pin is not None
+    folder = workspace.pinterest_dir() / WEEK.isoformat() / "media"
+    (folder / f"{pin.id}.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    _image(folder / f"{pin.id}-cover.jpg", (90, 110, 60))
+    media = PinMedia(
+        file=f".state/pinterest/{WEEK.isoformat()}/media/{pin.id}.mp4",
+        cover=f".state/pinterest/{WEEK.isoformat()}/media/{pin.id}-cover.jpg",
+        render="done",
+    )
+    store.put_pin(pin.model_copy(update={"pattern": "video", "media": media}))
+    _add(client, 2)
+
+    first, second = (slot["pin"] for slot in _week(client)["slots"][:2])
+
+    assert client.get(first["media_url"]).headers["content-type"] == "video/mp4"
+    cover = client.get(first["cover_url"])
+    assert (cover.status_code, cover.headers["content-type"]) == (200, "image/jpeg")
+    assert second["cover_url"] is None
+    assert client.get(f"/api/pinterest/pins/{second['id']}/cover").status_code == 404
+
+
 def test_no_week_yet_is_a_404(workspace: Workspace, client: TestClient) -> None:
     PinterestStore(workspace).delete_week(WEEK)
 

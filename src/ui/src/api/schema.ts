@@ -3046,6 +3046,26 @@ export interface paths {
     patch: operations["edit_pin_api_pinterest_pins__pin__patch"];
     trace?: never;
   };
+  "/api/pinterest/pins/{pin}/cover": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Pin Cover
+     * @description A slideshow's cover.
+     */
+    get: operations["pin_cover_api_pinterest_pins__pin__cover_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/pins/{pin}/image": {
     parameters: {
       query?: never;
@@ -11773,6 +11793,8 @@ export interface components {
       approved_at?: string | null;
       /** Board */
       board: string;
+      /** Cover Url */
+      cover_url: string | null;
       /** Description */
       description: string;
       /** Error */
@@ -20652,6 +20674,46 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  pin_cover_api_pinterest_pins__pin__cover_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        pin: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such pin, or no cover */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

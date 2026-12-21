@@ -16767,6 +16767,17 @@
             "title": "Board",
             "type": "string"
           },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -16982,7 +16993,8 @@
           "description",
           "board",
           "locked",
-          "media_url"
+          "media_url",
+          "cover_url"
         ],
         "title": "ReviewPin",
         "type": "object"
@@ -31388,6 +31400,57 @@
           }
         },
         "summary": "Edit Pin",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/pins/{pin}/cover": {
+      "get": {
+        "description": "A slideshow's cover.",
+        "operationId": "pin_cover_api_pinterest_pins__pin__cover_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "title": "Pin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin, or no cover"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin Cover",
         "tags": [
           "pinterest"
         ]

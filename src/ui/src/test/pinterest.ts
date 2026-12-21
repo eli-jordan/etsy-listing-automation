@@ -22,6 +22,7 @@ export function reviewPin(over: Partial<ReviewPin> & { id: string }): ReviewPin 
     source: { mockup: "listings/midnight-kiss/mockups/1.jpg" },
     media: { render: "done", file: "media/1.jpg" },
     media_url: `/api/pinterest/pins/${over.id}/media?v=1`,
+    cover_url: null,
     reasons: {
       seasonal: [{ id: "nye", name: "New Years Eve", day: "2026-12-31", days_until: 3 }],
       units_sold: 0,
