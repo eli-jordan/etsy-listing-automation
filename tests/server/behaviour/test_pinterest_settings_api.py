@@ -112,3 +112,13 @@ def test_a_save_against_an_old_revision_is_refused(client: TestClient) -> None:
 
     assert stale.status_code == 412, stale.text
     assert client.get("/api/pinterest/settings").json()["scenes"]["monthly_budget"] == 20
+
+
+def test_a_second_pin_at_the_posting_time_saves_nothing(
+    client: TestClient, workspace_root: Path
+) -> None:
+    saved = _save(client, {"schedule": {"post_at": "12:00"}})
+
+    assert saved.status_code == 422, saved.text
+    assert "own time" in saved.json()["field_errors"]["schedule.second_pin_at"]
+    assert not (workspace_root / "pinterest.yaml").exists()
