@@ -65,3 +65,12 @@ def test_a_date_the_month_doesnt_have_is_refused() -> None:
 
     with pytest.raises(ValidationError, match="February has no day 30"):
         PinterestSettings.model_validate({"occasions": [row]})
+
+
+def test_a_second_pin_at_the_posting_time_is_refused() -> None:
+    """Two slots at one time would post two pins at once (technical design, *Words*: a slot is
+    one posting time)."""
+    with pytest.raises(ValidationError, match="second pin needs its own time"):
+        PinterestSettings.model_validate(
+            {"schedule": {"post_at": "12:00", "second_pin_at": "12:00"}}
+        )
