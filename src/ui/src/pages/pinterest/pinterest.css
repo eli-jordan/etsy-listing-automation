@@ -1325,3 +1325,401 @@
   background: none;
   box-shadow: none;
 }
+
+/* This Year and Settings, lifted from the prototype (plan, PR 8). */
+.pp-card {
+  padding: var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.pp-section {
+  margin: 0 0 var(--space-6);
+}
+.pp-section__title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+}
+.ps-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+.ps-row:last-child {
+  border-bottom: 0;
+}
+.ps-row__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ps-row__label {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.ps-row__hint {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.ps-stepper {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-bg);
+}
+.ps-stepper button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+  border-radius: 999px;
+}
+.ps-stepper button:hover {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+.ps-stepper output {
+  min-width: 22px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ps-stepper svg {
+  width: 14px;
+  height: 14px;
+}
+.ps-select {
+  flex: none;
+  max-width: 52%;
+}
+.ps-meter {
+  height: 8px;
+  margin: 8px 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-text) 12%, transparent);
+  overflow: hidden;
+}
+.ps-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--color-accent);
+}
+.ps-sec__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.ps-sec__name {
+  font-family: var(--font-heading);
+  font-size: var(--text-base);
+}
+.ps-field {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.ps-field input,
+.ps-field select {
+  width: 100%;
+  color: var(--color-text);
+}
+.pp-settings {
+  max-width: 640px;
+}
+.ps-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ps-days {
+  display: flex;
+  gap: 5px;
+}
+.ps-days .pp-daychip {
+  min-height: 48px;
+}
+.ps-row--mix {
+  justify-content: flex-start;
+  gap: var(--space-5, 20px);
+}
+.ps-mix {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.ps-mix b {
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+.pn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 999px;
+  background: var(--color-accent-100, var(--color-neutral-100));
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.pn-chip button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.pn-balance {
+  display: grid;
+  gap: var(--space-2);
+}
+.pn-sheet {
+  width: min(560px, 100%);
+}
+.pn-sheet__body {
+  display: grid;
+  gap: var(--space-3);
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  padding-bottom: var(--space-2);
+}
+.pn-sheet__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-divider);
+}
+.pn-mix {
+  display: flex;
+  gap: var(--space-4);
+}
+.py-page {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 1100px;
+}
+.py-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.py-top p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.py-year {
+  display: grid;
+  gap: var(--space-2);
+}
+.py-scale {
+  position: relative;
+  height: 38px;
+  font-size: var(--text-2xs);
+  color: var(--ink-muted);
+}
+.py-scale span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+.py-scale .py-scale__today {
+  top: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--color-text);
+  color: var(--color-surface, #fff);
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+.py-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.py-occ {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-2) 6px;
+  border-top: 1px solid var(--color-divider);
+  border-radius: 6px;
+}
+.py-occ.is-active {
+  background: var(--color-accent-100, var(--color-neutral-100));
+}
+.py-occ__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.py-occ__name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+.py-occ__name:hover b {
+  text-decoration: underline;
+}
+.py-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+}
+.py-count {
+  padding: 2px 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-surface, #fff);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.py-count:hover {
+  border-color: var(--color-accent);
+}
+.py-count--big {
+  justify-self: start;
+  font-size: var(--text-md);
+}
+.py-occ__meta {
+  margin: 0;
+}
+.py-track {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--color-neutral-100);
+}
+.py-track__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  background: var(--color-neutral-400, #999);
+}
+.py-occ.is-active .py-track__bar {
+  background: var(--color-accent);
+}
+.py-track__day {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 16px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--color-text);
+}
+.py-track__today {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 0;
+  border-left: 2px dashed var(--color-text);
+  opacity: 0.5;
+}
+.py-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.py-rule .input {
+  width: auto;
+  min-width: 0;
+}
+.py-rule input[type="number"] {
+  width: 72px;
+}
+.py-match {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: 10px;
+  background: var(--color-neutral-100);
+}
+.py-sec {
+  padding: 4px 10px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-surface, #fff);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.py-sec.is-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 600;
+}
+.py-delete {
+  margin-right: auto;
+  color: var(--color-danger, #b3261e);
+}
+.py-matched {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.py-matched li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.py-matched li.is-never {
+  opacity: 0.6;
+}
+.py-matched img {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.py-matched li > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}

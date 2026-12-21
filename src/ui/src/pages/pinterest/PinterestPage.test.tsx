@@ -496,13 +496,17 @@ describe("PinterestPage: the desktop week", () => {
     expect(await screen.findByRole("heading", { name: "No pin week yet" })).toBeInTheDocument();
   });
 
-  it("keeps This Year as a placeholder tab for now", async () => {
-    serveWeek(pinWeek(sevenPins()));
+  it("opens This Year from its tab", async () => {
+    serveWeek(pinWeek(sevenPins())).on("GET", "/api/pinterest/occasions", () => ({
+      revision: "r1",
+      occasions: [],
+      sections: [],
+    }));
     renderWeek();
     await card("Monday Dec 28");
 
     fireEvent.click(screen.getByRole("tab", { name: "This Year" }));
-    expect(await screen.findByText("The year's occasions arrive here soon.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Add occasion" })).toBeInTheDocument();
   });
 });
 
