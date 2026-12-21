@@ -245,6 +245,7 @@ function WhatToPin({ settings, save }: { settings: PinterestSettings; save: Save
         />
       </div>
       <SplitBar
+        name="What to pin"
         labels={REASONS.map((r) => r.label)}
         colors={REASONS.map((r) => r.color)}
         shares={REASONS.map((r) => shares[r.key])}
