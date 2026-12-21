@@ -1,6 +1,6 @@
 """The slideshow pin (technical design, *Media and rendering*; plan, PR 11): 4-6 gallery images,
 each cropped like a plain mockup, 2.5 s each with a 0.4 s cross-fade, encoded by PyAV as a
-1000 × 1500, 30 fps H.264 ``yuv420p`` MP4 beside a JPEG cover of its first slide. Renders run
+1000 × 1000, 30 fps H.264 ``yuv420p`` MP4 beside a JPEG cover of its first slide. Renders run
 for real on small fixture images through the render queue (plan, P4)."""
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ def _frames(path: Path) -> list[Image.Image]:
 
 
 @pytest.mark.parametrize(("count", "seconds"), [(4, 10.0), (6, 15.0)])
-def test_the_slideshow_is_a_1000_by_1500_30_fps_h264_mp4_of_2_5_s_a_slide(
+def test_the_slideshow_is_a_1000_by_1000_30_fps_h264_mp4_of_2_5_s_a_slide(
     workspace: Workspace, renders: PinRenders, count: int, seconds: float
 ) -> None:
     pin = _rendered(renders, workspace, _slides(workspace, list(COLOURS)[:count]))
@@ -99,7 +99,7 @@ def test_the_slideshow_is_a_1000_by_1500_30_fps_h264_mp4_of_2_5_s_a_slide(
     video = workspace.root / pin.media.file
     facts = probe_video(video)
     assert isinstance(facts, VideoFacts), facts
-    assert (facts.width, facts.height) == (1000, 1500)
+    assert (facts.width, facts.height) == (1000, 1000)
     assert facts.duration_seconds == pytest.approx(seconds, abs=1 / 30)
     assert not facts.has_audio
     with av.open(str(video)) as container:
@@ -117,7 +117,7 @@ def test_each_slide_holds_then_fades_into_the_next(
 
     assert pin.media.file is not None
     frames = _frames(workspace.root / pin.media.file)
-    middle = (500, 750)
+    middle = (500, 500)
     assert _near(frames[30].getpixel(middle), COLOURS["red"])  # type: ignore[arg-type]  # -- RGB
     assert _near(frames[75 + 30].getpixel(middle), COLOURS["green"])  # type: ignore[arg-type]  # -- RGB
     halfway = frames[75 - 6].getpixel(middle)  # in the 12-frame (0.4 s) cross-fade
@@ -132,8 +132,8 @@ def test_the_cover_is_the_first_slide_as_a_jpeg(workspace: Workspace, renders: P
     assert pin.media.cover == f"{FOLDER}/{PIN_ID}-cover.jpg"
     with Image.open(workspace.root / pin.media.cover) as cover:
         assert cover.format == "JPEG"
-        assert cover.size == (1000, 1500)
-        assert _near(cover.getpixel((500, 750)), COLOURS["blue"], within=6)  # type: ignore[arg-type]  # -- RGB
+        assert cover.size == (1000, 1000)
+        assert _near(cover.getpixel((500, 500)), COLOURS["blue"], within=6)  # type: ignore[arg-type]  # -- RGB
 
 
 def test_no_slide_shows_the_mockup_s_colour_name(workspace: Workspace, renders: PinRenders) -> None:
@@ -152,7 +152,7 @@ def test_no_slide_shows_the_mockup_s_colour_name(workspace: Workspace, renders: 
     assert pin.media.file is not None
     assert pin.media.cover is not None
     frames = _frames(workspace.root / pin.media.file)
-    bottom = (500, 1490)
+    bottom = (500, 990)
     for n, name in enumerate(["red", "green", "blue", "yellow"]):
         assert _near(frames[n * 75 + 30].getpixel(bottom), COLOURS[name])  # type: ignore[arg-type]  # -- RGB
     with Image.open(workspace.root / pin.media.cover) as cover:
@@ -172,7 +172,7 @@ def test_every_slide_gets_the_logo_before_encoding(
     assert pin.media.file is not None
     first = _frames(workspace.root / pin.media.file)[0]
     # The fake worker answers every render with one fill colour.
-    assert _near(first.getpixel((500, 750)), (200, 40, 90))  # type: ignore[arg-type]  # -- RGB
+    assert _near(first.getpixel((500, 500)), (200, 40, 90))  # type: ignore[arg-type]  # -- RGB
 
 
 def test_fewer_than_4_slides_fail_with_the_reason(

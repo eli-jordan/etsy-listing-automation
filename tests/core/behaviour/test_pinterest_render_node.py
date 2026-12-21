@@ -1,6 +1,7 @@
 """A pin's logo drawn by the real Node layer renderer (``layers_node``; technical design, *Media
-and rendering*): 120 px, 40 px from the top and left, over the pin's image, in the JPEG, and
-on a slideshow's frames before they are encoded."""
+and rendering*): 120 px, 40 px from the top and left, over the pin's image at its own size
+(a 2:3 artwork pin, a square slideshow), in the JPEG, and on a slideshow's frames before they
+are encoded."""
 
 from __future__ import annotations
 
@@ -61,7 +62,7 @@ def test_the_logo_sits_120_px_square_40_px_from_the_top_left(
         assert all(_near(image.getpixel(p), GREEN) for p in outside)  # type: ignore[arg-type]  # -- RGB
 
 
-def test_a_slideshow_s_first_frame_and_cover_carry_the_logo(
+def test_a_square_slideshow_s_first_frame_and_cover_carry_the_logo(
     workspace_root: Path, layer_renderer: LayerRenderer, tmp_path: Path
 ) -> None:
     workspace = Workspace.discover(root_override=workspace_root)
@@ -100,6 +101,7 @@ def test_a_slideshow_s_first_frame_and_cover_carry_the_logo(
         first = next(container.decode(video=0)).to_image()
     with Image.open(cover) as image:
         for picture in (first, image.convert("RGB")):
+            assert picture.size == (1000, 1000)
             assert _near(picture.getpixel((100, 100)), RED)  # type: ignore[arg-type]  # -- RGB
-            assert _near(picture.getpixel((500, 750)), GREEN)  # type: ignore[arg-type]  # -- RGB
+            assert _near(picture.getpixel((500, 500)), GREEN)  # type: ignore[arg-type]  # -- RGB
             assert _near(picture.getpixel((200, 100)), GREEN)  # type: ignore[arg-type]  # -- RGB

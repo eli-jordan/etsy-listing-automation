@@ -95,15 +95,17 @@ sections and keywords the seller can change or delete.
 
 ## What a pin looks like
 
-Every pin is a 2:3 portrait (1000 × 1500) with **no headline, call to action or price on it**:
-42 of 48 top Etsy shirt pins in the research carry no text. A small shop logo sits in the top
-left. There are five patterns, from the layout research (spikes, S4):
+An AI scene or artwork-alone pin is a 2:3 portrait (1000 × 1500); a plain mockup or slideshow
+is square (1000 × 1000), because the shop's square mockups are already cropped tight for Etsy
+and a 2:3 crop of them cut into the shirt. No pin has **a headline, call to action or price on
+it**: 42 of 48 top Etsy shirt pins in the research carry no text. A small shop logo sits in the
+top left. There are five patterns, from the layout research (spikes, S4):
 
 | Pattern | Made by | What it is |
 |---|---|---|
 | **Model shot** | AI scene | A person wearing the shirt in a setting |
 | **Flat lay** | AI scene | The shirt laid flat with one prop |
-| **Plain mockup** | The app | One of the listing's own mockup photos, cropped to 2:3 |
+| **Plain mockup** | The app | One of the listing's own mockup photos, square, above its colour label |
 | **Artwork alone** | The app | The print file on a flat colour |
 | **Slideshow** | The app | A short video of the listing's images |
 

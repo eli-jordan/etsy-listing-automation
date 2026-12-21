@@ -15,7 +15,8 @@
   color: var(--ink-muted);
 }
 
-/* — The pin image: 2:3, full bleed, only the round logo top left — */
+/* — The pin image: 2:3, or square for a plain mockup or slideshow, full bleed, only the round
+   logo top left — */
 
 .pp-img {
   position: relative;
@@ -24,6 +25,10 @@
   overflow: hidden;
   border-radius: 16px;
   background: var(--color-surface);
+}
+
+.pp-img--square {
+  aspect-ratio: 1;
 }
 
 .pp-img__photo {
@@ -1245,6 +1250,9 @@
   margin: 0 auto;
   border-radius: 0;
 }
+.pd-pic .pp-img--square {
+  width: min(100%, calc(100dvh - 220px));
+}
 .pd-body {
   display: grid;
   gap: var(--space-3);
@@ -2046,6 +2054,9 @@ ul.ps-tiles {
   aspect-ratio: 2 / 3;
   object-fit: cover;
   border-radius: 4px;
+}
+.pt-inset .pt-inset__square {
+  aspect-ratio: 1;
 }
 .pt-inset li {
   gap: 8px;

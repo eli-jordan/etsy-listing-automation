@@ -632,7 +632,7 @@ def _slides(
     workspace: Workspace, entry: ShortlistEntry | None, first: str | None, refused: dict[str, str]
 ) -> SlidesSource | None:
     """A slideshow of the listing's mockup photos, ``--mockup`` first when given (plan, PR 11).
-    Its cards (a size guide, an info card) are left out: they aren't photos to crop to 2:3."""
+    Its cards (a size guide, an info card) are left out: they aren't photos to crop."""
     if entry is None or "mockup" in refused:
         return None
     photos = slide_photos(workspace, entry)

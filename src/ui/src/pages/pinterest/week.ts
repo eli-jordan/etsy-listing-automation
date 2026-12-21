@@ -220,6 +220,10 @@ export function weekMeta(week: PinWeek): string {
 /** An approved pin the check after its upload didn't find on Pinterest: "Didn't post". */
 export const didntPost = (pin: Pin) => pin.status === "approved" && pin.error != null;
 
+/** A plain mockup or slideshow is square, since the shop's mockups are already cropped for
+ * Etsy; an AI scene or artwork alone is 2:3. */
+export const squarePin = (pattern: Pattern) => pattern === "mockup" || pattern === "video";
+
 /** What the pin's image is waiting for, in words: "Remaking…", "Rendering…", or nothing. */
 export function imageBusy(pin: Pin): string | null {
   if (pin.remaking != null) return "Remaking…";

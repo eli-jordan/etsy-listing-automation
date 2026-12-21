@@ -1,7 +1,8 @@
 """The pin render queue (technical design, *Media and rendering*): a queued pin's image made from
-its source on the worker thread, written to the week's media folder as a 1000 × 1500 JPEG, its
-``media`` marked done, or failed with the reason. Renders run for real on fixture images (plan,
-P4); the logo goes through the fake layer worker unless a test asks for the real one."""
+its source on the worker thread, written to the week's media folder as a JPEG (a plain mockup
+1000 × 1000, the rest 1000 × 1500), its ``media`` marked done, or failed with the reason.
+Renders run for real on fixture images (plan, P4); the logo goes through the fake layer worker
+unless a test asks for the real one."""
 
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ WEEK = date(2027, 1, 4)
 PIN_ID = "2027-01-04-1"
 MEDIA = f".state/pinterest/{WEEK.isoformat()}/media/{PIN_ID}.jpg"
 GREY, BLACK, WHITE = (128, 128, 128), (0, 0, 0), (255, 255, 255)
+SQUARE, PORTRAIT = (1000, 1000), (1000, 1500)
 MAGENTA = (255, 0, 255)
 
 
@@ -74,9 +76,9 @@ def _rendered(workspace: Workspace, renders: PinRenders, source: PinSource) -> P
 
 
 def _mockup(workspace: Workspace) -> MockupSource:
-    """A gallery render of ``flat-lay-01``, whose print area spans x 134-355 of 480: a 2:3
-    window centred on it is columns 53-436. The columns outside it are black and white, so a
-    crop on the image's middle (48-431) would show black down the pin's left edge."""
+    """A gallery render of ``flat-lay-01``, 480 × 576, whose part above the label band is
+    480 × 518: its square is the full width. The outer columns are black and white, so a pin
+    that cut the sides would lose them."""
     path = workspace.render_file(FIXTURE_LISTING, "flat-lay-01", "moss")
     path.parent.mkdir(parents=True)
     image = Image.new("RGB", (480, 576), GREY)
@@ -90,23 +92,24 @@ def _near(pixel: tuple[int, ...], colour: tuple[int, int, int]) -> bool:
     return all(abs(a - b) <= 6 for a, b in zip(pixel, colour, strict=False))
 
 
-def _jpeg(workspace: Workspace, pin: Pin) -> Image.Image:
+def _jpeg(workspace: Workspace, pin: Pin, size: tuple[int, int]) -> Image.Image:
     assert pin.media.file == MEDIA
     image = Image.open(workspace.root / MEDIA)
     assert image.format == "JPEG"
-    assert image.size == (1000, 1500)
+    assert image.size == size
     return image
 
 
-def test_a_plain_mockup_is_cropped_on_its_templates_print_area(
+def test_a_plain_mockup_is_a_square_that_keeps_the_mockup_s_full_width(
     workspace: Workspace, renders: PinRenders
 ) -> None:
     pin = _rendered(workspace, renders, _mockup(workspace))
 
     assert pin.media.render == "done"
-    with _jpeg(workspace, pin) as image:
-        assert _near(image.getpixel((5, 750)), GREY)  # type: ignore[arg-type]  # -- RGB
-        assert _near(image.getpixel((994, 750)), GREY)  # type: ignore[arg-type]  # -- RGB
+    with _jpeg(workspace, pin, SQUARE) as image:
+        assert _near(image.getpixel((5, 500)), BLACK)  # type: ignore[arg-type]  # -- RGB
+        assert _near(image.getpixel((500, 500)), GREY)  # type: ignore[arg-type]  # -- RGB
+        assert _near(image.getpixel((994, 500)), WHITE)  # type: ignore[arg-type]  # -- RGB
 
 
 def test_a_plain_mockup_leaves_out_the_colour_name_in_the_mockup_s_corner(
@@ -123,10 +126,10 @@ def test_a_plain_mockup_leaves_out_the_colour_name_in_the_mockup_s_corner(
 
     pin = _rendered(workspace, renders, source)
 
-    with _jpeg(workspace, pin) as image:
+    with _jpeg(workspace, pin, SQUARE) as image:
         pixels = image.convert("RGB").getdata()
         assert not any(_near(pixel, MAGENTA) for pixel in pixels)
-        assert _near(image.getpixel((500, 1490)), GREY)  # type: ignore[arg-type]  # -- RGB
+        assert _near(image.getpixel((500, 990)), GREY)  # type: ignore[arg-type]  # -- RGB
 
 
 def test_artwork_alone_is_the_design_on_its_colour(
@@ -137,7 +140,7 @@ def test_artwork_alone_is_the_design_on_its_colour(
     pin = _rendered(workspace, renders, source)
 
     assert pin.media.render == "done"
-    with _jpeg(workspace, pin) as image:
+    with _jpeg(workspace, pin, PORTRAIT) as image:
         assert _near(image.getpixel((10, 1490)), (0x2F, 0x4F, 0x2F))  # type: ignore[arg-type]  # -- RGB
         assert not _near(image.getpixel((500, 675)), (0x2F, 0x4F, 0x2F))  # type: ignore[arg-type]  # -- RGB
 
@@ -150,7 +153,7 @@ def test_an_ai_scene_is_resized_to_the_pin(workspace: Workspace, renders: PinRen
     pin = _rendered(workspace, renders, SceneSource(scene=_relative(workspace, scene), prompt="p"))
 
     assert pin.media.render == "done"
-    with _jpeg(workspace, pin) as image:
+    with _jpeg(workspace, pin, PORTRAIT) as image:
         assert _near(image.getpixel((500, 750)), GREY)  # type: ignore[arg-type]  # -- RGB
 
 
@@ -174,7 +177,7 @@ def test_a_missing_source_fails_naming_it(workspace: Workspace, renders: PinRend
     assert "renders/gone.png" in (pin.media.render_error or "")
 
 
-def test_the_logo_goes_on_through_the_layer_renderer(
+def test_the_logo_goes_on_through_the_layer_renderer_at_the_pin_s_own_size(
     workspace: Workspace, renders: PinRenders, fake_layers: Path
 ) -> None:
     logo = workspace.root / "common-media" / "pinterest-logo.png"
@@ -184,9 +187,9 @@ def test_the_logo_goes_on_through_the_layer_renderer(
     pin = _rendered(workspace, renders, _mockup(workspace))
 
     assert calls(fake_layers) == ["render"]
-    with _jpeg(workspace, pin) as image:
-        # The fake worker answers every render with one fill colour.
-        assert _near(image.getpixel((500, 750)), (200, 40, 90))  # type: ignore[arg-type]  # -- RGB
+    # The fake worker fills the size it is asked for, so a square pin stays square.
+    with _jpeg(workspace, pin, SQUARE) as image:
+        assert _near(image.getpixel((500, 500)), (200, 40, 90))  # type: ignore[arg-type]  # -- RGB
 
 
 def test_without_a_logo_file_the_pin_is_made_without_the_layer_renderer(

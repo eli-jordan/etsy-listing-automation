@@ -13,6 +13,7 @@ import {
   WEEK_ID,
 } from "../../test/pinterest";
 import { PinterestPage } from "./PinterestPage";
+import type { Pattern } from "./week";
 
 function renderWeek() {
   return renderAt("/pinterest", {
@@ -554,6 +555,21 @@ describe("PinterestPage: the desktop week", () => {
     expect(play).toHaveBeenCalledTimes(1);
     fireEvent.play(clip);
     expect(within(panel()).getByRole("button", { name: "Pause video" })).toBeInTheDocument();
+  });
+
+  it("frames a plain mockup and a slideshow square, an AI scene and artwork alone 2:3", async () => {
+    const patterns: Pattern[] = ["mockup", "model", "flatlay", "artwork"];
+    const pins = sevenPins().map((p, i) => ({ ...p, pattern: patterns[i] ?? "mockup" }));
+    pins[4] = videoPin({ id: "p5", slot_at: slotAt(5) });
+    serveWeek(pinWeek(pins));
+    renderWeek();
+
+    const frame = async (day: string) => must((await card(day)).querySelector("figure"));
+    expect(await frame("Monday Dec 28")).toHaveClass("pp-img--square");
+    expect(await frame("Tuesday Dec 29")).not.toHaveClass("pp-img--square");
+    expect(await frame("Wednesday Dec 30")).not.toHaveClass("pp-img--square");
+    expect(await frame("Thursday Dec 31")).not.toHaveClass("pp-img--square");
+    expect(await frame("Friday Jan 1")).toHaveClass("pp-img--square");
   });
 
   it("labels a running week This week", async () => {

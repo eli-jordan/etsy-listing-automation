@@ -1,6 +1,7 @@
-"""A pin's image (technical design, *Media and rendering*): the plain mockup cropped to 2:3 on its
-print area, artwork alone on a colour, or the agent's AI scene, at 1000 × 1500; then the logo
-through ``LayerRenderer`` and a JPEG. The slideshow, ``video.py``, crops its slides here too.
+"""A pin's image (technical design, *Media and rendering*): the plain mockup as a 1000 × 1000
+square above its colour label, or artwork alone on a colour or the agent's AI scene at 1000 ×
+1500; then the logo through ``LayerRenderer`` and a JPEG. The slideshow, ``video.py``, crops its
+slides here too.
 
 The geometry is pure, so it is tested without the Node renderer."""
 
@@ -28,7 +29,11 @@ from etsy_listings.core.render.config import scene_boxes
 from etsy_listings.core.workspace.template_state import TemplateLoaded, template_state
 from etsy_listings.core.workspace.workspace import Workspace
 
-PIN_SIZE: Final = (1000, 1500)
+PORTRAIT_SIZE: Final = (1000, 1500)
+"""An AI scene's or artwork-alone pin's size, 2:3."""
+SQUARE_SIZE: Final = (1000, 1000)
+"""A plain mockup's or slideshow's size: the shop's square mockups are already cropped tight
+for Etsy, so a 2:3 crop of them would cut into the shirt."""
 PORTRAIT: Final = 2 / 3
 SCENE_TOLERANCE: Final = 0.01
 """An AI scene may be off 2:3 by 1% of the ratio: Kittl's 2K portrait is 1365 × 2048."""
@@ -62,7 +67,8 @@ class PinRenderError(UserFacingError):
 class CropCutsPrintError(PinRenderError):
     def __init__(self) -> None:
         super().__init__(
-            "the crop cuts the print: its print area doesn't fit in a 2:3 window of the mockup"
+            "the crop cuts the print: its print area doesn't fit in a square of the mockup"
+            " above its colour label"
         )
 
 
@@ -93,16 +99,14 @@ def _span(length: int, window: int, centre: float) -> tuple[int, int]:
 
 
 def crop_window(size: tuple[int, int], print_area: Box | None) -> Box:
-    """The largest 2:3 window of an image ``size``, centred on the print area (on the image
-    without one) across the side it trims; refused when the print area isn't inside it."""
+    """The largest square of an image ``size``, centred on the print area (on the image without
+    one) along the side it trims; refused when the print area isn't inside it."""
     width, height = size
     area = print_area or Box(0, 0, width, height)
-    if width / height >= PORTRAIT:
-        left, right = _span(width, round(height * PORTRAIT), (area.left + area.right) / 2)
-        window = Box(left, 0, right, height)
-    else:
-        top, bottom = _span(height, round(width / PORTRAIT), (area.top + area.bottom) / 2)
-        window = Box(0, top, width, bottom)
+    side = min(width, height)
+    left, right = _span(width, side, (area.left + area.right) / 2)
+    top, bottom = _span(height, side, (area.top + area.bottom) / 2)
+    window = Box(left, top, right, bottom)
     if print_area is not None and not window.contains(print_area):
         raise CropCutsPrintError
     return window
@@ -111,7 +115,7 @@ def crop_window(size: tuple[int, int], print_area: Box | None) -> Box:
 def artwork_box(size: tuple[int, int]) -> Box:
     """Where a design ``size`` sits on the pin: fitted in 70% of its width and 60% of its
     height, centred across and slightly above middle."""
-    pin_width, pin_height = PIN_SIZE
+    pin_width, pin_height = PORTRAIT_SIZE
     scale = min(pin_width * ARTWORK_WIDTH / size[0], pin_height * ARTWORK_HEIGHT / size[1])
     width, height = size[0] * scale, size[1] * scale
     x, y = pin_width / 2, pin_height * ARTWORK_CENTRE
@@ -198,17 +202,17 @@ def _scale(workspace: Workspace, template: str, state: TemplateLoaded, photo: Pa
 
 
 def plain_mockup(photo: Path, area: Box | None) -> Image.Image:
-    """The mockup's 2:3 window above its colour-name label, at the pin's size."""
+    """The mockup's largest square above its colour-name label, at :data:`SQUARE_SIZE`."""
     with Image.open(photo) as image:
         window = crop_window(above_label(image.size), area)
         box = (int(window.left), int(window.top), int(window.right), int(window.bottom))
         cropped: Image.Image = image.convert("RGB").crop(box)
-    return cropped.resize(PIN_SIZE, Image.Resampling.LANCZOS)
+    return cropped.resize(SQUARE_SIZE, Image.Resampling.LANCZOS)
 
 
 def artwork_alone(design: Path, colour: str) -> Image.Image:
     """The design trimmed to what it draws, so a print file's empty margins don't shrink it."""
-    pin = Image.new("RGB", PIN_SIZE, colour)
+    pin = Image.new("RGB", PORTRAIT_SIZE, colour)
     with Image.open(design) as image:
         art = image.convert("RGBA")
     drawn = art.getchannel("A").getbbox()
@@ -226,7 +230,7 @@ def ai_scene(scene: Path) -> Image.Image:
     with Image.open(scene) as image:
         check_scene(image.size)
         converted: Image.Image = image.convert("RGB")
-    return converted.resize(PIN_SIZE, Image.Resampling.LANCZOS)
+    return converted.resize(PORTRAIT_SIZE, Image.Resampling.LANCZOS)
 
 
 @dataclass(frozen=True)
@@ -248,8 +252,9 @@ def render_pin(
 def with_logo(
     image: Image.Image, near: Path, *, logo: Logo | None, renderer: LayerRenderer
 ) -> Image.Image:
-    """``image`` with the logo drawn on through ``LayerRenderer``, which works on files: they
-    are written beside ``near`` and removed. Without a logo file, ``image`` as it is."""
+    """``image`` with the logo drawn on through ``LayerRenderer`` at ``image``'s own size, which
+    works on files: they are written beside ``near`` and removed. Without a logo file, ``image``
+    as it is."""
     if logo is None:
         return image
     near.parent.mkdir(parents=True, exist_ok=True)
@@ -258,7 +263,7 @@ def with_logo(
     try:
         image.save(temporary, format="PNG")
         scene = LayerScene([logo_layer(logo.src)], components=[], context={})
-        renderer.render(RenderJob(PIN_SIZE, temporary, scene, {logo.src: logo.file}), drawn)
+        renderer.render(RenderJob(image.size, temporary, scene, {logo.src: logo.file}), drawn)
         with Image.open(drawn) as rendered:
             converted: Image.Image = rendered.convert("RGB")
         return converted

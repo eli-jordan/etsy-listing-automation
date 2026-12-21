@@ -284,13 +284,18 @@ CLI call from the agent includes in its answer, and which the review shows on th
 
 | Pattern | Render |
 |---|---|
-| **Plain mockup** | Take the chosen 2048 × 2048 gallery mockup from the listing's renders. Crop a 1365 × 2048 window, centred horizontally on the template's print-area centre and clamped to the image. Fail with "the crop cuts the print" if the print area isn't inside the window. Resize to 1000 × 1500. |
-| **Artwork alone** | The listing's print file on a flat colour (default: the shirt colour of its lead mockup), scaled to fit 70% of the width and 60% of the height, centred slightly above middle. |
+| **Plain mockup** | Take the chosen 2048 × 2048 gallery mockup from the listing's renders and drop its bottom 10%, where every template photo draws its colour's name. Crop the largest square of the rest (1843 × 1843, about 5% off each side), centred horizontally on the template's print-area centre and clamped to the image. Fail with "the crop cuts the print" if the print area isn't inside the square. Resize to 1000 × 1000. |
+| **Artwork alone** | The listing's print file on a flat colour (default: the shirt colour of its lead mockup) at 1000 × 1500, scaled to fit 70% of the width and 60% of the height, centred slightly above middle. |
 | **AI scene** | The agent's file (`--image`): checked to be 2:3 within 1% and at least 1000 px wide, then resized to 1000 × 1500. |
-| **Slideshow** | `video.py`: 4–6 of the listing's gallery images, each cropped like a plain mockup, 2.5 s each with a 0.4 s cross-fade, 1000 × 1500, 30 fps, H.264 (PyAV's libx264), `yuv420p`, `+faststart`, no audio. The cover is the first slide. |
+| **Slideshow** | `video.py`: 4–6 of the listing's gallery images, each cropped like a plain mockup, 2.5 s each with a 0.4 s cross-fade, 1000 × 1000, 30 fps, H.264 (PyAV's libx264), `yuv420p`, `+faststart`, no audio. The cover is the first slide. |
 
-Every image pattern then gets the logo through `LayerRenderer`: a `RenderJob` with the rendered
-image as `base` and one image layer, the `logo` file at 120 px, 40 px from the top and left
+Pins made from gallery mockups (plain mockup, slideshow) are square and keep nearly the whole
+mockup, while AI scenes and artwork alone are 2:3. The shop's square mockups are already cropped
+tight for Etsy, so a 2:3 window of them cut into the shirt (the seller's decision, 2026-12-21).
+The review frames each pin in its own shape.
+
+Every image pattern then gets the logo through `LayerRenderer`: a `RenderJob` at the image's own
+size with the rendered image as `base` and one image layer, the `logo` file at 120 px, 40 px from the top and left
 (the S3 pin's placement). JPEG, quality 90. Video frames get the same logo before encoding.
 
 ## Building a pin week

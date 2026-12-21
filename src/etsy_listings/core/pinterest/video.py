@@ -1,6 +1,6 @@
 """The slideshow pin (technical design, *Media and rendering*; spikes, S6): 4-6 of the listing's
 gallery images, each cropped as a plain mockup and given the logo, 2.5 s each with a 0.4 s
-cross-fade, encoded by PyAV's bundled libx264 as a 1000 × 1500, 30 fps, ``yuv420p`` MP4 with
+cross-fade, encoded by PyAV's bundled libx264 as a 1000 × 1000, 30 fps, ``yuv420p`` MP4 with
 ``+faststart`` and no audio. The cover, which the bulk CSV's Thumbnail names, is the first
 slide as a JPEG."""
 
@@ -18,7 +18,7 @@ from PIL import Image
 from etsy_listings.core.layers.renderer import LayerRenderer
 from etsy_listings.core.pinterest.model import Pin, SlidesSource
 from etsy_listings.core.pinterest.render import (
-    PIN_SIZE,
+    SQUARE_SIZE,
     Logo,
     PinRenderError,
     cropped_mockup,
@@ -94,7 +94,7 @@ def encode(slides: Sequence[Image.Image], out: Path) -> None:
     try:
         with av.open(str(temporary), "w", format="mp4", options={"movflags": "+faststart"}) as mp4:
             stream = mp4.add_stream("libx264", rate=FPS, options={"crf": CRF, "preset": PRESET})
-            stream.width, stream.height = PIN_SIZE
+            stream.width, stream.height = SQUARE_SIZE
             stream.pix_fmt = "yuv420p"
             for image in frames(slides):
                 for packet in stream.encode(av.VideoFrame.from_ndarray(np.asarray(image))):

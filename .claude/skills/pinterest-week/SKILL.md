@@ -23,7 +23,7 @@ Fill every slot, then end the turn.
 
 1. **Plan the week.** Give each slot one listing, by `taken_as` in roughly the shares the shortlist was cut to (its `quotas`). Seasonal listings go closest to their occasion's day: the smallest `days_until` goes earliest. Keep neighbours varied: no two pins of the same occasion or the same style back to back, and each listing once.
 2. **Choose the image.** Make `scenes` of the slots AI scenes, `videos` of them slideshows and the rest app-made, as `mix.json` says. When `scenes` is 0 the month's AI scenes are used up: every slot is app-made, and the app refuses an AI pattern.
-   - `mockup`: one of the listing's `mockups`, the one where the print is largest and clearest. The app crops it to 2:3 around the print.
+   - `mockup`: one of the listing's `mockups`, the one where the print is largest and clearest. The app makes it a square pin, centred on the print.
    - `artwork`: the print alone on a flat colour, for a design that reads well without a shirt; give `--colour #rrggbb`, usually the shirt colour of its first mockup.
    - `model`: a person wearing the shirt in a setting, for a design with a clear audience (a hiker, a teacher, a dad at a barbecue).
    - `flatlay`: the shirt laid flat with one prop that names the occasion or hobby. Make both in Kittl (*Making an AI scene*), and give the best-selling or most seasonal listings the AI slots.

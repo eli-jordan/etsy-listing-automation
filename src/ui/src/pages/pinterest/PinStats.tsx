@@ -12,6 +12,7 @@ import { ErrorText } from "../../components/ui/ErrorText";
 import { Menu, MenuItem } from "../../components/ui/Menu";
 import { useMenu } from "../../hooks/useMenuDismiss";
 import { loadFailure, useData } from "../../shell/query";
+import { squarePin } from "./week";
 
 type Stats = components["schemas"]["PinStatsView"];
 type Week = components["schemas"]["WeekClicksView"];
@@ -177,7 +178,13 @@ function TopInset({ top, label }: { top: readonly TopPin[]; label: string }) {
       <ul>
         {top.map((pin) => (
           <li key={pin.id}>
-            {pin.image_url && <img src={pin.image_url} alt={pin.title} />}
+            {pin.image_url && (
+              <img
+                className={squarePin(pin.pattern) ? "pt-inset__square" : undefined}
+                src={pin.image_url}
+                alt={pin.title}
+              />
+            )}
             <span className="pt-inset__title">{pin.title}</span>
             <b>{pin.clicks}</b>
           </li>

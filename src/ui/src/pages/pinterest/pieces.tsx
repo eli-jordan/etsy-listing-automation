@@ -35,6 +35,7 @@ import {
   type Reason,
   reasonOf,
   type ScenePrompt,
+  squarePin,
   useWeek,
   type WeekActions,
   whyLine,
@@ -183,7 +184,7 @@ export function PostingNote({ pin }: { pin: Pin }) {
 
 /* ——— The image ——— */
 
-/** The rendered pin: a 2:3 picture, a spinner while it renders, a broken picture when the
+/** The rendered pin: a picture in the pin's own shape (`squarePin`), a spinner while it renders, a broken picture when the
  * render failed (interactions, *States and failures*). The logo is in the render itself.
  * `compact` (the desktop list's thumbnail, too small for words) names the spinner instead of
  * writing beside it; the card says it in a chip. A slideshow shows its cover, or with `play`
@@ -206,7 +207,9 @@ export function PinImage({
   const picture = video ? pin.cover_url : pin.media_url;
   const playing = play && video && render === "done" && !remaking && pin.media_url != null;
   return (
-    <figure className={`pp-img ${remaking ? "is-remaking" : ""} ${className}`.trim()}>
+    <figure
+      className={`pp-img ${squarePin(pin.pattern) ? "pp-img--square" : ""} ${remaking ? "is-remaking" : ""} ${className}`.trim()}
+    >
       {playing && pin.media_url ? (
         <PinPlayer pin={pin} src={pin.media_url} />
       ) : (
