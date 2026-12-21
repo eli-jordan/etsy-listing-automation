@@ -32,6 +32,7 @@ from etsy_listings.core.application.pinterest.weeks import (
     existing_week,
     failed_turn,
     host_words,
+    pin_path,
     run_folder,
     sending_upload,
 )
@@ -506,10 +507,6 @@ def _settle_new_boards(store: PinterestStore, week_id: date) -> None:
     for pin in store.pins(week_id):
         if pin.new_board and pin.board in names:
             store.put_pin(pin.model_copy(update={"new_board": False}))
-
-
-def pin_path(pin_id: str) -> str:
-    return f"/pinterest/pin/{pin_id}"
 
 
 # ---------------------------------------------------------------------------

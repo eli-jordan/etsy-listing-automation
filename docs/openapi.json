@@ -2775,6 +2775,20 @@
         "title": "Body_send_message_api_simulator_conversations__receipt__messages_post",
         "type": "object"
       },
+      "Body_store_scene_api_pinterest_weeks__week__scenes_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_store_scene_api_pinterest_weeks__week__scenes_post",
+        "type": "object"
+      },
       "Body_supply_print_file_api_design_runs__run__print_file_post": {
         "properties": {
           "image": {
@@ -11258,6 +11272,17 @@
             "title": "Description",
             "type": "string"
           },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
           "listing": {
             "title": "Listing",
             "type": "string"
@@ -11288,6 +11313,17 @@
             ],
             "title": "Pattern",
             "type": "string"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
           },
           "slot": {
             "title": "Slot",
@@ -13581,6 +13617,16 @@
               "units_sold": 0
             }
           },
+          "remaking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Remaking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "slot_at": {
             "anyOf": [
               {
@@ -13771,6 +13817,17 @@
             "title": "Description",
             "type": "string"
           },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
           "mockup": {
             "anyOf": [
               {
@@ -13797,6 +13854,17 @@
             ],
             "title": "Pattern",
             "type": "string"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
           },
           "title": {
             "title": "Title",
@@ -13903,6 +13971,17 @@
             "title": "Mockups",
             "type": "array"
           },
+          "scenes_left": {
+            "description": "AI scenes left this month: AI model shot and AI flat lay each use one.",
+            "title": "Scenes Left",
+            "type": "integer"
+          },
+          "scenes_renew": {
+            "description": "When the budget renews: the 1st of next month.",
+            "format": "date",
+            "title": "Scenes Renew",
+            "type": "string"
+          },
           "variants": {
             "items": {
               "$ref": "#/components/schemas/SeoVariant"
@@ -13916,7 +13995,9 @@
           "colours",
           "artwork",
           "variants",
-          "boards"
+          "boards",
+          "scenes_left",
+          "scenes_renew"
         ],
         "title": "PinOptionsView",
         "type": "object"
@@ -14156,6 +14237,9 @@
             "title": "Revision",
             "type": "string"
           },
+          "scene_use": {
+            "$ref": "#/components/schemas/SceneUseView"
+          },
           "scenes": {
             "$ref": "#/components/schemas/ScenesSettings"
           },
@@ -14171,7 +14255,8 @@
           "scenes",
           "agent",
           "posting",
-          "logo"
+          "logo",
+          "scene_use"
         ],
         "title": "PinterestSettingsResponse",
         "type": "object"
@@ -16036,6 +16121,76 @@
         "title": "RelinkRequest",
         "type": "object"
       },
+      "RemakeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "enum": [
+              "model",
+              "flatlay"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenePrompt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "title": "RemakeRequest",
+        "type": "object"
+      },
+      "Remaking": {
+        "additionalProperties": false,
+        "description": "The seller asked for a new AI scene and its remake turn went to the week's thread; the\npin shows \"Remaking\u2026\" until the agent's ``pin replace`` or ``turn failed``.",
+        "properties": {
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "pattern": {
+            "enum": [
+              "model",
+              "flatlay"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern",
+          "prompt",
+          "sent_at"
+        ],
+        "title": "Remaking",
+        "type": "object"
+      },
       "RenameListingRequest": {
         "properties": {
           "new_name": {
@@ -16721,6 +16876,16 @@
               "seasonal": [],
               "units_sold": 0
             }
+          },
+          "remaking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Remaking"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "slot_at": {
             "anyOf": [
@@ -17879,6 +18044,34 @@
         "title": "SceneCheckResponse",
         "type": "object"
       },
+      "ScenePrompt": {
+        "additionalProperties": false,
+        "description": "Edit prompt's fields (interactions, *Pin details*); the print is placed by Kittl from the\nlisting's print file, so it isn't one of them.",
+        "properties": {
+          "mood": {
+            "default": "",
+            "title": "Mood",
+            "type": "string"
+          },
+          "person": {
+            "default": "",
+            "title": "Person",
+            "type": "string"
+          },
+          "props": {
+            "default": "",
+            "title": "Props",
+            "type": "string"
+          },
+          "setting": {
+            "default": "",
+            "title": "Setting",
+            "type": "string"
+          }
+        },
+        "title": "ScenePrompt",
+        "type": "object"
+      },
       "SceneSource": {
         "additionalProperties": false,
         "properties": {
@@ -17896,6 +18089,72 @@
           "prompt"
         ],
         "title": "SceneSource",
+        "type": "object"
+      },
+      "SceneStored": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "SceneStored",
+        "type": "object"
+      },
+      "SceneUseView": {
+        "description": "The month's Kittl AI scenes, for the Settings meter and Change image.",
+        "properties": {
+          "left": {
+            "description": "After the remakes on their way.",
+            "title": "Left",
+            "type": "integer"
+          },
+          "month": {
+            "description": "``2026-12``.",
+            "title": "Month",
+            "type": "string"
+          },
+          "renews": {
+            "description": "The 1st of next month.",
+            "format": "date",
+            "title": "Renews",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "used",
+          "left",
+          "renews"
+        ],
+        "title": "SceneUseView",
         "type": "object"
       },
       "ScenesSettings": {
@@ -20702,6 +20961,18 @@
       },
       "TurnFailedRequest": {
         "properties": {
+          "pin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pin whose remake failed: the pin keeps its image.",
+            "title": "Pin"
+          },
           "reason": {
             "description": "Why the turn can't be finished, in the seller's words: it is the push's text.",
             "title": "Reason",
@@ -31298,6 +31569,69 @@
         ]
       }
     },
+    "/api/pinterest/pins/{pin}/remake": {
+      "post": {
+        "description": "A new AI model shot or flat lay: a ``remake`` turn to the week's agent; the pin shows\nRemaking\u2026 and waits for review again.",
+        "operationId": "remake_pin_api_pinterest_pins__pin__remake_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "title": "Pin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemakeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPin"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The pin can't change that way now"
+          }
+        },
+        "summary": "Remake Pin",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
     "/api/pinterest/pins/{pin}/replace": {
       "post": {
         "description": "``pinterest pin replace``: a remake, its slot kept and back to review.",
@@ -31866,6 +32200,70 @@
           }
         },
         "summary": "Retry Week",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/{week}/scenes": {
+      "post": {
+        "description": "``pin add`` and ``pin replace`` with ``--image``: the Kittl scene, kept under the week\nonce it is a 2:3 image; the pin then names what this answers.",
+        "operationId": "store_scene_api_pinterest_weeks__week__scenes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_store_scene_api_pinterest_weeks__week__scenes_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneStored"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Store Scene",
         "tags": [
           "pinterest"
         ]

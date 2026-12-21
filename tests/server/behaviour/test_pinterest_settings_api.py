@@ -4,12 +4,16 @@ that keep the seller's comments (ADR-0055)."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
 from fastapi.testclient import TestClient
 from httpx import Response
+
+from etsy_listings.core.pinterest.scenes import use_scene
+from etsy_listings.core.workspace.workspace import Workspace
 
 
 def test_with_no_file_the_settings_are_the_specs_defaults(
@@ -122,3 +126,16 @@ def test_a_second_pin_at_the_posting_time_saves_nothing(
     assert saved.status_code == 422, saved.text
     assert "own time" in saved.json()["field_errors"]["schedule.second_pin_at"]
     assert not (workspace_root / "pinterest.yaml").exists()
+
+
+def test_the_settings_meter_the_month_s_ai_scenes(client: TestClient, workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    now = datetime.now(UTC)
+    for _ in range(4):
+        use_scene(workspace, now=now)
+
+    scenes = client.get("/api/pinterest/settings").json()["scene_use"]
+
+    assert (scenes["used"], scenes["left"]) == (4, 11)
+    assert scenes["month"] == now.astimezone().strftime("%Y-%m")
+    assert scenes["renews"].endswith("-01")

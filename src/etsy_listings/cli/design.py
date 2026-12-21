@@ -61,7 +61,7 @@ def context(run: Run, server: Server = DEFAULT_SERVER) -> None:
 @app.command()
 def check(run: Run, image: ImageFile, server: Server = DEFAULT_SERVER) -> None:
     """Run the app's checks on a design: key colour left, clear of the edge, 2K."""
-    _call(server, "POST", run, "check", files=_image(image))
+    _call(server, "POST", run, "check", files=image_part(image))
 
 
 @app.command("add-version")
@@ -86,7 +86,7 @@ def add_version(  # noqa: PLR0913 -- the version's fields
     fields = {"model": model, "verdict": verdict}
     fields |= {"warning": warning} if warning else {}
     fields |= {"sample": sample} if sample else {}
-    _call(server, "POST", run, "versions", files=_image(image), data=fields)
+    _call(server, "POST", run, "versions", files=image_part(image), data=fields)
 
 
 @app.command()
@@ -104,7 +104,7 @@ def log(
 @app.command("print-file")
 def print_file(run: Run, image: ImageFile, server: Server = DEFAULT_SERVER) -> None:
     """Supply a hand-made print file, a transparent PNG, instead of the app's."""
-    _call(server, "POST", run, "print-file", files=_image(image))
+    _call(server, "POST", run, "print-file", files=image_part(image))
 
 
 @app.command("photo-crop")
@@ -123,7 +123,7 @@ def photo_crop(
     """Save the photo check's crop, or the problem with the photo, or both. A photo check's end
     applies them; in a seller session on an order that needs a photo, a crop accepts the photo
     and starts the design at once."""
-    files = _image(image) if image else None
+    files = image_part(image) if image else None
     data = {"problem": problem} if problem else None
     _call(server, "POST", run, "photo-crop", files=files, data=data)
 
@@ -272,7 +272,7 @@ def _record_reading(server: str, receipt: int, message: str, value: str, note: s
     _request(server, "POST", f"/api/orders/{receipt}/messages/{message}/reading", json=body)
 
 
-def _image(path: str) -> dict[str, tuple[str, bytes, str]]:
+def image_part(path: str) -> dict[str, tuple[str, bytes, str]]:
     native = to_native_path(path)
     try:
         data = native.read_bytes()

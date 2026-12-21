@@ -23,6 +23,7 @@ from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.batches import BatchStore, StagingStore
+from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import PushSender
 from etsy_listings.core.render.positions import PositionLimits
@@ -57,6 +58,8 @@ class Services:
     push_sender: PushSender
     unclaimed_requests: UnclaimedRequests
     pin_renders: PinRenders
+    pin_t3: T3Client
+    """The pin weeks' T3 Code: the remake route sends its turns, as the jobs send theirs."""
 
 
 def services(request: Request) -> Services:

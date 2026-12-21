@@ -95,6 +95,15 @@ class PinterestStore:
             ).fetchall()
         return [Pin.model_validate_json(str(row[0])) for row in rows]
 
+    def remaking(self) -> list[Pin]:
+        """Every pin waiting for a remake's new AI scene, in any week."""
+        with self._db.read() as conn:
+            rows = conn.execute(
+                "SELECT payload_json FROM pinterest_pins "
+                "WHERE json_extract(payload_json, '$.remaking') IS NOT NULL ORDER BY id"
+            ).fetchall()
+        return [Pin.model_validate_json(str(row[0])) for row in rows]
+
     def last_pinned(self) -> dict[str, datetime]:
         """Each listing's latest scheduled or posted pin's slot."""
         marks = ", ".join("?" for _ in PINNED)

@@ -6,11 +6,16 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, UploadFile
 
 from etsy_listings.core.application.pinterest import posting, weeks
 from etsy_listings.core.application.pinterest.posting import Uploaded, Verified
-from etsy_listings.core.application.pinterest.weeks import AgentAnswer, NewPin, PinFields
+from etsy_listings.core.application.pinterest.weeks import (
+    AgentAnswer,
+    NewPin,
+    PinFields,
+    SceneStored,
+)
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import ApiModel
@@ -23,6 +28,8 @@ _NO_WEEK = refusals({404: "No such pin week"})
 class TurnFailedRequest(ApiModel):
     reason: str
     """Why the turn can't be finished, in the seller's words: it is the push's text."""
+    pin: str | None = None
+    """The pin whose remake failed: the pin keeps its image."""
 
 
 def _pushes(request: Request) -> weeks.PinterestPushes:
@@ -60,8 +67,21 @@ def week_ready(request: Request, week: date) -> AgentAnswer:
 def turn_failed(request: Request, week: date, body: TurnFailedRequest) -> AgentAnswer:
     """``pinterest turn failed``: the agent can't finish its turn; the seller hears why."""
     return weeks.turn_failed(
-        app_state.workspace(request), _pushes(request), week, body.reason, now=datetime.now(UTC)
+        app_state.workspace(request),
+        _pushes(request),
+        week,
+        body.reason,
+        now=datetime.now(UTC),
+        pin_id=body.pin,
     )
+
+
+@router.post("/weeks/{week}/scenes", responses=_NO_WEEK)
+def store_scene(request: Request, week: date, image: UploadFile) -> SceneStored:
+    """``pin add`` and ``pin replace`` with ``--image``: the Kittl scene, kept under the week
+    once it is a 2:3 image; the pin then names what this answers."""
+    name = image.filename or ""
+    return weeks.store_scene(app_state.workspace(request), week, name, image.file.read())
 
 
 @router.post("/weeks/{week}/uploaded", responses=_NO_WEEK)

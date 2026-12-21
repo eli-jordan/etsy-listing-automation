@@ -23,6 +23,8 @@ _PIN_FIELDS: Final = (
     "pattern",
     "mockup",
     "colour",
+    "image",
+    "prompt",
     "title",
     "description",
     "variant",
@@ -53,13 +55,27 @@ Server = Annotated[
 ]
 Week = Annotated[str, typer.Option("--week", help="The week id from the brief: its Monday.")]
 Pattern = Annotated[
-    str, typer.Option("--pattern", help="mockup or artwork (AI scenes and slideshows come later).")
+    str,
+    typer.Option(
+        "--pattern", help="mockup, artwork, or an AI scene: model or flatlay (with --image)."
+    ),
 ]
 Mockup = Annotated[
     str | None,
     typer.Option("--mockup", help="For mockup: one of the listing's mockups in shortlist.json."),
 ]
 Colour = Annotated[str | None, typer.Option("--colour", help="For artwork: #rrggbb.")]
+Image = Annotated[
+    str | None,
+    typer.Option("--image", help="For model or flatlay: the 2:3 scene you made in Kittl."),
+]
+Prompt = Annotated[
+    str | None,
+    typer.Option(
+        "--prompt",
+        help="For model or flatlay: the Kittl prompt, as Setting/Person/Props/Mood lines.",
+    ),
+]
 Title = Annotated[str, typer.Option("--title", help="Up to 100 characters.")]
 Description = Annotated[str, typer.Option("--description", help="Up to 500 characters.")]
 Variant = Annotated[
@@ -88,12 +104,14 @@ def add(  # noqa: PLR0913 -- the pin's fields
     board: Board,
     mockup: Mockup = None,
     colour: Colour = None,
+    image: Image = None,
+    prompt: Prompt = None,
     variant: Variant = None,
     new_board: NewBoard = False,
     server: Server = DEFAULT_SERVER,
 ) -> None:
     """Add a pin to an empty slot; the app checks it and queues its image."""
-    fields = _fields(locals())
+    fields = _with_scene(server, week, _fields(locals()))
     _call(server, f"/api/pinterest/weeks/{week}/pins", {"slot": slot, "listing": listing, **fields})
 
 
@@ -104,6 +122,8 @@ def replace(  # noqa: PLR0913 -- the pin's fields
     pattern: Pattern,
     mockup: Mockup = None,
     colour: Colour = None,
+    image: Image = None,
+    prompt: Prompt = None,
     title: Title,
     description: Description,
     variant: Variant = None,
@@ -112,7 +132,7 @@ def replace(  # noqa: PLR0913 -- the pin's fields
     server: Server = DEFAULT_SERVER,
 ) -> None:
     """Replace a pin's image and wording; it keeps its slot and goes back to review."""
-    fields = _fields(locals())
+    fields = _with_scene(server, pin.rsplit("-", 1)[0], _fields(locals()))
     _call(server, f"/api/pinterest/pins/{pin}/replace", fields)
 
 
@@ -161,15 +181,32 @@ def failed(
     *,
     week: Week,
     reason: Annotated[str, typer.Option("--reason", help="Why, for the seller's push.")],
+    pin: Annotated[
+        str | None, typer.Option("--pin", help="A remake turn: the pin you couldn't remake.")
+    ] = None,
     server: Server = DEFAULT_SERVER,
 ) -> None:
     """Say this turn can't be finished, and why."""
-    _call(server, f"/api/pinterest/weeks/{week}/turn-failed", {"reason": reason})
+    _call(server, f"/api/pinterest/weeks/{week}/turn-failed", {"reason": reason, "pin": pin})
 
 
 def _fields(values: dict[str, Any]) -> dict[str, Any]:
     """The pin's fields from a command's arguments, by name."""
     return {name: values[name] for name in _PIN_FIELDS}
+
+
+def _with_scene(server: str, week: str, fields: dict[str, Any]) -> dict[str, Any]:
+    """The fields with ``--image`` sent to the app first: the pin names the scene it kept."""
+    if fields["image"] is None:
+        return fields
+    path = f"/api/pinterest/weeks/{week}/scenes"
+    stored = design.answer(
+        connect(server), server, "POST", path, files=design.image_part(fields["image"])
+    )
+    if not stored.get("ok"):
+        typer.echo(json.dumps(stored, indent=2))
+        raise typer.Exit(code=1)
+    return {**fields, "image": stored["scene"]}
 
 
 def _call(server: str, path: str, body: dict[str, Any] | None) -> None:

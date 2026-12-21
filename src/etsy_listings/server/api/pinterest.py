@@ -32,6 +32,7 @@ from etsy_listings.core.config.pinterest import (
 )
 from etsy_listings.core.config.pinterest import Rule as OccasionRule
 from etsy_listings.core.pinterest.occasions import ListingText, matches, next_occurrence
+from etsy_listings.core.pinterest.scenes import scene_budget
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import (
     SAVE_REFUSALS,
@@ -44,6 +45,18 @@ from etsy_listings.server.api.schemas import ApiModel
 router = APIRouter(prefix="/api/pinterest", tags=["pinterest"])
 
 
+class SceneUseView(ApiModel):
+    """The month's Kittl AI scenes, for the Settings meter and Change image."""
+
+    month: str
+    """``2026-12``."""
+    used: int
+    left: int
+    """After the remakes on their way."""
+    renews: date
+    """The 1st of next month."""
+
+
 class PinterestSettingsResponse(ApiModel):
     revision: str
     """Send it back as ``If-Match`` with the next write."""
@@ -54,6 +67,7 @@ class PinterestSettingsResponse(ApiModel):
     agent: AgentSettings
     posting: PostingSettings
     logo: str
+    scene_use: SceneUseView
 
 
 class PinterestSettingsChanges(ApiModel):
@@ -72,8 +86,10 @@ class PinterestSettingsChanges(ApiModel):
 _SETTINGS_PATHS = {name: name for name in (*config.SECTIONS, config.LOGO)}
 
 
-def _settings(view: DocumentView[PinterestSettings]) -> PinterestSettingsResponse:
+def _settings(request: Request, view: DocumentView[PinterestSettings]) -> PinterestSettingsResponse:
     model = view.model
+    workspace = app_state.workspace(request)
+    use = scene_budget(workspace, model.scenes.monthly_budget, now=datetime.now(UTC))
     return PinterestSettingsResponse(
         revision=view.revision,
         schedule=model.schedule,
@@ -83,6 +99,7 @@ def _settings(view: DocumentView[PinterestSettings]) -> PinterestSettingsRespons
         agent=model.agent,
         posting=model.posting,
         logo=model.logo,
+        scene_use=SceneUseView(month=use.month, used=use.used, left=use.left, renews=use.resets_on),
     )
 
 
@@ -95,7 +112,7 @@ def _read(request: Request) -> DocumentView[PinterestSettings]:
 
 @router.get("/settings")
 def read_settings(request: Request) -> PinterestSettingsResponse:
-    return _settings(_read(request))
+    return _settings(request, _read(request))
 
 
 @router.patch("/settings", response_model=PinterestSettingsResponse, responses=SAVE_REFUSALS)
@@ -112,7 +129,7 @@ def edit_settings(
         )
     except (DocumentRevisionConflictError, InvalidDocumentEditError) as exc:
         return save_refused(exc, _SETTINGS_PATHS)
-    return _settings(view)
+    return _settings(request, view)
 
 
 class OccasionRow(ApiModel):

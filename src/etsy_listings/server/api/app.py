@@ -44,6 +44,7 @@ from etsy_listings.core.application.simulator.state import SimulatorState
 from etsy_listings.core.application.state_import import ensure_state_imported
 from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
+from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
@@ -164,7 +165,9 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         if push_sender is None
         else push_jobs(workspace, push_devices, push_sender, backup=backups.overview)
     )
-    pin_weeks = _pin_weeks(workspace, clients, PinterestPushes(push_devices, sender), simulator)
+    pin_t3, pin_weeks = _pin_weeks(
+        workspace, clients, PinterestPushes(push_devices, sender), simulator
+    )
     scheduler = Scheduler(
         workspace,
         _timed_jobs(workspace, clients, timed_jobs, (*notifying, *pin_weeks)),
@@ -217,6 +220,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         push_sender=sender,
         unclaimed_requests=unclaimed_requests,
         pin_renders=renders,
+        pin_t3=pin_t3,
     )
 
     register_refusals(app)
@@ -250,11 +254,12 @@ def _pin_weeks(
     clients: ClientFactories,
     pushes: PinterestPushes,
     simulator: SimulatorMode | None,
-) -> tuple[TimedJob, ...]:
-    """The pin weeks' jobs; the simulator's record their turns instead of starting T3 threads
-    (plan, P5)."""
-    t3 = None if simulator is None else RecordingT3(SimulatorState(workspace.root))
-    return pin_week_jobs(workspace, clients, pushes, t3=t3)
+) -> tuple[T3Client, tuple[TimedJob, ...]]:
+    """The pin weeks' T3 Code, for their jobs and the remake route; the simulator's records
+    their turns instead of starting T3 threads (plan, P5)."""
+    simulated = simulator is not None
+    t3 = RecordingT3(SimulatorState(workspace.root)) if simulated else T3Client(clients.cli_host)
+    return t3, pin_week_jobs(workspace, clients, pushes, t3=t3)
 
 
 def _seed_simulator(

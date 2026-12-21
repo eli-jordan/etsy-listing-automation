@@ -45,7 +45,12 @@ from etsy_listings.core.workspace.workspace import Workspace
 _log = logging.getLogger(__name__)
 
 _NO_THREADS: Final = "the simulator starts no T3 threads for pin weeks"
-_PROMPT: Final = "A seeded scene: the simulator's stand-in for a Kittl model shot."
+_PROMPT: Final = (
+    "Setting: a sunlit city park in autumn\nPerson: a woman in her 30s, laughing\n"
+    "Props: a takeaway coffee\nMood: warm and candid"
+)
+"""A seeded scene's prompt, in the labelled lines the skill writes, so Edit prompt fills its
+fields from it; the scene itself is the simulator's stand-in for Kittl's."""
 _SEEDED: Final[tuple[Pattern, ...]] = (
     "model",
     "flatlay",

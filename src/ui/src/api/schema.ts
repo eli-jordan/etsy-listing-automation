@@ -3103,6 +3103,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pinterest/pins/{pin}/remake": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Remake Pin
+     * @description A new AI model shot or flat lay: a ``remake`` turn to the week's agent; the pin shows
+     *     Remaking… and waits for review again.
+     */
+    post: operations["remake_pin_api_pinterest_pins__pin__remake_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/pinterest/pins/{pin}/replace": {
     parameters: {
       query?: never;
@@ -3296,6 +3317,27 @@ export interface paths {
      * @description The posting-needs-you banner's Try again: the turn goes again on the job's next run.
      */
     post: operations["retry_week_api_pinterest_weeks__week__retry_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/weeks/{week}/scenes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Store Scene
+     * @description ``pin add`` and ``pin replace`` with ``--image``: the Kittl scene, kept under the week
+     *     once it is a 2:3 image; the pin then names what this answers.
+     */
+    post: operations["store_scene_api_pinterest_weeks__week__scenes_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -5685,6 +5727,11 @@ export interface components {
        * @default
        */
       text: string;
+    };
+    /** Body_store_scene_api_pinterest_weeks__week__scenes_post */
+    Body_store_scene_api_pinterest_weeks__week__scenes_post: {
+      /** Image */
+      image: string;
     };
     /** Body_supply_print_file_api_design_runs__run__print_file_post */
     Body_supply_print_file_api_design_runs__run__print_file_post: {
@@ -9373,6 +9420,8 @@ export interface components {
       colour?: string | null;
       /** Description */
       description: string;
+      /** Image */
+      image?: string | null;
       /** Listing */
       listing: string;
       /** Mockup */
@@ -9387,6 +9436,8 @@ export interface components {
        * @enum {string}
        */
       pattern: "model" | "flatlay" | "mockup" | "artwork" | "video";
+      /** Prompt */
+      prompt?: string | null;
       /** Slot */
       slot: number;
       /** Title */
@@ -10343,6 +10394,7 @@ export interface components {
        *     }
        */
       reasons: components["schemas"]["ShortlistReasons"];
+      remaking?: components["schemas"]["Remaking"] | null;
       /** Slot At */
       slot_at: string | null;
       /** Source */
@@ -10408,6 +10460,8 @@ export interface components {
       colour?: string | null;
       /** Description */
       description: string;
+      /** Image */
+      image?: string | null;
       /** Mockup */
       mockup?: string | null;
       /**
@@ -10420,6 +10474,8 @@ export interface components {
        * @enum {string}
        */
       pattern: "model" | "flatlay" | "mockup" | "artwork" | "video";
+      /** Prompt */
+      prompt?: string | null;
       /** Title */
       title: string;
       /** Variant */
@@ -10459,6 +10515,17 @@ export interface components {
       colours: components["schemas"]["Swatch"][];
       /** Mockups */
       mockups: components["schemas"]["MockupOption"][];
+      /**
+       * Scenes Left
+       * @description AI scenes left this month: AI model shot and AI flat lay each use one.
+       */
+      scenes_left: number;
+      /**
+       * Scenes Renew
+       * Format: date
+       * @description When the budget renews: the 1st of next month.
+       */
+      scenes_renew: string;
       /** Variants */
       variants: components["schemas"]["SeoVariant"][];
     };
@@ -10564,6 +10631,7 @@ export interface components {
        * @description Send it back as ``If-Match`` with the next write.
        */
       revision: string;
+      scene_use: components["schemas"]["SceneUseView"];
       scenes: components["schemas"]["ScenesSettings"];
       schedule: components["schemas"]["ScheduleSettings"];
     };
@@ -11402,6 +11470,36 @@ export interface components {
        */
       choice: "recreate" | "unlink";
     };
+    /** RemakeRequest */
+    RemakeRequest: {
+      /**
+       * Pattern
+       * @enum {string}
+       */
+      pattern: "model" | "flatlay";
+      prompt?: components["schemas"]["ScenePrompt"] | null;
+    };
+    /**
+     * Remaking
+     * @description The seller asked for a new AI scene and its remake turn went to the week's thread; the
+     *     pin shows "Remaking…" until the agent's ``pin replace`` or ``turn failed``.
+     */
+    Remaking: {
+      /** Deadline */
+      deadline?: string | null;
+      /**
+       * Pattern
+       * @enum {string}
+       */
+      pattern: "model" | "flatlay";
+      /** Prompt */
+      prompt: string;
+      /**
+       * Sent At
+       * Format: date-time
+       */
+      sent_at: string;
+    };
     /** RenameListingRequest */
     RenameListingRequest: {
       /** New Name */
@@ -11724,6 +11822,7 @@ export interface components {
        *     }
        */
       reasons: components["schemas"]["ShortlistReasons"];
+      remaking?: components["schemas"]["Remaking"] | null;
       /** Slot At */
       slot_at: string | null;
       /** Source */
@@ -12221,12 +12320,75 @@ export interface components {
       /** Changed */
       changed: boolean;
     };
+    /**
+     * ScenePrompt
+     * @description Edit prompt's fields (interactions, *Pin details*); the print is placed by Kittl from the
+     *     listing's print file, so it isn't one of them.
+     */
+    ScenePrompt: {
+      /**
+       * Mood
+       * @default
+       */
+      mood: string;
+      /**
+       * Person
+       * @default
+       */
+      person: string;
+      /**
+       * Props
+       * @default
+       */
+      props: string;
+      /**
+       * Setting
+       * @default
+       */
+      setting: string;
+    };
     /** SceneSource */
     SceneSource: {
       /** Prompt */
       prompt: string;
       /** Scene */
       scene: string;
+    };
+    /** SceneStored */
+    SceneStored: {
+      /**
+       * Errors
+       * @default []
+       */
+      errors: components["schemas"]["FieldError"][];
+      /** Ok */
+      ok: boolean;
+      /** Scene */
+      scene?: string | null;
+    };
+    /**
+     * SceneUseView
+     * @description The month's Kittl AI scenes, for the Settings meter and Change image.
+     */
+    SceneUseView: {
+      /**
+       * Left
+       * @description After the remakes on their way.
+       */
+      left: number;
+      /**
+       * Month
+       * @description ``2026-12``.
+       */
+      month: string;
+      /**
+       * Renews
+       * Format: date
+       * @description The 1st of next month.
+       */
+      renews: string;
+      /** Used */
+      used: number;
     };
     /** ScenesSettings */
     ScenesSettings: {
@@ -13425,6 +13587,11 @@ export interface components {
     };
     /** TurnFailedRequest */
     TurnFailedRequest: {
+      /**
+       * Pin
+       * @description The pin whose remake failed: the pin keeps its image.
+       */
+      pin?: string | null;
       /**
        * Reason
        * @description Why the turn can't be finished, in the seller's words: it is the push's text.
@@ -20617,6 +20784,50 @@ export interface operations {
       };
     };
   };
+  remake_pin_api_pinterest_pins__pin__remake_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        pin: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RemakeRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewPin"];
+        };
+      };
+      /** @description No such pin */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The pin can't change that way now */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
   replace_pin_api_pinterest_pins__pin__replace_post: {
     parameters: {
       query?: never;
@@ -21020,6 +21231,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PinWeekView"];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  store_scene_api_pinterest_weeks__week__scenes_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_store_scene_api_pinterest_weeks__week__scenes_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SceneStored"];
         };
       };
       /** @description No such pin week */

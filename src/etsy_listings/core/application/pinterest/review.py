@@ -1,6 +1,6 @@
 """The seller's review of a pin week (technical design, *Review*; spec, *Review*): approve, skip,
 undo and remove, the wording and the board, moves and swaps, an app-made image change, Approve
-all, and Fill with any eligible listing. AI remakes arrive with PR 10. Code and records say
+all, and Fill with any eligible listing. AI remakes are ``remakes.py``. Code and records say
 "pin week", never "batch" (plan, P8).
 
 Every change runs under the pin weeks' one lock, as the agent's do, so a fill and a ``pin add``
@@ -307,6 +307,8 @@ def _hand_wording(changes: PinChanges) -> dict[str, object]:
 def _moved(pin: Pin, status: PinStatus, now: datetime) -> Pin:
     if status == "approved" and pin.media.render != "done":
         raise PinRefusedError(f"pin {pin.id} has no image to approve yet: change its image")
+    if status == "approved" and pin.remaking is not None:
+        raise PinRefusedError(f"pin {pin.id} is being remade: approve its new scene")
     found = approved(pin, now) if status == "approved" else moved(pin, status)
     return found.model_copy(update={"slot_at": None}) if status == "removed" else found
 
@@ -333,6 +335,8 @@ def change_image(workspace: Workspace, renders: Renders, pin_id: str, change: Im
     store = PinterestStore(workspace)
     with WEEK_LOCK:
         pin = _editable(_pin(store, pin_id))
+        if pin.remaking is not None:
+            raise PinRefusedError(f"pin {pin_id} is being remade: wait for its new scene")
         source = _app_made(workspace, pin.listing_name, change)
         pending = pin if pin.status == "pending" else moved(pin, "pending")
         history = (*pin.history, pin.source) if source != pin.source else pin.history
@@ -363,7 +367,7 @@ def approve_all(workspace: Workspace, week_id: date, *, now: datetime) -> PinWee
     with WEEK_LOCK:
         week = existing_week(store, week_id)
         for pin in store.pins(week_id):
-            if pin.status == "pending" and pin.media.render == "done":
+            if pin.status == "pending" and pin.media.render == "done" and pin.remaking is None:
                 store.put_pin(approved(pin, now))
     return week
 

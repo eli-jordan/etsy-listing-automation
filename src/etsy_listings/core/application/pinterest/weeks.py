@@ -14,12 +14,14 @@ import logging
 import os
 import re
 import threading
+import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Final, Protocol
 
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.ai.listing_inputs import stock_design_image
@@ -41,6 +43,7 @@ from etsy_listings.core.pinterest.model import (
     PinMedia,
     PinSource,
     PinWeek,
+    SceneSource,
     SeoVariant,
     Shortlist,
     ShortlistEntry,
@@ -49,6 +52,8 @@ from etsy_listings.core.pinterest.model import (
     Upload,
     moved,
 )
+from etsy_listings.core.pinterest.render import PinRenderError, check_scene
+from etsy_listings.core.pinterest.scenes import scene_budget, use_scene
 from etsy_listings.core.pinterest.shortlist import Candidate, build_shortlist
 from etsy_listings.core.pinterest.signals import has_signals, listing_signals
 from etsy_listings.core.pinterest.slots import week_slots
@@ -64,11 +69,14 @@ SKILL: Final = "pinterest-week"
 PUSH_PATH: Final = "/pinterest"
 TITLE_MAX: Final = 100
 DESCRIPTION_MAX: Final = 500
+PROMPT_MAX: Final = 2000
+NO_SCENES: Final = "No AI scenes left this month: use mockup or artwork"
 APP_MADE: Final[frozenset[Pattern]] = frozenset({"mockup", "artwork"})
 AI_SCENES: Final[frozenset[Pattern]] = frozenset({"model", "flatlay"})
 _PREPARE_DAYS: Final = {"fri": 3, "sat": 2, "sun": 1}
 """How many days before the week's Monday each ``schedule.prepare`` day is."""
 HEX: Final = re.compile(r"#[0-9a-fA-F]{6}")
+_SCENE_SUFFIXES: Final = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 _REPLACEABLE: Final = frozenset({"pending", "approved", "skipped"})
 """A remake puts the pin back to review; one already going to Pinterest stays as it is."""
 WEEK_LOCK = threading.Lock()
@@ -88,6 +96,10 @@ class PinFields(_Model):
     """A path from the listing's ``mockups`` in ``shortlist.json``."""
     colour: str | None = None
     """``#rrggbb``: artwork alone's background."""
+    image: str | None = None
+    """An AI scene: the file ``POST /weeks/{week}/scenes`` stored, workspace-relative."""
+    prompt: str | None = None
+    """An AI scene's Kittl prompt, as Setting, Person, Props and Mood lines."""
     title: str
     description: str
     variant: str | None = None
@@ -201,7 +213,8 @@ def build_week(
         slots=week_slots(week_id, settings.schedule),
         shortlist=shortlist,
     )
-    brief = _write_run(workspace, store, week, settings)
+    left = scene_budget(workspace, settings.scenes.monthly_budget, now=now).left
+    brief = _write_run(workspace, store, week, left)
     store.put_week(week)
     agent = settings.agent
     started = t3.start_thread(
@@ -294,25 +307,30 @@ def _relative(workspace: Workspace, path: os.PathLike[str]) -> str:
     return to_workspace_relative_posix(workspace.root, workspace.root / path)
 
 
-def _mix(slots: int) -> dict[str, int]:
-    """Slots per pattern type. AI scenes arrive with PR 10 and the slideshow with PR 11; until
-    then every slot is app-made, as when the month's scenes run out (plan, P2)."""
-    return {"app_made": slots, "scenes": 0, "videos": 0}
+def weekly_scenes(settings: PinterestSettings, slots: int) -> int:
+    """The week's AI-scene slots before the budget. Auto-adjust's own values arrive with PR 13;
+    until then the stepper's (plan, PR 8)."""
+    return min(settings.mix.scenes_per_week, slots)
 
 
-def _write_run(
-    workspace: Workspace, store: PinterestStore, week: PinWeek, settings: PinterestSettings
-) -> str:
+def _mix(slots: int, scenes: int) -> dict[str, int]:
+    """Slots per pattern type: AI scenes only while the month's budget has them, the rest
+    app-made (plan, P2). The slideshow arrives with PR 11."""
+    return {"app_made": slots - scenes, "scenes": scenes, "videos": 0}
+
+
+def _write_run(workspace: Workspace, store: PinterestStore, week: PinWeek, left: int) -> str:
     """Writes ``.state/pinterest/<week>/run/`` and returns the brief, which is short like a
-    design run's: the skill and the files say the rest."""
-    del settings  # The mix reads the schedule's slots only until PR 10 brings the scene budget.
+    design run's: the skill and the files say the rest. ``left`` is the month's scenes left."""
+    settings = read_pinterest(workspace).model
+    scenes = min(weekly_scenes(settings, len(week.slots)), left)
     run = run_folder(workspace, week.id)
     run.mkdir(parents=True, exist_ok=True)
     slots = [{"slot": n, "at": at.isoformat()} for n, at in enumerate(week.slots, start=1)]
     files = {
         "shortlist.json": week.shortlist.model_dump(mode="json"),
         "boards.json": [board.model_dump(mode="json") for board in store.boards()],
-        "mix.json": {"slots": slots, **_mix(len(week.slots))},
+        "mix.json": {"slots": slots, **_mix(len(week.slots), scenes), "scenes_left": left},
     }
     for name, content in files.items():
         (run / name).write_bytes(json.dumps(content, indent=2).encode("utf-8"))
@@ -361,7 +379,9 @@ def add_pin(
         week = existing_week(store, week_id)
         pins = store.pins(week_id)
         errors = slot_refusal(week, pins, new.slot)
-        checked = _checked(workspace, store, week, pins, new, listing=new.listing, own=None)
+        checked = _checked(
+            workspace, store, week, pins, new, listing=new.listing, own=None, now=now
+        )
         if errors or isinstance(checked, list):
             refused = errors + (checked if isinstance(checked, list) else [])
             return _answer(store, week_id, errors=refused)
@@ -382,6 +402,8 @@ def add_pin(
             link=read_pinterest(workspace).model.posting.link_base + str(entry.etsy_id),
         )
         store.put_pin(with_variant(store, pin, new.variant, now))
+        if isinstance(source, SceneSource):
+            use_scene(workspace, now=now)
     renders.submit(pin.id)
     return _answer(store, week_id, pin_id=pin.id)
 
@@ -389,7 +411,8 @@ def add_pin(
 def replace_pin(
     workspace: Workspace, renders: Renders, pin_id: str, fields: PinFields, *, now: datetime
 ) -> AgentAnswer:
-    """A remake: the pin's source, media and wording replaced, its slot kept, back to review."""
+    """A remake: the pin's source, media and wording replaced, its slot kept, back to review.
+    A new AI scene uses one of the month's budget and ends the pin's remake."""
     store = PinterestStore(workspace)
     with WEEK_LOCK:
         own = store.pin(pin_id)
@@ -397,7 +420,9 @@ def replace_pin(
             raise PinMissingError(pin_id)
         week = existing_week(store, own.week_id)
         pins = store.pins(own.week_id)
-        checked = _checked(workspace, store, week, pins, fields, listing=own.listing_name, own=own)
+        checked = _checked(
+            workspace, store, week, pins, fields, listing=own.listing_name, own=own, now=now
+        )
         if own.status not in _REPLACEABLE:
             refusal = FieldError(field="pin", message=f"pin {pin_id} is {own.status}: it stays")
             checked = [refusal, *(checked if isinstance(checked, list) else [])]
@@ -415,9 +440,12 @@ def replace_pin(
                 "board": fields.board.strip(),
                 "new_board": fields.new_board,
                 "history": (*own.history, own.source) if source != own.source else own.history,
+                "remaking": None,
             }
         )
         store.put_pin(with_variant(store, pin, fields.variant, now))
+        if isinstance(source, SceneSource) and source != own.source:
+            use_scene(workspace, now=now)
     renders.submit(pin_id)
     return _answer(store, own.week_id, pin_id=pin_id)
 
@@ -444,6 +472,22 @@ def slot_refusal(week: PinWeek, pins: Sequence[Pin], slot: int) -> list[FieldErr
     return []
 
 
+@dataclass(frozen=True)
+class _Scenes:
+    weekly: int
+    """The week's AI-scene slots before the budget."""
+    left: int
+    """The month's scenes left for this pin."""
+
+
+def _scenes(workspace: Workspace, week: PinWeek, own: Pin | None, now: datetime) -> _Scenes:
+    settings = read_pinterest(workspace).model
+    left = scene_budget(workspace, settings.scenes.monthly_budget, now=now).left
+    # A remake on its way holds its own scene back: that one is this pin's.
+    held = 1 if own is not None and own.remaking is not None else 0
+    return _Scenes(weekly_scenes(settings, len(week.slots)), left + held)
+
+
 def _checked(  # noqa: PLR0913 -- the week, its pins and the pin's fields
     workspace: Workspace,
     store: PinterestStore,
@@ -453,13 +497,15 @@ def _checked(  # noqa: PLR0913 -- the week, its pins and the pin's fields
     *,
     listing: str,
     own: Pin | None,
+    now: datetime,
 ) -> tuple[ShortlistEntry, PinSource] | list[FieldError]:
     """The pin's shortlist entry and source, or every field's refusal (technical design,
     *Validation in pin add / pin replace*)."""
     refused: dict[str, str] = {}
-    entry = _entry_refusals(week, pins, fields, refused, listing=listing, own=own)
+    scenes = _scenes(workspace, week, own, now)
+    entry = _entry_refusals(week, pins, fields, refused, listing=listing, own=own, scenes=scenes)
     _mockup_refusal(workspace, entry, fields, refused)
-    source = _source(workspace, entry, fields, refused)
+    source = _source(workspace, week, entry, fields, refused)
     _wording_refusals(store, listing, fields, refused)
     _board_refusal(store, fields, refused)
     if refused or source is None:
@@ -476,26 +522,33 @@ def _entry_refusals(  # noqa: PLR0913 -- the week, its pins and the pin's fields
     *,
     listing: str,
     own: Pin | None,
+    scenes: _Scenes,
 ) -> ShortlistEntry | None:
     """The listing's shortlist entry; the listing and the pattern refused as they must be."""
     entry = next((e for e in week.shortlist.entries if e.listing_name == listing), None)
     if entry is None:
         refused["listing"] = f"{listing} isn't on this week's shortlist"
     others = [p for p in pins if p.status != "removed" and (own is None or p.id != own.id)]
-    if (mix := _mix_refusal(fields.pattern, others, len(week.slots))) is not None:
+    if (mix := _mix_refusal(fields.pattern, others, scenes, own)) is not None:
         refused["pattern"] = mix
     return entry
 
 
-def _mix_refusal(pattern: Pattern, others: Sequence[Pin], slots: int) -> str | None:
+def _mix_refusal(
+    pattern: Pattern, others: Sequence[Pin], scenes: _Scenes, own: Pin | None
+) -> str | None:
     if pattern in APP_MADE:
         return None
-    mix = _mix(slots)
-    kinds = AI_SCENES if pattern in AI_SCENES else frozenset({pattern})
-    allowed = mix["scenes"] if pattern in AI_SCENES else mix["videos"]
-    if sum(p.pattern in kinds for p in others) < allowed:
+    if pattern not in AI_SCENES:  # the slideshow arrives with PR 11
+        return f"mix.json leaves no {pattern} pins this week: use mockup or artwork"
+    if scenes.left <= 0:
+        return NO_SCENES
+    # The seller's own remake isn't held to the agent's weekly mix, only to the budget.
+    if own is not None and own.remaking is not None:
         return None
-    return f"mix.json leaves no {pattern} pins this week: use mockup or artwork"
+    if sum(p.pattern in AI_SCENES for p in others) < scenes.weekly:
+        return None
+    return f"mix.json leaves no more AI scenes this week ({scenes.weekly}): use mockup or artwork"
 
 
 def _mockup_refusal(
@@ -513,7 +566,11 @@ def _mockup_refusal(
 
 
 def _source(
-    workspace: Workspace, entry: ShortlistEntry | None, fields: PinFields, refused: dict[str, str]
+    workspace: Workspace,
+    week: PinWeek,
+    entry: ShortlistEntry | None,
+    fields: PinFields,
+    refused: dict[str, str],
 ) -> PinSource | None:
     mockup = _mockup(fields)
     if fields.pattern == "mockup":
@@ -521,7 +578,61 @@ def _source(
         return MockupSource(mockup=mockup) if found and mockup else None
     if fields.pattern == "artwork":
         return _artwork(workspace, entry, fields.colour, refused)
-    return None  # AI scenes and slideshows are refused by the mix until PRs 10 and 11.
+    if fields.pattern in AI_SCENES:
+        return _scene(workspace, week, fields, refused)
+    return None  # Slideshows are refused by the mix until PR 11.
+
+
+def _scene(
+    workspace: Workspace, week: PinWeek, fields: PinFields, refused: dict[str, str]
+) -> SceneSource | None:
+    """The scene the agent stored for this week (``pin add --image`` does), at 2:3."""
+    prompt = (fields.prompt or "").strip()
+    if not 1 <= len(prompt) <= PROMPT_MAX:
+        refused["prompt"] = f"give --prompt, the Kittl prompt, of 1 to {PROMPT_MAX} characters"
+    image = (fields.image or "").replace("\\", "/")
+    folder = _relative(workspace, workspace.pinterest_dir() / week.id.isoformat()) + "/"
+    if not image.startswith(folder) or not exists_in(workspace, image):
+        refused["image"] = "give --image, the scene you made in Kittl"
+    elif (refusal := scene_refusal(workspace.resolve(image, workspace.root))) is not None:
+        refused["image"] = refusal
+    if "prompt" in refused or "image" in refused:
+        return None
+    return SceneSource(scene=image, prompt=prompt)
+
+
+def scene_refusal(path: Path) -> str | None:
+    """Why an AI scene can't be a pin: not an image, or not 2:3 and 1000 px wide."""
+    try:
+        with Image.open(path) as image:
+            check_scene(image.size)
+    except PinRenderError as exc:
+        return str(exc)
+    except (UnidentifiedImageError, OSError):
+        return f"{path.name} isn't an image"
+    return None
+
+
+class SceneStored(_Model):
+    ok: bool
+    scene: str | None = None
+    """What ``pin add`` and ``pin replace`` take as ``image``."""
+    errors: tuple[FieldError, ...] = ()
+
+
+def store_scene(workspace: Workspace, week_id: date, name: str, data: bytes) -> SceneStored:
+    """Keeps the agent's Kittl scene under the week, where retention deletes it with the week
+    (technical design, *Media and rendering*), once it is a 2:3 image."""
+    existing_week(PinterestStore(workspace), week_id)
+    folder = workspace.pinterest_dir() / week_id.isoformat() / "scenes"
+    folder.mkdir(parents=True, exist_ok=True)
+    suffix = Path(name).suffix.lower() if Path(name).suffix.lower() in _SCENE_SUFFIXES else ".png"
+    path = folder / f"{uuid.uuid4().hex}{suffix}"
+    path.write_bytes(data)
+    if (refusal := scene_refusal(path)) is not None:
+        path.unlink()
+        return SceneStored(ok=False, errors=(FieldError(field="image", message=refusal),))
+    return SceneStored(ok=True, scene=_relative(workspace, path))
 
 
 def _artwork(
@@ -668,16 +779,25 @@ _FAILED_TITLES: Final[dict[TurnKind, str]] = {
 }
 
 
-def turn_failed(
-    workspace: Workspace, pushes: PinterestPushes, week_id: date, reason: str, *, now: datetime
+def turn_failed(  # noqa: PLR0913 -- the week, the pin and the reason
+    workspace: Workspace,
+    pushes: PinterestPushes,
+    week_id: date,
+    reason: str,
+    *,
+    now: datetime,
+    pin_id: str | None = None,
 ) -> AgentAnswer:
     """The agent couldn't finish its turn (Chrome signed out, a Pages push refused): the seller
     hears why. A failed post or verify turn shows on the week, and ``pinterest_turns`` tries it
-    again; a build left unfinished still ends at its timeout."""
+    again; a build left unfinished still ends at its timeout. With ``pin_id`` it is that pin's
+    remake that failed: the pin keeps its image and stops showing "Remaking…"."""
     store = PinterestStore(workspace)
     words = reason.strip()
     if not words:
         return _answer(store, week_id, errors=[FieldError(field="reason", message="say why")])
+    if pin_id is not None:
+        return _remake_failed(workspace, pushes, week_id, pin_id, words, now=now)
     with WEEK_LOCK:
         week = existing_week(store, week_id)
         kind = week.turn.kind if week.turn else "build"
@@ -685,6 +805,31 @@ def turn_failed(
             store.put_week(failed_turn(week, words, now))
     pushes.send(workspace, _FAILED_TITLES[kind], words, now=now)
     return _answer(store, week_id)
+
+
+def _remake_failed(  # noqa: PLR0913 -- the week, the pin and the reason
+    workspace: Workspace,
+    pushes: PinterestPushes,
+    week_id: date,
+    pin_id: str,
+    reason: str,
+    *,
+    now: datetime,
+) -> AgentAnswer:
+    store = PinterestStore(workspace)
+    with WEEK_LOCK:
+        pin = store.pin(pin_id)
+        if pin is None or pin.week_id != week_id:
+            refusal = FieldError(field="pin", message=f"week {week_id} has no pin {pin_id}")
+            return _answer(store, week_id, errors=[refusal])
+        store.put_pin(pin.model_copy(update={"remaking": None}))
+    pushes.send(workspace, _FAILED_TITLES["remake"], reason, now=now, path=pin_path(pin_id))
+    return _answer(store, week_id, pin_id=pin_id)
+
+
+def pin_path(pin_id: str) -> str:
+    """The pin's page: a push about one pin opens it."""
+    return f"/pinterest/pin/{pin_id}"
 
 
 def sending_upload(week: PinWeek) -> Upload | None:

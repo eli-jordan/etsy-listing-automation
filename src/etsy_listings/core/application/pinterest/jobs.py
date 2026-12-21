@@ -12,6 +12,7 @@ from typing import Final
 
 from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.pinterest.posting import run_turns
+from etsy_listings.core.application.pinterest.remakes import end_overdue_remakes
 from etsy_listings.core.application.pinterest.weeks import (
     PinterestPushes,
     build_week,
@@ -59,9 +60,11 @@ def pin_week_jobs(
         )
 
     def turns() -> None:
-        """The build timeout, then posting (PR 9); the read-back turn arrives with PR 13."""
+        """The build and remake timeouts, then posting (PR 9); the read-back turn arrives with
+        PR 13."""
         now = clock()
         end_timed_out_builds(workspace, pushes, now=now)
+        end_overdue_remakes(workspace, pushes, now=now)
         run_turns(workspace, agent, pushes, now=now)
 
     return (

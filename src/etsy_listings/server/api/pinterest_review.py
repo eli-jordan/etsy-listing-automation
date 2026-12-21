@@ -10,7 +10,9 @@ from urllib.parse import quote
 from fastapi import APIRouter, Request
 from starlette.responses import Response
 
-from etsy_listings.core.application.pinterest import posting, review
+from etsy_listings.core.application.pinterest import posting, remakes, review
+from etsy_listings.core.application.pinterest.config import read_pinterest
+from etsy_listings.core.application.pinterest.remakes import RemakeRequest
 from etsy_listings.core.application.pinterest.review import (
     EDITABLE,
     Fill,
@@ -20,6 +22,7 @@ from etsy_listings.core.application.pinterest.review import (
     Swatch,
 )
 from etsy_listings.core.pinterest.model import Pin, PinWeek, SeoVariant, WeekStatus
+from etsy_listings.core.pinterest.scenes import scene_budget
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.files import serve_file, thumbnail_response
 from etsy_listings.server.api.refusal_status import refusals
@@ -77,6 +80,10 @@ class PinOptionsView(ApiModel):
     variants: list[SeoVariant]
     boards: list[str]
     """The account's boards by name, for the board picker."""
+    scenes_left: int
+    """AI scenes left this month: AI model shot and AI flat lay each use one."""
+    scenes_renew: date
+    """When the budget renews: the 1st of next month."""
 
 
 class MoveRequest(ApiModel):
@@ -142,6 +149,15 @@ def change_image(request: Request, pin: str, body: ImageChange) -> ReviewPin:
     return _view_pin(review.change_image(services.workspace, services.pin_renders, pin, body))
 
 
+@router.post("/pins/{pin}/remake", responses=_PIN)
+def remake_pin(request: Request, pin: str, body: RemakeRequest) -> ReviewPin:
+    """A new AI model shot or flat lay: a ``remake`` turn to the week's agent; the pin shows
+    Remaking… and waits for review again."""
+    services = app_state.services(request)
+    made = remakes.remake(services.workspace, services.pin_t3, pin, body, now=datetime.now(UTC))
+    return _view_pin(made)
+
+
 @router.get("/pins/{pin}/media", responses=refusals({404: "No such pin, or no image yet"}))
 def pin_media(request: Request, pin: str) -> Response:
     found = review.media_file(app_state.workspace(request), pin)
@@ -172,8 +188,11 @@ def fill_listings(request: Request, q: str = "") -> list[FillListing]:
 @router.get("/options/{pin}", responses=refusals({404: "No such pin"}))
 def pin_options(request: Request, pin: str) -> PinOptionsView:
     """The pin's listing's mockups, colours and variants, for Change image and the wording."""
-    found = review.options(app_state.workspace(request), pin)
+    workspace = app_state.workspace(request)
+    found = review.options(workspace, pin)
     listing = found.listing
+    monthly = read_pinterest(workspace).model.scenes.monthly_budget
+    budget = scene_budget(workspace, monthly, now=datetime.now(UTC))
     return PinOptionsView(
         mockups=[
             MockupOption(
@@ -186,6 +205,8 @@ def pin_options(request: Request, pin: str) -> PinOptionsView:
         artwork=found.artwork,
         variants=list(found.variants),
         boards=list(found.boards),
+        scenes_left=budget.left,
+        scenes_renew=budget.resets_on,
     )
 
 

@@ -23,6 +23,8 @@ REASON_ORDER: Final[tuple[ReasonKind, ...]] = ("seasonal", "best", "new")
 """Spare quota passes on in this order, and a listing with two reasons is taken under the first
 (technical design, *The shortlist*)."""
 TurnKind = Literal["build", "remake", "post", "verify", "readback"]
+ScenePattern = Literal["model", "flatlay"]
+"""The AI scenes: a model shot and a flat lay, each made in Kittl from the budget."""
 
 _MOVES: Final[dict[PinStatus, frozenset[PinStatus]]] = {
     "pending": frozenset({"approved", "skipped", "dropped", "removed"}),
@@ -140,6 +142,17 @@ class PinMedia(_Model):
     render_error: str | None = None
 
 
+class Remaking(_Model):
+    """The seller asked for a new AI scene and its remake turn went to the week's thread; the
+    pin shows "Remaking…" until the agent's ``pin replace`` or ``turn failed``."""
+
+    pattern: ScenePattern
+    prompt: str
+    """The seller's Edit prompt, as the turn gave it."""
+    sent_at: datetime
+    deadline: datetime | None = None
+
+
 class PinStats(_Model):
     """One read-back's snapshot."""
 
@@ -179,6 +192,7 @@ class Pin(_Model):
     stats: tuple[PinStats, ...] = ()
     history: tuple[PinSource, ...] = ()
     """Replaced sources, so remakes count against the scene budget."""
+    remaking: Remaking | None = None
 
 
 def moved(pin: Pin, status: PinStatus) -> Pin:

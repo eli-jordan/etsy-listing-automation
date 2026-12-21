@@ -35,7 +35,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING, copy_listing, edit_listing, set_etsy_shop_id
-from tests.support.cli_host import ScriptedCliHost
+from tests.support.cli_host import ScriptedCliHost, completed
 from tests.support.clients import FakeClients
 from tests.support.listings import applied
 from tests.support.pinterest import SynchronousPinRenders
@@ -101,7 +101,11 @@ def world(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     market.seed_listing(market_listing(PARK, shop_id=SHOP_ID))
     host = ScriptedCliHost(
         installed={"t3": T3_PATH},
-        runs={("thread", "start"): t3_opened(), ("thread", "show"): t3_shown()},
+        runs={
+            ("thread", "start"): t3_opened(),
+            ("thread", "show"): t3_shown(),
+            ("thread", "send"): completed("{}"),
+        },
     )
     sender = RecordingSender()
     DeviceStore(workspace).add(
@@ -216,7 +220,9 @@ def test_the_brief_and_the_run_files(world: World) -> None:
     assert entry["variants"] == []
     assert json.loads((run / "boards.json").read_text(encoding="utf-8")) == []
     mix = json.loads((run / "mix.json").read_text(encoding="utf-8"))
-    assert (mix["app_made"], mix["scenes"], mix["videos"]) == (7, 0, 0)
+    # At 7 a week the mix's default 2 AI scenes, from 15 left this month; slideshows in PR 11.
+    assert (mix["app_made"], mix["scenes"], mix["videos"]) == (5, 2, 0)
+    assert mix["scenes_left"] == 15
     assert len(mix["slots"]) == 7
 
 
@@ -291,7 +297,7 @@ def test_pin_add_returns_every_refusal_at_once(world: World) -> None:
     taken = _add(
         "--new-board",
         listing="no-such-listing",
-        pattern="model",
+        pattern="video",
         mockup=".cache/renders/take-a-hike/flat-lay-01/black.png",
         title="t" * 101,
         description="d" * 501,
