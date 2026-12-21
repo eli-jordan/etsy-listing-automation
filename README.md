@@ -314,7 +314,9 @@ exec bit), and `LF → CRLF` warnings from git are harmless.
 
 ### Marigold runtime
 
-Marigold inference is an optional authoring dependency on native Windows x64.
+Marigold inference is an optional authoring dependency on native Windows x64
+with an NVIDIA GPU. macOS on Apple silicon also works, for testing; its maps
+differ slightly from Windows ones, so measure quality and speed on Windows.
 `etsy-listings marigold setup` installs a pinned Python and worker environment,
 verifies the pinned model weights, and runs normals, lighting and depth before
 selecting the installation. No workspace is needed for these commands. Packages

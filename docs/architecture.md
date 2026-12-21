@@ -2046,7 +2046,9 @@ header-driven `RateGate`; their existence does not imply those future modules.
 
 Core preparation's Runtime owns explicit setup, update and inspection under
 ADR-0054. The app carries an independent worker distribution and complete
-Windows CUDA installation lock. Installation stages an immutable directory
+installation lock for Windows x64 with CUDA (production) and macOS arm64 with
+MPS (testing). Verification compares the installed packages with the lock
+entries whose markers match the worker's platform. Installation stages an immutable directory
 beneath <home>/.etsy-listings/marigold/runtimes/<engine-version>/<installation-id>.
 Only verified packages, checkpoint hashes and successful real normals, lighting
 and depth smoke calls allow the global current pointer to change. Repair uses a
@@ -2055,13 +2057,13 @@ updates never overwrite the selected directory. Failed relocated installations
 remain unreferenced for diagnosis and do not prevent an explicit retry.
 
 Setup and update always perform deep validation: hashing every distribution file
-and pinned weight, and asking the worker for its package inventory and CUDA. A pass
+and pinned weight, and asking the worker for its package inventory and GPU device. A pass
 records each file's size and modification time, with the worker report, in the
 installation's `verified.json`. Status compares against that record and answers
 from it, across server restarts, while every file is unchanged; a changed, added
 or missing file forces deep validation again. Same-size, same-time damage is only
-caught by setup or update. A fresh worker handshake always checks actual CUDA and
-engine capability, even with a recorded report.
+caught by setup or update. A fresh worker handshake always checks the actual GPU
+device and engine capability, even with a recorded report.
 
 WarmWorker restarts a worker that exited idle, without retrying an active failed
 call. It accepts one call at a time and refuses implicit queuing. The coordinator
@@ -2070,7 +2072,8 @@ readable during inference; cancellation retains the active call's validated
 numeric artifact and starts no next call. The worker loads native pipeline
 dependencies before starting its reader, since importing SciPy BLAS after that
 thread started stalled the measured Windows process. Models stay in RAM under a
-one-pipeline and 4 GiB tensor budget; only active components enter CUDA.
+one-pipeline and 4 GiB tensor budget; on CUDA only active components enter GPU
+memory, while on MPS the one retained pipeline lives on the GPU.
 Diagnostics drain separately from protocol output.
 
 The wire format is one pydantic module, the worker distribution's
