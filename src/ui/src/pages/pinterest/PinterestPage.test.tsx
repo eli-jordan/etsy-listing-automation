@@ -199,6 +199,33 @@ describe("PinterestPage: the desktop week", () => {
     );
   });
 
+  it("says why a pin posting after its occasion began, with one version", async () => {
+    const server = serveWeek(pinWeek(sevenPins()));
+    server.on("GET", "/api/pinterest/options/{pin}", () => ({
+      mockups: [],
+      colours: [],
+      artwork: false,
+      variants: [
+        {
+          id: "v7",
+          title: "Pin title 7",
+          description: "Words",
+          keywords: [],
+          created_at: "2026-12-26T09:00:00Z",
+        },
+      ],
+      boards: [],
+    }));
+    renderWeek();
+
+    fireEvent.click(await card("Sunday Jan 3"));
+    await openDetails();
+    expect(
+      await within(panel()).findByText("Seasonal · New Years Eve since Dec 31"),
+    ).toBeInTheDocument();
+    expect(within(panel()).getByText("Title and description · 1 version")).toBeInTheDocument();
+  });
+
   it("re-renders a pin with another mockup, its image spinning until the new one is ready", async () => {
     let week = pinWeek(sevenPins());
     const server = serveWeek(week);

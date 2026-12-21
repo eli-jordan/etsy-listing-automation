@@ -1037,9 +1037,13 @@
 }
 
 .pp-img__broken svg {
-  width: 30%;
-  max-width: 40px;
-  height: auto;
+  width: 40px;
+  height: 40px;
+}
+
+.pad-row .pp-img__broken svg {
+  width: 22px;
+  height: 22px;
 }
 
 .pad-row .pp-img__broken span {
@@ -1080,6 +1084,10 @@
 .pp-change__thumb[aria-current="true"],
 .pp-change__thumb:hover {
   border-color: var(--color-accent);
+}
+
+.pp-change__thumb:has(.pp-change__swatch) {
+  width: 36px;
 }
 
 .pp-change__thumb .pp-change__swatch {

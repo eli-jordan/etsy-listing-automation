@@ -196,7 +196,8 @@ function until(day: string, at: string | null): string {
   const days = Math.round((Date.parse(day) - Date.parse(pinDay)) / 86_400_000);
   if (days > 1) return `in ${days} days`;
   if (days === 1) return "tomorrow";
-  return days === 0 ? "today" : "on now";
+  // Past its day (a whole month, or a pin late in the lead), it has been on since its start.
+  return days === 0 ? "today" : "since " + monthDay(day + "T12:00:00-05:00");
 }
 
 /** Why the pin was picked: "Seasonal · New Years Eve in 3 days", each reason it has. */

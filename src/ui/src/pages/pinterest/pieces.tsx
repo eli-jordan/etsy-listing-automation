@@ -15,6 +15,7 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu } from "../../components/ui/Menu";
 import { Spinner } from "../../components/ui/Spinner";
+import { plural } from "../../plural";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { useData } from "../../shell/query";
 import {
@@ -278,7 +279,7 @@ export function Variants({ pin, variants }: { pin: Pin; variants: readonly Varia
     : [...variants];
   return (
     <fieldset className="pp-variants">
-      <legend className="pp-label">Title and description · {all.length} versions</legend>
+      <legend className="pp-label">Title and description · {plural(all.length, "version")}</legend>
       {all.map((v) => {
         const on = v.id === (pin.variant_id ?? null);
         return (
