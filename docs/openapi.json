@@ -16618,6 +16618,10 @@
             "title": "Listing Name",
             "type": "string"
           },
+          "listing_title": {
+            "title": "Listing Title",
+            "type": "string"
+          },
           "locked": {
             "title": "Locked",
             "type": "boolean"
@@ -16768,7 +16772,8 @@
           "description",
           "board",
           "locked",
-          "media_url"
+          "media_url",
+          "listing_title"
         ],
         "title": "ReviewPin",
         "type": "object"

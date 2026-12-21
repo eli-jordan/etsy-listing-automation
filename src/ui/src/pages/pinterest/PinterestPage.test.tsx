@@ -193,6 +193,10 @@ describe("PinterestPage: the desktop week", () => {
       await within(panel()).findByText("Seasonal · New Years Eve in 3 days"),
     ).toBeInTheDocument();
     expect(within(panel()).getByText("Mon Dec 28, 8:00 pm ET")).toBeInTheDocument();
+    expect(within(panel()).getByRole("link", { name: "Listing title 1" })).toHaveAttribute(
+      "href",
+      "/listings/listing-1",
+    );
     expect(within(panel()).getByRole("link", { name: "Etsy ↗" })).toHaveAttribute(
       "href",
       "https://naturallyinkedstudio.etsy.com/listing/111",

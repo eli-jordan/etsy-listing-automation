@@ -11576,6 +11576,8 @@ export interface components {
       link?: string | null;
       /** Listing Name */
       listing_name: string;
+      /** Listing Title */
+      listing_title: string;
       /** Locked */
       locked: boolean;
       /**
