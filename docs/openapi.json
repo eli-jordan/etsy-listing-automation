@@ -18808,6 +18808,7 @@
           "status": {
             "enum": [
               "scheduled",
+              "missing",
               "failed"
             ],
             "title": "Status",

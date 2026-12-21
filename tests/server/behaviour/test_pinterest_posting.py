@@ -23,6 +23,7 @@ from typer.testing import CliRunner
 from etsy_listings.cli import pinterest as pinterest_cli
 from etsy_listings.cli.app import app as cli_app
 from etsy_listings.core.application.pinterest.jobs import TURNS_JOB, PinterestPushes, pin_week_jobs
+from etsy_listings.core.application.pinterest.posting import VERIFY_BACKOFF
 from etsy_listings.core.pinterest.model import (
     MockupSource,
     Pin,
@@ -327,7 +328,8 @@ def test_week_uploaded_moves_the_pins_and_sets_the_verify_time(world: World) -> 
     [upload] = week.uploads
     assert upload.pin_ids == (_id(1),)
     assert upload.verify_due is not None
-    assert timedelta(hours=3) <= upload.verify_due - T0 < timedelta(hours=3, minutes=1)
+    first = VERIFY_BACKOFF[0]
+    assert first <= upload.verify_due - T0 < first + timedelta(minutes=1)
     [variant] = world.store.seo(FIXTURE_LISTING)
     assert variant.used_at is not None  # a pin's variant is used once it is uploaded
 
@@ -345,20 +347,21 @@ def test_week_uploaded_refuses_a_pin_the_turn_didn_t_send(world: World) -> None:
     assert world.pin(1).status == "approved"
 
 
-def test_the_verify_turn_is_sent_three_hours_after_the_upload(world: World) -> None:
+def test_the_first_verify_turn_follows_the_upload_shortly(world: World) -> None:
     _week(world, T0 + DAY, T0 + 2 * DAY)
     _pin(world, 1, T0 + DAY)
     _posted(world, 1)
 
-    world.turns(T0 + timedelta(hours=2, minutes=58))
+    world.turns(T0 + timedelta(seconds=10))
     assert len(world.sent) == 1
-    world.turns(T0 + timedelta(hours=3, minutes=2))
-    world.turns(T0 + timedelta(hours=3, minutes=3))
+    world.turns(T0 + timedelta(minutes=2))
+    world.turns(T0 + timedelta(minutes=3))
 
     assert len(world.sent) == 2
     verify = world.sent[1]
     assert "Turn: verify" in verify
     assert "verify-1.json" in verify
+    assert "is `missing`" in verify  # not `failed`: a later check looks again
     check = json.loads((world.run() / "verify-1.json").read_text(encoding="utf-8"))
     [expected] = check["pins"]
     assert (expected["id"], expected["title"], expected["board"]) == (
@@ -428,16 +431,46 @@ def test_verified_returns_a_failed_pin_to_approved_and_pushes(world: World) -> N
     assert "Turn: post" in world.sent[2]
 
 
-def test_a_pin_the_check_didn_t_report_failed(world: World) -> None:
+def test_a_pin_not_on_pinterest_yet_waits_for_a_later_check(world: World) -> None:
+    _week(world, T0 + DAY, T0 + 2 * DAY)
+    _pin(world, 1, T0 + DAY)
+    _pin(world, 2, T0 + 2 * DAY)
+    _posted(world, 1, 2)
+    world.turns(T0 + timedelta(minutes=2))
+
+    _verified(world, {"pins": [{"id": _id(1), "status": "scheduled"}]})
+
+    assert (world.pin(1).status, world.pin(2).status) == ("scheduled", "uploading")
+    [upload] = world.week().uploads
+    assert (upload.checks, upload.verified_at) == (1, None)
+    assert upload.verify_due is not None
+    second = VERIFY_BACKOFF[1]
+    assert second <= upload.verify_due - T0 < second + timedelta(minutes=1)
+    assert world.pushes == []
+    # The next check goes out once it is due, and finds it.
+    world.turns(T0 + timedelta(minutes=5))
+    assert len(world.sent) == 3
+    assert "Turn: verify" in world.sent[2]
+    _verified(world, {"pins": [{"id": _id(2), "status": "scheduled"}]})
+    assert world.pin(2).status == "scheduled"
+    assert world.week().uploads[0].verified_at is not None
+
+
+def test_the_last_check_fails_a_pin_still_missing(world: World) -> None:
     _week(world, T0 + DAY)
     _pin(world, 1, T0 + DAY)
     _posted(world, 1)
-    world.turns(T0 + timedelta(hours=3, minutes=2))
 
-    _verified(world, {"pins": []})
+    for n in range(len(VERIFY_BACKOFF)):
+        assert world.pin(1).status == "uploading"
+        world.turns(T0 + timedelta(hours=4, minutes=n))
+        _verified(world, {"pins": [{"id": _id(1), "status": "missing"}]})
 
     pin = world.pin(1)
     assert (pin.status, pin.error is not None) == ("approved", True)
+    assert len(world.sent) == 1 + len(VERIFY_BACKOFF)
+    [push] = world.pushes
+    assert push.title == "A Pinterest pin didn't post"
 
 
 # After posting

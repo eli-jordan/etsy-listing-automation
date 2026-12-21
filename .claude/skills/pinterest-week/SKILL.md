@@ -94,7 +94,7 @@ Put the approved pins on Pinterest's schedule with a bulk CSV. The seller approv
    ```
 
    A push that is refused ends the turn with `turn failed`, saying what git said.
-4. **Wait for the site.** GitHub Pages serves new files about 2 minutes after a push. Check each `url` until all return 200 (`curl -s -o /dev/null -w "%{http_code}" URL`), every 30 seconds for up to 10 minutes. Any still failing ends the turn with `turn failed`, naming one.
+4. **Wait for the site.** GitHub Pages serves new files about 2 minutes after a push. Run `wait_for_pages.py`, next to this skill, on the upload's media list: `python "REPO/.claude/skills/pinterest-week/wait_for_pages.py" "RUN/upload-N.json"`. It reads each `url` from the file itself and checks them every 30 seconds for up to 10 minutes, then exits 0 when all answer 200. Don't write your own loop: a URL piped out of Python on Windows keeps its `\r`, and curl then fails it with code `000`. When it exits 1, end the turn with `turn failed`, naming the URL it prints.
 5. **Upload the CSV in Chrome.** Open `https://www.pinterest.com/settings/bulk-create-pins` with Claude in Chrome, choose the CSV file from `csv`, and upload it. Pinterest answers "Upload successful" and says processing takes about 2 hours. When Chrome isn't signed in to Pinterest, end the turn with `turn failed` and the reason "Chrome isn't signed in to Pinterest". Don't sign in or type a password yourself.
 6. **Say what went up.** End the turn with `week uploaded`, listing the pins in the CSV you uploaded (all of `pins`, unless Pinterest refused some rows at upload: leave those out, and the app tries them again):
 
@@ -102,14 +102,14 @@ Put the approved pins on Pinterest's schedule with a bulk CSV. The seller approv
    etsy-listings pinterest week uploaded --week 2026-12-28 --pins 2026-12-28-1,2026-12-28-2
    ```
 
-Done when Pinterest accepted the CSV and `week uploaded` answered `ok: true`. The app sends a verify turn about 3 hours later.
+Done when Pinterest accepted the CSV and `week uploaded` answered `ok: true`. The app sends the first verify turn within a minute or so, then more with longer waits while pins are still missing.
 
 ## Turn: verify
 
 Check that Pinterest scheduled every pin of the last upload.
 
 1. **Read the check.** The brief names `verify-N.json` in the run folder: each uploaded pin's `id`, `title`, `board`, `new_board` (the CSV was to create the board) and `publish_date` (in the Pinterest account's time zone).
-2. **Look in Chrome.** Open the profile's **Created** tab (`https://www.pinterest.com/<account>/_created/`; Pinterest may move it to a locale host such as `no.pinterest.com`) and its "Scheduled Pins" row. `/_scheduled/` redirects to the home feed. Match each pin of the check to a scheduled pin by title and board; the publish date settles a tie. A matched pin is `scheduled`; its Pinterest id is the number in its link (`/pin/1093453/`), when the list shows one. A pin with no match is `failed`: give Pinterest's own reason when the page or the upload's notifications show one, else "not among the scheduled pins".
+2. **Look in Chrome.** Open the profile's **Created** tab (`https://www.pinterest.com/<account>/_created/`; Pinterest may move it to a locale host such as `no.pinterest.com`) and its "Scheduled Pins" row. `/_scheduled/` redirects to the home feed. Match each pin of the check to a scheduled pin by title and board; the publish date settles a tie. A matched pin is `scheduled`; its Pinterest id is the number in its link (`/pin/1093453/`), when the list shows one. A pin with no match is `missing`: Pinterest may not have made it yet, and the app checks again later. A pin is `failed` only when Pinterest gives a reason it won't make it (on the page or in the upload's notifications); give that reason as `error`.
 3. **Read the boards.** Open the profile's boards and note each board's name and link, so a board the CSV created is recorded.
 4. **Write what you found** to the file the brief names, in this shape, one entry for every pin of the check:
 
@@ -117,7 +117,8 @@ Check that Pinterest scheduled every pin of the last upload.
    {
      "pins": [
        {"id": "2026-12-28-1", "status": "scheduled", "pinterest_id": "1093453"},
-       {"id": "2026-12-28-2", "status": "failed", "error": "Pinterest couldn't fetch the image"}
+       {"id": "2026-12-28-2", "status": "missing"},
+       {"id": "2026-12-28-3", "status": "failed", "error": "Pinterest couldn't fetch the image"}
      ],
      "boards": [
        {"name": "New Years Eve Shirts", "url": "https://www.pinterest.com/naturallyinkedstudio/new-years-eve-shirts/"}
@@ -131,7 +132,7 @@ Check that Pinterest scheduled every pin of the last upload.
    etsy-listings pinterest week verified --week 2026-12-28 --file verified-1.json
    ```
 
-Done when `week verified` answered `ok: true`. A failed pin goes back to the seller as approved with your reason, and the next post turn tries it again while its time is far enough off.
+Done when `week verified` answered `ok: true`. A failed pin goes back to the seller as approved with your reason, and the next post turn tries it again while its time is far enough off. A missing pin stays uploading for the next check; the last check, about 3 h 40 min after the upload, fails any pin still missing.
 
 ## Turn: readback
 
