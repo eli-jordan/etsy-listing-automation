@@ -12,6 +12,9 @@ export type MessageKind = Schemas["PanelMessage"]["kind"];
 export type Captured = Schemas["Captured"];
 export type Sent = Schemas["Sent"];
 export type NeedsYouOrder = Schemas["NeedsYouOrder"];
+export type OutboxSend = Schemas["OutboxSend"];
+export type OutboxSent = Schemas["OutboxSent"];
+export type OutboxFailed = Schemas["OutboxFailed"];
 type Stale = Schemas["StaleExtension"]["detail"];
 
 type Json<R> = R extends { content: { "application/json": infer B } } ? B : never;
@@ -27,6 +30,10 @@ type SentOp = paths["/api/extension/sent"]["post"];
 type HealthOp = paths["/api/extension/health"]["post"];
 type AttachmentOp = paths["/api/extension/attachments"]["post"];
 type ShipByOp = paths["/api/extension/orders/{receipt}/ship-by"];
+type OutboxPath =
+  | "/api/extension/outbox/{receipt}/claim"
+  | "/api/extension/outbox/{receipt}/sent"
+  | "/api/extension/outbox/{receipt}/failed";
 type OrderQuery = NonNullable<OrderOp["parameters"]["query"]>;
 
 export const VERSION_HEADER = "X-Extension-Version";
@@ -84,6 +91,12 @@ export interface AppClient {
   image(path: string): Promise<Blob>;
   /** A buyer's photo, downloaded from Etsy, for the order's message `messageId`. */
   attachment(receipt: number, messageId: string, url: string, image: Blob): Promise<Ok<AttachmentOp>>;
+  /** Starts sending the order's approved message (ADR-0079); refused (409) unless it is still
+   * approved, so it goes once. */
+  outboxClaim(receipt: number): Promise<void>;
+  /** The approved message, read back from the conversation; none for a ship-by date. */
+  outboxSent(receipt: number, body: OutboxSent): Promise<void>;
+  outboxFailed(receipt: number, body: OutboxFailed): Promise<void>;
 }
 
 /** A route the schema has: a removed or renamed endpoint fails the type check. */
@@ -110,6 +123,7 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
     }
     if (res.status === 405) throw new AppTooOld();
     if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+    if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
   }
 
@@ -117,6 +131,8 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
     const init = { method: "POST", body: JSON.stringify(body) };
     return call<T>(path, { ...init, headers: { "Content-Type": "application/json" } });
   }
+
+  const outbox = (path: OutboxPath, receipt: number) => route(path).replace("{receipt}", String(receipt));
 
   const shipBy = (receipt: number) =>
     route("/api/extension/orders/{receipt}/ship-by").replace("{receipt}", String(receipt));
@@ -143,6 +159,9 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
       form.append("image", image, "attachment");
       return call(route("/api/extension/attachments"), { method: "POST", body: form });
     },
+    outboxClaim: (receipt) => post(outbox("/api/extension/outbox/{receipt}/claim", receipt), {}),
+    outboxSent: (receipt, body) => post(outbox("/api/extension/outbox/{receipt}/sent", receipt), body),
+    outboxFailed: (receipt, body) => post(outbox("/api/extension/outbox/{receipt}/failed", receipt), body),
     async image(path) {
       const res = await fetcher(new URL(path, root + "/").toString(), { cache: "no-store" });
       if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);

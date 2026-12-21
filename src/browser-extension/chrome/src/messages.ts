@@ -1,6 +1,7 @@
 // What the content script and the popup ask the service worker (runtime messages are JSON).
-import type { CapturedMessage, ExtensionOrder, MessageKind, NeedsYouOrder } from "./api";
+import type { CapturedMessage, ExtensionOrder, MessageKind, NeedsYouOrder, OutboxSend } from "./api";
 import type { Report } from "./background/send-flow";
+import type { SendOutcome } from "./etsy/send";
 import type { HourlyResult, TabResults } from "./background/hourly";
 
 type Failure = { ok: false; error: string };
@@ -32,6 +33,9 @@ export interface Replies {
   setAppUrl: Status;
   openApp: { ok: true };
   refreshResult: { ok: true };
+  /** The approved message this tab sends, with its files; null when it sends none. */
+  outboxJob: { ok: true; job: { send: OutboxSend; files: { name: string; dataUrl: string }[] } | null } | Failure;
+  outboxDone: { ok: true };
 }
 
 export type Request =
@@ -50,6 +54,9 @@ export type Request =
   | { type: "checkNow" }
   | { type: "setAppUrl"; url: string }
   | { type: "openApp"; path?: string }
+  // A background tab sending a message the seller approved (ADR-0079)
+  | { type: "outboxJob" }
+  | { type: "outboxDone"; outcome: SendOutcome; conversation: string | null }
   | { [K in keyof TabResults]: { type: "refreshResult"; kind: K; data: TabResults[K] } }[keyof TabResults];
 
 export function ask<R extends Request>(request: R): Promise<Replies[R["type"]]> {

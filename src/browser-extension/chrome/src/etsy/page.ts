@@ -1,5 +1,6 @@
 // Reading and writing Etsy's Messages pages. No chrome.* here, so it runs in Vitest against
-// the fixtures and can be pasted into DevTools. It never presses Etsy's Send.
+// the fixtures and can be pasted into DevTools. Only etsy/send.ts presses Etsy's Send, for a
+// message the seller approved in the app (ADR-0079).
 import { MESSAGE_KINDS, type CapturedMessage, type MessageKind } from "../api";
 import { LABEL, SEL, chipFor } from "./selectors";
 
@@ -14,6 +15,19 @@ export type Route =
 /** The hashes the service worker's hourly tab carries, so the content script knows its job. */
 export const REFRESH_HASH = "#studio-assist-refresh";
 export const RESTORE_HASH = "#studio-assist-restore";
+
+/** The background tab that sends a message the seller approved in the app (ADR-0079), and
+ * the order it sends for. */
+export const OUTBOX_PARAM = "studio-assist-outbox";
+
+/** The order the tab sends an approved message for: from the address, then remembered for
+ * the tab, since *Message buyer* moves it to a conversation without the hash. */
+export function outboxReceipt(url: URL, session: Pick<Storage, "getItem" | "setItem">): number | null {
+  const named = Number(new URLSearchParams(url.hash.slice(1)).get(OUTBOX_PARAM));
+  if (named > 0) session.setItem(OUTBOX_PARAM, String(named));
+  const kept = Number(session.getItem(OUTBOX_PARAM));
+  return kept > 0 ? kept : null;
+}
 
 /** The app's hand-off of a new ship-by date, in the epoch seconds Etsy's dialog uses. */
 const SHIP_BY_PARAM = "studio-assist-ship-by";
@@ -229,9 +243,9 @@ function readMessage(
   return pictures.length > 0 ? { ...message, attachments: pictures } : message;
 }
 
-/** Etsy's Send, found by its text near the reply box. Only located, so the assist can sit
- * clear of it; nothing here ever presses it. */
-function sendButton(box: HTMLElement): HTMLElement | null {
+/** Etsy's Send, found by its text near the reply box: the assist sits clear of it, and
+ * etsy/send.ts presses it for an approved message. */
+export function sendButton(box: HTMLElement): HTMLElement | null {
   for (let scope = box.parentElement; scope; scope = scope.parentElement) {
     const found = [...scope.querySelectorAll<HTMLElement>("button")].find((b) => SEL.send.test(text(b)));
     if (found) return found;
@@ -339,7 +353,7 @@ export function fill(box: HTMLTextAreaElement, value: string) {
   box.focus();
 }
 
-const composeBox = (doc: Document) =>
+export const composeBox = (doc: Document) =>
   doc.querySelector<HTMLTextAreaElement>(SEL.compose) ??
   doc.querySelector<HTMLTextAreaElement>(SEL.composeFallback);
 

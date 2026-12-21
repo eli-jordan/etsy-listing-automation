@@ -1,25 +1,31 @@
 // Etsy's "Update ship by date" dialog, which has no API: opened and filled for the seller,
-// who reads it and presses Etsy's own button. Nothing here presses that button (ADR-0066).
+// who reads it and presses Etsy's own button. Only etsy/send.ts presses it, for a date the
+// seller approved in the app (ADR-0079).
 import { fill, press, waitFor, type Timing } from "./page";
 import { SEL } from "./selectors";
 
 const HALF_DAY = 12 * 60 * 60;
 
-/** The order's own "Order actions" button: the list and the order's drawer each have one, and
- * another buyer's row can be on the page. So it must sit with this order's number and no other
+/** The part of the page that is order `receipt`'s own: the list and the order's drawer each
+ * hold its "Order actions" button, and another buyer's row can be on the page. So it is the
+ * nearest element round one such button that names this order's number and holds no other
  * order's button. The drawer comes last and is the one in front. */
-export function orderMenu(doc: Document, receipt: number): HTMLElement | null {
+export function orderScope(doc: Document, receipt: number): HTMLElement | null {
   const named = new RegExp(`(^|\\D)${receipt}(\\D|$)`);
-  const buttons = [...doc.querySelectorAll<HTMLElement>(SEL.orderActions)];
-  const ours = buttons.filter((button) => {
+  const scopeOf = (button: HTMLElement) => {
     for (let scope = button.parentElement; scope; scope = scope.parentElement) {
-      if (scope.querySelectorAll(SEL.orderActions).length > 1) return false;
-      if (named.test(scope.textContent ?? "") || scope.querySelector(`a[href*="${receipt}"]`)) return true;
+      if (scope.querySelectorAll(SEL.orderActions).length > 1) return null;
+      if (named.test(scope.textContent ?? "") || scope.querySelector(`a[href*="${receipt}"]`)) return scope;
     }
-    return false;
-  });
-  return ours.at(-1) ?? null;
+    return null;
+  };
+  const scopes = [...doc.querySelectorAll<HTMLElement>(SEL.orderActions)].map(scopeOf);
+  return scopes.filter((scope) => scope !== null).at(-1) ?? null;
 }
+
+/** The order's own "Order actions" button. */
+export const orderMenu = (doc: Document, receipt: number): HTMLElement | null =>
+  orderScope(doc, receipt)?.querySelector<HTMLElement>(SEL.orderActions) ?? null;
 
 /** The menu's "Update ship by date", in the menu that is open. Each menu marks itself hidden or
  * not, so only the nearest mark counts: the order's drawer sits in a container Etsy marks hidden

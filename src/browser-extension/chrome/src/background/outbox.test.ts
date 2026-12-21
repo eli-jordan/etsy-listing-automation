@@ -1,0 +1,145 @@
+// The worker's side of an approved send (ADR-0079): claim, open the tab, hand the tab its job,
+// report and close; and a tab that never reports given up at a later poll.
+import { describe, expect, it } from "vitest";
+import type { OutboxSend } from "../api";
+import { RECEIPT, fakeApp, seller } from "./fake-app";
+import { GAVE_UP, OUTBOX_TAB_MS, jobFor, outboxDone, outboxUrl, startOutbox, type OutboxDeps } from "./outbox";
+import { memoryStore } from "./store";
+
+const TEXT = "Hi Hannah, your shirt is on its way!";
+const send = (over: Partial<OutboxSend> = {}): OutboxSend => ({
+  receipt: RECEIPT,
+  kind: "shipped",
+  text: TEXT,
+  conversation_id: 1489203317,
+  ship_by_to: null,
+  attachments: [],
+  ...over,
+});
+
+function setup(overrides: Parameters<typeof fakeApp>[0] = {}) {
+  const { app, calls } = fakeApp(overrides);
+  const opened: string[] = [];
+  const closed: number[] = [];
+  const captured: unknown[] = [];
+  let clock = 1_000_000;
+  const deps: OutboxDeps = {
+    app,
+    store: memoryStore(),
+    now: () => clock,
+    tabs: {
+      open: async (url) => {
+        opened.push(url);
+        return 7;
+      },
+      close: async (tab) => void closed.push(tab),
+    },
+    capture: async (receipt, messages, conversation) => void captured.push({ receipt, messages, conversation }),
+  };
+  const later = (ms: number) => (clock += ms);
+  return { deps, calls, opened, closed, captured, later };
+}
+
+describe("the outbox's address", () => {
+  it("opens the conversation when the app knows it, else the order", () => {
+    expect(outboxUrl(send())).toBe(`https://www.etsy.com/messages/1489203317#studio-assist-outbox=${RECEIPT}`);
+    expect(outboxUrl(send({ conversation_id: null }))).toBe(
+      `https://www.etsy.com/your/orders/sold/new?order_id=${RECEIPT}#studio-assist-outbox=${RECEIPT}`,
+    );
+    expect(outboxUrl(send({ kind: "ship-by-extended", ship_by_to: 1798498740 }))).toContain("/your/orders/sold/new");
+  });
+});
+
+describe("an approved send", () => {
+  it("is claimed before its tab opens, and the tab alone gets the job", async () => {
+    const { deps, calls, opened } = setup();
+
+    expect(await startOutbox(deps, [send()])).toBe(RECEIPT);
+
+    expect(calls).toEqual([["claim", RECEIPT]]);
+    expect(opened).toHaveLength(1);
+    expect(await jobFor(deps, 7)).toEqual(send());
+    expect(await jobFor(deps, 8)).toBeNull();
+    expect(await jobFor(deps, undefined)).toBeNull();
+  });
+
+  it("isn't sent when another Chrome claimed it first", async () => {
+    const { deps, opened } = setup({
+      outboxClaim: async () => {
+        throw new Error("This order has no approved message waiting to send.");
+      },
+    });
+
+    expect(await startOutbox(deps, [send()])).toBeNull();
+    expect(opened).toEqual([]);
+  });
+
+  it("goes one at a time", async () => {
+    const { deps, opened } = setup();
+    await startOutbox(deps, [send()]);
+
+    expect(await startOutbox(deps, [send({ receipt: 2 })])).toBeNull();
+    expect(opened).toHaveLength(1);
+  });
+
+  it("reports what the tab read back, records the thread and closes the tab", async () => {
+    const { deps, calls, closed, captured } = setup();
+    await startOutbox(deps, [send()]);
+    const message = { ...seller("seller-abc", TEXT), at: "2026-12-03T11:58:00.000Z" };
+
+    await outboxDone(deps, 7, { ok: true, message, messages: [message] }, "1489203317");
+
+    expect(calls.at(-1)).toEqual([
+      "outboxSent",
+      { receipt: RECEIPT, message_id: "seller-abc", text: TEXT, at: "2026-12-03T11:58:00.000Z" },
+    ]);
+    expect(captured).toEqual([{ receipt: RECEIPT, messages: [message], conversation: "1489203317" }]);
+    expect(closed).toEqual([7]);
+    expect(await jobFor(deps, 7)).toBeNull();
+  });
+
+  it("reports a failure in the page's words", async () => {
+    const { deps, calls, closed } = setup();
+    await startOutbox(deps, [send()]);
+
+    await outboxDone(deps, 7, { ok: false, error: "Etsy said: no", maybeSent: true });
+
+    expect(calls.at(-1)).toEqual(["outboxFailed", { receipt: RECEIPT, error: "Etsy said: no", maybe_sent: true }]);
+    expect(closed).toEqual([7]);
+  });
+
+  it("ignores a report from a tab that isn't sending", async () => {
+    const { deps, calls, closed } = setup();
+    await startOutbox(deps, [send()]);
+
+    await outboxDone(deps, 9, { ok: true, message: null, messages: [] });
+
+    expect(calls).toEqual([["claim", RECEIPT]]);
+    expect(closed).toEqual([]);
+  });
+
+  it("is given up at a later poll when its tab never reports, as maybe sent", async () => {
+    const { deps, calls, closed, later } = setup();
+    await startOutbox(deps, [send()]);
+    later(OUTBOX_TAB_MS);
+
+    expect(await startOutbox(deps, [send({ receipt: 2 })])).toBe(2);
+
+    expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, error: GAVE_UP, maybe_sent: true }]);
+    expect(closed).toEqual([7]);
+  });
+
+  it("fails without a press when Chrome won't open the tab", async () => {
+    const { deps, calls } = setup();
+    deps.tabs.open = async () => {
+      throw new Error("no window");
+    };
+
+    await startOutbox(deps, [send()]);
+
+    expect(calls.at(-1)).toEqual([
+      "outboxFailed",
+      { receipt: RECEIPT, error: "Chrome didn't open Etsy: no window", maybe_sent: false },
+    ]);
+  });
+});

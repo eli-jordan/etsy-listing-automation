@@ -1,8 +1,9 @@
 // The service worker: the only part that talks to the app (ADR-0066). It wires Chrome's APIs
 // to the logic in send-flow.ts, updates.ts and hourly.ts, which the tests drive directly.
-import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient, type AppClient } from "../api";
+import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient, type AppClient, type ExtensionOrder } from "../api";
 import type { Replies, Request, Status } from "../messages";
 import { runHourly, runSendWatch, type HourlyDeps, type TabResults } from "./hourly";
+import { jobFor, outboxDone, startOutbox, type OutboxDeps } from "./outbox";
 import { sendFlow } from "./send-flow";
 import { chromeStore as store } from "./store";
 import { simulatorApp } from "../simulator";
@@ -127,10 +128,45 @@ async function hourly(simulator: string | null = null) {
   return runHourly(checkDeps(client, simulator));
 }
 
+/** A send's background tab: opened and closed by background/outbox.ts. */
+function outboxDeps(client: AppClient): OutboxDeps {
+  const sends = sendFlow({ app: client, store });
+  return {
+    app: client,
+    store,
+    now: Date.now,
+    tabs: {
+      open: async (url) => {
+        const tab = await chrome.tabs.create({ url, active: false });
+        if (tab.id === undefined) throw new Error("Chrome didn't open the tab.");
+        return tab.id;
+      },
+      close: (tab) => chrome.tabs.remove(tab),
+    },
+    capture: (receipt, messages, conversation) => sends.captured(receipt, messages, conversation),
+  };
+}
+
 async function sendWatch() {
   const client = await app();
   const watch = await client.sendWatch().catch(() => null);
-  if (watch) await runSendWatch(checkDeps(client, null), watch);
+  if (!watch) return;
+  await startOutbox(outboxDeps(client), watch.outbox ?? []).catch((error: unknown) => {
+    console.warn("studio assist: an approved message didn't start", error);
+  });
+  await runSendWatch(checkDeps(client, null), watch);
+}
+
+/** The images that go with a message, as the content script attaches them. */
+async function filesFor(client: AppClient, receipt: number, attachments: ExtensionOrder["attachments"]) {
+  return Promise.all(
+    attachments.map(async ({ role, url }) => {
+      const blob = await client.image(url);
+      const ext = blob.type === "image/jpeg" ? "jpg" : "png";
+      const name = `${role === "design" ? "proof" : "mockup"}-${receipt}.${ext}`;
+      return { name, dataUrl: dataUrl(blob, new Uint8Array(await blob.arrayBuffer())) };
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -178,15 +214,7 @@ const handlers: Handlers = {
     try {
       const client = await app(sender);
       const order = await client.order(receipt, await (await flow(sender)).kindFor(receipt));
-      const files = await Promise.all(
-        order.attachments.map(async ({ role, url }) => {
-          const blob = await client.image(url);
-          const ext = blob.type === "image/jpeg" ? "jpg" : "png";
-          const name = `${role === "design" ? "proof" : "mockup"}-${receipt}.${ext}`;
-          return { name, dataUrl: dataUrl(blob, new Uint8Array(await blob.arrayBuffer())) };
-        }),
-      );
-      return { ok: true, files };
+      return { ok: true, files: await filesFor(client, receipt, order.attachments) };
     } catch (error) {
       return { ok: false, error: describe(error) };
     }
@@ -239,6 +267,20 @@ const handlers: Handlers = {
   },
   async openApp({ path }, sender) {
     await chrome.tabs.create({ url: (await appFor(sender)) + (path ?? "/orders") });
+    return OK;
+  },
+  async outboxJob(_request, sender) {
+    try {
+      const send = await jobFor({ store }, sender.tab?.id);
+      if (!send) return { ok: true, job: null };
+      const files = await filesFor(await app(), send.receipt, send.attachments);
+      return { ok: true, job: { send, files } };
+    } catch (error) {
+      return { ok: false, error: describe(error) };
+    }
+  },
+  async outboxDone({ outcome, conversation }, sender) {
+    await outboxDone(outboxDeps(await app()), sender.tab?.id, outcome, conversation);
     return OK;
   },
   async refreshResult(request, sender) {

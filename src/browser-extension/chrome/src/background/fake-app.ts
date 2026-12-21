@@ -14,7 +14,7 @@ export function fakeApp(overrides: Partial<AppClient> = {}) {
       throw new Error("unused");
     },
     needsYou: async () => ({ orders: [] }),
-    sendWatch: async () => ({ conversations: [], new_conversation: false }),
+    sendWatch: async () => ({ conversations: [], new_conversation: false, outbox: [] }),
     shipByNote: async (_receipt, to) => ({ to, note: null }),
     shipByMoved: async (_receipt, to) => ({ to }),
     messages: async (body) => {
@@ -39,6 +39,9 @@ export function fakeApp(overrides: Partial<AppClient> = {}) {
       calls.push(["attachment", { receipt, messageId, url }]);
       return { status: "photo_check" };
     },
+    outboxClaim: async (receipt) => void calls.push(["claim", receipt]),
+    outboxSent: async (receipt, body) => void calls.push(["outboxSent", { receipt, ...body }]),
+    outboxFailed: async (receipt, body) => void calls.push(["outboxFailed", { receipt, ...body }]),
     ...overrides,
   };
   return { app, calls };

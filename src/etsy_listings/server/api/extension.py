@@ -161,11 +161,12 @@ def claim_outbox(request: Request, receipt: int) -> None:
 @checked.post(
     "/outbox/{receipt}/sent",
     status_code=204,
-    responses=refusals({**_UNCLAIMED, 422: "No message read back"}),
+    responses=refusals({**_UNCLAIMED, 422: "Etsy wouldn't take that ship-by date"}),
 )
 def outbox_sent(request: Request, receipt: int, body: OutboxSent) -> None:
     """The approved message, read back from the conversation, moves the order as the kind the
-    seller approved; a ship-by date Etsy took is recorded."""
+    seller approved; a ship-by date Etsy took is recorded. Without a message read back, the
+    extension checks the order's conversation each minute and its read places the message."""
     said = (
         sent.SellerMessage(message_id=body.message_id, text=body.text, at=body.at)
         if body.message_id

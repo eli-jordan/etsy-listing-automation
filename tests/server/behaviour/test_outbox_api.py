@@ -205,11 +205,19 @@ def test_the_extension_reports_only_what_it_claimed(client: TestClient) -> None:
 
 
 @pytest.mark.usefixtures("shipped")
-def test_a_reported_send_needs_the_message_read_back(client: TestClient) -> None:
+def test_a_send_with_nothing_read_back_waits_for_the_conversations_read(
+    client: TestClient, workspace: Workspace
+) -> None:
+    """A first message started from the order: the tab never showed the conversation."""
     _approve(client)
     client.post(f"{OUTBOX}/claim")
 
-    assert client.post(f"{OUTBOX}/sent", json={}).status_code == 422
+    assert client.post(f"{OUTBOX}/sent", json={}).status_code == 204
+
+    page = client.get(PAGE).json()
+    assert page["outgoing"]["state"] == "sent"
+    assert _step(page, "shipped")["state"] != "done"
+    assert send_watch.watching(workspace, now=datetime.now(UTC)).new_conversation
 
 
 def test_an_unknown_order_has_nothing_to_approve(client: TestClient) -> None:

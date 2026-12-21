@@ -179,21 +179,22 @@ def claim(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing:
 def report_sent(
     workspace: Workspace, receipt: int, message: sent.SellerMessage | None, *, now: datetime
 ) -> Sent | None:
-    """The extension read the message back from the conversation (``message``), or saw Etsy take
-    the new ship-by date: the approved kind moves the order as any send would (ADR-0070). A
-    report after the claim timed out still counts. ``None`` for a ship-by date."""
+    """The extension read the message back from the conversation (``message``): the approved
+    kind moves the order as any send would (ADR-0070). Without one (a ship-by date Etsy took, a
+    first message whose conversation the tab didn't show) the conversation is checked each
+    minute, and its read places the message. A report after the claim timed out still counts.
+    ``None`` when no message was read back."""
     current = _claimed(workspace, receipt)
+    placed = None
     if current.kind == SHIP_BY:
         assert current.ship_by_to is not None, "a ship-by note is approved with its date"
         ship_by.record_extension(workspace, receipt, current.ship_by_to, at=now)
-        send_watch.watch_send(workspace, receipt, now=now)
-        placed = None
-    else:
-        if message is None:
-            raise RefusedError("Say which message the extension read back.")
+    if message is not None and current.kind != SHIP_BY:
         placed = sent.place(
             workspace, receipt, message, inserted=current.kind, reported=True, at=now, approved=True
         )
+    if message is None:
+        send_watch.watch_send(workspace, receipt, now=now)
     done = current.model_copy(
         update={
             "state": "sent",

@@ -43,7 +43,11 @@ export const SEL = {
   updateShipBy: /^update ship by date$/i,
   shipByDate: 'select[name="shipByDate"]', // options are epoch seconds
   shipByNote: 'textarea[name="noteMessage"]',
-  shipByConfirm: 'button[type="submit"]',
+  shipByConfirm: 'button[type="submit"]', // pressed only for a date approved in the app
+  // NOT SEEN ON A REAL PAGE: the order's own way to message its buyer, which starts the first
+  // conversation when there is none. Check on a real order before relying on it
+  // (launch-checklist.md); the buyer simulator's order page has a "Message buyer" link.
+  messageBuyer: /^(message|contact)( the)? buyer$/i,
 
   uploadError: "Something went wrong", // Etsy's banner, e.g. for a 32x32 image
 } as const;
