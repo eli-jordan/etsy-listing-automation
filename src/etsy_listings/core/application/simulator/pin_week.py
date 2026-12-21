@@ -19,7 +19,6 @@ from etsy_listings.core.application.pinterest.weeks import (
     coming_week,
     slide_photos,
     week_shortlist,
-    with_variant,
 )
 from etsy_listings.core.application.simulator.state import RecordedTurn, SimRecords, SimulatorState
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, market_listing
@@ -35,6 +34,7 @@ from etsy_listings.core.pinterest.model import (
     PinSource,
     PinWeek,
     SceneSource,
+    SeoVariant,
     ShortlistEntry,
     SlidesSource,
 )
@@ -54,6 +54,8 @@ _PROMPT: Final = (
 )
 """A seeded scene's prompt, in the labelled lines the skill writes, so Edit prompt fills its
 fields from it; the scene itself is the simulator's stand-in for Kittl's."""
+_LEADS: Final = ("", "Gift Idea: ", "Shirt Ideas: ")
+"""How each seeded variant's title opens."""
 _SEEDED: Final[tuple[Pattern, ...]] = (
     "model",
     "flatlay",
@@ -149,9 +151,32 @@ def seed_pin_week(workspace: Workspace, renders: Renders, *, now: datetime) -> P
         pin = _seeded_pin(workspace, week, n, pattern=pattern, entry=entry, link_base=link_base)
         if not pin.new_board:
             store.put_board(Board(name=pin.board))
-        store.put_pin(with_variant(store, pin, None, now))
+        store.put_pin(_worded(store, pin, entry, now))
         renders.submit(pin.id)
     return week
+
+
+def _worded(store: PinterestStore, pin: Pin, entry: ShortlistEntry, now: datetime) -> Pin:
+    """``pin`` with its listing's next seeded SEO variant: three per listing, written as the
+    ``pinterest-seo`` skill would from the Etsy title and tags (plan, PR 12)."""
+    variants = store.seo(entry.listing_name)
+    if not variants:
+        tags = ", ".join(entry.tags)
+        variants = tuple(
+            SeoVariant(
+                id=f"sim-{n}",
+                title=f"{lead}{entry.title}"[:100],
+                description=f"{entry.title}. {tags}"[:500],
+                keywords=entry.tags[:5],
+                created_at=now,
+            )
+            for n, lead in enumerate(_LEADS, start=1)
+        )
+        store.put_seo(entry.listing_name, variants)
+    held = {p.variant_id for p in store.pins(pin.week_id)}
+    variant = next((v for v in variants if v.id not in held), variants[0])
+    update = {"variant_id": variant.id, "title": variant.title, "description": variant.description}
+    return pin.model_copy(update=update)
 
 
 def _entry(

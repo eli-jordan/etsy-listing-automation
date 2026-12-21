@@ -305,7 +305,10 @@ def test_options_list_the_listing_s_mockups_colours_variants_and_the_boards(
     workspace: Workspace, client: TestClient
 ) -> None:
     pin = _add(client, 1)["id"]
-    PinterestStore(workspace).put_board(Board(name="Hiking Shirts"))
+    store = PinterestStore(workspace)
+    store.put_board(Board(name="Hiking Shirts"))
+    used = SeoVariant(id="v1", title="t", description="d", created_at=PREPARE, used_at=PREPARE)
+    store.put_seo(FIXTURE_LISTING, (used, used.model_copy(update={"id": "v2", "used_at": None})))
 
     options = client.get(f"/api/pinterest/options/{pin}").json()
 
@@ -315,7 +318,11 @@ def test_options_list_the_listing_s_mockups_colours_variants_and_the_boards(
     names = [colour["name"] for colour in options["colours"]]
     assert names[-3:] == ["Black", "White", "Cream"]
     assert options["artwork"] is True
-    assert [v["id"] for v in options["variants"]] == [pin]
+    # Every stored variant, a used one too, so the versions list shows them all.
+    assert [(v["id"], v["used_at"] is None) for v in options["variants"]] == [
+        ("v1", False),
+        ("v2", True),
+    ]
     assert options["boards"] == ["Hiking Shirts"]
 
 
@@ -384,7 +391,34 @@ def test_fill_falls_back_to_the_etsy_title_and_a_new_board_named_for_the_section
     ).json()
 
     assert (pin["title"], pin["description"]) == ("National Park Tee", "National Park Tee")
+    assert pin["variant_id"] is None  # the Etsy title is no SEO variant (PR 12 replaces P3)
+    assert PinterestStore(workspace).seo(PARK_TEE) == ()
     assert (pin["board"], pin["new_board"]) == ("National Parks", True)
+
+
+def test_fill_skips_a_used_variant_and_one_another_pin_of_the_week_holds(
+    workspace: Workspace, client: TestClient
+) -> None:
+    """Fill picks the listing's next unused variant (plan, PR 12)."""
+    variants = [
+        SeoVariant(id=f"v{n}", title=f"Hike {n}", description="Words", created_at=PREPARE)
+        for n in (1, 2, 3)
+    ]
+    used = variants[0].model_copy(update={"used_at": PREPARE})
+    PinterestStore(workspace).put_seo(FIXTURE_LISTING, (used, *variants[1:]))
+
+    first, second = (
+        client.post(
+            f"/api/pinterest/weeks/{WEEK.isoformat()}/fill",
+            json={"slot": slot, "listing": FIXTURE_LISTING},
+        ).json()
+        for slot in (3, 4)
+    )
+
+    assert [(p["variant_id"], p["title"]) for p in (first, second)] == [
+        ("v2", "Hike 2"),
+        ("v3", "Hike 3"),
+    ]
 
 
 def test_the_eligible_listings_put_the_shortlist_first(

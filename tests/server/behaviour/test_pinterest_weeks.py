@@ -27,7 +27,7 @@ from etsy_listings.core.application.pinterest.jobs import (
     pin_week_jobs,
 )
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, market_listing
-from etsy_listings.core.pinterest.model import Board
+from etsy_listings.core.pinterest.model import Board, SeoVariant
 from etsy_listings.core.pinterest.store import PinterestStore
 from etsy_listings.core.push.devices import DeviceStore, Subscription, SubscriptionKeys
 from etsy_listings.core.push.sender import Push, RecordingSender
@@ -219,12 +219,38 @@ def test_the_brief_and_the_run_files(world: World) -> None:
     assert entry["mockups"] == [MOCKUP]
     assert entry["design"] == "designs/take-a-hike.png"
     assert entry["variants"] == []
+    assert entry["needs_variants"] is True  # no variants yet: the agent runs pinterest-seo
     assert json.loads((run / "boards.json").read_text(encoding="utf-8")) == []
     mix = json.loads((run / "mix.json").read_text(encoding="utf-8"))
     # At 7 a week the mix's default 2 AI scenes, from 15 left this month, and 1 video.
     assert (mix["app_made"], mix["scenes"], mix["videos"]) == (4, 2, 1)
     assert mix["scenes_left"] == 15
     assert len(mix["slots"]) == 7
+
+
+USED = PREPARE - timedelta(days=30)
+
+
+@pytest.mark.parametrize(("v2_used_at", "offered"), [(None, ["v2"]), (USED, [])])
+def test_the_shortlist_offers_unused_variants_and_flags_a_listing_with_none_left(
+    world: World, v2_used_at: datetime | None, offered: list[str]
+) -> None:
+    """A variant used at upload is never offered again; a listing whose variants are all used
+    is reported as needing new ones (plan, PR 12)."""
+    PinterestStore(world.workspace).put_seo(
+        FIXTURE_LISTING,
+        (
+            SeoVariant(id="v1", title="t", description="d", created_at=USED, used_at=USED),
+            SeoVariant(id="v2", title="t", description="d", created_at=USED, used_at=v2_used_at),
+        ),
+    )
+    _built(world)
+
+    run = world.workspace.pinterest_dir() / WEEK.isoformat() / "run"
+    shortlist = json.loads((run / "shortlist.json").read_text(encoding="utf-8"))
+    [entry] = [e for e in shortlist["entries"] if e["listing_name"] == FIXTURE_LISTING]
+    assert [v["id"] for v in entry["variants"]] == offered
+    assert entry["needs_variants"] is (offered == [])
 
 
 def test_an_empty_signals_cache_is_refreshed_from_etsy_before_the_shortlist(
@@ -284,9 +310,27 @@ def test_pin_add_fills_a_slot_and_renders_its_image(world: World) -> None:
     assert pin["link"] == f"https://naturallyinkedstudio.etsy.com/listing/{HIKE}"
     assert (pin["board"], pin["new_board"]) == ("New Years Eve Shirts", True)
     assert pin["reasons"]["seasonal"][0]["id"] == "new-years-eve"
-    # P3: the agent's wording is stored as the pin's only variant.
-    [variant] = PinterestStore(world.workspace).seo(FIXTURE_LISTING)
-    assert (variant.id, variant.title) == (pin["variant_id"], pin["title"])
+    # Wording given without --variant is the agent's own: no SEO variant (PR 12 replaces P3).
+    assert pin["variant_id"] is None
+    assert PinterestStore(world.workspace).seo(FIXTURE_LISTING) == ()
+
+
+def test_pin_add_takes_an_unused_variant_and_refuses_a_used_one(world: World) -> None:
+    PinterestStore(world.workspace).put_seo(
+        FIXTURE_LISTING,
+        (
+            SeoVariant(id="used", title="t", description="d", created_at=PREPARE, used_at=PREPARE),
+            SeoVariant(id="fresh", title="t", description="d", created_at=PREPARE),
+        ),
+    )
+    _built(world)
+
+    refused = _add("--new-board", variant="used")
+    taken = _add("--new-board", variant="fresh")
+
+    assert [error["field"] for error in _answer(refused)["errors"]] == ["variant"]
+    assert "used" in _answer(refused)["errors"][0]["message"]
+    assert _answer(taken)["pin"]["variant_id"] == "fresh"
 
 
 def test_pin_add_returns_every_refusal_at_once(world: World) -> None:

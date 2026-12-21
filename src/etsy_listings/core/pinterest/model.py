@@ -101,6 +101,9 @@ class ShortlistEntry(_Model):
     """Its design file, workspace-relative, for artwork alone; ``None`` for a custom listing."""
     variants: tuple[SeoVariant, ...] = ()
     """Its unused SEO variants."""
+    needs_variants: bool = False
+    """It has no unused variant: the agent writes new ones with the ``pinterest-seo`` skill
+    before pinning it (plan, PR 12)."""
 
 
 class Shortlist(_Model):

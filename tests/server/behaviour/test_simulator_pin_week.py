@@ -86,6 +86,20 @@ def test_the_simulator_starts_with_a_seeded_ready_week_rendered_for_real(
                 assert client.get(pin["media_url"]).status_code == 200
 
 
+def test_each_seeded_pin_takes_one_of_its_listing_s_seeded_seo_variants(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    """So the Details tab's versions list has several to pick from (plan, PR 12)."""
+    with _simulator(workspace, tmp_path) as client:
+        week = client.get("/api/pinterest/weeks/current").json()
+        pin = week["slots"][0]["pin"]
+        options = client.get(f"/api/pinterest/options/{pin['id']}").json()
+
+        assert len(options["variants"]) == 3
+        chosen = next(v for v in options["variants"] if v["id"] == pin["variant_id"])
+        assert (chosen["title"], chosen["description"]) == (pin["title"], pin["description"])
+
+
 def test_a_listing_with_4_gallery_images_seeds_a_slideshow_with_its_cover(
     workspace: Workspace, tmp_path: Path
 ) -> None:

@@ -31,7 +31,6 @@ from etsy_listings.core.application.pinterest.weeks import (
     gallery,
     next_pin_id,
     slot_refusal,
-    with_variant,
 )
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import Listing
@@ -292,8 +291,8 @@ def _reworded(store: PinterestStore, pin: Pin, changes: PinChanges) -> Pin:
 
 
 def _hand_wording(changes: PinChanges) -> dict[str, object]:
-    """A hand edit's title and description; the pin then keeps no variant. Hand edits become
-    stored variants with PR 12's SEO variants."""
+    """A hand edit's title and description; the pin then keeps no variant and shows its own
+    words as "Edited" (interactions, *Pin details*)."""
     update: dict[str, object] = {}
     for name, longest in (("title", TITLE_MAX), ("description", DESCRIPTION_MAX)):
         value = getattr(changes, name)
@@ -416,11 +415,11 @@ def fill(
             reasons=_NONE if entry is None else entry.reasons,
             title=(variant.title if variant else title)[:TITLE_MAX],
             description=(variant.description if variant else title)[:DESCRIPTION_MAX],
+            variant_id=None if variant is None else variant.id,
             board=board,
             new_board=new_board,
             link=read_pinterest(workspace).model.posting.link_base + str(found.signals.etsy_id),
         )
-        pin = with_variant(store, pin, None if variant is None else variant.id, now)
         store.put_pin(pin)
     renders.submit(pin.id)
     return _pin(store, pin.id)

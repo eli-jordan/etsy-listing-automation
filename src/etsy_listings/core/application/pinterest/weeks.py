@@ -44,7 +44,6 @@ from etsy_listings.core.pinterest.model import (
     PinSource,
     PinWeek,
     SceneSource,
-    SeoVariant,
     Shortlist,
     ShortlistEntry,
     SlidesSource,
@@ -105,8 +104,8 @@ class PinFields(_Model):
     title: str
     description: str
     variant: str | None = None
-    """An SEO variant of the listing's that this wording is; without one the wording becomes
-    the pin's only variant (plan, P3)."""
+    """An unused SEO variant of the listing's that this wording is; without one the wording is
+    the agent's own and the pin has no variant, as after a hand edit."""
     board: str
     new_board: bool = False
     """Set exactly when ``board`` isn't one of the account's boards yet."""
@@ -269,14 +268,17 @@ def candidates(workspace: Workspace, now: datetime) -> list[Candidate]:
 def _with_files(
     workspace: Workspace, store: PinterestStore, entry: ShortlistEntry
 ) -> ShortlistEntry:
-    """The entry with what the agent picks a pin's source and wording from."""
+    """The entry with what the agent picks a pin's source and wording from: a variant used at
+    upload is never offered again."""
     name = entry.listing_name
     listing = workspace.load_listing(name)
+    unused = tuple(v for v in store.seo(name) if v.used_at is None)
     return entry.model_copy(
         update={
             "mockups": gallery(workspace, name, listing),
             "design": design_ref(workspace, name, listing),
-            "variants": tuple(v for v in store.seo(name) if v.used_at is None),
+            "variants": unused,
+            "needs_variants": not unused,
         }
     )
 
@@ -408,11 +410,12 @@ def add_pin(
             reasons=entry.reasons,
             title=new.title.strip(),
             description=new.description.strip(),
+            variant_id=new.variant or None,
             board=new.board.strip(),
             new_board=new.new_board,
             link=read_pinterest(workspace).model.posting.link_base + str(entry.etsy_id),
         )
-        store.put_pin(with_variant(store, pin, new.variant, now))
+        store.put_pin(pin)
         if isinstance(source, SceneSource):
             use_scene(workspace, now=now)
     renders.submit(pin.id)
@@ -448,13 +451,14 @@ def replace_pin(
                 "media": PinMedia(),
                 "title": fields.title.strip(),
                 "description": fields.description.strip(),
+                "variant_id": fields.variant or None,
                 "board": fields.board.strip(),
                 "new_board": fields.new_board,
                 "history": (*own.history, own.source) if source != own.source else own.history,
                 "remaking": None,
             }
         )
-        store.put_pin(with_variant(store, pin, fields.variant, now))
+        store.put_pin(pin)
         if isinstance(source, SceneSource) and source != own.source:
             use_scene(workspace, now=now)
     renders.submit(pin_id)
@@ -712,8 +716,16 @@ def _wording_refusals(
     for name, (value, longest) in text.items():
         if not 1 <= len(value.strip()) <= longest:
             refused[name] = f"give a {name} of 1 to {longest} characters, not {len(value.strip())}"
-    if fields.variant and fields.variant not in {v.id for v in store.seo(listing)}:
+    if not fields.variant:
+        return
+    variant = next((v for v in store.seo(listing) if v.id == fields.variant), None)
+    if variant is None:
         refused["variant"] = f"{listing} has no SEO variant {fields.variant}"
+    elif variant.used_at is not None:
+        # A repeat pin uses a variant it hasn't used before (spec, *Wording*).
+        refused["variant"] = (
+            f"{fields.variant} was used on an earlier pin: pick an unused one from shortlist.json"
+        )
 
 
 def _board_refusal(store: PinterestStore, fields: PinFields, refused: dict[str, str]) -> None:
@@ -732,17 +744,6 @@ def exists_in(workspace: Workspace, ref: str) -> bool:
         return workspace.resolve(ref, workspace.root).is_file()
     except ValueError:  # an absolute path, or one outside the workspace
         return False
-
-
-def with_variant(store: PinterestStore, pin: Pin, variant: str | None, now: datetime) -> Pin:
-    """Until PR 12 the agent's own wording is the pin's only variant (plan, P3), stored under
-    the pin's id so a remake's new wording replaces it."""
-    if variant is not None:
-        return pin.model_copy(update={"variant_id": variant})
-    kept = tuple(v for v in store.seo(pin.listing_name) if v.id != pin.id)
-    own = SeoVariant(id=pin.id, title=pin.title, description=pin.description, created_at=now)
-    store.put_seo(pin.listing_name, (*kept, own))
-    return pin.model_copy(update={"variant_id": pin.id})
 
 
 def _answer(
