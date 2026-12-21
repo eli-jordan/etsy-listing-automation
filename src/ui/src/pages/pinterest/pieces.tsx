@@ -237,7 +237,7 @@ export function PinFacts({ pin, boards }: { pin: Pin; boards: readonly string[] 
           Links to
         </dt>
         <dd className="pp-facts__link">
-          <Link to={`/listings/${encodeURIComponent(pin.listing_name)}`}>{pin.listing_name}</Link>
+          <Link to={`/listings/${encodeURIComponent(pin.listing_name)}`}>{pin.listing_title}</Link>
           {pin.link && (
             <a className="pp-facts__etsy" href={pin.link} target="_blank" rel="noreferrer">
               Etsy ↗

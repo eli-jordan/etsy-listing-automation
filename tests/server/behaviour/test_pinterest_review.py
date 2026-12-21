@@ -167,6 +167,15 @@ def test_no_week_yet_is_a_404(workspace: Workspace, client: TestClient) -> None:
 # Approve, skip, undo, remove
 
 
+def test_each_pin_carries_its_listing_s_title_for_links_to(client: TestClient) -> None:
+    """Pin details' Links to names the listing by its title (interactions, *Pin details*)."""
+    pin = _add(client, 1)["id"]
+
+    [first, *_] = _week(client)["slots"]
+    assert first["pin"]["listing_title"] == NYE["title"]
+    assert _patch(client, pin, status="approved").json()["listing_title"] == NYE["title"]
+
+
 def test_approve_skip_undo_and_remove(client: TestClient) -> None:
     pin = _add(client, 1)["id"]
 
