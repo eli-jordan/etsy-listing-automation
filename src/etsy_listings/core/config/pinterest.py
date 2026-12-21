@@ -2,7 +2,7 @@
 posting and the seller's occasions (technical design, *Configuration: pinterest.yaml*).
 
 Seller-edited YAML beside ``settings.yaml`` (ADR-0078). A missing file reads as these defaults,
-the twelve seeded occasions included; the first save writes them out."""
+the seeded occasions included; the first save writes them out."""
 
 from __future__ import annotations
 
@@ -111,32 +111,104 @@ class Occasion(_Model):
 _SEEDS: Final = """\
 - {id: new-years-eve, name: New Year's Eve, rule: {kind: fixed, month: 12, day: 31}, lead_days: 30,
    sections: [New Years Eve], keywords: [new year, nye]}
+- {id: new-year-fitness, name: New Year Fitness Goals, rule: {kind: month, month: 2},
+   lead_days: 48, keywords: [fitness, gym, workout, yoga, pilates, pickleball, running]}
+- {id: engagement-season, name: Engagement Season, rule: {kind: month, month: 2}, lead_days: 92,
+   keywords: [engaged, engagement, fiance, fiancee, she said yes, bride to be, future mrs]}
+- {id: girls-trip, name: Girls' Trip Season, rule: {kind: month, month: 2}, lead_days: 62,
+   keywords: [girls trip, girls weekend, besties]}
+- {id: 100th-day-of-school, name: 100th Day of School, rule: {kind: month, month: 2},
+   lead_days: 30, keywords: [100 days of school, 100th day]}
+- {id: mardi-gras, name: Mardi Gras, rule: {kind: month, month: 2}, lead_days: 30,
+   keywords: [mardi gras, fat tuesday, nola]}
 - {id: valentines, name: Valentine's Day, rule: {kind: fixed, month: 2, day: 14}, lead_days: 45,
    sections: [Valentine's Day], keywords: [valentine, galentine, love]}
 - {id: black-history-month, name: Black History Month, rule: {kind: month, month: 2},
    lead_days: 30, sections: [Black History Month], keywords: [black history, melanin]}
+- {id: womens-day, name: International Women's Day, rule: {kind: fixed, month: 3, day: 8},
+   lead_days: 30, keywords: [womens day, women's day, feminist, girl power]}
+- {id: reading-month, name: Read Across America, rule: {kind: month, month: 3}, lead_days: 30,
+   keywords: [read across america, book lover, bookish, reading, librarian]}
 - {id: st-patricks, name: St Patrick's Day, rule: {kind: fixed, month: 3, day: 17}, lead_days: 45,
    keywords: [st patrick, shamrock, irish]}
+- {id: spring-break, name: Spring Break and Family Vacation, rule: {kind: month, month: 4},
+   lead_days: 59, keywords: [spring break, family vacation, family trip]}
 - {id: easter, name: Easter, rule: {kind: easter}, lead_days: 30, keywords: [easter, bunny]}
+- {id: autism-awareness, name: Autism Awareness Month, rule: {kind: month, month: 4},
+   lead_days: 30, keywords: [autism, autistic, neurodiversity, neurodivergent]}
+- {id: national-pet-day, name: National Pet Day, rule: {kind: fixed, month: 4, day: 11},
+   lead_days: 30,
+   keywords: [pet, pets, dog mom, cat mom, dog dad, cat dad, dog lover, cat lover]}
+- {id: cinco-de-mayo, name: Cinco de Mayo, rule: {kind: fixed, month: 5, day: 5}, lead_days: 30,
+   keywords: [cinco de mayo, fiesta]}
+- {id: teacher-appreciation, name: Teacher Appreciation Day,
+   rule: {kind: nth_weekday, month: 5, weekday: mon, n: 1, offset_days: 1}, lead_days: 30,
+   keywords: [teacher, teaching, educator]}
+- {id: nurses-week, name: National Nurses Week, rule: {kind: fixed, month: 5, day: 6},
+   lead_days: 30, keywords: [nurse, nursing, rn]}
+- {id: mental-health-month, name: Mental Health Awareness Month, rule: {kind: month, month: 5},
+   lead_days: 21, keywords: [mental health, self care, anxiety, therapy]}
 - {id: mothers-day, name: Mother's Day, rule: {kind: nth_weekday, month: 5, weekday: sun, n: 2},
    lead_days: 45, keywords: [mom, mother, mama]}
+- {id: graduation, name: Graduation and Last Day of School, rule: {kind: month, month: 6},
+   lead_days: 61, keywords: [graduation, graduate, grad, class of, senior, last day of school]}
 - {id: pride, name: Pride, rule: {kind: month, month: 6}, lead_days: 21,
    keywords: [pride, rainbow, lgbtq]}
 - {id: fathers-day, name: Father's Day, rule: {kind: nth_weekday, month: 6, weekday: sun, n: 3},
    lead_days: 45, keywords: [dad, father]}
+- {id: juneteenth, name: Juneteenth, rule: {kind: fixed, month: 6, day: 19}, lead_days: 30,
+   keywords: [juneteenth, freedom day, black history]}
+- {id: fourth-of-july, name: Fourth of July, rule: {kind: fixed, month: 7, day: 4},
+   lead_days: 45,
+   keywords: [4th of july, fourth of july, independence day, patriotic, red white and blue, usa]}
+- {id: christmas-in-july, name: Christmas in July, rule: {kind: month, month: 7}, lead_days: 7,
+   sections: [Christmas], keywords: [christmas in july]}
+- {id: summer-travel, name: Summer Vacation and Cruises, rule: {kind: month, month: 8},
+   lead_days: 92, keywords: [cruise, vacation, travel, beach, road trip]}
+- {id: camping-season, name: Camping and Hiking Season, rule: {kind: month, month: 8},
+   lead_days: 92,
+   keywords: [camping, camper, hiking, hiker, outdoors, adventure, national park, mountains]}
+- {id: wedding-season, name: Wedding and Bachelorette Season, rule: {kind: month, month: 9},
+   lead_days: 180,
+   keywords: [wedding, bride, bridal, bridesmaid, bachelorette, groom, mr and mrs, just married]}
+- {id: back-to-school, name: Back to School, rule: {kind: month, month: 9}, lead_days: 62,
+   keywords: [back to school, first day of school, kindergarten, teacher]}
+- {id: oktoberfest, name: Oktoberfest, rule: {kind: fixed, month: 10, day: 3}, lead_days: 45,
+   keywords: [oktoberfest, prost, beer, bavarian]}
+- {id: sober-october, name: Sober October, rule: {kind: month, month: 10}, lead_days: 21,
+   keywords: [sober, sobriety, recovery]}
+- {id: women-in-business, name: Women in Business Month, rule: {kind: month, month: 10},
+   lead_days: 21, keywords: [small business, boss lady, entrepreneur]}
+- {id: infant-loss-awareness, name: Pregnancy and Infant Loss Awareness Month,
+   rule: {kind: month, month: 10}, lead_days: 21,
+   keywords: [infant loss, pregnancy loss, angel baby, in loving memory, memorial]}
 - {id: halloween, name: Halloween, rule: {kind: fixed, month: 10, day: 31}, lead_days: 60,
    keywords: [halloween, spooky, skeleton]}
+- {id: adoption-month, name: National Adoption Month, rule: {kind: month, month: 11},
+   lead_days: 21, keywords: [adoption, adopted, gotcha day, foster]}
+- {id: fall, name: Fall, rule: {kind: month, month: 11}, lead_days: 61,
+   keywords: [fall, autumn, pumpkin, harvest, sweater weather]}
+- {id: fall-sports, name: Fall Sports Season, rule: {kind: month, month: 11}, lead_days: 61,
+   keywords: [football, game day, soccer, volleyball, cheer]}
 - {id: thanksgiving, name: Thanksgiving,
    rule: {kind: nth_weekday, month: 11, weekday: thu, n: 4}, lead_days: 30,
    keywords: [thanksgiving, thankful]}
 - {id: black-friday, name: Black Friday,
    rule: {kind: nth_weekday, month: 11, weekday: thu, n: 4, offset_days: 1}, lead_days: 14,
    sections: [Artistic, Geek Humor], keywords: [gift]}
+- {id: hanukkah, name: Hanukkah, rule: {kind: month, month: 12}, lead_days: 30,
+   keywords: [hanukkah, chanukah, menorah, dreidel]}
+- {id: grandparent-gifts, name: Grandparent Gifts, rule: {kind: month, month: 12}, lead_days: 30,
+   keywords: [grandma, grandpa, nana, grandparent, gigi]}
 - {id: christmas, name: Christmas, rule: {kind: fixed, month: 12, day: 25}, lead_days: 60,
    sections: [Christmas], keywords: [christmas, xmas, santa]}
 """
-"""Names, rules and leads from the prototype's occasions.ts (feat/pinterest-pin-prototypes-1);
-its sections and keywords are suggestions the seller changes on This Year (spec, *This Year*)."""
+"""The prototype's twelve (feat/pinterest-pin-prototypes-1) plus the dated events and seasons of
+the Creative Seller Yearly Niche Calendar; its year-round niches, such as birthdays, have no
+date to pin towards. A season spanning months is its last month, with ``lead_days`` reaching
+back to the season's start (Wedding and Bachelorette Season: March to September). Hanukkah and
+Mardi Gras move each year, so they take the month they usually fall in. Sections and keywords are
+suggestions the seller changes on This Year (spec, *This Year*)."""
 
 SEEDED_OCCASIONS: Final[tuple[Occasion, ...]] = tuple(
     Occasion.model_validate(row) for row in yaml.safe_load(_SEEDS)
@@ -263,7 +335,7 @@ class PinterestSettings(_Model):
     @field_validator("occasions", mode="before")
     @classmethod
     def absent_is_none(cls, value: object) -> object:
-        # ``occasions:`` written empty means none, not the seeded twelve.
+        # ``occasions:`` written empty means none, not the seeded ones.
         return () if value is None else value
 
     @field_validator("occasions")

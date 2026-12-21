@@ -23,11 +23,11 @@ def test_an_empty_document_takes_the_specs_defaults() -> None:
     assert settings.agent.timeout_minutes == 60
 
 
-def test_the_twelve_common_occasions_are_seeded() -> None:
+def test_the_common_occasions_are_seeded_with_new_year_s_eve_first() -> None:
     names = [occasion.name for occasion in PinterestSettings().occasions]
 
-    assert names == [
-        "New Year's Eve",
+    assert names[0] == "New Year's Eve"
+    for name in (
         "Valentine's Day",
         "Black History Month",
         "St Patrick's Day",
@@ -39,7 +39,12 @@ def test_the_twelve_common_occasions_are_seeded() -> None:
         "Thanksgiving",
         "Black Friday",
         "Christmas",
-    ]
+        "Teacher Appreciation Day",
+        "Back to School",
+        "Wedding and Bachelorette Season",
+    ):
+        assert name in names
+    assert len(names) == len(set(names))
 
 
 def test_occasions_written_empty_means_none() -> None:

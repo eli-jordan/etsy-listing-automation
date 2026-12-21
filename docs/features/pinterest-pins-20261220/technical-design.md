@@ -100,8 +100,8 @@ user of `T3Client` and `core/push` here.
 
 Seller-edited YAML at the workspace root, beside `settings.yaml` (ADR-0078: seller-edited files
 stay YAML). It is read and written through the workspace settings pattern with comment-preserving
-edits (ADR-0055). A missing file means the defaults, and the twelve seeded occasions are written
-on the first save.
+edits (ADR-0055). A missing file means the defaults, and the seeded occasions (the prototype's twelve plus the
+Creative Seller Yearly Niche Calendar's dated events and seasons) are written on the first save.
 
 ```yaml
 schedule:

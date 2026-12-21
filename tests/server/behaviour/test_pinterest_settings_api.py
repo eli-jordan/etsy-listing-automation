@@ -12,7 +12,7 @@ import yaml
 from fastapi.testclient import TestClient
 from httpx import Response
 
-from etsy_listings.core.config.pinterest import Shares
+from etsy_listings.core.config.pinterest import SEEDED_OCCASIONS, Shares
 from etsy_listings.core.pinterest.adjust import AutoValues, MixShares, write_auto
 from etsy_listings.core.pinterest.scenes import use_scene
 from etsy_listings.core.workspace.workspace import Workspace
@@ -66,7 +66,7 @@ def test_the_first_save_writes_the_seeded_occasions_and_the_design_agent(
     }
     written = _yaml(workspace_root)
     assert written["schedule"]["pins_per_week"] == 10
-    assert len(written["occasions"]) == 12
+    assert len(written["occasions"]) == len(SEEDED_OCCASIONS)
     assert written["occasions"][0]["name"] == "New Year's Eve"
     assert written["agent"]["provider"] == "claudeAgent"
 

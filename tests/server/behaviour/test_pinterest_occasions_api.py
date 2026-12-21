@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from PIL import Image
 
+from etsy_listings.core.config.pinterest import SEEDED_OCCASIONS
+
 from tests.support.builders import copy_listing
 
 ETSY = {"description": {"lead": ""}, "renewal": "manual"}
@@ -76,14 +78,14 @@ def _rows(answer: Response) -> dict[str, dict[str, Any]]:
 
 
 @pytest.mark.usefixtures("shop")
-def test_with_no_file_the_twelve_seeded_occasions_are_listed_in_date_order(
+def test_with_no_file_the_seeded_occasions_are_listed_in_date_order(
     client: TestClient,
 ) -> None:
     answer = client.get("/api/pinterest/occasions")
 
     assert answer.status_code == 200, answer.text
     rows = answer.json()["occasions"]
-    assert len(rows) == 12
+    assert len(rows) == len(SEEDED_OCCASIONS)
     days = [row["day"] for row in rows]
     assert days == sorted(days)
     assert answer.json()["sections"] == ["New Years Eve", "Party"]
@@ -104,7 +106,7 @@ def test_an_added_occasion_is_active_within_its_lead_and_counts_its_matches(
 
     assert answer.status_code == 200, answer.text
     rows = _rows(answer)
-    assert len(rows) == 14
+    assert len(rows) == len(SEEDED_OCCASIONS) + 2
     assert (rows["soon"]["active"], rows["later"]["active"]) == (True, False)
     assert rows["soon"]["day"] == soon.isoformat()
     assert rows["soon"]["start"] == (soon - timedelta(days=10)).isoformat()
@@ -153,13 +155,13 @@ def test_an_occasion_with_a_date_its_month_doesnt_have_is_refused(
     assert not (workspace_root / "pinterest.yaml").exists()
 
 
-def test_deleting_a_seeded_occasion_leaves_the_other_eleven(client: TestClient) -> None:
+def test_deleting_a_seeded_occasion_leaves_the_others(client: TestClient) -> None:
     answer = client.delete(
         "/api/pinterest/occasions/pride", headers={"If-Match": _revision(client)}
     )
 
     assert answer.status_code == 200, answer.text
-    assert len(answer.json()["occasions"]) == 11
+    assert len(answer.json()["occasions"]) == len(SEEDED_OCCASIONS) - 1
     assert "pride" not in _rows(client.get("/api/pinterest/occasions"))
 
 
