@@ -1996,10 +1996,16 @@
     height: 200px;
   }
 }
-.ps-tiles {
-  margin: 0;
+ul.ps-tiles {
+  margin-top: 0;
   padding: 0;
   list-style: none;
+}
+.pt-inset ul {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pt-inset li > * {
+  flex: none;
 }
 .pt-inset img {
   width: 24px;
@@ -2010,7 +2016,7 @@
 .pt-inset li {
   gap: 8px;
 }
-.pt-inset__title {
+.pt-inset li > .pt-inset__title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
