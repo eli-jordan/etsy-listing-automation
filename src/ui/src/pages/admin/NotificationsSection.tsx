@@ -243,7 +243,7 @@ const KINDS: [Kind, string, string][] = [
   [
     "pinterest",
     "Pinterest pins",
-    "Next week's pins ready to review, and a Pinterest task the agent couldn't finish.",
+    "Next week's pins ready, Sunday's reminder of pins still to review, a pin that didn't post, and a Pinterest task the agent couldn't finish.",
   ],
   ["rollup", "Morning roll-up", "What's still waiting, once a day. Skipped when nothing is."],
 ];

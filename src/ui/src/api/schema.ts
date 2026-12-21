@@ -9736,7 +9736,8 @@ export interface components {
       orders: boolean;
       /**
        * Pinterest
-       * @description Weekly Pinterest pins: next week's pins ready, and a turn the agent couldn't finish.
+       * @description Weekly Pinterest pins: next week's pins ready, the Sunday reminder of pins still to review,
+       *     a pin that didn't post, and a turn the agent couldn't finish.
        * @default true
        */
       pinterest: boolean;

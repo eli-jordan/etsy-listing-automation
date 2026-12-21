@@ -21,7 +21,8 @@ class NotificationsSettings(BaseModel):
     alerts: bool = True
     """Shop alerts: syncing, messages, the Etsy sign-in and backups."""
     pinterest: bool = True
-    """Weekly Pinterest pins: next week's pins ready, and a turn the agent couldn't finish."""
+    """Weekly Pinterest pins: next week's pins ready, the Sunday reminder of pins still to review,
+    a pin that didn't post, and a turn the agent couldn't finish."""
     rollup: bool = True
     """The morning roll-up."""
     rollup_time: str = "10:00"

@@ -11798,7 +11798,7 @@
           },
           "pinterest": {
             "default": true,
-            "description": "Weekly Pinterest pins: next week's pins ready, and a turn the agent couldn't finish.",
+            "description": "Weekly Pinterest pins: next week's pins ready, the Sunday reminder of pins still to review,\na pin that didn't post, and a turn the agent couldn't finish.",
             "title": "Pinterest",
             "type": "boolean"
           },
