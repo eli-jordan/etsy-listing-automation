@@ -4113,6 +4113,18 @@
             "title": "Receipt",
             "type": "integer"
           },
+          "ship_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By"
+          },
           "unread": {
             "title": "Unread",
             "type": "boolean"
@@ -17540,6 +17552,25 @@
         "title": "SimQuestion",
         "type": "object"
       },
+      "SimShipByMove": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "note"
+        ],
+        "title": "SimShipByMove",
+        "type": "object"
+      },
       "SimVariant": {
         "properties": {
           "colour": {
@@ -30259,6 +30290,69 @@
           }
         },
         "summary": "Send Message",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/{receipt}/ship-by": {
+      "post": {
+        "description": "Etsy's *Update ship by date* dialog: the receipt's ship-by date moves, and the note goes\nto the buyer.",
+        "operationId": "move_ship_by_api_simulator_conversations__receipt__ship_by_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimShipByMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such receipt or conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Ship By",
         "tags": [
           "simulator"
         ]

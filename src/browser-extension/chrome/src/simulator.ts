@@ -13,6 +13,21 @@ export function simulatorApp(pageUrl: string | undefined): string | null {
   }
 }
 
+/** A buyer simulator whose page Chrome showed, and when. */
+export interface SeenSimulator {
+  origin: string;
+  at: number;
+}
+
+/** A simulator's page open in the last twelve hours: the minute poll also sends the messages
+ * approved in its app. */
+const SIMULATOR_FOR_MS = 12 * 3_600_000;
+
+export function recentSimulator(seen: SeenSimulator | null, now: number, sellersApp: string): string | null {
+  if (!seen || now - seen.at >= SIMULATOR_FOR_MS || seen.origin === sellersApp) return null;
+  return seen.origin;
+}
+
 /** The simulator page says so in a meta tag; any other localhost page is left alone. */
 export const isSimulatorPage = (doc: Document) =>
   doc.querySelector('meta[name="studio-assist-simulator"]') !== null;

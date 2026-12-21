@@ -3357,6 +3357,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/simulator/conversations/{receipt}/ship-by": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Move Ship By
+     * @description Etsy's *Update ship by date* dialog: the receipt's ship-by date moves, and the note goes
+     *     to the buyer.
+     */
+    post: operations["move_ship_by_api_simulator_conversations__receipt__ship_by_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/simulator/conversations/{receipt}/skip-deadline": {
     parameters: {
       query?: never;
@@ -5812,6 +5833,8 @@ export interface components {
       place: string;
       /** Receipt */
       receipt: number;
+      /** Ship By */
+      ship_by?: string | null;
       /** Unread */
       unread: boolean;
     };
@@ -11628,6 +11651,16 @@ export interface components {
        * @enum {string}
        */
       type: "photo" | "text" | "choice";
+    };
+    /** SimShipByMove */
+    SimShipByMove: {
+      /** Note */
+      note: string;
+      /**
+       * To
+       * Format: date-time
+       */
+      to: string;
     };
     /** SimVariant */
     SimVariant: {
@@ -19860,6 +19893,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  move_ship_by_api_simulator_conversations__receipt__ship_by_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SimShipByMove"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SimMessageOut"];
+        };
+      };
+      /** @description No such receipt or conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

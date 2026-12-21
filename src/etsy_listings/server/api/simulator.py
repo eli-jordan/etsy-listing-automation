@@ -108,6 +108,8 @@ class ConversationSummary(BaseModel):
     has it."""
     follow_up: str | None
     """The follow-ups' status, while they own the order."""
+    ship_by: datetime | None = None
+    """Etsy's ship-by date, which the order page's *Update ship by date* moves."""
 
 
 class SimulatorOverview(BaseModel):
@@ -225,6 +227,7 @@ def overview(request: Request, _mode: Mode) -> SimulatorOverview:
                 order=_order(found.order),
                 phase=status.phase if status else None,
                 follow_up=status.label if status and status.followed else None,
+                ship_by=status.receipt.follow_up.ship_by if status else None,
             )
         )
     return SimulatorOverview(
@@ -359,6 +362,24 @@ async def send_message(
         text=text,
         files=uploaded,
         now=datetime.now(UTC),
+    )
+    return _message(message)
+
+
+class SimShipByMove(BaseModel):
+    to: datetime
+    note: str
+
+
+@router.post(
+    "/conversations/{receipt}/ship-by",
+    responses=refusals({**_NOT_SIMULATOR, 404: "No such receipt or conversation"}),
+)
+def move_ship_by(request: Request, receipt: int, body: SimShipByMove, _mode: Mode) -> SimMessageOut:
+    """Etsy's *Update ship by date* dialog: the receipt's ship-by date moves, and the note goes
+    to the buyer."""
+    message = conversations.move_ship_by(
+        _state(request), receipt, to=body.to, note=body.note, now=datetime.now(UTC)
     )
     return _message(message)
 

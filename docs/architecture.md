@@ -1268,7 +1268,11 @@ the extension itself (ADR-0079): the per-minute send-watch poll lists the app's 
 worker claims one and opens its conversation (or the order) in a background tab, and the
 content script there (`content/outbox.ts`, `etsy/send.ts`) checks the page names the order,
 attaches, presses Send and reports the message it reads back to `/outbox/{receipt}/sent`,
-which moves the order as the approved kind. The next capture reports a seller message the worker hasn't
+which moves the order as the approved kind. Before the buyer has a conversation it sends from
+the order's drawer, whose *Message buyer* opens a reply box there; the conversation's next
+read places that message. A buyer simulator whose page Chrome showed in the last twelve hours
+is polled too: its approved messages go through its own Etsy-shaped pages (the drawer, the
+reply box and the *Update ship by date* dialog), each Etsy with its own outbox task. The next capture reports a seller message the worker hasn't
 seen to `/sent`, with the inserted kind, before posting the thread to `/messages`. The
 hourly check follows inbox pages in a background tab, captures read and unread conversations
 through the latest order date shown on each thread, and restores any unread marks it found.

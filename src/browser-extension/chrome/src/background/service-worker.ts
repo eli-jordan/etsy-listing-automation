@@ -1,12 +1,12 @@
 // The service worker: the only part that talks to the app (ADR-0066). It wires Chrome's APIs
 // to the logic in send-flow.ts, updates.ts and hourly.ts, which the tests drive directly.
-import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient, type AppClient, type ExtensionOrder } from "../api";
+import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient, type AppClient, type ExtensionOrder, type OutboxSend } from "../api";
 import type { Replies, Request, Status } from "../messages";
 import { runHourly, runSendWatch, type HourlyDeps, type TabResults } from "./hourly";
 import { jobFor, outboxDone, startOutbox, type OutboxDeps } from "./outbox";
 import { sendFlow } from "./send-flow";
 import { chromeStore as store } from "./store";
-import { simulatorApp } from "../simulator";
+import { recentSimulator, simulatorApp, type SeenSimulator } from "../simulator";
 import { checkForUpdate } from "./updates";
 
 const LOADED = chrome.runtime.getManifest().version_name ?? "dev";
@@ -128,8 +128,9 @@ async function hourly(simulator: string | null = null) {
   return runHourly(checkDeps(client, simulator));
 }
 
-/** A send's background tab: opened and closed by background/outbox.ts. */
-function outboxDeps(client: AppClient): OutboxDeps {
+/** A send's background tab: opened and closed by background/outbox.ts. `simulator`: the send
+ * goes through a buyer simulator's pages instead of Etsy's. */
+function outboxDeps(client: AppClient, simulator: string | null = null): OutboxDeps {
   const sends = sendFlow({ app: client, store });
   return {
     app: client,
@@ -144,17 +145,31 @@ function outboxDeps(client: AppClient): OutboxDeps {
       close: (tab) => chrome.tabs.remove(tab),
     },
     capture: (receipt, messages, conversation) => sends.captured(receipt, messages, conversation),
+    ...(simulator && { etsyUrl: simulator }),
   };
+}
+
+const SIMULATOR_SEEN = "simulatorSeen";
+
+async function startSending(client: AppClient, sends: OutboxSend[], simulator: string | null = null) {
+  await startOutbox(outboxDeps(client, simulator), sends).catch((error: unknown) => {
+    console.warn("studio assist: an approved message didn't start", error);
+  });
 }
 
 async function sendWatch() {
   const client = await app();
   const watch = await client.sendWatch().catch(() => null);
-  if (!watch) return;
-  await startOutbox(outboxDeps(client), watch.outbox ?? []).catch((error: unknown) => {
-    console.warn("studio assist: an approved message didn't start", error);
-  });
-  await runSendWatch(checkDeps(client, null), watch);
+  if (watch) {
+    await startSending(client, watch.outbox ?? []);
+    await runSendWatch(checkDeps(client, null), watch);
+  }
+  const seen = await store.get<SeenSimulator>(SIMULATOR_SEEN);
+  const simulator = recentSimulator(seen ?? null, Date.now(), await appUrl());
+  if (!simulator) return;
+  const simulated = appClient(simulator, LOADED);
+  const asked = await simulated.sendWatch().catch(() => null);
+  if (asked) await startSending(simulated, asked.outbox ?? [], simulator);
 }
 
 /** The images that go with a message, as the content script attaches them. */
@@ -271,16 +286,18 @@ const handlers: Handlers = {
   },
   async outboxJob(_request, sender) {
     try {
-      const send = await jobFor({ store }, sender.tab?.id);
+      const simulator = simulatorApp(sender.tab?.url);
+      const send = await jobFor({ store, ...(simulator && { etsyUrl: simulator }) }, sender.tab?.id);
       if (!send) return { ok: true, job: null };
-      const files = await filesFor(await app(), send.receipt, send.attachments);
+      const files = await filesFor(await app(sender), send.receipt, send.attachments);
       return { ok: true, job: { send, files } };
     } catch (error) {
       return { ok: false, error: describe(error) };
     }
   },
   async outboxDone({ outcome, conversation }, sender) {
-    await outboxDone(outboxDeps(await app()), sender.tab?.id, outcome, conversation);
+    const deps = outboxDeps(await app(sender), simulatorApp(sender.tab?.url));
+    await outboxDone(deps, sender.tab?.id, outcome, conversation);
     return OK;
   },
   async refreshResult(request, sender) {
@@ -291,6 +308,8 @@ const handlers: Handlers = {
 };
 
 chrome.runtime.onMessage.addListener((request: Request, sender, reply) => {
+  const simulator = simulatorApp(sender.tab?.url);
+  if (simulator) void store.set(SIMULATOR_SEEN, { origin: simulator, at: Date.now() });
   const handler = handlers[request.type] as (r: Request, s: chrome.runtime.MessageSender) => Promise<unknown>;
   handler(request, sender).then(reply, (error: unknown) => reply({ ok: false, error: describe(error) }));
   return true;

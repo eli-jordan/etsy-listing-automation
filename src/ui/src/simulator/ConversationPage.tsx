@@ -267,17 +267,19 @@ function avatar(initial: string): string {
 }
 
 /** Etsy's reply box: the extension attaches files through the hidden file input and fills
- * the textarea; Send posts both as the seller. */
-function ReplyBox({
+ * the textarea; Send posts both as the seller. `initial` is what Etsy fills it with. */
+export function ReplyBox({
   hidden,
   send,
   say,
+  initial = "",
 }: {
   hidden: boolean;
   send: (text: string, files: File[]) => Promise<void>;
   say: Say;
+  initial?: string;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -324,6 +326,7 @@ function ReplyBox({
       )}
       <textarea
         id="message-simulator"
+        name="message"
         className="sim-textarea"
         placeholder="Type your reply"
         value={text}

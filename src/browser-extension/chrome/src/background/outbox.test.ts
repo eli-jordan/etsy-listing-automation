@@ -74,6 +74,19 @@ describe("an approved send", () => {
     expect(opened).toEqual([]);
   });
 
+  it("runs in a buyer simulator beside Etsy, each with its own tab", async () => {
+    const etsy = setup();
+    const simulator = setup();
+    const sim = { ...simulator.deps, store: etsy.deps.store, etsyUrl: "http://localhost:8100" };
+    await startOutbox(etsy.deps, [send()]);
+
+    expect(await startOutbox(sim, [send({ receipt: 9000000001, conversation_id: null })])).toBe(9000000001);
+
+    expect(simulator.opened).toEqual(["http://localhost:8100/your/orders/sold?order_id=9000000001#studio-assist-outbox=9000000001"]);
+    expect((await jobFor(etsy.deps, 7))?.receipt).toBe(RECEIPT);
+    expect((await jobFor(sim, 7))?.receipt).toBe(9000000001);
+  });
+
   it("goes one at a time", async () => {
     const { deps, opened } = setup();
     await startOutbox(deps, [send()]);

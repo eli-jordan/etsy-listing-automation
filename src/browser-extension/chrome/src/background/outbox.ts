@@ -43,12 +43,15 @@ export function outboxUrl(send: OutboxSend, etsy = ETSY): string {
   return `${etsy}/your/orders/sold?order_id=${send.receipt}${hash}`;
 }
 
-const current = (store: Store) => store.get<OutboxTask | null>(TASK);
+/** Etsy's sends and a buyer simulator's each keep their own task. */
+type TaskDeps = Pick<OutboxDeps, "store" | "etsyUrl">;
+const key = ({ etsyUrl }: TaskDeps) => (etsyUrl ? `${TASK}:${etsyUrl}` : TASK);
+const current = (deps: TaskDeps) => deps.store.get<OutboxTask | null>(key(deps));
 
 /** At each poll: gives up a tab that never reported, then starts the oldest approved message
  * while no other send runs. Returns the receipt it started, else null. */
 export async function startOutbox(deps: OutboxDeps, sends: OutboxSend[]): Promise<number | null> {
-  const running = await current(deps.store);
+  const running = await current(deps);
   if (running && deps.now() - running.at < OUTBOX_TAB_MS) return null;
   if (running) await finish(deps, running, { ok: false, error: GAVE_UP, maybeSent: true });
   const [send] = sends;
@@ -59,10 +62,10 @@ export async function startOutbox(deps: OutboxDeps, sends: OutboxSend[]): Promis
     return null; // another Chrome claimed it, or the seller cancelled it since the poll
   }
   const task: OutboxTask = { send, tab: null, at: deps.now() };
-  await deps.store.set(TASK, task);
+  await deps.store.set(key(deps), task);
   try {
     const tab = await deps.tabs.open(outboxUrl(send, deps.etsyUrl));
-    await deps.store.set(TASK, { ...task, tab });
+    await deps.store.set(key(deps), { ...task, tab });
   } catch (error) {
     await finish(deps, task, { ok: false, error: `Chrome didn't open Etsy: ${error instanceof Error ? error.message : String(error)}`, maybeSent: false });
   }
@@ -70,8 +73,8 @@ export async function startOutbox(deps: OutboxDeps, sends: OutboxSend[]): Promis
 }
 
 /** The job for the tab that asks: null when this tab sends nothing. */
-export async function jobFor(deps: Pick<OutboxDeps, "store">, tab: number | undefined): Promise<OutboxSend | null> {
-  const task = await current(deps.store);
+export async function jobFor(deps: TaskDeps, tab: number | undefined): Promise<OutboxSend | null> {
+  const task = await current(deps);
   return task && tab !== undefined && task.tab === tab ? task.send : null;
 }
 
@@ -80,14 +83,14 @@ export async function jobFor(deps: Pick<OutboxDeps, "store">, tab: number | unde
 export async function outboxDone(
   deps: OutboxDeps, tab: number | undefined, outcome: SendOutcome, conversation: string | null = null,
 ): Promise<void> {
-  const task = await current(deps.store);
+  const task = await current(deps);
   if (!task || tab === undefined || task.tab !== tab) return;
   await finish(deps, task, outcome, conversation);
 }
 
 async function finish(deps: OutboxDeps, task: OutboxTask, outcome: SendOutcome, conversation: string | null = null) {
   const { receipt } = task.send;
-  await deps.store.set(TASK, null);
+  await deps.store.set(key(deps), null);
   try {
     await report(deps, receipt, outcome, conversation);
   } catch (error) {

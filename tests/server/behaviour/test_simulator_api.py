@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import Iterator, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,6 +17,7 @@ from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB, cust
 from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.application.simulator.clients import simulator_clients
+from etsy_listings.core.application.simulator.state import SimulatorState
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.orders import OrderStore, Version, transitions
@@ -138,6 +139,7 @@ def test_a_purchase_is_taken_in_at_once_with_its_photo_answers_and_note(
     assert row["buyer"] == "Maya Reyes"
     assert row["last_message"] == "A birthday present!"
     assert row["order"]["status"] == "photo_check"
+    assert datetime.fromisoformat(row["ship_by"]) == OrderStore(workspace).require(receipt).ship_by
 
 
 def test_refuses_a_variant_the_listing_does_not_offer(client: TestClient) -> None:
@@ -178,6 +180,25 @@ def test_the_buyer_and_the_seller_write_in_the_conversation(client: TestClient) 
     assert conversation["unread"] is False
 
     assert client.post(f"{url}/messages", data={"sender": "buyer", "text": " "}).status_code == 422
+
+
+def test_update_ship_by_date_moves_etsys_date_and_sends_the_note(
+    client: TestClient, workspace: Workspace
+) -> None:
+    receipt = _buy(client)
+    [row] = client.get("/api/simulator").json()["conversations"]
+    to = datetime.fromisoformat(row["ship_by"]) + timedelta(days=7)
+
+    answer = client.post(
+        f"/api/simulator/conversations/{receipt}/ship-by",
+        json={"to": to.isoformat(), "note": "Your order ships a week later."},
+    )
+
+    assert answer.status_code == 200, answer.text
+    last = client.get(f"/api/simulator/conversations/{receipt}").json()["messages"][-1]
+    assert (last["sender"], last["text"]) == ("seller", "Your order ships a week later.")
+    [stored] = SimulatorState(workspace.root).read().receipts
+    assert {t["expected_ship_date"] for t in stored["transactions"]} == {int(to.timestamp())}
 
 
 def test_marks_conversations_read_and_unread_as_the_inbox_toolbar_does(client: TestClient) -> None:
