@@ -5,7 +5,7 @@ threads."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -115,6 +115,31 @@ def test_a_listing_with_4_gallery_images_seeds_a_slideshow_with_its_cover(
         assert video["media"]["render"] == "done", video["media"]["render_error"]
         assert client.get(video["media_url"]).headers["content-type"] == "video/mp4"
         assert client.get(video["cover_url"]).headers["content-type"] == "image/jpeg"
+
+
+def test_four_posted_weeks_before_it_have_read_back_stats_and_auto_adjust_s_values(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    """So Pin stats, Pin details' On Pinterest and Settings' automatic values can be clicked
+    through and screenshotted (plan, PR 13)."""
+    with _simulator(workspace, tmp_path) as client:
+        week = date.fromisoformat(client.get("/api/pinterest/weeks/current").json()["id"])
+        start, end = week - timedelta(weeks=4), week - timedelta(days=1)
+        stats = client.get(
+            "/api/pinterest/stats", params={"from": start.isoformat(), "to": end.isoformat()}
+        ).json()
+        settings = client.get("/api/pinterest/settings").json()
+        last = client.get(f"/api/pinterest/weeks/{(week - timedelta(weeks=1)).isoformat()}").json()
+
+    assert stats["read"] is True
+    assert stats["pins"] == 24
+    assert len(stats["weeks"]) == 4
+    assert stats["outbound_clicks"] > 0
+    assert stats["top"][0]["image_url"] is not None
+    assert settings["automatic"] is not None
+    posted = [slot["pin"] for slot in last["slots"] if slot["pin"] is not None]
+    assert {pin["status"] for pin in posted} == {"posted"}
+    assert all(pin["url"] and pin["stats"] for pin in posted)
 
 
 def test_a_restart_keeps_the_seeded_week_as_it_is(workspace: Workspace, tmp_path: Path) -> None:

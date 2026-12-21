@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Final, override
 
 from PIL import Image
 
 from etsy_listings.core.ai.host import LOCAL_CLI_HOST
 from etsy_listings.core.application.pinterest.config import read_pinterest
+from etsy_listings.core.application.pinterest.readback import run_adjust
 from etsy_listings.core.application.pinterest.weeks import (
     Renders,
     coming_week,
@@ -31,7 +32,9 @@ from etsy_listings.core.pinterest.model import (
     MockupSource,
     Pattern,
     Pin,
+    PinMedia,
     PinSource,
+    PinStats,
     PinWeek,
     SceneSource,
     SeoVariant,
@@ -153,7 +156,79 @@ def seed_pin_week(workspace: Workspace, renders: Renders, *, now: datetime) -> P
             store.put_board(Board(name=pin.board))
         store.put_pin(_worded(store, pin, entry, now))
         renders.submit(pin.id)
+    _seed_posted_weeks(workspace, store, week)
     return week
+
+
+_POSTED_WEEKS: Final = 4
+_CLICKS: Final[dict[Pattern, int]] = {
+    "mockup": 1,
+    "artwork": 1,
+    "model": 2,
+    "flatlay": 2,
+    "video": 3,
+}
+"""A seeded pin's outbound clicks a week since it posted, so the types differ on Pin stats."""
+
+
+def _seed_posted_weeks(workspace: Workspace, store: PinterestStore, week: PinWeek) -> None:
+    """Four weeks before the seeded one, their pins posted and read back each Monday since,
+    then auto-adjust run as a read-back would: Pin stats, a posted pin's details and Settings'
+    automatic values have something to show (plan, PR 13). Each repeats the seeded week's pins
+    that render, with their images."""
+    renderable = [slot for n, slot in enumerate(week.slots, start=1) if n != _FAILED_SLOT]
+    pins = [p for p in store.pins(week.id) if p.slot_at in renderable]
+    for back in range(_POSTED_WEEKS, 0, -1):
+        shift = timedelta(weeks=back)
+        past = PinWeek(
+            id=week.id - shift,
+            status="done",
+            created_at=week.created_at - shift,
+            ready_at=week.created_at - shift,
+            slots=tuple(slot - shift for slot in week.slots),
+        )
+        store.put_week(past)
+        for n, pin in enumerate(pins, start=1):
+            store.put_pin(_posted(pin, past, n, shift, week))
+    run_adjust(workspace, store, read_pinterest(workspace).model, week.created_at)
+
+
+def _posted(pin: Pin, past: PinWeek, n: int, shift: timedelta, week: PinWeek) -> Pin:
+    assert pin.slot_at is not None
+    slot = pin.slot_at - shift
+    # The seeded week's own image, once its render is done.
+    folder = f".state/pinterest/{week.id.isoformat()}/media/{pin.id}"
+    video = pin.pattern == "video"
+    media = PinMedia(
+        file=f"{folder}.mp4" if video else f"{folder}.jpg",
+        cover=f"{folder}-cover.jpg" if video else None,
+        render="done",
+    )
+    sundays = [week.id - timedelta(days=1 + 7 * k) for k in range(_POSTED_WEEKS)]
+    stats = tuple(
+        PinStats(
+            read_at=datetime.combine(sunday + timedelta(days=1), time(9), UTC),
+            range_end=sunday,
+            impressions=150 * weeks,
+            saves=2 * weeks,
+            outbound_clicks=(_CLICKS[pin.pattern] + n % 2) * weeks,
+        )
+        for sunday in sorted(sundays)
+        if (weeks := (sunday - slot.date()).days // 7 + 1) > 0
+    )
+    return pin.model_copy(
+        update={
+            "id": f"{past.id.isoformat()}-{n}",
+            "week_id": past.id,
+            "slot_at": slot,
+            "status": "posted",
+            "media": media,
+            "url": f"https://www.pinterest.com/pin/{past.id:%m%d}{n}/",
+            "stats": stats,
+            "new_board": False,
+            "remaking": None,
+        }
+    )
 
 
 def _worded(store: PinterestStore, pin: Pin, entry: ShortlistEntry, now: datetime) -> Pin:

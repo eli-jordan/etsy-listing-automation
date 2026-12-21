@@ -206,7 +206,7 @@ def week_readback(
             )
         for each in store.weeks():
             settle_new_boards(store, each.id)
-        _adjust(workspace, store, settings, readback.sent_at)
+        run_adjust(workspace, store, settings, readback.sent_at)
         done = readback.model_copy(update={"done_at": now})
         store.put_week(week.model_copy(update={"readback": done}))
     return answer
@@ -268,7 +268,7 @@ def _read(pin: Pin, seen: FoundPin, snapshot: PinStats) -> Pin:
     )
 
 
-def _adjust(
+def run_adjust(
     workspace: Workspace, store: PinterestStore, settings: PinterestSettings, now: datetime
 ) -> None:
     """Auto-adjust from where each value stands: the last automatic one while auto is on,
