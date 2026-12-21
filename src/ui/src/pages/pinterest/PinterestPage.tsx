@@ -1,5 +1,5 @@
 // The Pinterest page (interactions, *Page head and tabs*): the week under review, then This
-// Year and Settings (plan, PR 8), and Pin stats, which PR 13 fills (plan, PR 6). A phone shows the week as
+// Year and Settings (plan, PR 8), and Pin stats (plan, PR 13). A phone shows the week as
 // a list with each pin's page over it (plan, PR 7).
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import type { ReactNode } from "react";
@@ -12,6 +12,7 @@ import { useIsPhone } from "../../phone/usePhone";
 import { loadFailure, useData } from "../../shell/query";
 import { DesktopWeek } from "./DesktopWeek";
 import { PhoneWeek } from "./PhoneWeek";
+import { PinStatsTab } from "./PinStats";
 import { SettingsTab } from "./Settings";
 import { YearTab } from "./Year";
 import {
@@ -33,8 +34,6 @@ const ADDRESS: Record<PinterestTab, string> = {
   stats: "/pinterest/stats",
   settings: "/pinterest/settings",
 };
-
-const STATS_LATER = "Pin stats arrive here once pins have posted.";
 
 function PinterestTabs({ value, week }: { value: PinterestTab; week: PinWeek | null | undefined }) {
   const navigate = useNavigate();
@@ -140,7 +139,7 @@ export function PinterestPage() {
       <WeekHead week={read.data} tab={tab} />
       {tab === "week" && <WeekBody read={read} />}
       {tab === "year" && <YearTab />}
-      {tab === "stats" && <EmptyState>{STATS_LATER}</EmptyState>}
+      {tab === "stats" && <PinStatsTab />}
       {tab === "settings" && <SettingsTab />}
     </div>
   );

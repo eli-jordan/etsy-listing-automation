@@ -1813,3 +1813,207 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+/* Pin stats (interactions, *Pin stats*), lifted from the prototype: tiles, the chart, the range
+   dropdown and the top pins inset. */
+.ps-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ps-tile {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.ps-tile b {
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+.pp-results__tiles {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  margin-bottom: var(--space-6);
+}
+.pp-chart {
+  margin: 0;
+}
+.pp-chart__legend {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.pp-chart__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pp-chart__key {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.pp-chart__bars {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+  height: 220px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-divider);
+}
+.pp-chart__col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.pp-chart__stack {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
+}
+.pp-chart__seg {
+  display: block;
+  flex-basis: 0;
+}
+.pp-chart__x {
+  position: absolute;
+  bottom: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--text-2xs);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.pp-chart__key--app,
+.pp-chart__seg--app {
+  background: var(--color-accent);
+}
+.pp-chart__key--scene,
+.pp-chart__seg--scene {
+  background: var(--color-accent-2);
+}
+.pp-chart__key--video,
+.pp-chart__seg--video {
+  background: var(--color-warning);
+}
+.pp-chart__bars {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.pp-chart--dense .pp-chart__bars {
+  gap: 4px;
+}
+.pp-chart--dense .pp-chart__col:nth-child(even) .pp-chart__x {
+  visibility: hidden;
+}
+.pt-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.pt-range__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  min-width: 200px;
+}
+.pt-range__dates {
+  display: flex;
+  gap: var(--space-2);
+}
+.pt-chart__area {
+  position: relative;
+}
+.pt-inset {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 230px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 8%);
+  font-size: var(--text-sm);
+}
+.pt-inset__head {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+.pt-inset ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.pt-inset li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pt-inset li b {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .pt-inset {
+    position: static;
+    width: auto;
+    margin-top: 28px;
+    box-shadow: none;
+  }
+  .pt-chart__area {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .pt-range__dates {
+    width: 100%;
+  }
+  .pt-range__dates .ps-field {
+    flex: 1;
+  }
+}
+.pt-chart .pp-chart__bars {
+  height: 300px;
+}
+@media (max-width: 700px) {
+  .pt-chart .pp-chart__bars {
+    height: 200px;
+  }
+}
+.ps-tiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pt-inset img {
+  width: 24px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.pt-inset li {
+  gap: 8px;
+}
+.pt-inset__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
