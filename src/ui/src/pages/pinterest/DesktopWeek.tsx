@@ -10,7 +10,7 @@ import { LoadingLine } from "../../components/ui/EmptyState";
 import { Tabs } from "../../components/ui/Tabs";
 import { useData } from "../../shell/query";
 import { PinDetails } from "./PinDetails";
-import { PatternLabel, PinImage, StatusTag, TypeChip, WhyChip } from "./pieces";
+import { PatternLabel, PinImage, PinStatusTag, PostingNote, TypeChip, WhyChip } from "./pieces";
 import {
   fillListingsQuery,
   longWeekday,
@@ -72,7 +72,7 @@ function CardBody({ pin }: { pin: Pin }) {
       <span className="pad-main">
         <span className="pad-title">{pin.title}</span>
         <span className="pad-chips">
-          {pin.status !== "pending" && <StatusTag status={pin.status} />}
+          {pin.status !== "pending" && <PinStatusTag pin={pin} />}
           <WhyChip pin={pin} />
           <TypeChip pattern={pin.pattern} />
         </span>
@@ -354,7 +354,7 @@ function PinPanel({ pin }: { pin: Pin }) {
             { id: "details", label: "Details" },
           ]}
         />
-        <StatusTag status={pin.status} at={pin.slot_at} />
+        <PinStatusTag pin={pin} dated />
         {!pin.locked && (
           <button
             type="button"
@@ -366,6 +366,7 @@ function PinPanel({ pin }: { pin: Pin }) {
           </button>
         )}
       </div>
+      <PostingNote pin={pin} />
       {tab === "pin" ? (
         <div className="pp-pane">
           <PinImage pin={pin} className="pp-pane__pic" />
@@ -380,7 +381,8 @@ function PinPanel({ pin }: { pin: Pin }) {
 }
 
 /** The warnings above the list (interactions, *States and failures*). */
-export function WeekAlerts({ week, failure }: { week: PinWeek; failure: string }) {
+export function WeekAlerts({ week, actions }: { week: PinWeek; actions: WeekActions }) {
+  const { failure } = actions;
   const days = week.empty === 1 ? "1 day has" : `${week.empty} days have`;
   return (
     <>
@@ -392,6 +394,24 @@ export function WeekAlerts({ week, failure }: { week: PinWeek; failure: string }
       {week.timed_out && week.empty > 0 && (
         <Alert tone="warn" className="mb-4">
           {days} no pin. Fill them or leave them empty.
+        </Alert>
+      )}
+      {week.needs_you && (
+        <Alert tone="danger" className="mb-4">
+          <div className="pp-needs-you">
+            <p>
+              <strong>Pinterest posting needs you</strong>
+              <br />
+              {week.needs_you}
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void actions.retryWeek()}
+            >
+              Try again
+            </button>
+          </div>
         </Alert>
       )}
       {failure && (
@@ -427,7 +447,7 @@ export function DesktopWeek({ week, actions }: { week: PinWeek; actions: WeekAct
   else panel = <EmptyPanel slot={selected} onFill={() => setFilling(selected.slot)} />;
   return (
     <WeekContext.Provider value={context}>
-      <WeekAlerts week={week} failure={actions.failure} />
+      <WeekAlerts week={week} actions={actions} />
       <div className="pp-split">
         <ul className="pad-list" aria-label="The week's pins">
           {week.slots.map((slot) => (

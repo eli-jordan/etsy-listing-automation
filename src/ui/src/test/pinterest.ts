@@ -55,6 +55,7 @@ export function pinWeek(
     thread_id: "thread-1",
     ready_at: "2026-12-26T09:30:00-05:00",
     timed_out: false,
+    needs_you: null,
     slots,
     empty: slots.filter((s) => s.pin === null).length,
     ...over,

@@ -11,6 +11,7 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PushPinIcon } from "@phosphor-icons/react/dist/csr/PushPin";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
+import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Menu } from "../../components/ui/Menu";
@@ -21,6 +22,7 @@ import { useData } from "../../shell/query";
 import {
   dayOfMonth,
   clockTime,
+  didntPost,
   monthDay,
   optionsQuery,
   type Pattern,
@@ -124,15 +126,55 @@ const STATUS: Record<PinStatus, [string, string, ReactNode]> = {
   removed: ["Removed", "tag tag-neutral", null],
 };
 
+const DIDNT_POST: [string, string, ReactNode] = [
+  "Didn't post",
+  "tag tag-warn",
+  <WarningCircleIcon key="i" weight="bold" aria-hidden="true" />,
+];
+
+/** The pin's status chip; with its slot, its day too: "To review · Mon Dec 28". An approved
+ * pin that the check didn't find says "Didn't post" (interactions, *States and failures*). */
+export function PinStatusTag({ pin, dated = false }: { pin: Pin; dated?: boolean }) {
+  return <StatusTag status={pin.status} at={dated ? pin.slot_at : null} failed={didntPost(pin)} />;
+}
+
 /** The status chip; with the pin's slot, its day too: "To review · Mon Dec 28". */
-export function StatusTag({ status, at }: { status: PinStatus; at?: string | null }) {
-  const [text, cls, icon] = STATUS[status];
+export function StatusTag({
+  status,
+  at,
+  failed = false,
+}: {
+  status: PinStatus;
+  at?: string | null;
+  failed?: boolean;
+}) {
+  const [text, cls, icon] = failed ? DIDNT_POST : STATUS[status];
   return (
     <span className={`${cls} pp-status`}>
       {icon}
       {at ? `${text} · ${weekday(at)} ${monthDay(at)}` : text}
     </span>
   );
+}
+
+/** Why a pin didn't post, with Try again, or why it was missed. */
+export function PostingNote({ pin }: { pin: Pin }) {
+  const { actions } = useWeek();
+  if (didntPost(pin))
+    return (
+      <div className="pp-posting">
+        <p className="pp-note pp-note--warn">{pin.error}</p>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => void actions.retryPin(pin.id)}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  if (pin.status === "dropped" && pin.error) return <p className="pp-note">{pin.error}</p>;
+  return null;
 }
 
 /* ——— The image ——— */

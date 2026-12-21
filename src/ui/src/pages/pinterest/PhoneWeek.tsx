@@ -29,7 +29,8 @@ import {
   EditText,
   PatternLabel,
   PinImage,
-  StatusTag,
+  PinStatusTag,
+  PostingNote,
 } from "./pieces";
 import {
   approvable,
@@ -146,7 +147,7 @@ function PinRow({
           <span className="pl-row__text">
             <span className="pl-row__when">{when(slot.at)}</span>
             <span className="pl-row__title">{pin ? pin.title : "No pin"}</span>
-            {pin ? <StatusTag status={pin.status} /> : <span className="pp-note">Tap to fill</span>}
+            {pin ? <PinStatusTag pin={pin} /> : <span className="pp-note">Tap to fill</span>}
           </span>
           <CaretRightIcon className="flex-none text-ink-faint" aria-hidden="true" />
         </button>
@@ -364,8 +365,9 @@ function PhonePinPage({ id }: { id: string }) {
           <div className="pd-body">
             <PatternLabel pin={pin} />
             <span>
-              <StatusTag status={pin.status} at={pin.slot_at} />
+              <PinStatusTag pin={pin} dated />
             </span>
+            <PostingNote pin={pin} />
             <PinDetails
               pin={pin}
               sheets={{ changeImage: () => setSheet("image"), editText: () => setSheet("text") }}
@@ -418,7 +420,7 @@ export function PhoneWeek({
   return (
     <WeekContext.Provider value={context}>
       <div className="pl-week">
-        <WeekAlerts week={week} failure={actions.failure} />
+        <WeekAlerts week={week} actions={actions} />
         <PhoneWeekList week={week} actions={actions} />
       </div>
       {pin !== undefined && <PhonePinPage id={pin} />}

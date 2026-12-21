@@ -123,6 +123,12 @@ export function useWeekActions(week: PinWeek) {
       ),
     approveAll: () =>
       run(() => dataOf(client.POST("/api/pinterest/weeks/{week}/approve-all", weekPath)), showWeek),
+    /** Try again on a pin that didn't post: approved again for the next upload. */
+    retryPin: (pin: string) =>
+      run(() => dataOf(client.POST("/api/pinterest/pins/{pin}/retry", path(pin))), showPin),
+    /** The posting-needs-you banner's Try again: the app sends the turn on its next run. */
+    retryWeek: () =>
+      run(() => dataOf(client.POST("/api/pinterest/weeks/{week}/retry", weekPath)), showWeek),
     fill: (slot: number, listing: string) =>
       run(
         () =>
@@ -193,6 +199,9 @@ export function weekMeta(week: PinWeek): string {
   const when = `${postingDays(week.slots)}, ${usualTime(week.slots)} ET`;
   return `${monthDay(monday)} – ${monthDay(sunday)} · ${when} · ${approved} of ${week.slots.length} approved`;
 }
+
+/** An approved pin the check after its upload didn't find on Pinterest: "Didn't post". */
+export const didntPost = (pin: Pin) => pin.status === "approved" && pin.error != null;
 
 /** Pins Approve all would approve: waiting for review with their image done. */
 export const approvable = (week: PinWeek) =>

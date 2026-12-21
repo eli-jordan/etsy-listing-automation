@@ -1723,3 +1723,29 @@
   flex: 1;
   min-width: 0;
 }
+
+/* ——— Posting (interactions, *States and failures*) ——— */
+
+.pad-row.is-dropped,
+.pl-row.is-dropped {
+  opacity: 0.55;
+}
+
+.pp-posting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pp-needs-you {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 1;
+}
+
+.pp-needs-you p {
+  margin: 0;
+}
