@@ -10,7 +10,15 @@ import { LoadingLine } from "../../components/ui/EmptyState";
 import { Tabs } from "../../components/ui/Tabs";
 import { useData } from "../../shell/query";
 import { PinDetails } from "./PinDetails";
-import { PatternLabel, PinImage, PinStatusTag, PostingNote, TypeChip, WhyChip } from "./pieces";
+import {
+  imageBusy,
+  PatternLabel,
+  PinImage,
+  PinStatusTag,
+  PostingNote,
+  TypeChip,
+  WhyChip,
+} from "./pieces";
 import {
   canApprove,
   fillListingsQuery,
@@ -69,10 +77,11 @@ function RowActions({ pin }: { pin: Pin }) {
 function CardBody({ pin }: { pin: Pin }) {
   return (
     <>
-      <PinImage pin={pin} />
+      <PinImage pin={pin} compact />
       <span className="pad-main">
         <span className="pad-title">{pin.title}</span>
         <span className="pad-chips">
+          {imageBusy(pin) && <span className="tag tag-neutral">{imageBusy(pin)}</span>}
           {pin.status !== "pending" && <PinStatusTag pin={pin} />}
           <WhyChip pin={pin} />
           <TypeChip pattern={pin.pattern} />

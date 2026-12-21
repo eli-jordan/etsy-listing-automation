@@ -181,11 +181,28 @@ export function PostingNote({ pin }: { pin: Pin }) {
 
 /* ——— The image ——— */
 
+/** What the pin's image is waiting for, in words: "Remaking…", "Rendering…", or nothing. */
+export function imageBusy(pin: Pin): string | null {
+  if (pin.remaking != null) return "Remaking…";
+  return pin.media.render === "pending" ? "Rendering…" : null;
+}
+
 /** The rendered pin: a 2:3 picture, a spinner while it renders, a broken picture when the
- * render failed (interactions, *States and failures*). The logo is in the render itself. */
-export function PinImage({ pin, className = "" }: { pin: Pin; className?: string }) {
+ * render failed (interactions, *States and failures*). The logo is in the render itself.
+ * `compact` (the desktop list's thumbnail, too small for words) names the spinner instead of
+ * writing beside it; the card says it in a chip. */
+export function PinImage({
+  pin,
+  className = "",
+  compact = false,
+}: {
+  pin: Pin;
+  className?: string;
+  compact?: boolean;
+}) {
   const { render } = pin.media;
   const remaking = pin.remaking != null;
+  const busy = imageBusy(pin);
   return (
     <figure className={`pp-img ${remaking ? "is-remaking" : ""} ${className}`.trim()}>
       {pin.media_url && render !== "failed" && (
@@ -196,10 +213,10 @@ export function PinImage({ pin, className = "" }: { pin: Pin; className?: string
           draggable={false}
         />
       )}
-      {(render === "pending" || remaking) && (
-        <span className="pp-img__busy" role="status">
+      {busy && (
+        <span className="pp-img__busy" role="status" aria-label={compact ? busy : undefined}>
           <Spinner />
-          <span>{remaking ? "Remaking…" : "Rendering…"}</span>
+          {!compact && <span>{busy}</span>}
         </span>
       )}
       {render === "failed" && (

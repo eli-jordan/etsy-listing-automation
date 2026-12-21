@@ -1787,3 +1787,12 @@
 .pp-img.is-remaking .pp-img__photo {
   opacity: 0.45;
 }
+
+/* The desktop list's thumbnail: a smaller spinner; the card's chip says what it waits for. */
+.pad-row .pp-img__busy {
+  padding: 0;
+}
+.pad-row .pp-img__busy .spinner {
+  width: 18px;
+  height: 18px;
+}
