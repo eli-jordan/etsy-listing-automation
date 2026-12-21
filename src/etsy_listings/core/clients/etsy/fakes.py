@@ -789,7 +789,7 @@ class FakeEtsyReviewClient(EtsyReviewClient):
         return [r for r in self.reviews.get(shop_id, []) if (r.created_timestamp or 0) >= since]
 
 
-MarketMethod = Literal["search_active", "listings_by_ids", "review_count"]
+MarketMethod = Literal["search_active", "listings_by_ids", "review_count", "shop_active_listings"]
 
 
 class MarketCall(NamedTuple):
@@ -900,6 +900,20 @@ class FakeEtsyMarketClient(EtsyMarketClient):
         self._record("review_count", listing_id)
         with self._lock:
             return self._reviews.get(listing_id, 0)
+
+    @override
+    def shop_active_listings(self, shop_id: int) -> list[MarketCandidate]:
+        """Every seeded listing of ``shop_id``."""
+        self._record("shop_active_listings", shop_id)
+        with self._lock:
+            return [
+                MarketCandidate.model_validate(
+                    listing.model_dump(include=set(MarketCandidate.model_fields)),
+                    context=ALREADY_DECODED,
+                )
+                for listing in self._listings.values()
+                if listing.shop_id == shop_id
+            ]
 
     def _record(self, method: MarketMethod, argument: object) -> None:
         with self._lock:
