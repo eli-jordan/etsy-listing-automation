@@ -11,7 +11,14 @@ import re
 from typing import Annotated, Final, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 WEEKDAYS: Final[tuple[Weekday, ...]] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -158,9 +165,13 @@ class ScheduleSettings(_Model):
 
     @field_validator("second_pin_at")
     @classmethod
-    def twenty_four_hour(cls, value: str) -> str:
+    def twenty_four_hour(cls, value: str, info: ValidationInfo) -> str:
         if not _HH_MM.fullmatch(value):
             raise ValueError("give a 24-hour time such as 12:00")
+        # A slot is one posting time (technical design, *Words*): two at once would post two
+        # pins together. Keyed on this field so the settings save names it.
+        if value == info.data.get("post_at"):
+            raise ValueError("the second pin needs its own time, not the posting time")
         return value
 
 

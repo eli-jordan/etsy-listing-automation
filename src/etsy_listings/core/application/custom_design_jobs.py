@@ -77,5 +77,5 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         TimedJob("print_files", timedelta(minutes=1), print_files, label="Making print files"),
         # Retries runs blocked because T3 Code was not running.
         TimedJob("blocked_retry", HOUR, runs.retry_blocked, label="Retrying blocked design runs"),
-        TimedJob("retention", timedelta(days=1), retention, label="Clearing old custom orders"),
+        TimedJob("retention", timedelta(days=1), retention, label="Clearing old records"),
     )
