@@ -23,6 +23,7 @@ import {
   dayOfMonth,
   clockTime,
   didntPost,
+  imageBusy,
   monthDay,
   optionsQuery,
   parsePrompt,
@@ -180,12 +181,6 @@ export function PostingNote({ pin }: { pin: Pin }) {
 }
 
 /* ——— The image ——— */
-
-/** What the pin's image is waiting for, in words: "Remaking…", "Rendering…", or nothing. */
-export function imageBusy(pin: Pin): string | null {
-  if (pin.remaking != null) return "Remaking…";
-  return pin.media.render === "pending" ? "Rendering…" : null;
-}
 
 /** The rendered pin: a 2:3 picture, a spinner while it renders, a broken picture when the
  * render failed (interactions, *States and failures*). The logo is in the render itself.
