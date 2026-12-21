@@ -2021,6 +2021,9 @@
 }
 .pt-chart .pp-chart__bars {
   height: 300px;
+  /* A short range's few bars keep a 13-week bar's width, on the right, clear of the inset. */
+  grid-auto-columns: minmax(0, 72px);
+  justify-content: end;
 }
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .pt-chart .pp-chart__bars {
