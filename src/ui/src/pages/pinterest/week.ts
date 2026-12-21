@@ -1,0 +1,209 @@
+// The pin week the Pinterest page reviews (technical design, *Review*): one query for the
+// current week, the writes that answer with the changed pin or the whole week, and the words
+// the page builds from them. Code says "pin week", never "batch" (plan, P8).
+import { queryOptions } from "@tanstack/react-query";
+import { createContext, useContext, useState } from "react";
+import { client, dataOf, dataOrNull } from "../../api/client";
+import type { components } from "../../api/schema";
+import { queryClient, showAnswer } from "../../shell/query";
+
+export type PinWeek = components["schemas"]["PinWeekView"];
+export type WeekSlot = components["schemas"]["WeekSlot"];
+export type Pin = components["schemas"]["ReviewPin"];
+export type PinStatus = Pin["status"];
+export type Pattern = Pin["pattern"];
+export type PinChanges = components["schemas"]["PinChanges"];
+export type ImageChange = components["schemas"]["ImageChange"];
+
+/** How often a week with a render or a build still running is read again. */
+const BUSY_POLL_MS = 1500;
+
+const busy = (week: PinWeek | null | undefined) =>
+  week != null &&
+  (week.status === "building" || week.slots.some((s) => s.pin?.media.render === "pending"));
+
+/** The current week, or `null` before the first one is built. */
+export const weekQuery = queryOptions({
+  queryKey: ["pinterest", "week"],
+  queryFn: () => dataOrNull(client.GET("/api/pinterest/weeks/current")),
+  refetchInterval: (query) => (busy(query.state.data) ? BUSY_POLL_MS : false),
+  meta: { refresh: "page" },
+});
+
+export const optionsQuery = (pin: string) =>
+  queryOptions({
+    queryKey: ["pinterest", "options", pin],
+    queryFn: () =>
+      dataOf(client.GET("/api/pinterest/options/{pin}", { params: { path: { pin } } })),
+  });
+
+export const fillListingsQuery = (q: string) =>
+  queryOptions({
+    queryKey: ["pinterest", "listings", q],
+    queryFn: () => dataOf(client.GET("/api/pinterest/listings", { params: { query: { q } } })),
+  });
+
+/** `week` with `pin` where its `slot_at` puts it now (nowhere once removed). */
+export function withPin(week: PinWeek, pin: Pin): PinWeek {
+  const at = pin.slot_at === null ? NaN : Date.parse(pin.slot_at);
+  const slots = week.slots.map((slot) => {
+    const here = Date.parse(slot.at) === at;
+    if (here) return { ...slot, pin };
+    return slot.pin?.id === pin.id ? { ...slot, pin: null } : slot;
+  });
+  return { ...week, slots, empty: slots.filter((s) => s.pin === null).length };
+}
+
+const showWeek = (week: PinWeek) => showAnswer(weekQuery.queryKey, week);
+const showPin = (pin: Pin) =>
+  showAnswer<PinWeek | null>(weekQuery.queryKey, (week) => (week ? withPin(week, pin) : null));
+
+/** The review's writes. Each shows the server's answer at once; a refusal shows as `failure`
+ * and the week is read again. */
+export function useWeekActions(week: PinWeek) {
+  const [failure, setFailure] = useState("");
+  const run = async <T>(call: () => Promise<T>, show: (answer: T) => void) => {
+    setFailure("");
+    try {
+      show(await call());
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : String(error));
+      void queryClient.invalidateQueries({ queryKey: weekQuery.queryKey });
+    }
+  };
+  const path = (pin: string) => ({ params: { path: { pin } } });
+  const weekPath = { params: { path: { week: week.id } } };
+  return {
+    failure,
+    edit: (pin: string, body: PinChanges) =>
+      run(() => dataOf(client.PATCH("/api/pinterest/pins/{pin}", { ...path(pin), body })), showPin),
+    move: (pin: string, slot: number) =>
+      run(
+        () =>
+          dataOf(client.POST("/api/pinterest/pins/{pin}/move", { ...path(pin), body: { slot } })),
+        showWeek,
+      ),
+    changeImage: (pin: string, body: ImageChange) =>
+      run(
+        () => dataOf(client.POST("/api/pinterest/pins/{pin}/image", { ...path(pin), body })),
+        showPin,
+      ),
+    approveAll: () =>
+      run(() => dataOf(client.POST("/api/pinterest/weeks/{week}/approve-all", weekPath)), showWeek),
+    fill: (slot: number, listing: string) =>
+      run(
+        () =>
+          dataOf(
+            client.POST("/api/pinterest/weeks/{week}/fill", {
+              ...weekPath,
+              body: { slot, listing },
+            }),
+          ),
+        showPin,
+      ),
+  };
+}
+
+export type WeekActions = ReturnType<typeof useWeekActions>;
+
+/** The week on show and its writes, for every piece under the page. */
+export const WeekContext = createContext<{ week: PinWeek; actions: WeekActions } | null>(null);
+
+export function useWeek() {
+  const found = useContext(WeekContext);
+  if (found === null) throw new Error("a pin piece outside the week");
+  return found;
+}
+
+/* ——— Words ——— */
+
+const ZONE = "America/New_York";
+const part = (at: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: ZONE, ...options }).format(new Date(at));
+
+/** "Mon". */
+export const weekday = (at: string) => part(at, { weekday: "short" });
+/** "Monday". */
+export const longWeekday = (at: string) => part(at, { weekday: "long" });
+/** "Dec 28". */
+export const monthDay = (at: string) => part(at, { month: "short", day: "numeric" });
+/** "28". */
+export const dayOfMonth = (at: string) => part(at, { day: "numeric" });
+const clock = (at: string) =>
+  part(at, { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase().replace(/\s/g, " ");
+/** "8 pm", "8:30 pm". */
+export const clockTime = (at: string) => clock(at).replace(":00", "");
+/** "Mon Dec 28, 8:00 pm ET". */
+export const postsAt = (at: string) => `${weekday(at)} ${monthDay(at)}, ${clock(at)} ET`;
+
+/** The days part of the meta line: "Every day", or "Mon, Wed, Fri". */
+function postingDays(slots: readonly WeekSlot[]): string {
+  const days = [...new Set(slots.map((s) => weekday(s.at)))];
+  return days.length === 7 ? "Every day" : days.join(", ");
+}
+
+/** The week's usual posting time: the one most slots share (a 10-a-week schedule's noon
+ * second pins are the fewer). */
+function usualTime(slots: readonly WeekSlot[]): string {
+  const counts = new Map<string, number>();
+  for (const s of slots) counts.set(clockTime(s.at), (counts.get(clockTime(s.at)) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
+
+const DECIDED: readonly PinStatus[] = ["approved", "uploading", "scheduled", "posted"];
+
+/** "Dec 28 – Jan 3 · Every day, 8 pm ET · 0 of 7 approved" (interactions, *Page head*). */
+export function weekMeta(week: PinWeek): string {
+  const monday = `${week.id}T12:00:00-05:00`;
+  const sunday = new Date(Date.parse(monday) + 6 * 86_400_000).toISOString();
+  const approved = week.slots.filter((s) => s.pin && DECIDED.includes(s.pin.status)).length;
+  const when = `${postingDays(week.slots)}, ${usualTime(week.slots)} ET`;
+  return `${monthDay(monday)} – ${monthDay(sunday)} · ${when} · ${approved} of ${week.slots.length} approved`;
+}
+
+/** Pins Approve all would approve: waiting for review with their image done. */
+export const approvable = (week: PinWeek) =>
+  week.slots.filter((s) => s.pin?.status === "pending" && s.pin.media.render === "done").length;
+
+/** Pins waiting for review, whatever their image. */
+export const toReview = (week: PinWeek) =>
+  week.slots.filter((s) => s.pin?.status === "pending").length;
+
+/** The first tab's name: the week waiting for review is next week's; a running one is this
+ * week's (interactions, *Next week or This week*). */
+export const weekTabLabel = (week: PinWeek | null | undefined) =>
+  week && (week.status === "running" || week.status === "done") ? "This week" : "Next week";
+
+export type Reason = "seasonal" | "best" | "new";
+
+/** The reason the shortlist took the pin under: the first it has in the shortlist's order
+ * (technical design, *The shortlist*); none for a listing the seller filled in by hand. */
+export function reasonOf(pin: Pin): Reason | null {
+  const { seasonal, units_sold, created_at } = pin.reasons;
+  if (seasonal.length > 0) return "seasonal";
+  if (units_sold > 0) return "best";
+  return created_at ? "new" : null;
+}
+
+/** "in 3 days", "tomorrow", "today": from the pin's own day to the occasion's. */
+function until(day: string, at: string | null): string {
+  const pinDay =
+    at === null
+      ? day
+      : new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/New_York",
+        }).format(new Date(at));
+  const days = Math.round((Date.parse(day) - Date.parse(pinDay)) / 86_400_000);
+  if (days > 1) return `in ${days} days`;
+  if (days === 1) return "tomorrow";
+  return days === 0 ? "today" : "on now";
+}
+
+/** Why the pin was picked: "Seasonal · New Years Eve in 3 days", each reason it has. */
+export function whyLine(pin: Pin): string {
+  const { seasonal, units_sold, created_at } = pin.reasons;
+  const parts = seasonal.map((o) => `Seasonal · ${o.name} ${until(o.day, pin.slot_at)}`);
+  if (units_sold > 0) parts.push(`Best seller · ${units_sold} sold in 90 days`);
+  if (created_at) parts.push("New listing");
+  return parts.length > 0 ? parts.join(", ") : "You picked it to fill the day";
+}
