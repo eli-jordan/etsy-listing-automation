@@ -6,7 +6,7 @@ threads."""
 from __future__ import annotations
 
 import io
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -154,6 +154,24 @@ def test_four_posted_weeks_before_it_have_read_back_stats_and_auto_adjust_s_valu
     posted = [slot["pin"] for slot in last["slots"] if slot["pin"] is not None]
     assert {pin["status"] for pin in posted} == {"posted"}
     assert all(pin["url"] and pin["stats"] for pin in posted)
+
+
+def test_the_seeded_read_back_is_done_so_monday_sends_none(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    """The seeded stats end last Sunday, as the Monday read-back before the seeded week leaves
+    them: that read-back is recorded as done, so the turns job doesn't send another."""
+    with _simulator(workspace, tmp_path) as client:
+        week = date.fromisoformat(client.get("/api/pinterest/weeks/current").json()["id"])
+    state = SimulatorState(workspace.root)
+    monday = datetime.combine(week - timedelta(weeks=1), time(10)).astimezone()
+    clients = FakeClients(cli_host=ScriptedCliHost(installed={})).factories()
+    pushes = PinterestPushes(DeviceStore(workspace), RecordingSender())
+    jobs = pin_week_jobs(workspace, clients, pushes, clock=lambda: monday, t3=RecordingT3(state))
+
+    next(job.run for job in jobs if job.name == TURNS_JOB)()
+
+    assert [t.message for t in state.read().pinterest_turns if "readback" in t.message] == []
 
 
 def test_a_restart_keeps_the_seeded_week_as_it_is(workspace: Workspace, tmp_path: Path) -> None:

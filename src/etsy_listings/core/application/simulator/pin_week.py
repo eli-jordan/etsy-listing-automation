@@ -34,6 +34,7 @@ from etsy_listings.core.pinterest.model import (
     PinSource,
     PinStats,
     PinWeek,
+    Readback,
     SceneSource,
     SeoVariant,
     ShortlistEntry,
@@ -185,11 +186,20 @@ def _seed_posted_weeks(workspace: Workspace, store: PinterestStore, week: PinWee
             created_at=week.created_at - shift,
             ready_at=week.created_at - shift,
             slots=tuple(slot - shift for slot in week.slots),
+            readback=_done_readback(week) if back == 1 else None,
         )
         store.put_week(past)
         for n, pin in enumerate(pins, start=1):
             store.put_pin(_posted(pin, past, n, shift, week))
     run_adjust(workspace, store, read_pinterest(workspace).model, week.created_at)
+
+
+def _done_readback(week: PinWeek) -> Readback:
+    """The Monday before the seeded week, read back: the seeded stats end the Sunday before it,
+    so the turns job doesn't send that Monday's read-back again."""
+    monday = week.id - timedelta(weeks=1)
+    read = datetime.combine(monday, time(9), UTC)
+    return Readback(on=monday, sent_at=read, done_at=read + timedelta(minutes=5))
 
 
 def _posted(pin: Pin, past: PinWeek, n: int, shift: timedelta, week: PinWeek) -> Pin:
