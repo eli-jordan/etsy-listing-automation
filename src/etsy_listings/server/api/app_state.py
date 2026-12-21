@@ -14,6 +14,7 @@ from etsy_listings.core.application.backup_coordinator import BackupCoordinator
 from etsy_listings.core.application.dependencies import ClientFactories, ContextFactory
 from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.job_gate import JobGate
+from etsy_listings.core.application.pinterest.renders import PinRenders
 from etsy_listings.core.application.position_coverage import (
     cover_recalibrated,
     cover_widened_limits,
@@ -55,6 +56,7 @@ class Services:
     push_devices: DeviceStore
     push_sender: PushSender
     unclaimed_requests: UnclaimedRequests
+    pin_renders: PinRenders
 
 
 def services(request: Request) -> Services:

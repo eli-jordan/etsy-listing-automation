@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Protocol
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,6 +32,7 @@ from etsy_listings.core.application.dependencies import (
 from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.application.job_gate import JobGate
+from etsy_listings.core.application.pinterest.renders import PinRenders
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.push_jobs import push_jobs
@@ -110,6 +112,10 @@ def _warm_scene_with_webp(
         warm_rendered_webp(rendered, workspace.cache("scene-previews"))
 
 
+class _Starts(Protocol):
+    def start(self) -> None: ...
+
+
 def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test seam with a default
     workspace: Workspace,
     *,
@@ -122,6 +128,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     extension_dir: Path | None = None,
     simulator: SimulatorMode | None = None,
     push_sender: PushSender | None = None,
+    pin_renders: PinRenders | None = None,
 ) -> FastAPI:
     """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple. An app
     given both ``timed_jobs`` and a ``push_sender`` also runs the ``push`` job with them: the
@@ -154,21 +161,21 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     )
     jobs = _timed_jobs(workspace, clients, timed_jobs, notifying)
     scheduler = Scheduler(workspace, jobs, gate=job_gate)
+    renders = PinRenders(workspace) if pin_renders is None else pin_renders
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(ensure_state_imported, workspace)
         await run_in_threadpool(preparations.start)
         staging_store.sweep(now=datetime.now(UTC))
-        deployments.start()
-        ai.start()
-        scene_warmer.start()
-        backups.start()
-        scheduler.start()
+        started: tuple[_Starts, ...] = (deployments, ai, scene_warmer, backups, scheduler, renders)
+        for worker in started:
+            worker.start()
         try:
             yield
         finally:
             job_gate.stop()
+            await run_in_threadpool(renders.stop)
             await run_in_threadpool(scheduler.stop)
             await run_in_threadpool(backups.stop)
             scene_warmer.stop()
@@ -199,6 +206,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         push_devices=push_devices,
         push_sender=sender,
         unclaimed_requests=unclaimed_requests,
+        pin_renders=renders,
     )
 
     register_refusals(app)
