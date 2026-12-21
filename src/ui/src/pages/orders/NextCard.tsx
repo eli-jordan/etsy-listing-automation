@@ -18,6 +18,7 @@ import { EtsyHandOffButton } from "./EtsyHandOffButton";
 import { useEtsyHandOff } from "./etsyHandOff";
 import { nextUrl, retryOrder } from "./nextPress";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
+import { ReviewButton } from "./ReviewButton";
 import { type OpenTool, type RunOnReceipt, useReceiptAction } from "./useOrderPage";
 import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE } from "./ui";
 import { ErrorText } from "../../components/ui/ErrorText";
@@ -75,7 +76,10 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
   const [opened, setOpened] = useState<{ does: Does; on: string } | null>(null);
 
   const { run, busy, refusal } = useReceiptAction(order.receipt);
-  const etsy = primary?.does === "etsy";
+  // A drafted message waits at the timeline's end, under the conversation: the card points at
+  // it. With nothing drafted, the seller writes it on Etsy.
+  const review = primary?.does === "etsy" && (page.draft !== null || page.outgoing !== null);
+  const etsy = primary?.does === "etsy" && !review;
   const sending = useEtsyHandOff(
     {
       part: "custom",
@@ -101,37 +105,23 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
         <h2 className={NEXT_TITLE}>{title}</h2>
         <p className={NEXT_BODY}>{body}</p>
       </div>
-      {(primary || secondary.length > 0 || makeAnyway) && (
+      {review && (
+        <>
+          <ReviewButton kind={page.outgoing?.kind ?? page.draft?.kind ?? primary.message} />
+          {(secondary.length > 0 || makeAnyway) && (
+            <div className="quiet-ways">
+              <OtherWays page={page} onTool={onTool} quiet />
+            </div>
+          )}
+        </>
+      )}
+      {!review && (primary || secondary.length > 0 || makeAnyway) && (
         <div className={NEXT_ACTIONS}>
           {primary && etsy && <EtsyHandOffButton sending={sending} className="btn btn-primary" />}
           {primary && !etsy && (
             <PrimaryAction action={primary} receipt={order.receipt} onPress={press} />
           )}
-          {makeAnyway && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={() =>
-                void run(() =>
-                  client.POST("/api/orders/{receipt}/extra-revision", orderPath(order.receipt)),
-                )
-              }
-            >
-              Make it anyway
-            </button>
-          )}
-          {secondary.map((tool) => (
-            <button
-              key={tool.label}
-              type="button"
-              className="btn btn-ghost"
-              disabled={!onTool}
-              onClick={() => onTool?.(tool.tool)}
-            >
-              {tool.label}
-            </button>
-          ))}
+          <OtherWays page={page} onTool={onTool} />
         </div>
       )}
       {etsy && sending.told && !sending.pressed && (
@@ -159,6 +149,50 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
       )}
       {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
+  );
+}
+
+/** Make it anyway, and the tools (Refine design, Adjust mockup); `quiet` beside a message to
+ * send. */
+function OtherWays({
+  page,
+  onTool,
+  quiet = false,
+}: {
+  page: CustomOrderPage;
+  onTool: OpenTool | undefined;
+  quiet?: boolean;
+}) {
+  const { secondary, make_anyway: makeAnyway } = page.next_step;
+  const { run, busy } = useReceiptAction(page.receipt);
+  return (
+    <>
+      {makeAnyway && (
+        <button
+          type="button"
+          className={quiet ? "btn btn-ghost btn-sm" : "btn btn-secondary"}
+          disabled={busy}
+          onClick={() =>
+            void run(() =>
+              client.POST("/api/orders/{receipt}/extra-revision", orderPath(page.receipt)),
+            )
+          }
+        >
+          Make it anyway
+        </button>
+      )}
+      {secondary.map((tool) => (
+        <button
+          key={tool.label}
+          type="button"
+          className={quiet ? "btn btn-ghost btn-sm" : "btn btn-ghost"}
+          disabled={!onTool}
+          onClick={() => onTool?.(tool.tool)}
+        >
+          {tool.label}
+        </button>
+      ))}
+    </>
   );
 }
 

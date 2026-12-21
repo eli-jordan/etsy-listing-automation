@@ -7,18 +7,35 @@ import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { prepareReviewRequest, readAs } from "../../api/followUps";
 import type { NextAction, OrderRow } from "../../api/orders";
-import { copyText } from "../../clipboard";
 import type { SwipeAction } from "../../phone/ListCard";
-import { etsyHandOff } from "./etsyHandOff";
 import { printifyOrderLink, retryOrder } from "./nextPress";
 import { writeReceipt } from "./useOrderPage";
 
 /** Runs a write the card offers (`writeReceipt`), and says what went wrong. */
 export type Run = (action: () => Promise<unknown>) => void;
 
-/** What a swiped card's actions need from the list: run a request, open the order, or say
- * what just happened where the order page's Next card would. */
-export type ListActs = { run: Run; open: () => void; notify: (text: string) => void };
+/** What a swiped card's actions need from the list: run a request, open the order (`review`:
+ * at the message to send), or say what just happened where the order page's Next card
+ * would. */
+export type ListActs = {
+  run: Run;
+  open: () => void;
+  review: () => void;
+  notify: (text: string) => void;
+};
+
+/** Opens the order at the message to send, under the conversation; one already on its way just
+ * opens the order. */
+function reviewAction(row: OrderRow, { open, review }: ListActs): SwipeAction {
+  if (row.outbox) return openAction("Open the order", open);
+  return {
+    label: "Review & send",
+    short: "Send",
+    icon: <PaperPlaneTiltIcon weight="fill" />,
+    tone: "ok",
+    onPress: review,
+  };
+}
 
 function openAction(label: string, open: () => void): SwipeAction {
   return {
@@ -32,7 +49,8 @@ function openAction(label: string, open: () => void): SwipeAction {
 
 /** The custom order's Next button on a phone, pressed from the list: retry or approve in
  * Printify exactly as the order page does; anything else opens the order. */
-function nextAction(action: NextAction, row: OrderRow, { run, open }: ListActs): SwipeAction[] {
+function nextAction(action: NextAction, row: OrderRow, acts: ListActs): SwipeAction[] {
+  const { run, open } = acts;
   if (action.does === "wait") return [];
   if (action.does === "retry")
     return [
@@ -57,42 +75,18 @@ function nextAction(action: NextAction, row: OrderRow, { run, open }: ListActs):
       },
     ];
   }
-  // A proof, reminder or answer goes out only after the seller has looked at the order, which
-  // the list doesn't show; tracking needs the parcels, which only the order page has (and a
-  // shipped order is past its custom phase anyway). Both open the order.
+  if (action.does === "etsy") return [reviewAction(row, acts)];
+  // Tracking needs the parcels, which only the order page has (and a shipped order is past its
+  // custom phase anyway).
   return [openAction(action.label, open)];
 }
 
-/** The follow-up's Next on a phone: copy the due message and open the Etsy conversation, read
- * an unclear reply as happy or not, prepare a review request. */
-function followUpActions(row: OrderRow, { run, notify }: ListActs): SwipeAction[] {
+/** The follow-up's Next on a phone: open the due message to send, read an unclear reply as
+ * happy or not, prepare a review request. */
+function followUpActions(row: OrderRow, acts: ListActs): SwipeAction[] {
+  const { run } = acts;
   const kind = row.next_step.kind;
-  const followUp = row.follow_up;
-  if (kind === "due_message" && followUp?.due) {
-    // The swipe is the phone's list: it copies the words and opens Etsy's app.
-    const handOff = etsyHandOff(
-      {
-        part: "follow_up",
-        receipt: row.receipt,
-        message: followUp.due,
-        words: row.next_step.body,
-        name: row.buyer_first_name ?? `Order #${row.receipt}`,
-      },
-      { phone: true, conversation: followUp.conversation_id },
-    );
-    const copy = () =>
-      void copyText(handOff.copies ?? "").then((copied) => notify(handOff.after(copied)));
-    return [
-      {
-        label: handOff.label,
-        short: "Send",
-        icon: <PaperPlaneTiltIcon weight="fill" />,
-        tone: "ok",
-        ...(handOff.url && { href: handOff.url }),
-        onPress: copy,
-      },
-    ];
-  }
+  if (kind === "due_message" && row.follow_up?.due) return [reviewAction(row, acts)];
   if (kind === "reply")
     return [
       {

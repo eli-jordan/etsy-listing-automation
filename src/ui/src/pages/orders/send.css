@@ -1,0 +1,59 @@
+/* The message going out, last in the order's timeline. Its border says where the send has got
+   to: dashed while it waits for the seller, dotted once approved, plain once Etsy has it. */
+
+.og-msg {
+  margin: 4px 0 0;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: #fff;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.og-msg--draft,
+.og-msg--editing {
+  border: 1.5px dashed color-mix(in srgb, var(--color-send) 55%, transparent);
+  background: color-mix(in srgb, var(--color-send) 5%, #fff);
+}
+.og-msg--editing {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  border-style: solid;
+  background: #fff;
+  font-family: var(--font-body);
+  color: var(--color-text);
+  resize: vertical;
+}
+.og-msg--approved {
+  border: 1.5px dotted var(--ink-faint);
+  background: color-mix(in srgb, #fff 55%, transparent);
+  color: var(--ink-muted);
+}
+.og-msg--sent {
+  background: var(--color-neutral-100);
+}
+.og-msg--offline {
+  border: 1.5px dotted color-mix(in srgb, var(--color-warning) 85%, var(--color-warning-ink));
+  background: color-mix(in srgb, var(--color-warning) 7%, #fff);
+  color: var(--ink-muted);
+}
+.og-msg--failed {
+  border: 1.5px solid color-mix(in srgb, var(--color-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 4%, #fff);
+}
+
+/* A proof's picture on the checkerboard that shows its transparency. */
+.og-pic {
+  width: 112px;
+  height: 112px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: repeating-conic-gradient(
+      var(--color-neutral-200) 0 25%,
+      var(--color-neutral-100) 0 50%
+    )
+    0 0 / 12px 12px;
+}

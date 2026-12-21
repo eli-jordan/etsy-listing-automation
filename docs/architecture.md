@@ -1263,7 +1263,12 @@ unauthenticated like the rest of the app, through `/api/extension/*`, typed from
 generated OpenAPI schema so a changed endpoint breaks its type check. Every Etsy selector
 is in `src/etsy/selectors.ts`. The content script renders the panel in a shadow root on a
 conversation; *Insert proof* attaches through Etsy's file input and fills the reply box,
-and the seller presses Send. The next capture reports a seller message the worker hasn't
+and the seller presses Send. A message the seller approved on the order's timeline is sent by
+the extension itself (ADR-0079): the per-minute send-watch poll lists the app's outbox, the
+worker claims one and opens its conversation (or the order) in a background tab, and the
+content script there (`content/outbox.ts`, `etsy/send.ts`) checks the page names the order,
+attaches, presses Send and reports the message it reads back to `/outbox/{receipt}/sent`,
+which moves the order as the approved kind. The next capture reports a seller message the worker hasn't
 seen to `/sent`, with the inserted kind, before posting the thread to `/messages`. The
 hourly check follows inbox pages in a background tab, captures read and unread conversations
 through the latest order date shown on each thread, and restores any unread marks it found.

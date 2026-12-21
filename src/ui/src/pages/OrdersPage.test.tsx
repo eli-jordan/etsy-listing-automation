@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as clipboard from "../clipboard";
+import { useLocation } from "react-router-dom";
 import type { paths } from "../api/schema";
 import type { OrderList, OrderRow } from "../api/orders";
 import { nextCard, NOW, orderRow, serveOrders } from "../test/orders";
@@ -81,10 +81,15 @@ const LIST: OrderList = {
   ],
 };
 
+/** The order page's stand-in says where in the page it opened. */
+function OrderStandIn() {
+  return <p>order page{useLocation().hash}</p>;
+}
+
 function renderPage(path = "/orders") {
   return renderAt(path, {
     "/orders": <OrdersPage />,
-    "/orders/:receipt": <p>order page</p>,
+    "/orders/:receipt": <OrderStandIn />,
   });
 }
 
@@ -274,16 +279,27 @@ describe("OrdersPage", () => {
     );
   });
 
-  it("shows the message due in a condensed Next card and sends it from the row", async () => {
+  it("shows the message due in a condensed Next card and opens the order at it to send", async () => {
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Send Meagan the shipped note")).toBeInTheDocument();
     expect(within(row).getByText("Hi Meagan,")).toBeInTheDocument();
+    expect(
+      within(row).queryByRole("button", { name: /Send on Etsy|Copy/ }),
+    ).not.toBeInTheDocument();
 
-    await userEvent.click(within(row).getByRole("button", { name: "Send on Etsy" }));
+    await userEvent.click(within(row).getByRole("link", { name: "Review & send" }));
 
-    expect(within(row).getByRole("button", { name: "Opened on Etsy" })).toBeInTheDocument();
-    expect(screen.queryByText("order page")).not.toBeInTheDocument();
+    expect(screen.getByText("order page#outgoing")).toBeInTheDocument();
+  });
+
+  it("says how a message the seller approved is going, in place of its send button", async () => {
+    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "sending" }] });
+    renderPage();
+    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
+
+    expect(within(row).getByText("Sending…")).toBeInTheDocument();
+    expect(within(row).queryByRole("link", { name: "Review & send" })).not.toBeInTheDocument();
   });
 
   it("marks a message sent from the row, then loads the list again", async () => {
@@ -371,7 +387,7 @@ describe("OrdersPage", () => {
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
-  it("presses a custom order's Next card button from the row", async () => {
+  it("opens a custom order at its proof to send from the row", async () => {
     serveOrders({
       ...LIST,
       orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
@@ -379,9 +395,9 @@ describe("OrdersPage", () => {
     renderPage();
 
     expect(await screen.findByText("Pick a version and check the mockup.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Send proof for approval" }));
+    await userEvent.click(screen.getByRole("link", { name: "Review & send" }));
 
-    expect(screen.getByRole("button", { name: "Opened" })).toBeInTheDocument();
+    expect(screen.getByText("order page#outgoing")).toBeInTheDocument();
   });
 
   it("folds away all but the latest finished orders", async () => {
@@ -565,25 +581,18 @@ describe("Orders on a phone", () => {
     expect(within(card).queryByText("Shipped")).not.toBeInTheDocument();
   });
 
-  it("swipes a due message's card to Send, which copies it and opens Etsy as the order page does", async () => {
-    const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
+  it("swipes a due message's card to Send, which opens the order at the message", async () => {
     serveOrders({ ...LIST, orders: [REGULAR] });
     renderPage();
 
     const list = await screen.findByRole("list", { name: "Needs you orders" });
     swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
-    const send = screen.getByRole("link", { name: "Copy & open in Etsy" });
-    expect(send).toHaveAttribute("href", expect.stringMatching(/\/your\/orders\/sold\?order_id=/));
-    expect(send).toHaveAttribute("target", "_blank");
-    fireEvent.click(send);
+    await userEvent.click(screen.getByRole("button", { name: "Review & send" }));
 
-    expect(copy).toHaveBeenCalledWith("Hi Meagan,");
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Copied. On the order, tap Message buyer, then paste it and send it.",
-    );
+    expect(screen.getByText("order page#outgoing")).toBeInTheDocument();
   });
 
-  it("swipes a proof to send to Open, since the seller looks at a proof before sending it", async () => {
+  it("swipes a proof to send to the order, where the seller looks at it before sending", async () => {
     serveOrders({
       ...LIST,
       orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
@@ -592,7 +601,18 @@ describe("Orders on a phone", () => {
 
     const list = await screen.findByRole("list", { name: "Needs you orders" });
     swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
-    await userEvent.click(screen.getByRole("button", { name: "Send proof for approval" }));
+    await userEvent.click(screen.getByRole("button", { name: "Review & send" }));
+
+    expect(screen.getByText("order page#outgoing")).toBeInTheDocument();
+  });
+
+  it("swipes a message already on its way only to the order", async () => {
+    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "approved" }] });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
+    await userEvent.click(screen.getByRole("button", { name: "Open the order" }));
 
     expect(screen.getByText("order page")).toBeInTheDocument();
   });

@@ -178,7 +178,19 @@ const SHARED: readonly (keyof Shared)[] = [
   "printify_url",
   "people",
   "ship_by",
+  "draft",
+  "outgoing",
+  "delivered",
+  "extension",
 ];
+
+/** Nothing drafted to send, and the extension online. */
+const NOT_SENDING = {
+  draft: null,
+  outgoing: null,
+  delivered: [],
+  extension: { online: true, seen_at: "2026-12-03T12:00:00Z" },
+};
 
 const DUE_TITLES: Record<NonNullable<FollowUpRow["due"]>, string> = {
   "ship-by-extended": "Tell {name} the new ship-by date",
@@ -312,6 +324,7 @@ export function regularPage(
     printify_url: "https://printify.com/app/store/123/orders/1?searchKey=123.4",
     people: { buyer: "Hannah", recipient: "Hannah Webb" },
     ship_by: null,
+    ...NOT_SENDING,
     ...shared,
     custom: null,
     follow_up: followUpRow(row as Partial<FollowUpRow>),
@@ -348,6 +361,7 @@ export function orderPage(
     printify_url: "https://printify.com/app/store/123/orders/1?searchKey=123.4",
     people: { buyer: "Hannah", recipient: "Hannah Webb" },
     ship_by: null,
+    ...NOT_SENDING,
     ...shared,
     custom: {
       order: {
