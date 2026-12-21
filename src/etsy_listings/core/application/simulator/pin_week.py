@@ -173,7 +173,7 @@ def _worded(store: PinterestStore, pin: Pin, entry: ShortlistEntry, now: datetim
             for n, lead in enumerate(_LEADS, start=1)
         )
         store.put_seo(entry.listing_name, variants)
-    held = {p.variant_id for p in store.pins(pin.week_id)}
+    held = {p.variant_id for p in store.pins(pin.week_id) if p.listing_name == pin.listing_name}
     variant = next((v for v in variants if v.id not in held), variants[0])
     update = {"variant_id": variant.id, "title": variant.title, "description": variant.description}
     return pin.model_copy(update=update)

@@ -421,6 +421,26 @@ def test_fill_skips_a_used_variant_and_one_another_pin_of_the_week_holds(
     ]
 
 
+def test_fill_isn_t_kept_from_a_variant_by_another_listing_s_pin_with_the_same_id(
+    workspace: Workspace, client: TestClient
+) -> None:
+    """Variant ids are the listing's own: another listing's "v1" holds nothing of this one."""
+    store = PinterestStore(workspace)
+    for name in (PARK_TEE, FIXTURE_LISTING):
+        store.put_seo(name, (SeoVariant(id="v1", title=name, description="d", created_at=PREPARE),))
+    park = client.post(
+        f"/api/pinterest/weeks/{WEEK.isoformat()}/fill", json={"slot": 3, "listing": PARK_TEE}
+    ).json()
+
+    hike = client.post(
+        f"/api/pinterest/weeks/{WEEK.isoformat()}/fill",
+        json={"slot": 4, "listing": FIXTURE_LISTING},
+    ).json()
+
+    assert (park["variant_id"], hike["variant_id"]) == ("v1", "v1")
+    assert hike["title"] == FIXTURE_LISTING
+
+
 def test_the_eligible_listings_put_the_shortlist_first(
     workspace: Workspace, client: TestClient
 ) -> None:
