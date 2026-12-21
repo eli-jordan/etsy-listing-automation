@@ -909,6 +909,58 @@
         "title": "Applying",
         "type": "object"
       },
+      "Approval": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "ship-by-extended",
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "ship_by_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By To"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Approval",
+        "type": "object"
+      },
       "AskingCard": {
         "additionalProperties": false,
         "description": "*What was this message?* on the Next card: a seller message no T3 Code turn placed.",
@@ -4783,6 +4835,32 @@
         "title": "Deadlines",
         "type": "object"
       },
+      "Delivered": {
+        "description": "A message the extension sent: its timeline entry says when it was approved and sent.",
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "approved_at",
+          "sent_at"
+        ],
+        "title": "Delivered",
+        "type": "object"
+      },
       "DeliveredMessage": {
         "additionalProperties": false,
         "properties": {
@@ -6798,6 +6876,32 @@
           "reply"
         ],
         "title": "ExtensionOrder",
+        "type": "object"
+      },
+      "ExtensionPresence": {
+        "properties": {
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen At"
+          }
+        },
+        "required": [
+          "online",
+          "seen_at"
+        ],
+        "title": "ExtensionPresence",
         "type": "object"
       },
       "ExtensionShipBy": {
@@ -11077,6 +11181,60 @@
         "title": "NotificationsSettings",
         "type": "object"
       },
+      "OrderDraft": {
+        "description": "The message the order sends next, as the app drafts it: the end of the timeline, for the\nseller to edit and send (ADR-0079).",
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/ExtensionAttachment"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "ship-by-extended",
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "tag",
+          "text",
+          "attachments"
+        ],
+        "title": "OrderDraft",
+        "type": "object"
+      },
       "OrderEvent": {
         "additionalProperties": false,
         "description": "A timeline entry: one row of ``order_events``. Named apart from the preparation\njob's ``Event`` in the contract.",
@@ -11310,6 +11468,133 @@
         "title": "OrderMockup",
         "type": "object"
       },
+      "OrderOutgoing": {
+        "description": "A message the seller approved, on its way through the extension.",
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/ExtensionAttachment"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed At"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "ship-by-extended",
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "maybe_sent": {
+            "title": "Maybe Sent",
+            "type": "boolean"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "ship_by_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By To"
+          },
+          "state": {
+            "enum": [
+              "approved",
+              "sending",
+              "sent",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "tag",
+          "text",
+          "ship_by_to",
+          "state",
+          "approved_at",
+          "sent_at",
+          "failed_at",
+          "error",
+          "maybe_sent",
+          "attachments"
+        ],
+        "title": "OrderOutgoing",
+        "type": "object"
+      },
       "OrderPage": {
         "description": "The order page, for every order: the receipt's phase, stepper and timeline, its custom\npart while it is a custom order, and its follow-up.",
         "properties": {
@@ -11344,6 +11629,23 @@
               }
             ]
           },
+          "delivered": {
+            "items": {
+              "$ref": "#/components/schemas/Delivered"
+            },
+            "title": "Delivered",
+            "type": "array"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ended": {
             "title": "Ended",
             "type": "boolean"
@@ -11354,6 +11656,9 @@
             },
             "title": "Entries",
             "type": "array"
+          },
+          "extension": {
+            "$ref": "#/components/schemas/ExtensionPresence"
           },
           "follow_up": {
             "$ref": "#/components/schemas/FollowUpRow"
@@ -11373,6 +11678,16 @@
           },
           "next_step": {
             "$ref": "#/components/schemas/NextStep"
+          },
+          "outgoing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderOutgoing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "people": {
             "$ref": "#/components/schemas/OrderPeople"
@@ -11459,7 +11774,11 @@
           "follow_up",
           "printify_url",
           "people",
-          "ship_by"
+          "ship_by",
+          "draft",
+          "outgoing",
+          "delivered",
+          "extension"
         ],
         "title": "OrderPage",
         "type": "object"
@@ -11612,6 +11931,23 @@
             "format": "date-time",
             "title": "Ordered At",
             "type": "string"
+          },
+          "outbox": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approved",
+                  "sending",
+                  "sent",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outbox"
           },
           "people": {
             "$ref": "#/components/schemas/OrderPeople"
@@ -12305,6 +12641,146 @@
           "parcels"
         ],
         "title": "OrderView",
+        "type": "object"
+      },
+      "OutboxFailed": {
+        "properties": {
+          "error": {
+            "description": "What went wrong, in Etsy's words where the page had some.",
+            "minLength": 1,
+            "title": "Error",
+            "type": "string"
+          },
+          "maybe_sent": {
+            "default": false,
+            "description": "It pressed Send but read nothing back: Etsy may have taken it.",
+            "title": "Maybe Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "OutboxFailed",
+        "type": "object"
+      },
+      "OutboxSend": {
+        "description": "A message the seller approved, for the extension to send on Etsy (ADR-0079).",
+        "properties": {
+          "attachments": {
+            "description": "A proof's images, attached before the words.",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionAttachment"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The buyer's conversation; ``None`` when the extension hasn't read one yet, so it starts\none from the order's *Message buyer*.",
+            "title": "Conversation Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "ship-by-extended",
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "ship_by_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With ``ship-by-extended``: the new date in epoch seconds, as Etsy's dialog writes it.",
+            "title": "Ship By To"
+          },
+          "text": {
+            "description": "Exactly what to send; empty only with a ship-by date whose note is off.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt",
+          "kind",
+          "text",
+          "conversation_id",
+          "ship_by_to",
+          "attachments"
+        ],
+        "title": "OutboxSend",
+        "type": "object"
+      },
+      "OutboxSent": {
+        "description": "The approved message as the extension read it back from the conversation; no message\nfor a ship-by date Etsy took.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Etsy shows it sent.",
+            "title": "At"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "OutboxSent",
         "type": "object"
       },
       "PanelMessage": {
@@ -16201,7 +16677,7 @@
         "type": "object"
       },
       "SendWatch": {
-        "description": "The conversations to check this minute, for sends the extension couldn't see.",
+        "description": "The conversations to check this minute, for sends the extension couldn't see, and the\nmessages the seller approved for it to send.",
         "properties": {
           "conversations": {
             "items": {
@@ -16214,6 +16690,14 @@
             "description": "A watched order has no conversation known yet: check the inbox's newest threads.",
             "title": "New Conversation",
             "type": "boolean"
+          },
+          "outbox": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OutboxSend"
+            },
+            "title": "Outbox",
+            "type": "array"
           }
         },
         "required": [
@@ -22374,9 +22858,215 @@
         ]
       }
     },
+    "/api/extension/outbox/{receipt}/claim": {
+      "post": {
+        "description": "The extension starts sending the order's approved message; a second claim is refused,\nso it goes once.",
+        "operationId": "claim_outbox_api_extension_outbox__receipt__claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order has no approved message waiting, or it wasn't claimed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claim Outbox",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/extension/outbox/{receipt}/failed": {
+      "post": {
+        "description": "The extension couldn't send it: the order's timeline says why, and the seller decides.",
+        "operationId": "outbox_failed_api_extension_outbox__receipt__failed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutboxFailed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order has no approved message waiting, or it wasn't claimed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outbox Failed",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/extension/outbox/{receipt}/sent": {
+      "post": {
+        "description": "The approved message, read back from the conversation, moves the order as the kind the\nseller approved; a ship-by date Etsy took is recorded.",
+        "operationId": "outbox_sent_api_extension_outbox__receipt__sent_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutboxSent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order has no approved message waiting, or it wasn't claimed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No message read back"
+          }
+        },
+        "summary": "Outbox Sent",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
     "/api/extension/send-watch": {
       "get": {
-        "description": "Polled every minute: what to check after sends the extension couldn't see.",
+        "description": "Polled every minute: what to check after sends the extension couldn't see, and the\nmessages the seller approved for it to send (ADR-0079). Each poll marks the extension\nonline.",
         "operationId": "extension_send_watch_api_extension_send_watch_get",
         "parameters": [
           {
@@ -27479,6 +28169,140 @@
           }
         },
         "summary": "Set Mockup",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/outbox": {
+      "delete": {
+        "description": "**Cancel**: the approved message isn't sent, or a failed one is put aside.",
+        "operationId": "cancel_message_api_orders__receipt__outbox_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The extension is sending the order's message"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Message",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "description": "**Send**: the extension sends these words on Etsy at its next poll (ADR-0079).",
+        "operationId": "approve_message_api_orders__receipt__outbox_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The extension is sending the order's message"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order has no such message to send now"
+          }
+        },
+        "summary": "Approve Message",
         "tags": [
           "orders"
         ]

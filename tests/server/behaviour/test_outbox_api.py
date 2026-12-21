@@ -1,0 +1,266 @@
+"""Sending from the order's timeline (ADR-0079): the seller approves the drafted message on the
+order page, the extension's poll picks it up, claims it once, sends it on Etsy and reports what
+it read back. Nothing here talks to Etsy: the tests play the extension."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from etsy_listings.core.application.receipts import send_watch
+from etsy_listings.core.follow_ups import FollowUp
+from etsy_listings.core.orders.model import PrintifyShip
+from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api.app import create_app
+
+from tests.support.follow_ups import FollowUps
+
+RECEIPT = 4270000001
+NOW = datetime.now(UTC).replace(microsecond=0)
+BUILD = "1db59937-20261202200230"
+PAGE = f"/api/orders/{RECEIPT}"
+OUTBOX = f"/api/extension/outbox/{RECEIPT}"
+EDITED = "Hi Sam, your shirt is on its way! Tracking to follow. Thanks so much."
+
+
+@pytest.fixture
+def workspace(workspace_root: Path) -> Workspace:
+    return Workspace.discover(root_override=workspace_root)
+
+
+@pytest.fixture
+def client(workspace: Workspace, tmp_path: Path) -> TestClient:
+    folder = tmp_path / "chrome"
+    folder.mkdir()
+    (folder / "build.json").write_bytes(json.dumps({"version": BUILD}).encode())
+    app = create_app(workspace, extension_dir=folder)
+    return TestClient(app, headers={"X-Extension-Version": BUILD})
+
+
+@pytest.fixture
+def shipped(workspace: Workspace) -> FollowUp:
+    """Sam's order shipped two hours ago: the shipped note is due."""
+    found = FollowUp(
+        receipt=RECEIPT,
+        ordered_at=NOW - timedelta(days=3),
+        buyer_first_name="Sam",
+        shipped_at=NOW - timedelta(hours=2),
+    )
+    FollowUps(workspace).save(found)
+    return found
+
+
+def _approve(client: TestClient, **body: object) -> Any:
+    answer = client.post(f"{PAGE}/outbox", json={"kind": "shipped", "text": EDITED, **body})
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def _poll(client: TestClient) -> list[dict[str, object]]:
+    return list(client.get("/api/extension/send-watch").json()["outbox"])
+
+
+def _step(page: dict[str, object], kind: str) -> dict[str, object]:
+    follow_up = page["follow_up"]
+    assert isinstance(follow_up, dict)
+    return next(s for s in follow_up["steps"] if s["kind"] == kind)
+
+
+@pytest.mark.usefixtures("shipped")
+def test_the_due_message_waits_at_the_end_of_the_timeline_as_a_draft(client: TestClient) -> None:
+    page = client.get(PAGE).json()
+
+    draft = page["draft"]
+    assert (draft["kind"], draft["tag"], draft["attachments"]) == ("shipped", "Shipped note", [])
+    assert draft["text"] == page["follow_up"]["message"]
+    assert page["outgoing"] is None
+    assert page["extension"] == {"online": False, "seen_at": None}
+
+
+@pytest.mark.usefixtures("shipped")
+def test_an_approved_message_is_sent_once_and_moves_the_order_as_its_kind(
+    client: TestClient,
+) -> None:
+    approved = _approve(client)
+
+    assert approved["draft"] is None
+    outgoing = approved["outgoing"]
+    assert (outgoing["state"], outgoing["text"], outgoing["tag"]) == (
+        "approved",
+        EDITED,
+        "Shipped note",
+    )
+    [send] = _poll(client)
+    assert send == {
+        "receipt": RECEIPT,
+        "kind": "shipped",
+        "text": EDITED,
+        "conversation_id": None,
+        "ship_by_to": None,
+        "attachments": [],
+    }
+    assert client.get(PAGE).json()["extension"]["online"]
+
+    assert client.post(f"{OUTBOX}/claim").status_code == 204
+    assert client.post(f"{OUTBOX}/claim").status_code == 409
+    assert _poll(client) == []
+    assert client.get(PAGE).json()["outgoing"]["state"] == "sending"
+    assert client.get("/api/orders").json()["orders"][0]["outbox"] == "sending"
+
+    read_back = {"message_id": "13021991700", "text": EDITED, "at": NOW.isoformat()}
+    assert client.post(f"{OUTBOX}/sent", json=read_back).status_code == 204
+
+    page = client.get(PAGE).json()
+    assert page["outgoing"] is None
+    assert _step(page, "shipped")["state"] == "done"
+    [delivered] = page["delivered"]
+    assert delivered["message_id"] == "13021991700"
+    sent = next(e for e in page["entries"] if e["id"] == "13021991700")
+    assert (sent["message"], sent["tag"]) == (EDITED, "Shipped note")
+    assert client.get("/api/orders").json()["orders"][0]["outbox"] is None
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_failure_waits_for_the_seller_who_can_put_it_aside(client: TestClient) -> None:
+    _approve(client)
+    client.post(f"{OUTBOX}/claim")
+
+    failed = client.post(
+        f"{OUTBOX}/failed", json={"error": "Etsy said: message not sent", "maybe_sent": True}
+    )
+
+    assert failed.status_code == 204
+    outgoing = client.get(PAGE).json()["outgoing"]
+    assert (outgoing["state"], outgoing["error"], outgoing["maybe_sent"]) == (
+        "failed",
+        "Etsy said: message not sent",
+        True,
+    )
+    assert _poll(client) == []
+    cancelled = client.delete(f"{PAGE}/outbox").json()
+    assert cancelled["outgoing"] is None
+    assert cancelled["draft"]["kind"] == "shipped"
+
+
+@pytest.mark.usefixtures("shipped")
+def test_trying_again_approves_it_anew(client: TestClient) -> None:
+    _approve(client)
+    client.post(f"{OUTBOX}/claim")
+    client.post(f"{OUTBOX}/failed", json={"error": "No Send button"})
+
+    again = _approve(client)
+
+    assert again["outgoing"]["state"] == "approved"
+    assert len(_poll(client)) == 1
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_message_being_sent_cant_be_changed_or_cancelled(client: TestClient) -> None:
+    _approve(client)
+    client.post(f"{OUTBOX}/claim")
+
+    assert client.post(f"{PAGE}/outbox", json={"kind": "shipped", "text": "x"}).status_code == 409
+    assert client.delete(f"{PAGE}/outbox").status_code == 409
+
+
+@pytest.mark.usefixtures("shipped")
+def test_an_approval_may_be_cancelled_before_the_extension_claims_it(client: TestClient) -> None:
+    _approve(client)
+
+    assert client.delete(f"{PAGE}/outbox").json()["outgoing"] is None
+    assert _poll(client) == []
+    assert client.post(f"{OUTBOX}/claim").status_code == 409
+
+
+@pytest.mark.usefixtures("shipped")
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param({"kind": "review-request", "text": "Leave a review?"}, id="not due"),
+        pytest.param({"kind": "shipped", "text": "   "}, id="empty"),
+        pytest.param({"kind": "ship-by-extended", "text": "New date"}, id="no date"),
+    ],
+)
+def test_only_a_message_the_order_could_send_is_approved(
+    client: TestClient, body: dict[str, object]
+) -> None:
+    answer = client.post(f"{PAGE}/outbox", json=body)
+
+    assert answer.status_code == 422
+    assert _poll(client) == []
+
+
+@pytest.mark.usefixtures("shipped")
+def test_the_extension_reports_only_what_it_claimed(client: TestClient) -> None:
+    _approve(client)
+
+    assert client.post(f"{OUTBOX}/failed", json={"error": "x"}).status_code == 409
+    sent = client.post(f"{OUTBOX}/sent", json={"message_id": "1", "text": EDITED})
+    assert sent.status_code == 409
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_reported_send_needs_the_message_read_back(client: TestClient) -> None:
+    _approve(client)
+    client.post(f"{OUTBOX}/claim")
+
+    assert client.post(f"{OUTBOX}/sent", json={}).status_code == 422
+
+
+def test_an_unknown_order_has_nothing_to_approve(client: TestClient) -> None:
+    assert client.post(f"{PAGE}/outbox", json={"kind": "shipped", "text": "x"}).status_code == 404
+    assert client.delete(f"{PAGE}/outbox").status_code == 404
+
+
+def test_a_new_ship_by_date_goes_with_its_note(client: TestClient, workspace: Workspace) -> None:
+    due = NOW + timedelta(hours=20)
+    FollowUps(workspace).save(
+        FollowUp(
+            receipt=RECEIPT,
+            ordered_at=NOW - timedelta(days=5),
+            buyer_first_name="Judy",
+            ship_by=due,
+            printify_ship=PrintifyShip(status="in-production", ships_at=NOW + timedelta(days=4)),
+        )
+    )
+    to = datetime.fromisoformat(client.get(PAGE).json()["ship_by"]["suggested"])
+    note = client.get(f"{PAGE}/ship-by/note", params={"to": to.isoformat()}).json()["note"]
+
+    approved = _approve(client, kind="ship-by-extended", text=note, ship_by_to=to.isoformat())
+
+    assert approved["outgoing"]["ship_by_to"] is not None
+    [send] = _poll(client)
+    assert (send["kind"], send["text"], send["ship_by_to"]) == (
+        "ship-by-extended",
+        note,
+        int(to.timestamp()),
+    )
+    client.post(f"{OUTBOX}/claim")
+    assert client.post(f"{OUTBOX}/sent", json={}).status_code == 204
+
+    page = client.get(PAGE).json()
+    assert datetime.fromisoformat(page["ship_by"]["due"]) == to
+    assert page["outgoing"]["state"] == "sent"
+    watching = send_watch.watching(workspace, now=datetime.now(UTC))
+    assert watching.new_conversation
+
+
+def test_a_ship_by_date_etsy_wouldnt_take_is_refused(
+    client: TestClient, workspace: Workspace
+) -> None:
+    due = NOW + timedelta(hours=20)
+    FollowUps(workspace).save(
+        FollowUp(receipt=RECEIPT, ordered_at=NOW - timedelta(days=5), ship_by=due)
+    )
+    too_late = (due + timedelta(days=60)).isoformat()
+
+    answer = client.post(
+        f"{PAGE}/outbox", json={"kind": "ship-by-extended", "text": "", "ship_by_to": too_late}
+    )
+
+    assert answer.status_code == 422

@@ -1410,12 +1410,47 @@ class NeedsYouOrder(ApiModel):
     """A follow-up due: the popup opens the order with it handed off."""
 
 
+class OutboxSend(ApiModel):
+    """A message the seller approved, for the extension to send on Etsy (ADR-0079)."""
+
+    receipt: int
+    kind: PanelKind
+    text: str
+    """Exactly what to send; empty only with a ship-by date whose note is off."""
+    conversation_id: int | None
+    """The buyer's conversation; ``None`` when the extension hasn't read one yet, so it starts
+    one from the order's *Message buyer*."""
+    ship_by_to: int | None
+    """With ``ship-by-extended``: the new date in epoch seconds, as Etsy's dialog writes it."""
+    attachments: list[ExtensionAttachment]
+    """A proof's images, attached before the words."""
+
+
 class SendWatch(ApiModel):
-    """The conversations to check this minute, for sends the extension couldn't see."""
+    """The conversations to check this minute, for sends the extension couldn't see, and the
+    messages the seller approved for it to send."""
 
     conversations: list[int]
     new_conversation: bool
     """A watched order has no conversation known yet: check the inbox's newest threads."""
+    outbox: list[OutboxSend] = []
+
+
+class OutboxSent(ApiModel):
+    """The approved message as the extension read it back from the conversation; no message
+    for a ship-by date Etsy took."""
+
+    message_id: str | None = Field(default=None, min_length=1)
+    text: str = ""
+    at: datetime | None = None
+    """When Etsy shows it sent."""
+
+
+class OutboxFailed(ApiModel):
+    error: str = Field(min_length=1)
+    """What went wrong, in Etsy's words where the page had some."""
+    maybe_sent: bool = False
+    """It pressed Send but read nothing back: Etsy may have taken it."""
 
 
 class ExtensionNeedsYou(ApiModel):

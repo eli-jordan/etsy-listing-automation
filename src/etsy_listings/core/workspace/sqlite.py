@@ -732,6 +732,8 @@ KV_INTAKE_HEALTH = "intake_health"
 KV_FOLLOW_UPS_SYNC = "follow_ups_sync"
 KV_EXTENSION_HEALTH = "extension_health"
 KV_SEND_WATCH = "send_watch"
+KV_OUTBOX = "outbox"
+KV_EXTENSION_SEEN = "extension_seen"
 
 
 def kv_get(conn: sqlite3.Connection, key: str) -> str | None:

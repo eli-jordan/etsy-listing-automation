@@ -14,7 +14,9 @@ from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
 from etsy_listings.core.application.follow_ups.messages import product_name
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.orders.intake import intake_alert
+from etsy_listings.core.application.receipts import outbox
 from etsy_listings.core.application.receipts import shown as receipts
+from etsy_listings.core.application.receipts.outbox import OutboxState
 from etsy_listings.core.application.receipts.receipt import Phase
 from etsy_listings.core.application.receipts.shown import FollowUpView, NextStep, ReceiptShown
 from etsy_listings.core.application.receipts.stages import Stage
@@ -103,6 +105,8 @@ class OrderRow(BaseModel):
     """Set in the follow-ups phase."""
     stages: list[Stage]
     """The order page's stepper, for the row's progress chain."""
+    outbox: OutboxState | None = None
+    """A message the seller approved, while it is on its way (ADR-0079)."""
 
 
 class OrderList(BaseModel):
@@ -125,9 +129,13 @@ class OrderList(BaseModel):
 def list_orders(request: Request) -> OrderList:
     workspace = app_state.workspace(request)
     synced = sync_state(workspace)
+    now = utc_now()
+    going = outbox.state(workspace, now=now)
     rows = [
-        _row(workspace, shown, synced.listing_images)
-        for shown in receipts.listed(workspace, now=utc_now())
+        _row(workspace, shown, synced.listing_images).model_copy(
+            update={"outbox": going.get(shown.receipt.receipt)}
+        )
+        for shown in receipts.listed(workspace, now=now)
     ]
     rows.sort(key=lambda row: row.ordered_at, reverse=True)
     rows.sort(key=lambda row: _GROUP_ORDER[row.group])
