@@ -177,7 +177,7 @@ def remake_pin(request: Request, pin: str, body: RemakeRequest) -> ReviewPin:
     Remaking… and waits for review again."""
     services = app_state.services(request)
     made = remakes.remake(services.workspace, services.pin_t3, pin, body, now=datetime.now(UTC))
-    return _view_pin(made)
+    return _view_pin(made, _titles(request))
 
 
 @router.get("/pins/{pin}/media", responses=refusals({404: "No such pin, or no image yet"}))
