@@ -72,6 +72,7 @@ from etsy_listings.server.api.mockup_previews import router as mockup_previews_r
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.pinterest import router as pinterest_router
+from etsy_listings.server.api.pinterest_review import router as pinterest_review_router
 from etsy_listings.server.api.pinterest_weeks import router as pinterest_weeks_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
@@ -282,6 +283,7 @@ API_ROUTERS = (
     workspace_settings_router,
     pinterest_router,
     pinterest_weeks_router,
+    pinterest_review_router,
     backup_router,
     design_runs_router,
     order_list_router,

@@ -7089,6 +7089,65 @@
         "title": "FileScope",
         "type": "string"
       },
+      "Fill": {
+        "additionalProperties": false,
+        "properties": {
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot",
+          "listing"
+        ],
+        "title": "Fill",
+        "type": "object"
+      },
+      "FillListing": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/ShortlistReasons"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "shortlisted": {
+            "title": "Shortlisted",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "section",
+          "shortlisted",
+          "reasons"
+        ],
+        "title": "FillListing",
+        "type": "object"
+      },
       "FilledSegment": {
         "properties": {
           "placeholder": {
@@ -8139,6 +8198,46 @@
           }
         },
         "title": "IdleOutcomeDTO",
+        "type": "object"
+      },
+      "ImageChange": {
+        "additionalProperties": false,
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "mockup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mockup"
+          },
+          "pattern": {
+            "enum": [
+              "mockup",
+              "artwork"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "title": "ImageChange",
         "type": "object"
       },
       "Issue": {
@@ -10771,6 +10870,26 @@
         "title": "MockupChoice",
         "type": "object"
       },
+      "MockupOption": {
+        "properties": {
+          "path": {
+            "description": "What an image change sends back as ``mockup``.",
+            "title": "Path",
+            "type": "string"
+          },
+          "url": {
+            "description": "A thumbnail of it.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "url"
+        ],
+        "title": "MockupOption",
+        "type": "object"
+      },
       "MockupSource": {
         "additionalProperties": false,
         "properties": {
@@ -10806,6 +10925,19 @@
           "month"
         ],
         "title": "MonthRule",
+        "type": "object"
+      },
+      "MoveRequest": {
+        "properties": {
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "title": "MoveRequest",
         "type": "object"
       },
       "MultiplePreviewRequest": {
@@ -13523,6 +13655,75 @@
         "title": "Pin",
         "type": "object"
       },
+      "PinChanges": {
+        "additionalProperties": false,
+        "description": "What the review changes on a pin; each field left out stays as it is.",
+        "properties": {
+          "board": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approved",
+                  "skipped",
+                  "pending",
+                  "removed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "variant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Id"
+          }
+        },
+        "title": "PinChanges",
+        "type": "object"
+      },
       "PinFields": {
         "additionalProperties": false,
         "description": "What ``pin add`` and ``pin replace`` give.",
@@ -13648,6 +13849,45 @@
         "title": "PinMedia",
         "type": "object"
       },
+      "PinOptionsView": {
+        "properties": {
+          "artwork": {
+            "description": "Artwork alone can be made: the listing has a design file.",
+            "title": "Artwork",
+            "type": "boolean"
+          },
+          "colours": {
+            "description": "The shirt colours, then black, white and cream.",
+            "items": {
+              "$ref": "#/components/schemas/Swatch"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "mockups": {
+            "items": {
+              "$ref": "#/components/schemas/MockupOption"
+            },
+            "title": "Mockups",
+            "type": "array"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/SeoVariant"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mockups",
+          "colours",
+          "artwork",
+          "variants"
+        ],
+        "title": "PinOptionsView",
+        "type": "object"
+      },
       "PinStats": {
         "additionalProperties": false,
         "description": "One read-back's snapshot.",
@@ -13683,6 +13923,77 @@
           "outbound_clicks"
         ],
         "title": "PinStats",
+        "type": "object"
+      },
+      "PinWeekView": {
+        "properties": {
+          "empty": {
+            "description": "Slots with no pin.",
+            "title": "Empty",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The week's Monday.",
+            "format": "date",
+            "title": "Id",
+            "type": "string"
+          },
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready At"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/WeekSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "building",
+              "ready",
+              "running",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          },
+          "timed_out": {
+            "description": "The build ran out of time: some slots may have no pin.",
+            "title": "Timed Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "thread_id",
+          "ready_at",
+          "timed_out",
+          "slots",
+          "empty"
+        ],
+        "title": "PinWeekView",
         "type": "object"
       },
       "PinterestSettingsChanges": {
@@ -16236,6 +16547,223 @@
         "title": "ReturnPolicyChoice",
         "type": "object"
       },
+      "ReviewPin": {
+        "additionalProperties": false,
+        "properties": {
+          "board": {
+            "title": "Board",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "history": {
+            "default": [],
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MockupSource"
+                },
+                {
+                  "$ref": "#/components/schemas/ArtworkSource"
+                },
+                {
+                  "$ref": "#/components/schemas/SceneSource"
+                },
+                {
+                  "$ref": "#/components/schemas/SlidesSource"
+                }
+              ]
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "listing_name": {
+            "title": "Listing Name",
+            "type": "string"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "media": {
+            "$ref": "#/components/schemas/PinMedia",
+            "default": {
+              "render": "pending"
+            }
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "new_board": {
+            "default": false,
+            "title": "New Board",
+            "type": "boolean"
+          },
+          "pattern": {
+            "enum": [
+              "model",
+              "flatlay",
+              "mockup",
+              "artwork",
+              "video"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          },
+          "pinterest_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinterest Id"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/ShortlistReasons",
+            "default": {
+              "seasonal": [],
+              "units_sold": 0
+            }
+          },
+          "slot_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot At"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MockupSource"
+              },
+              {
+                "$ref": "#/components/schemas/ArtworkSource"
+              },
+              {
+                "$ref": "#/components/schemas/SceneSource"
+              },
+              {
+                "$ref": "#/components/schemas/SlidesSource"
+              }
+            ],
+            "title": "Source"
+          },
+          "stats": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PinStats"
+            },
+            "title": "Stats",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "skipped",
+              "uploading",
+              "scheduled",
+              "posted",
+              "dropped",
+              "removed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "variant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Id"
+          },
+          "week_id": {
+            "format": "date",
+            "title": "Week Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "week_id",
+          "slot_at",
+          "listing_name",
+          "status",
+          "pattern",
+          "source",
+          "title",
+          "description",
+          "board",
+          "locked",
+          "media_url"
+        ],
+        "title": "ReviewPin",
+        "type": "object"
+      },
       "ReviewedRequest": {
         "properties": {
           "reviewed": {
@@ -17927,6 +18455,58 @@
         "title": "SeoReadinessResponse",
         "type": "object"
       },
+      "SeoVariant": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "keywords": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 100,
+            "title": "Title",
+            "type": "string"
+          },
+          "used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used At"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "created_at"
+        ],
+        "title": "SeoVariant",
+        "type": "object"
+      },
       "SeoWarningEntry": {
         "description": "One disclosure attached to a proposal: a general note or a trademark warning.",
         "properties": {
@@ -19310,6 +19890,25 @@
         "title": "SuggestResponse",
         "type": "object"
       },
+      "Swatch": {
+        "additionalProperties": false,
+        "properties": {
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "hex"
+        ],
+        "title": "Swatch",
+        "type": "object"
+      },
       "SwatchResponse": {
         "description": "A colour-matrix colour's real garment shade, sampled off its own scene\nphoto; nothing in the domain model stores one.",
         "properties": {
@@ -20188,6 +20787,38 @@
           "url"
         ],
         "title": "WantedAttachment",
+        "type": "object"
+      },
+      "WeekSlot": {
+        "properties": {
+          "at": {
+            "description": "US Eastern.",
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slot": {
+            "description": "1 for the week's first.",
+            "title": "Slot",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot",
+          "at",
+          "pin"
+        ],
+        "title": "WeekSlot",
         "type": "object"
       },
       "Work": {
@@ -29727,6 +30358,114 @@
         ]
       }
     },
+    "/api/pinterest/listings": {
+      "get": {
+        "description": "The listings Fill may use, the week's shortlist first.",
+        "operationId": "fill_listings_api_pinterest_listings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FillListing"
+                  },
+                  "title": "Response Fill Listings Api Pinterest Listings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fill Listings",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/listings/{listing}/mockup": {
+      "get": {
+        "description": "A thumbnail of one of the listing's gallery images.",
+        "operationId": "listing_mockup_api_pinterest_listings__listing__mockup_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing",
+            "required": true,
+            "schema": {
+              "title": "Listing",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not one of the listing's mockups"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listing Mockup",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
     "/api/pinterest/occasions": {
       "get": {
         "description": "This Year: every occasion with its next occurrence and match count.",
@@ -30045,6 +30784,298 @@
         ]
       }
     },
+    "/api/pinterest/options/{pin}": {
+      "get": {
+        "description": "The pin's listing's mockups, colours and variants, for Change image and the wording.",
+        "operationId": "pin_options_api_pinterest_options__pin__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "title": "Pin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinOptionsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin Options",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/pins/{pin}": {
+      "patch": {
+        "description": "Approve, Skip, Undo, Remove; the wording, a variant's wording, the board.",
+        "operationId": "edit_pin_api_pinterest_pins__pin__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "title": "Pin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPin"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The pin can't change that way now"
+          }
+        },
+        "summary": "Edit Pin",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/pins/{pin}/image": {
+      "post": {
+        "description": "Another mockup, or artwork alone on a colour; the pin re-renders and waits for review.",
+        "operationId": "change_image_api_pinterest_pins__pin__image_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "title": "Pin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPin"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The pin can't change that way now"
+          }
+        },
+        "summary": "Change Image",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/pins/{pin}/media": {
+      "get": {
+        "operationId": "pin_media_api_pinterest_pins__pin__media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "title": "Pin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin, or no image yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin Media",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/pins/{pin}/move": {
+      "post": {
+        "description": "To an empty slot, or swapping with the slot's pin.",
+        "operationId": "move_pin_api_pinterest_pins__pin__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "title": "Pin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinWeekView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The pin can't change that way now"
+          }
+        },
+        "summary": "Move Pin",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
     "/api/pinterest/pins/{pin}/replace": {
       "post": {
         "description": "``pinterest pin replace``: a remake, its slot kept and back to review.",
@@ -30185,6 +31216,209 @@
           }
         },
         "summary": "Edit Settings",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/current": {
+      "get": {
+        "description": "The week ready for review, else the one building, else the one posting.",
+        "operationId": "current_week_api_pinterest_weeks_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinWeekView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No pin week yet"
+          }
+        },
+        "summary": "Current Week",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/{week}": {
+      "get": {
+        "operationId": "read_week_api_pinterest_weeks__week__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinWeekView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Week",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/{week}/approve-all": {
+      "post": {
+        "description": "Approves every pin waiting for review whose image is done.",
+        "operationId": "approve_all_api_pinterest_weeks__week__approve_all_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinWeekView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused: the slot is taken, or similar"
+          }
+        },
+        "summary": "Approve All",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/{week}/fill": {
+      "post": {
+        "description": "An app-made pin for an empty slot, from any eligible listing.",
+        "operationId": "fill_api_pinterest_weeks__week__fill_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Fill"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPin"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused: the slot is taken, or similar"
+          }
+        },
+        "summary": "Fill",
         "tags": [
           "pinterest"
         ]

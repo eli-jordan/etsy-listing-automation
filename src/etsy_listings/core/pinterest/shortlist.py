@@ -69,7 +69,7 @@ def build_shortlist(
     ranked = [
         found
         for candidate in candidates
-        if _eligible(candidate, monday, last_pinned)
+        if eligible(candidate, monday, last_pinned)
         and (found := _ranked(candidate, week, monday, settings.occasions)) is not None
     ]
     rankings = {kind: _ranking(kind, ranked) for kind in REASON_ORDER}
@@ -89,7 +89,7 @@ def build_shortlist(
     )
 
 
-def _eligible(candidate: Candidate, monday: datetime, last_pinned: Mapping[str, datetime]) -> bool:
+def eligible(candidate: Candidate, monday: datetime, last_pinned: Mapping[str, datetime]) -> bool:
     signals = candidate.signals
     if signals.etsy_id is None or not signals.active:
         return False

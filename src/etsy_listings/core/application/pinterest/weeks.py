@@ -66,10 +66,10 @@ APP_MADE: Final[frozenset[Pattern]] = frozenset({"mockup", "artwork"})
 AI_SCENES: Final[frozenset[Pattern]] = frozenset({"model", "flatlay"})
 _PREPARE_DAYS: Final = {"fri": 3, "sat": 2, "sun": 1}
 """How many days before the week's Monday each ``schedule.prepare`` day is."""
-_HEX: Final = re.compile(r"#[0-9a-fA-F]{6}")
+HEX: Final = re.compile(r"#[0-9a-fA-F]{6}")
 _REPLACEABLE: Final = frozenset({"pending", "approved", "skipped"})
 """A remake puts the pin back to review; one already going to Pinterest stays as it is."""
-_LOCK = threading.Lock()
+WEEK_LOCK = threading.Lock()
 """One pin week change at a time in this process (the server is the only writer), so two
 ``pin add`` calls never fill one slot."""
 
@@ -232,15 +232,19 @@ def _shortlist(
     settings: PinterestSettings,
     now: datetime,
 ) -> Shortlist:
+    found = build_shortlist(week, settings, candidates(workspace, now), store.last_pinned())
+    entries = tuple(_with_files(workspace, store, entry) for entry in found.entries)
+    return found.model_copy(update={"entries": entries})
+
+
+def candidates(workspace: Workspace, now: datetime) -> list[Candidate]:
+    """Every workspace listing with its signals, as the shortlist and a fill weigh them."""
     signals = listing_signals(workspace, now=now)
-    candidates = [
+    return [
         Candidate(listing, signals[listing.name])
         for listing in shop_listings(workspace)
         if listing.name in signals
     ]
-    found = build_shortlist(week, settings, candidates, store.last_pinned())
-    entries = tuple(_with_files(workspace, store, entry) for entry in found.entries)
-    return found.model_copy(update={"entries": entries})
 
 
 def _with_files(
@@ -249,19 +253,25 @@ def _with_files(
     """The entry with what the agent picks a pin's source and wording from."""
     name = entry.listing_name
     listing = workspace.load_listing(name)
-    design = (
-        None if listing.kind == "custom" else stock_design_image(workspace, name, listing.design)
-    )
     return entry.model_copy(
         update={
-            "mockups": _gallery(workspace, name, listing),
-            "design": _relative(workspace, design) if design and design.is_file() else None,
+            "mockups": gallery(workspace, name, listing),
+            "design": design_ref(workspace, name, listing),
             "variants": tuple(v for v in store.seo(name) if v.used_at is None),
         }
     )
 
 
-def _gallery(workspace: Workspace, name: str, listing: Listing) -> tuple[str, ...]:
+def design_ref(workspace: Workspace, name: str, listing: Listing) -> str | None:
+    """The listing's design file, workspace-relative, for artwork alone; ``None`` for a custom
+    listing or a design not on disk."""
+    if listing.kind == "custom":
+        return None
+    design = stock_design_image(workspace, name, listing.design)
+    return _relative(workspace, design) if design and design.is_file() else None
+
+
+def gallery(workspace: Workspace, name: str, listing: Listing) -> tuple[str, ...]:
     """The listing's gallery images that are on disk, as the deploy sends them to Etsy."""
     found: list[str] = []
     for entry in listing.media:
@@ -343,18 +353,17 @@ def add_pin(
     workspace: Workspace, renders: Renders, week_id: date, new: NewPin, *, now: datetime
 ) -> AgentAnswer:
     store = PinterestStore(workspace)
-    with _LOCK:
-        week = _week(store, week_id)
+    with WEEK_LOCK:
+        week = existing_week(store, week_id)
         pins = store.pins(week_id)
-        errors = _slot_refusal(week, pins, new.slot)
+        errors = slot_refusal(week, pins, new.slot)
         checked = _checked(workspace, store, week, pins, new, listing=new.listing, own=None)
         if errors or isinstance(checked, list):
             refused = errors + (checked if isinstance(checked, list) else [])
             return _answer(store, week_id, errors=refused)
         entry, source = checked
-        number = max((int(p.id.rsplit("-", 1)[1]) for p in pins), default=0) + 1
         pin = Pin(
-            id=f"{week_id.isoformat()}-{number}",
+            id=next_pin_id(week_id, pins),
             week_id=week_id,
             slot_at=week.slots[new.slot - 1],
             listing_name=new.listing,
@@ -368,7 +377,7 @@ def add_pin(
             new_board=new.new_board,
             link=read_pinterest(workspace).model.posting.link_base + str(entry.etsy_id),
         )
-        store.put_pin(_with_variant(store, pin, new.variant, now))
+        store.put_pin(with_variant(store, pin, new.variant, now))
     renders.submit(pin.id)
     return _answer(store, week_id, pin_id=pin.id)
 
@@ -378,11 +387,11 @@ def replace_pin(
 ) -> AgentAnswer:
     """A remake: the pin's source, media and wording replaced, its slot kept, back to review."""
     store = PinterestStore(workspace)
-    with _LOCK:
+    with WEEK_LOCK:
         own = store.pin(pin_id)
         if own is None:
             raise PinMissingError(pin_id)
-        week = _week(store, own.week_id)
+        week = existing_week(store, own.week_id)
         pins = store.pins(own.week_id)
         checked = _checked(workspace, store, week, pins, fields, listing=own.listing_name, own=own)
         if own.status not in _REPLACEABLE:
@@ -404,19 +413,25 @@ def replace_pin(
                 "history": (*own.history, own.source) if source != own.source else own.history,
             }
         )
-        store.put_pin(_with_variant(store, pin, fields.variant, now))
+        store.put_pin(with_variant(store, pin, fields.variant, now))
     renders.submit(pin_id)
     return _answer(store, own.week_id, pin_id=pin_id)
 
 
-def _week(store: PinterestStore, week_id: date) -> PinWeek:
+def existing_week(store: PinterestStore, week_id: date) -> PinWeek:
     week = store.week(week_id)
     if week is None:
         raise PinWeekMissingError(week_id)
     return week
 
 
-def _slot_refusal(week: PinWeek, pins: Sequence[Pin], slot: int) -> list[FieldError]:
+def next_pin_id(week_id: date, pins: Sequence[Pin]) -> str:
+    """``<week>-<n>``, one past the week's highest ``n``; removed pins keep their numbers."""
+    number = max((int(p.id.rsplit("-", 1)[1]) for p in pins), default=0) + 1
+    return f"{week_id.isoformat()}-{number}"
+
+
+def slot_refusal(week: PinWeek, pins: Sequence[Pin], slot: int) -> list[FieldError]:
     if not 1 <= slot <= len(week.slots):
         return [FieldError(field="slot", message=f"the week has slots 1 to {len(week.slots)}")]
     held = next((p for p in pins if p.slot_at == week.slots[slot - 1]), None)
@@ -487,7 +502,7 @@ def _mockup_refusal(
     if mockup is None:
         if fields.pattern == "mockup":
             refused["mockup"] = "give --mockup, one of the listing's mockups in shortlist.json"
-    elif not _exists(workspace, mockup):
+    elif not exists_in(workspace, mockup):
         refused["mockup"] = f"{mockup} doesn't exist"
     elif entry is not None and mockup not in entry.mockups:
         refused["mockup"] = f"{mockup} isn't one of {entry.listing_name}'s gallery images"
@@ -508,12 +523,12 @@ def _source(
 def _artwork(
     workspace: Workspace, entry: ShortlistEntry | None, colour: str | None, refused: dict[str, str]
 ) -> ArtworkSource | None:
-    if colour is None or not _HEX.fullmatch(colour):
+    if colour is None or not HEX.fullmatch(colour):
         refused["colour"] = "give --colour as #rrggbb for artwork alone"
     if entry is None:
         return None
     design = entry.design
-    if design is None or not _exists(workspace, design):
+    if design is None or not exists_in(workspace, design):
         refused["pattern"] = f"{entry.listing_name} has no design file for artwork alone"
         return None
     return (
@@ -552,14 +567,14 @@ def _board_refusal(store: PinterestStore, fields: PinFields, refused: dict[str, 
         refused["new_board"] = f"{board} isn't a board yet: add --new-board to propose it"
 
 
-def _exists(workspace: Workspace, ref: str) -> bool:
+def exists_in(workspace: Workspace, ref: str) -> bool:
     try:
         return workspace.resolve(ref, workspace.root).is_file()
     except ValueError:  # an absolute path, or one outside the workspace
         return False
 
 
-def _with_variant(store: PinterestStore, pin: Pin, variant: str | None, now: datetime) -> Pin:
+def with_variant(store: PinterestStore, pin: Pin, variant: str | None, now: datetime) -> Pin:
     """Until PR 12 the agent's own wording is the pin's only variant (plan, P3), stored under
     the pin's id so a remake's new wording replaces it."""
     if variant is not None:
@@ -597,8 +612,8 @@ def week_ready(
     """Ends the build. A week the timeout already marked ready stays as it is: a late
     ``week ready`` is accepted and does nothing more."""
     store = PinterestStore(workspace)
-    with _LOCK:
-        week = _week(store, week_id)
+    with WEEK_LOCK:
+        week = existing_week(store, week_id)
         building = week.status == "building"
         if building:
             store.put_week(
@@ -618,7 +633,7 @@ def end_timed_out_builds(workspace: Workspace, pushes: PinterestPushes, *, now: 
     for week in store.weeks():
         if not _build_overdue(week, now):
             continue
-        with _LOCK:
+        with WEEK_LOCK:
             update = {"status": "ready", "ready_at": now, "timed_out": True, "turn": None}
             store.put_week(week.model_copy(update=update))
         pushes.send(workspace, "Pinterest", _partly_ready(_placed(store, week), week), now=now)
@@ -655,7 +670,7 @@ def turn_failed(
     hears why. Retrying the turn arrives with the post and verify turns (PR 9); a build left
     unfinished still ends at its timeout."""
     store = PinterestStore(workspace)
-    week = _week(store, week_id)
+    week = existing_week(store, week_id)
     words = reason.strip()
     if not words:
         return _answer(store, week_id, errors=[FieldError(field="reason", message="say why")])
