@@ -20,20 +20,32 @@ colour of its own for this.
 | `--font-heading`, weight | Caprasimo 400 | Zilla Slab 700 |
 
 `.btn-primary` text becomes white, and `.btn` uses `--font-body` at 700. Cards and the Next card use
-`--color-neutral-100` with `--shadow-sm`.
+`--color-neutral-100` with `--shadow-sm`. A chosen segment and a chosen chip have white text too.
+
+`.tag-accent` and `.tag-accent-2` take their ramp's 200 step instead of 100, which faded into the
+lighter page. The extension's `.tag` does the same.
 
 Measured contrast: white on the accent 5.2, `--ink-faint` on a surface 4.7 and on the page 5.3,
 `--color-accent` on the page 4.8. The accent on a *surface* is about 4.3, so small links there use
-`--color-accent-700`.
+`--color-accent-700`. So does `.btn-ghost` everywhere, as it can sit on either.
 
 The font comes from `@fontsource/zilla-slab/700.css` in `fonts.css`, and `@fontsource/caprasimo`
 goes. Its Latin file is 26 KB, against Caprasimo's 21 KB. Fontsource swaps a font in late,
 which moves text when the two have different widths, so the heading stack gets a fallback
-`@font-face` on a local serif with `size-adjust` and matching ascent and descent. S10 checks it.
+`@font-face` on Georgia Bold with `size-adjust` and matching ascent and descent, and a second one
+for the digits, which need another scale. S10 checks it. Zilla Slab's own figures are old style, so
+`--font-heading-figures` asks for lining ones of equal width.
 
 The colours are also written in `src/ui/index.html` and `public/manifest.webmanifest`, and the
-extension has its own copy (`src/browser-extension/chrome/src/panel.css`, `popup.html`). The layer
-editor's `chrome.css` keeps its own.
+extension has its own copy (`src/browser-extension/chrome/src/panel.css`), which a test compares
+with the app's. The layer editor's `chrome.css` keeps its own.
+
+The extension also carries its own font files, in `src/browser-extension/chrome/src/fonts/`, and
+adds them to the page from its bundle (`src/faces.ts`): an `@font-face` in a shadow root is ignored,
+and Etsy's security policy can refuse a font from elsewhere. They are committed rather than
+installed because the app's launch build runs `npm ci` for the extension only when its
+`node_modules` is missing, so a new package would break the build of an existing checkout.
+`popup.html` no longer asks Google for fonts.
 
 ## Order page
 
