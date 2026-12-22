@@ -31,12 +31,23 @@
     return performance.now();
   }
 
+  /** When the next frame has been drawn. The frame after it can start later, behind other work. */
+  async function drawn() {
+    await new Promise(requestAnimationFrame);
+    await new Promise((next) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = next;
+      port2.postMessage(null);
+    });
+    return performance.now();
+  }
+
   /** When the document's first text or picture was painted. */
   const firstPaint = new Promise((done) => {
     const look = () => {
       if (!document.body?.textContent.trim() && document.images.length === 0) return;
       watching.delete(look);
-      done(painted(2));
+      done(drawn());
     };
     watching.add(look);
   });

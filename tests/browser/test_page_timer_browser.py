@@ -23,6 +23,12 @@ BUTTON = f"""<button onclick="setTimeout(() => {{
   said.textContent = 'Done';
   document.body.prepend(said);
 }}, {LATE})">Press</button><p>Below</p>"""
+SLOW_TO_DRAW = f"""<p>Text</p><script>
+  new ResizeObserver(() => {{
+    const until = performance.now() + {LATE};
+    while (performance.now() < until);
+  }}).observe(document.body);
+</script>"""
 DONE = "document.querySelector('p').textContent === 'Done'"
 
 
@@ -82,6 +88,25 @@ def test_a_reload_is_timed_until_its_first_paint(timed: TimedPage) -> None:
     timed.page.route("**/button", answer_late)
     took = timed.reload("document.querySelector('button')")
     assert LATE < took < TOO_LONG
+
+
+def test_drawing_the_first_frame_is_part_of_its_paint(timed: TimedPage) -> None:
+    timed.page.route(
+        "**/drawing", lambda route: route.fulfill(body=SLOW_TO_DRAW, content_type="text/html")
+    )
+    timed.open("/drawing", "document.querySelector('p')")
+    assert timed.reload("document.querySelector('p')") > LATE
+
+
+def test_the_page_being_left_is_not_drawn_again(browser_type, timed: TimedPage) -> None:
+    """The next page would wait for that, on a long page for several frames."""
+    browser_type.start_tracing(
+        page=timed.page, categories=["disabled-by-default-devtools.timeline.invalidationTracking"]
+    )
+    timed.reload("document.querySelector('button')")
+    trace = browser_type.stop_tracing()
+    assert b"StyleRecalcInvalidationTracking" in trace
+    assert b"PlatformColorChange" not in trace
 
 
 def test_a_result_already_there_cannot_be_timed(timed: TimedPage) -> None:

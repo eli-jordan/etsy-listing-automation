@@ -1,7 +1,8 @@
 # Speed record
 
-What `pytest -m speed` measured before anything in this feature changed ([plan](plan.md), PR 1). The
-limits are in the [spec](spec.md)'s *Speed*, and how each number is taken is in the
+What `pytest -m speed` measured before anything in this feature changed ([plan](plan.md), PR 1). S8
+was measured again and has a [table of its own](#s8-first-paint-of-a-reload). The limits are in the
+[spec](spec.md)'s *Speed*, and how each number is taken is in the
 [technical design](technical-design.md)'s *How speed is measured*. Compare it only with runs on the
 same machine with nothing else running.
 
@@ -28,18 +29,55 @@ Ten runs each. *Middle half* is where the five middle runs fall. The second run 
 | S3 | Pick a version, ring changed | slow | 262.9 ms | 262.3-263.4 | 264.1 | 263.0 ms | 0% |
 | S4 | A new version's mockup, first request | local | 264.5 ms | 259.2-267.2 | 272.0 | 262.4 ms | 1% |
 | S4 | The same mockup, second request | local | 16.0 ms | 15.2-16.0 | 17.0 | 15.2 ms | 5% |
-| S8 | Reload Dashboard: first paint | local | 46.0 ms | 43.5-50.0 | 59.9 | 44.9 ms | 2% |
-| S8 | Reload Orders: first paint | local | 42.0 ms | 40.2-55.2 | 76.0 | 40.5 ms | 3% |
-| S8 | Reload an order: first paint | local | 41.0 ms | 41.0-42.5 | 67.0 | 41.0 ms | 0% |
 | S10 | Reload an order: layout shift | local | 0.0003 | 0.0003-0.0003 | 0.0003 | 0.0003 | 0% |
-| S8 | Reload Listings: first paint | local | 49.9 ms | 49.5-56.4 | 107.3 | 49.9 ms | 0% |
-| S8 | Reload Dashboard: first paint | slow | 267.7 ms | 264.1-270.5 | 278.6 | 266.0 ms | 1% |
-| S8 | Reload Orders: first paint | slow | 268.0 ms | 259.0-273.8 | 275.0 | 259.6 ms | 3% |
-| S8 | Reload an order: first paint | slow | 274.5 ms | 274.0-275.0 | 277.0 | 270.4 ms | 1% |
 | S10 | Reload an order: layout shift | slow | 0.0003 | 0.0003-0.0003 | 0.0003 | 0.0003 | 0% |
-| S8 | Reload Listings: first paint | slow | 333.0 ms | 329.2-339.0 | 343.0 | 338.0 ms | 1% |
 | S9 | JavaScript every page loads | local | 1279.1 KB | - | - | 1279.1 KB | 0% |
 | S9 | CSS every page loads | local | 308.9 KB | - | - | 308.9 KB | 0% |
+
+## S8: first paint of a reload
+
+Measured again on 2026-12-22 on the same old look (`93087d038`, built with `npm run build`), after
+the way it is timed changed. Each run opens eight fresh pages of each kind on the local link and
+three on the slow one, takes turns between the kinds, and reloads each page four times. A page
+counts with its quickest reload and a run with the median of its pages. *First paint* is the median
+of six runs over an hour and a quarter, and *six runs* is the lowest and the highest of them.
+
+| Id | What | Link | First paint | Six runs | Limit |
+| --- | --- | --- | --- | --- | --- |
+| S8 | Reload Dashboard | local | 28.3 ms | 27.0-29.5 | 31.1 |
+| S8 | Reload Orders | local | 30.1 ms | 29.0-31.0 | 33.1 |
+| S8 | Reload an order | local | 28.1 ms | 27.2-29.0 | 30.9 |
+| S8 | Reload Listings | local | 37.2 ms | 35.8-39.1 | 40.9 |
+| S8 | Reload Dashboard | slow | 250.0 ms | 249.0-251.2 | 275.0 |
+| S8 | Reload Orders | slow | 245.1 ms | 244.0-249.7 | 269.6 |
+| S8 | Reload an order | slow | 243.9 ms | 242.0-248.0 | 268.3 |
+| S8 | Reload Listings | slow | 257.8 ms | 256.0-259.4 | 283.6 |
+
+The first record had 41-50 ms on the local link and 268-333 ms on the slow one, and could not hold a
+limit of 10%: the same build gave Listings 53 ms in one run and 120 ms in the next. Four things
+were wrong with it, none of them in the app.
+
+- **The page being left was styled once more.** Playwright sets a colour scheme of its own, and
+  Chromium drops that as a reload begins. With 500 listings on the page that took 58 ms, and the
+  next page waited for it or not depending on which came first. A page tended to stay on one side
+  of that for as long as it was open. The timer now leaves the browser's own settings alone.
+- **A page waited for the display.** Frames are 16.7 ms apart, and a page ready about when one is
+  due caught it or the next by chance. For S8 the browser now draws as soon as it is asked to.
+- **It was timed to the start of the second frame,** and other work could run before that. It is now
+  timed to the end of the first, the one that holds the text.
+- **One page gave all ten runs,** so whatever slowed that page or that minute was the result.
+
+The computer is a virtual machine, so work on its host slows it for seconds or minutes at a time and
+does not show in its own list of processes. That only adds time, which is why a page's quickest
+reload counts. Over the six runs the median of every reload moved by up to 19%, and the median of
+each page's quickest by up to 9%.
+
+- **Three runs in a row still drift by about 7%** on the local link and 2% on the slow one, with
+  nothing changed. The limit is 10%, so a local row just over it may be the machine: look at the
+  other rows of the same run, which usually drift with it.
+- **It can miss a slowdown that shows on only some reloads.** A page that is slow once in four, or
+  even three times in four, still counts with its quick one. One that is slow every time, or for as
+  long as it stays open, shows.
 
 ## Reading it
 
@@ -51,13 +89,13 @@ Ten runs each. *Middle half* is where the five middle runs fall. The second run 
 - **S4 draws a design the server has never seen** on a template it has drawn before, which is what a
   new version meets. The spec's 1,040–1,110 ms was measured on a copy of the simulator's
   workspace, not on the test workspace's template: compare with this record.
-- **S8 is the first text or picture,** timed like everything else to the second frame after it is in
-  the document. The page has been reloaded twice before, so its compiled code is cached.
+- **S8 is the first text or picture.** The page has been reloaded twice before it is timed, so its
+  compiled code is cached.
 - **S9 adds up every file `index.html` names,** 1,000 bytes to the KB as the build prints them. The
   largest, `main`, is 896.5 KB of it. The spec's 916 KB was counted another way: compare with this
   record.
-- **Times come in steps of a frame,** 16.7 ms. One frame is more than 10% of a 45 ms time, so look at
-  the runs in the `SPEED_REPORT` file before calling a step of that size a change.
+- **Times come in steps of a frame,** 16.7 ms, except S8's. One frame is more than 10% of a 45 ms
+  time, so look at the runs in the `SPEED_REPORT` file before calling a step of that size a change.
 - **The slow link hides the server's time.** Chromium's latency is the least time from a request to
   its answer, so up to 200 ms of server time shows only in the local rows. With 100 ms added to
   `GET /api/orders/{receipt}`, S1 went from 46.0 to 146.5 ms on the local link and stayed at
