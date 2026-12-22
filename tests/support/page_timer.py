@@ -1,5 +1,5 @@
 """Times a press in a real page: from the event to the second animation frame after its result is
-in the document, so painting counts."""
+in the document, so painting counts. A reload is timed to the end of the first frame itself."""
 
 from __future__ import annotations
 
@@ -15,6 +15,18 @@ WAIT_MS = 60_000
 SMALL_FILE = "/favicon.png"
 """Opens the app's origin without loading any of the app."""
 TRIES = 10
+FRAMES_AT_ONCE = ("--disable-gpu-vsync", "--disable-frame-rate-limit")
+"""Chromium's arguments for drawing a frame as soon as it is asked for. A page ready about when a
+frame is due otherwise waits for that one or the next, 16.7 ms apart, by chance."""
+THE_BROWSERS_OWN = {
+    "color_scheme": "null",
+    "reduced_motion": "null",
+    "forced_colors": "null",
+    "contrast": "null",
+}
+"""Turns off the media Playwright emulates unless told not to. Chromium drops that from the page
+being left as a reload begins and styles all of it again; with 500 listings on it, that held the
+next page up for 58 ms in some reloads and not in others."""
 
 
 @dataclass(frozen=True)
@@ -106,7 +118,7 @@ class TimedPage:
 
 @contextmanager
 def _page(browser: Any, base_url: str) -> Iterator[TimedPage]:
-    context = browser.new_context(viewport=WINDOW)
+    context = browser.new_context(viewport=WINDOW, **THE_BROWSERS_OWN)
     context.set_default_timeout(WAIT_MS)
     context.add_init_script(SCRIPT)
     try:

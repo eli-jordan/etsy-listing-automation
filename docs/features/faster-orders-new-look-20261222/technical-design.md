@@ -140,7 +140,8 @@ env -u ETSY_LISTINGS_ROOT uv run pytest -m speed
 
 Time is taken in the page, from the event to the second animation frame after the result is in
 the document, so painting counts. `SPEED_REPORT=<file>` also writes JSON; the record from PR 1 is
-kept in `speed-baseline.md` in this folder, with the machine it ran on. Compare numbers only from
+kept in `speed-baseline.md` in this folder, with the machine it ran on. S8 is timed on several fresh
+pages, in a browser that doesn't wait for the display; that file says why. Compare numbers only from
 the same machine with nothing else running.
 
 **Tests that can't be flaky**, in the ordinary suites, for what makes the numbers true: no request

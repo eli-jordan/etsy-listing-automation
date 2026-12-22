@@ -13,6 +13,7 @@ import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -24,12 +25,14 @@ from etsy_listings.core.workspace.workspace import Workspace
 from tests.support import orders
 from tests.support.builders import copy_listing
 from tests.support.clients import FakeClients
-from tests.support.page_timer import LOCAL, SLOW, Link, TimedPage, timed_page
+from tests.support.page_timer import FRAMES_AT_ONCE, LOCAL, SLOW, Link, TimedPage, timed_page
 from tests.support.speed import Limit, Row, SpeedReport
 
 pytestmark = pytest.mark.speed
 
 RUNS = 10
+FRESH_PAGES = {LOCAL.name: 8, SLOW.name: 3}
+RELOADS = 4
 LISTINGS = 500
 
 NEXT_ORDERS = (
@@ -71,10 +74,10 @@ PAGES = {
 }
 
 FIRST_PAINT = {
-    "Dashboard": {LOCAL.name: 46.0, SLOW.name: 267.7},
-    "Orders": {LOCAL.name: 42.0, SLOW.name: 268.0},
-    "an order": {LOCAL.name: 41.0, SLOW.name: 274.5},
-    "Listings": {LOCAL.name: 49.9, SLOW.name: 333.0},
+    "Dashboard": {LOCAL.name: 28.3, SLOW.name: 250.0},
+    "Orders": {LOCAL.name: 30.1, SLOW.name: 245.1},
+    "an order": {LOCAL.name: 28.1, SLOW.name: 243.9},
+    "Listings": {LOCAL.name: 37.2, SLOW.name: 257.8},
 }
 """Each page's median first paint in the feature's speed record (speed-baseline.md)."""
 
@@ -95,6 +98,14 @@ def report(request: pytest.FixtureRequest, browser_type) -> Iterator[SpeedReport
     if named := os.environ.get("SPEED_REPORT"):
         browser = f"Chromium {browser_type.version}"
         Path(named).write_text(report.as_json(browser=browser), encoding="utf-8", newline="\n")
+
+
+@pytest.fixture(scope="module")
+def prompt_browser(_playwright, browser_type) -> Iterator[Any]:
+    """Doesn't wait for the display, so a page's own time shows in less than whole frames."""
+    browser = _playwright.chromium.launch(args=FRAMES_AT_ONCE)
+    yield browser
+    browser.close()
 
 
 @pytest.fixture(params=[LOCAL, SLOW], ids=lambda link: link.name)
@@ -210,27 +221,42 @@ def test_a_new_versions_mockup(
     )
 
 
-def test_reloading_a_page(browser_type, warm_server: str, link: Link, report: SpeedReport) -> None:
-    rows: list[Row] = []
-    for name, (path, shown) in PAGES.items():
-        paints: list[float] = []
-        shifts: list[float] = []
-        with timed_page(browser_type, warm_server, link) as timed:
-            timed.open(path, shown)
-            # Chromium keeps the compiled code of a script only once it has run it twice.
-            for _ in range(2):
-                timed.reload(shown)
-            for _ in range(RUNS):
-                paints.append(timed.reload(shown))
-                shifts.append(timed.layout_shift())
-        what = f"Reload {name}"
-        limit = _first_paint_limit(name, link)
-        rows.append(Row("S8", f"{what}: first paint", paints, link.name, limit=limit))
-        if name == "an order":
-            shift = f"{what}: layout shift"
-            rows.append(Row("S10", shift, shifts, link.name, unit="shift", limit=STEADY))
+def _reload_fresh(browser: Any, server: str, link: Link, page: str) -> tuple[float, float]:
+    """A new page's quickest first paint and its largest layout shift, over ``RELOADS`` reloads."""
+    path, shown = PAGES[page]
+    with timed_page(browser, server, link) as timed:
+        timed.open(path, shown)
+        # Chromium keeps the compiled code of a script only once it has run it twice.
+        for _ in range(2):
+            timed.reload(shown)
+        reloads = [(timed.reload(shown), timed.layout_shift()) for _ in range(RELOADS)]
+    return min(paint for paint, _ in reloads), max(shift for _, shift in reloads)
+
+
+def test_reloading_a_page(
+    prompt_browser, warm_server: str, link: Link, report: SpeedReport
+) -> None:
+    """Each run is a fresh page's quickest reload: what else the computer does only adds time. The
+    pages take turns, so a slow minute falls on a few runs of each."""
+    rounds = [
+        {page: _reload_fresh(prompt_browser, warm_server, link, page) for page in PAGES}
+        for _ in range(FRESH_PAGES[link.name])
+    ]
+    paints = {page: [turn[page][0] for turn in rounds] for page in PAGES}
+    shifts = [turn["an order"][1] for turn in rounds]
+    rows = [
+        Row(
+            "S8",
+            f"Reload {page}: first paint",
+            runs,
+            link.name,
+            limit=_first_paint_limit(page, link),
+        )
+        for page, runs in paints.items()
+    ]
+    moved = "Reload an order: layout shift"
     # Together at the end, so one page over its limit doesn't leave the others unmeasured.
-    report.record(*rows)
+    report.record(*rows, Row("S10", moved, shifts, link.name, unit="shift", limit=STEADY))
 
 
 def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) -> None:
