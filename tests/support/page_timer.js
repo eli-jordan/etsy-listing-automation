@@ -4,6 +4,7 @@
   const QUIET_MS = 500;
   const watching = new Set();
   const shifts = [];
+  const tasks = [];
   let changedAt = 0;
   let pressedAt = 0;
   let pressed = Promise.reject(new Error("nothing was pressed"));
@@ -24,6 +25,10 @@
     shifts.push(...list.getEntries());
     changedAt = performance.now();
   }).observe({ type: "layout-shift", buffered: true });
+  new PerformanceObserver((list) => tasks.push(...list.getEntries())).observe({
+    type: "longtask",
+    buffered: true,
+  });
 
   /** The second frame after a result starts once the first, which holds it, has been painted. */
   async function painted(frames) {
@@ -140,6 +145,12 @@
       shifts
         .filter((shift) => shift.startTime >= pressedAt)
         .reduce((sum, { value }) => sum + value, 0),
+    /** The longest task that began after `from`; 0 when none held the page up. */
+    longestTask: (from) =>
+      Math.max(
+        0,
+        ...tasks.filter((task) => task.startTime >= from).map(({ duration }) => duration),
+      ),
     reload() {
       const asked = performance.now();
       location.reload();

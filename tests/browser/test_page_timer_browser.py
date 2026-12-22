@@ -49,6 +49,15 @@ def test_a_shift_counts_from_the_press_that_moved_the_page(timed: TimedPage) -> 
     assert timed.layout_shift() > 0
 
 
+def test_the_longest_task_is_the_one_that_held_the_page_up(timed: TimedPage) -> None:
+    def hold_up(ms: int) -> None:
+        busy = "const from = performance.now(); while (performance.now() - from < %d);"
+        timed.page.evaluate("code => new Promise(d => setTimeout(() => d(eval(code))))", busy % ms)
+
+    assert timed.longest_task(lambda: [hold_up(LATE), hold_up(2 * LATE)]) >= 2 * LATE
+    assert LATE <= timed.longest_task(lambda: hold_up(LATE)) < 2 * LATE
+
+
 class _StutteringBrowser:
     """A browser whose first pages draw a frame every ``STUTTER_MS``, as some of Chromium's do."""
 

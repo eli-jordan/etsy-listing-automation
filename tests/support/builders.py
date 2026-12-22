@@ -18,6 +18,7 @@ shows only what varies.
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -126,6 +127,19 @@ def edit_garment_profile(root: Path, garment_profile: str, **updates: Any) -> No
     document = _read_yaml(path)
     document.update(updates)
     _write_yaml(path, document)
+
+
+def sell_many_colours(root: Path, *, offered: int = 33, sold: int = 9) -> list[str]:
+    """The fixture's garment comes in as many colours as a real one, each with a photo of the
+    ivory shirt, and its listing sells the first ``sold``. Returns every colour, in list order."""
+    photos = root / "mockup-templates" / "flat-lay-01"
+    colours = [f"colour-{n:02}" for n in range(offered)]
+    for colour in colours:
+        shutil.copy(photos / "ivory.png", photos / f"{colour}.png")
+    edit_garment_profile(root, "comfort-colors-1717", colors=dict.fromkeys(colours, "light"))
+    images = [{"template": "flat-lay-01", "colour": colour} for colour in colours[:3]]
+    edit_listing(root, colors=colours[:sold], media=images)
+    return colours
 
 
 def set_copy(

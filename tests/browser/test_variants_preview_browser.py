@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.support.batches import GARMENT_PROFILE
 from tests.support.browser import listing_yaml, open_listing, wait_for_decoded
-from tests.support.builders import edit_garment_profile, edit_listing
+from tests.support.builders import edit_listing, sell_many_colours
 
 pytestmark = pytest.mark.browser
 
-COLOURS = [f"colour-{n:02}" for n in range(33)]
 SHIRT = ".variants-preview .preview-stage img"
 FROM_THE_TOP = 16
 
@@ -27,22 +24,15 @@ CLEAR = """image => {
 """Whether the whole picture is in the window with nothing over it."""
 
 
-@pytest.fixture
-def workspace_root(workspace_root: Path) -> Path:
-    """A garment with as many colours as the shop's own, each with a photo."""
-    photos = workspace_root / "mockup-templates" / "flat-lay-01"
-    for colour in COLOURS:
-        shutil.copy(photos / "ivory.png", photos / f"{colour}.png")
-    edit_garment_profile(workspace_root, GARMENT_PROFILE, colors=dict.fromkeys(COLOURS, "light"))
-    images = [{"template": "flat-lay-01", "colour": colour} for colour in COLOURS[:3]]
-    edit_listing(workspace_root, colors=COLOURS[:9], media=images)
-    return workspace_root
+@pytest.fixture(autouse=True)
+def colours(workspace_root: Path) -> list[str]:
+    return sell_many_colours(workspace_root)
 
 
 def _open(page: Any, width: int, height: int) -> None:
     page.set_viewport_size({"width": width, "height": height})
     open_listing(page)
-    page.locator(".color-row").nth(len(COLOURS) - 1).wait_for()
+    page.locator(".color-row").last.wait_for()
     wait_for_decoded(page, SHIRT)
 
 
@@ -109,12 +99,12 @@ def test_a_short_window_keeps_the_top_of_the_preview(page, height: int) -> None:
 
 @pytest.mark.parametrize("width", [1440, 1100])
 def test_the_notice_of_images_changed_elsewhere_leaves_the_shirt_clear(
-    page, workspace_root: Path, width: int
+    page, workspace_root: Path, colours: list[str], width: int
 ) -> None:
     _open(page, width, 800)
     media = listing_yaml(workspace_root)["media"]
     edit_listing(workspace_root, media=[*media, {**media[0], "id": "added"}])
-    page.get_by_role("switch", name=COLOURS[0]).click()
+    page.get_by_role("switch", name=colours[0]).click()
     notice = page.get_by_role("alert").filter(has_text="images changed somewhere else")
     notice.wait_for()
 

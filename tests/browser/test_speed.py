@@ -22,7 +22,7 @@ from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
-from tests.support.builders import copy_listing
+from tests.support.builders import FIXTURE_LISTING, copy_listing, sell_many_colours
 from tests.support.clients import FakeClients
 from tests.support.page_timer import LOCAL, SLOW, Link, TimedPage, timed_page
 from tests.support.speed import Limit, Row, SpeedReport
@@ -80,6 +80,10 @@ FIRST_PAINT = {
 
 STEADY = Limit(slowest=0.02)
 """How far a page may move while it loads, in every run."""
+
+
+SMOOTH = Limit(slowest=50)
+"""The longest a page may be busy while it scrolls or opens something, in every run, in ms."""
 
 
 def _first_paint_limit(page: str, link: Link) -> Limit:
@@ -231,6 +235,40 @@ def test_reloading_a_page(browser_type, warm_server: str, link: Link, report: Sp
             rows.append(Row("S10", shift, shifts, link.name, unit="shift", limit=STEADY))
     # Together at the end, so one page over its limit doesn't leave the others unmeasured.
     report.record(*rows)
+
+
+COLOUR_LIST_ENDED = """() => {
+  const rows = document.querySelectorAll(".color-row");
+  return rows[rows.length - 1].getBoundingClientRect().bottom <= innerHeight;
+}"""
+
+
+def test_scrolling_the_colour_list(
+    browser_type, calibrator_server: str, workspace_root: Path, report: SpeedReport
+) -> None:
+    """With the wheel over the list, a notch at a time, from the top of the page."""
+    sell_many_colours(workspace_root)
+    tasks: list[float] = []
+    with timed_page(browser_type, calibrator_server) as timed:
+        page = timed.page
+
+        def to_the_end() -> None:
+            page.locator(".color-row").first.hover()
+            for _ in range(60):
+                page.mouse.wheel(0, 120)
+                if page.evaluate(COLOUR_LIST_ENDED):
+                    return
+            raise AssertionError("the colour list never ended")
+
+        timed.open(f"/listings/{FIXTURE_LISTING}", "timer.picturesShown()")
+        for _ in range(RUNS):
+            page.evaluate("scrollTo(0, 0)")
+            timed.quiet()
+            assert not page.evaluate(COLOUR_LIST_ENDED)
+            tasks.append(timed.longest_task(to_the_end))
+    report.record(
+        Row("S11", "Scroll the colour list to its end: longest task", tasks, limit=SMOOTH)
+    )
 
 
 def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) -> None:
