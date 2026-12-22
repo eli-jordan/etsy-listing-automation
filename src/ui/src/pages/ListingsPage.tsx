@@ -1,8 +1,8 @@
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { PageHead } from "../components/ui/PageHead";
 import { Link, useNavigate } from "react-router-dom";
-import { deleteListing, getListing, patchListing } from "../api/listings";
+import { deleteListing, patchListing } from "../api/listings";
 import { listingsQuery } from "../api/queries";
 import { latestRun, startRun } from "../api/runs";
 import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
@@ -30,7 +30,8 @@ import {
 import { CustomTag, OrdersLink } from "./listings/customListings";
 import { ListingCard } from "./listings/ListingCard";
 import { KIND_LABELS, type OrderCount, useOrderCounts } from "./listings/listingKinds";
-import { queryClient, useData } from "../shell/query";
+import { usePagePrefetch } from "../shell/pagePrefetch";
+import { useData } from "../shell/query";
 import { usePageUsable } from "../telemetry/usable";
 
 function gestureLabel(row: ListingSummary, gesture: Gesture): string {
@@ -56,37 +57,10 @@ function UndoMarkIcon() {
 const QUIET =
   "ml-1 border border-divider [background:transparent] p-[3px_8px] font-body text-sm leading-[1.2] font-medium text-ink-soft hover:not-disabled:[border-color:color-mix(in_srgb,var(--color-danger)_28%,transparent)] hover:not-disabled:[background:color-mix(in_srgb,var(--color-danger)_16%,var(--color-bg))] hover:not-disabled:text-danger-700";
 
+/** A pointer passing over the list loads nothing. */
 const PREFETCH_DELAY_MS = 60;
-const PREFETCH_FRESH_MS = 5_000;
-const PREFETCH_KEEP_MS = 10_000;
 
-/** Warms the editor query on a brief hover or focus pause so clicking opens without a load wait. */
-function useListingPrefetch() {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cancel = useCallback(() => {
-    if (timer.current !== null) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-  }, []);
-  useEffect(() => cancel, [cancel]);
-  const schedule = useCallback(
-    (name: string) => {
-      cancel();
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        void queryClient.prefetchQuery({
-          queryKey: ["listing-editor", name],
-          queryFn: () => getListing(name),
-          staleTime: PREFETCH_FRESH_MS,
-          gcTime: PREFETCH_KEEP_MS,
-        });
-      }, PREFETCH_DELAY_MS);
-    },
-    [cancel],
-  );
-  return { schedule, cancel };
-}
+const listingPage = (name: string) => `/listings/${encodeURIComponent(name)}`;
 
 function ListingsTable({
   rows,
@@ -98,7 +72,7 @@ function ListingsTable({
   onGesture: (row: ListingSummary, gesture: Gesture) => void;
 }) {
   const navigate = useNavigate();
-  const prefetch = useListingPrefetch();
+  const prefetch = usePagePrefetch(PREFETCH_DELAY_MS);
   return (
     <table className="listings">
       <thead>
@@ -118,11 +92,11 @@ function ListingsTable({
                   <button
                     type="button"
                     className="listing-row__link"
-                    onMouseEnter={() => prefetch.schedule(row.name)}
+                    onMouseEnter={() => prefetch.schedule(listingPage(row.name))}
                     onMouseLeave={prefetch.cancel}
-                    onFocus={() => prefetch.schedule(row.name)}
+                    onFocus={() => prefetch.schedule(listingPage(row.name))}
                     onBlur={prefetch.cancel}
-                    onClick={() => navigate(`/listings/${encodeURIComponent(row.name)}`)}
+                    onClick={() => navigate(listingPage(row.name))}
                   >
                     {row.name}
                   </button>
