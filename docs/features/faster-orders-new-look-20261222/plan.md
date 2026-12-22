@@ -132,7 +132,9 @@ Exit when:
   when Printify has nothing yet, and the last line of each column can be reached.
 - The Next card, every dialog, *Extend*, *Open in* and the timeline's filter pass their existing
   tests unchanged, except where a test named the old arrangement.
-- S1 and S10 pass. G1, G2 and G3 pass.
+- S1's rows from the list are no more than 10% over `speed-baseline.md` on each link, and S10 passes.
+  S1's own limit is PR 4's: on the slow link it needs the orders loaded ahead.
+- G1, G2 and G3 pass.
 
 ### PR 4 — The strip: from order to order
 
