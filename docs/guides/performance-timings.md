@@ -66,8 +66,8 @@ milliseconds.
   doesn't lose it.
 - `after_ready = 1` is a load that began once the page was ready: a poll, or something a press
   asked for. Leave it out when you ask what the page itself waited for.
-- `waits` holds `switch tab`, `open picture`, `redraw preview`, `pick version` and `save` (the
-  automatic saves).
+- `waits` holds `switch tab`, `open picture`, `redraw preview`, `pick version`, `save` (the
+  automatic saves) and `open jump` (Ctrl K, until the search box is ready for typing).
   Read `duration_ms` where `finished = 1 AND hidden = 0`. An unfinished one was given up.
 - Safari hides a lazy picture's phases from the page. Its row has the whole `duration_ms`, and
   `server_ms` and `bytes` from the server's own record, with the phases left empty.

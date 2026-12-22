@@ -5,7 +5,8 @@ import { report } from "./report";
 import { pendingReads } from "./session";
 import { openView, wasHiddenSince } from "./start";
 
-export type WaitName = "switch tab" | "open picture" | "redraw preview" | "pick version" | "save";
+export type WaitName =
+  "switch tab" | "open picture" | "redraw preview" | "pick version" | "save" | "open jump";
 
 /** A wait for something a press or an edit asked for, inside a page already open. */
 export interface Wait {

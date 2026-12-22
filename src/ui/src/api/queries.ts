@@ -69,6 +69,8 @@ export const etsySectionsQuery = queryOptions({
 
 export const ordersQuery = apiQuery($api.queryOptions("get", "/api/orders"));
 
+export const batchesQuery = apiQuery($api.queryOptions("get", "/api/batches"));
+
 /** One order's page: the order page reads it, and every write to the receipt shows its answer
  * there. */
 export const orderPageQuery = (receipt: number, how: ReadHow = {}) =>

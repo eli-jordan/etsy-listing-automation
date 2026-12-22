@@ -21,6 +21,10 @@ function inTurn(a: OrderRow, b: OrderRow): number {
   return time(a.ordered_at) - time(b.ordered_at) || a.receipt - b.receipt;
 }
 
+/** The orders that need the seller, in the order they are worked through. */
+export const needingOrders = (orders: OrderRow[]) =>
+  orders.filter((row) => row.group === "needs_you").sort(inTurn);
+
 /** `was`: this order's row when it last needed the seller while open, which keeps its place once
  * it leaves the list. Null when no other order needs the seller. */
 export function needsYouQueue(
@@ -28,7 +32,7 @@ export function needsYouQueue(
   receipt: number,
   was: OrderRow | null,
 ): NeedsYouQueue | null {
-  const rows = orders.filter((row) => row.group === "needs_you").sort(inTurn);
+  const rows = needingOrders(orders);
   const others = rows.filter((row) => row.receipt !== receipt);
   if (others.length === 0) return null;
   const at = rows.findIndex((row) => row.receipt === receipt);
