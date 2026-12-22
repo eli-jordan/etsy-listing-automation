@@ -77,8 +77,8 @@ is checked with the server when it is shown. At 200 ms latency showing a second 
 with nothing ahead of time, 249 ms after `usePreloadedPictures` had fetched it, and 4 ms when an
 `Image` in the same document held it decoded. A new hook, `useHeldPictures(urls)`, keeps those
 `Image` objects while they are neighbours and drops them after. An editor-size picture is 900 px,
-about 3 MB decoded; the hook holds at most eight. It loads two at a time, like
-`usePreloadedPictures`, and goes through `backgroundFetch`'s telemetry rule: work nobody waits for
+about 3 MB decoded; the hook holds at most eight. The orders either side share them equally, each
+with its picked version first. It loads two at a time, like `usePreloadedPictures`, and goes through `backgroundFetch`'s telemetry rule: work nobody waits for
 isn't timed as a wait.
 
 **Fast stepping.** `useOrderPage` opens an event stream per order, and browsers allow about six
@@ -93,14 +93,15 @@ ADR-0074 says the server decides the next step for the page and the list, so it 
 takes the label for the version just pressed from the same map, so it never builds the words
 itself.
 
-`useReceiptAction` gets an optional `optimistic` step: a function from the cached order page to the
-page as it will be. It writes that to the query cache before the request, puts the old page back on
-a refusal, and is replaced by the server's answer. The pick is its only user for now.
+`useReceiptAction` gets an optional `optimistic` step: a function from the order page to the page as
+it will be. It doesn't write to the query cache. While the write is out, the page is shown through
+the function, whatever the cache gets meanwhile, so a page loaded by the event stream can't bring
+back an older pick. Once the write settles the function is gone: after a refusal the page is again
+what the server last said, with nothing to put back. The pick is its only user for now.
 
 Today a write pressed while another is being saved is dropped (`useReceiptAction`). For a pick that
-would undo what the seller just saw happen, so the last pick pressed waits and is sent when the
-first ends. While a pick is being saved or waits, a page loaded by the event stream doesn't
-replace what is shown; the page loads once more when the picks are done.
+would undo what the seller just saw happen, so picks wait for their turn. Only the last one waiting
+is sent, and the page shows that one throughout.
 
 ## Drawing mockups ahead
 
