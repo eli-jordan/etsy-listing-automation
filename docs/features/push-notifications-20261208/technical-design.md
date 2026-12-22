@@ -152,11 +152,13 @@ do, as the order's Next card does: ✅ approve in Printify, 📩 send a template
 
 Pronouns are unknown, so no push says "her" or "his".
 
-A push about one order reads like its order card: the body's first line is "{item} · {colour ·
-size}", the second "Ship by {day}" while the order waits to ship. A late order's first line
-is why ("Printify expects to ship it on 26 Dec"), the second the item line. `Need` carries
-`variant`, `ship_by` and `image` (the first item's listing image from the follow-ups sync's
-`listing_images`) for it. On a Mac with Chrome's app attribution on, no picture shows: the
+A push about one order reads like its order card: the body is "{item} · {colour · size}". A
+late order's body puts a line before it: "⚠️ {n} day(s) late · {why}", where `n` is
+`ship_by.days_late` (the days since the ship-by day, or from it to Printify's estimate,
+whichever is more) and `why` the risk ("Printify expects to ship it on 26 Dec"; left out when
+it is only that the date has passed). While `n` is 0, "⚠️ Ship by {day} · {why}". `Need`
+carries `variant`, `ship_by`, `days_late` and `image` (the first item's listing image from the
+follow-ups sync's `listing_images`) for it. On a Mac with Chrome's app attribution on, no picture shows: the
 app's icon takes the left and Chrome draws no content image. Tags: `order-{receipt}`, `needs-you` (summary), `rollup`, `alert-{id}`,
 `test`.
 

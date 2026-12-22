@@ -72,3 +72,14 @@ def test_a_shipped_order_names_no_ship_by_day(workspace_root: Path) -> None:
     [need] = [need for need in needs_you(workspace, now=now) if need.receipt == shipped]
 
     assert need.ship_by == ""
+
+
+def test_a_late_order_says_how_many_days_late_printify_expects_it(workspace_root: Path) -> None:
+    workspace = push_workspace(workspace_root)
+    now = datetime(2026, 12, 8, 9, 30, tzinfo=UTC)
+    late = Orders(workspace, now).late()
+
+    [need] = [need for need in needs_you(workspace, now=now) if need.receipt == late]
+
+    assert (need.reason, need.days_late) == ("ship_by_risk", 6)
+    assert need.detail == "Printify expects to ship it on 15 Dec"

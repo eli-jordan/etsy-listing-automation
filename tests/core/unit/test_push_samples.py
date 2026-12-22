@@ -27,7 +27,7 @@ def test_an_order_sample_shows_the_picture_and_the_order_card_line() -> None:
     push = sample_push("awaiting_review", image=IMAGE, now=NOW)
 
     assert push.title == "🎨 Pick the design for Sarah's proof"
-    assert push.body == "Take a Hike Tee · Sand · XL\nShip by 27 Dec"
+    assert push.body == "Take a Hike Tee · Sand · XL"
     assert push.image == IMAGE
     assert sample_push("awaiting_review", image=None, now=NOW).image is None
 

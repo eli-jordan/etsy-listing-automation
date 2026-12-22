@@ -75,17 +75,19 @@ holding the phone.
 
 | Reason | Title | Body |
 |---|---|---|
-| Buyer asked a question | 💬 Answer Sarah's question | Western Pet Portrait Tee · Ivory · L<br>Ship by 27 Dec |
-| Photo needed | 📸 Ask Mei for a new photo | Western Pet Portrait Tee · Ivory · L<br>Ship by 29 Dec |
-| Proof ready to send | 🎨 Pick the design for Priya's proof | Metal Pet Portrait Tee · Black · M<br>Ship by 30 Dec |
-| Printify approval | ✅ Approve Alex's order in Printify | Hiking Club Tee · Sand · XL<br>Ship by 27 Dec |
-| Ship-by date at risk | ⏰ Sarah's order may ship late | Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · Ivory · L |
+| Buyer asked a question | 💬 Answer Sarah's question | Western Pet Portrait Tee · Ivory · L |
+| Photo needed | 📸 Ask Mei for a new photo | Western Pet Portrait Tee · Ivory · L |
+| Proof ready to send | 🎨 Pick the design for Priya's proof | Metal Pet Portrait Tee · Black · M |
+| Printify approval | ✅ Approve Alex's order in Printify | Hiking Club Tee · Sand · XL |
+| Ship-by date at risk | ⏰ Sarah's order may ship late | ⚠️ 3 days late · Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · Ivory · L |
 | Follow-up due | 📩 Send Tom the shipped note | Hiking Club Tee · Sand · XL |
 | Several | 📋 3 orders need you | Tom's shipped note, Priya's proof and Mei's photo |
 
 A push about one order reads like its order card (amended 2026-12-22): the title leads with an
-emoji for the kind of action and says what to do; then the item with its colour and size; then
-the ship-by day while the order still waits to ship. A newer push about the same order, alert, summary or roll-up replaces the
+emoji for the kind of action and says what to do; then the item with its colour and size. Only
+the push about a ship-by date at risk names the date: how many days late the order will ship
+("⚠️ 3 days late"), from the days already gone by or Printify's later estimate, and why; before
+either is past the date, "⚠️ Ship by 23 Dec". A newer push about the same order, alert, summary or roll-up replaces the
 one still showing instead of stacking.
 
 The emoji names the kind of action: ✅ approve in Printify, 📩 send a templated message

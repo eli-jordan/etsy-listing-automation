@@ -238,7 +238,7 @@ def test_a_ship_by_date_at_risk_pushes_even_when_the_order_already_needed_the_se
 
     [push] = seeded.check()
     assert push.title == "⏰ Sarah's order may ship late"
-    assert push.body == f"It's still on hold in Printify. Ship by 9 Dec.\n{ITEM}"
+    assert push.body == f"⚠️ Ship by 9 Dec · It's still on hold in Printify\n{ITEM}"
     assert push.path == f"/orders/{receipt}"
     assert seeded.check() == []
 

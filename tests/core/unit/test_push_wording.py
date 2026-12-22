@@ -66,20 +66,29 @@ def test_one_order_shows_the_card_facts_and_picture() -> None:
         image="https://i.etsystatic.com/1/il_570xN.jpg",
     )
     push = needs_you_push(need, badge=1)
-    assert push.body == f"{ITEM} · Ivory · L\nShip by 27 Dec"
+    assert push.body == f"{ITEM} · Ivory · L", "the ship-by day is for a late order alone"
     assert push.image == "https://i.etsystatic.com/1/il_570xN.jpg"
 
 
-def test_a_late_order_leads_with_why_then_the_item() -> None:
+@pytest.mark.parametrize(
+    ("days", "detail", "first"),
+    [
+        (
+            3,
+            "Printify expects to ship it on 30 Dec",
+            "⚠️ 3 days late · Printify expects to ship it on 30 Dec",
+        ),
+        (1, "", "⚠️ 1 day late"),
+        (0, "It's still on hold in Printify", "⚠️ Ship by 27 Dec · It's still on hold in Printify"),
+    ],
+)
+def test_a_late_order_says_how_late_and_why_then_the_item(
+    days: int, detail: str, first: str
+) -> None:
     need = replace(
-        _need("ship_by_risk"),
-        detail="It's still on hold in Printify. Ship by 27 Dec.",
-        variant="Ivory · L",
-        ship_by="27 Dec",
+        _need("ship_by_risk"), detail=detail, variant="Ivory · L", ship_by="27 Dec", days_late=days
     )
-    assert needs_you_push(need, badge=1).body == (
-        f"It's still on hold in Printify. Ship by 27 Dec.\n{ITEM} · Ivory · L"
-    )
+    assert needs_you_push(need, badge=1).body == f"{first}\n{ITEM} · Ivory · L"
 
 
 def test_a_buyer_with_no_first_name_is_a_buyer() -> None:

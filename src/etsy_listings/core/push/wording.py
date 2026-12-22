@@ -53,8 +53,8 @@ def turned_on(needs_you: int) -> Push:
 
 
 def needs_you_push(need: Need, *, badge: int) -> Push:
-    """One order that joined Needs you; a tap opens it. The order card's facts under the title:
-    the item with its colour and size, then the ship-by day."""
+    """One order that joined Needs you; a tap opens it. Under the title, the item with its
+    colour and size; a late order says first how late and why."""
     return Push(
         title=_fill(_WORDS[need.reason][0], need),
         body="\n".join(line for line in _lines(need) if line),
@@ -66,12 +66,17 @@ def needs_you_push(need: Need, *, badge: int) -> Push:
 
 
 def _lines(need: Need) -> list[str]:
-    """The item with its colour and size, then the ship-by day while the order waits to ship;
-    a late order says why first, as its ship-by day is the news."""
     item = _joined(need.item, need.variant)
-    if need.reason == "ship_by_risk":
-        return [need.detail, item]
-    return [item, f"Ship by {need.ship_by}" if need.ship_by else ""]
+    if need.reason != "ship_by_risk":
+        return [item]
+    return [_joined(_how_late(need), need.detail), item]
+
+
+def _how_late(need: Need) -> str:
+    """ "⚠️ 3 days late"; before the day has passed with no later estimate, the day itself."""
+    if need.days_late:
+        return f"⚠️ {need.days_late} day{'s' if need.days_late > 1 else ''} late"
+    return f"⚠️ Ship by {need.ship_by}"
 
 
 def _joined(*parts: str) -> str:

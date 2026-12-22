@@ -70,7 +70,7 @@ _ORDERS: Final[dict[Reason, _Order]] = {
     "extra_revision_requested": _Order("Omar"),
     "reply_to_read": _Order("Tom", shipped=True),
     "asking": _Order("Mei", shipped=True),
-    "ship_by_risk": _Order("Priya", detail="It's still on hold in Printify."),
+    "ship_by_risk": _Order("Priya", detail="Printify expects to ship it on 26 Dec"),
     "blocked": _Order("Alex"),
 }
 
@@ -90,18 +90,18 @@ def sample_push(kind: SampleKind, *, image: str | None, now: datetime) -> Push:
 
 
 def _need(reason: Reason, image: str | None) -> Need:
-    """Take a Hike Tee in Sand · XL, to ship by 27 Dec unless it shipped."""
+    """Take a Hike Tee in Sand · XL, to ship by 23 Dec unless it shipped."""
     order = _ORDERS[reason]
-    detail = f"{order.detail} Ship by 23 Dec." if order.detail else ""
     return Need(
         receipt=_RECEIPT + list(_ORDERS).index(reason),
         first_name=order.name,
         item="Take a Hike Tee",
         reason=reason,
         kind=kind_of(reason),
-        detail=detail,
+        detail=order.detail,
+        days_late=3 if order.detail else 0,
         variant="Sand · XL",
-        ship_by="" if order.shipped else "27 Dec",
+        ship_by="" if order.shipped else "23 Dec",
         image=image,
     )
 
