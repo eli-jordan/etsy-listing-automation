@@ -40,9 +40,16 @@ describe("recentSimulator", () => {
 });
 
 describe("ownSimulator", () => {
-  it("is the seller's app itself when that app says it is a simulator", () => {
-    expect(ownSimulator("http://localhost:8100/", true)).toBe("http://localhost:8100");
-    expect(ownSimulator("http://localhost:8000", false)).toBeNull();
-    expect(ownSimulator("http://localhost:8000", undefined)).toBeNull();
+  const app = (simulator: boolean) => ({ version: async () => ({ version: "b1", simulator }) });
+
+  it("is the seller's app itself when that app says it is a simulator", async () => {
+    expect(await ownSimulator(app(true), "http://localhost:8100/")).toBe("http://localhost:8100");
+    expect(await ownSimulator(app(false), "http://localhost:8000")).toBeNull();
+  });
+
+  it("never takes an app that didn't answer for the real shop's", async () => {
+    const down = { version: () => Promise.reject(new TypeError("Failed to fetch")) };
+
+    await expect(ownSimulator(down, "http://localhost:8100")).rejects.toThrow("Failed to fetch");
   });
 });

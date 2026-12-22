@@ -123,15 +123,18 @@ function checkDeps(client: AppClient, simulator: string | null): HourlyDeps {
 }
 
 /** The app's own pages when it is a buyer simulator, else null for Etsy's. */
-async function etsyOf(client: AppClient): Promise<string | null> {
-  const answer = await client.version().catch(() => null);
-  return ownSimulator(await appUrl(), answer?.simulator);
-}
+const etsyOf = async (client: AppClient) => ownSimulator(client, await appUrl());
 
 /** ``simulator``: run against a buyer simulator's inbox and app instead of Etsy's. */
 async function hourly(simulator: string | null = null) {
   const client = simulator ? appClient(simulator, LOADED) : await app();
-  return runHourly(checkDeps(client, simulator ?? (await etsyOf(client))));
+  try {
+    return await runHourly(checkDeps(client, simulator ?? (await etsyOf(client))));
+  } catch (error) {
+    const result = { at: Date.now(), error: describe(error) };
+    await store.set("lastHourly", result);
+    return result;
+  }
 }
 
 /** A send's background tab: opened and closed by background/outbox.ts. `simulator`: the send
@@ -165,18 +168,21 @@ async function startSending(client: AppClient, sends: OutboxSend[], simulator: s
 
 /** The next approved message as soon as one is done, not at the next poll. */
 async function sendNext(client: AppClient, simulator: string | null) {
-  const watch = await client.sendWatch().catch(() => null);
-  if (watch) await startSending(client, watch.outbox ?? [], simulator);
+  const watch = await client.sendWatch();
+  await startSending(client, watch.outbox ?? [], simulator ?? (await etsyOf(client)));
+}
+
+/** The seller's app: what it approved, then what it watches. */
+async function watchApp() {
+  const client = await app();
+  const watch = await client.sendWatch();
+  const own = await etsyOf(client);
+  await startSending(client, watch.outbox ?? [], own);
+  await runSendWatch(checkDeps(client, own), watch);
 }
 
 async function sendWatch() {
-  const client = await app();
-  const watch = await client.sendWatch().catch(() => null);
-  if (watch) {
-    const own = await etsyOf(client);
-    await startSending(client, watch.outbox ?? [], own);
-    await runSendWatch(checkDeps(client, own), watch);
-  }
+  await watchApp().catch(() => {}); // the app is off or restarting: the next poll asks again
   const seen = await store.get<SeenSimulator>(SIMULATOR_SEEN);
   const simulator = recentSimulator(seen ?? null, Date.now(), await appUrl());
   if (!simulator) return;
@@ -312,7 +318,7 @@ const handlers: Handlers = {
     const client = await app(sender);
     const simulator = simulatorApp(sender.tab?.url);
     await outboxDone(outboxDeps(client, simulator), sender.tab?.id, outcome, conversation);
-    void sendNext(client, simulator);
+    void sendNext(client, simulator).catch(() => {});
     return OK;
   },
   async refreshResult(request, sender) {

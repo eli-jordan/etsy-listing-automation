@@ -1,5 +1,7 @@
 // The buyer simulator (etsy-listings simulator) serves Etsy-shaped pages from a test app on
 // this computer. A tab on one of them talks to that app, never to the seller's own.
+import type { AppClient } from "./api";
+
 export const SIMULATOR_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
 /** The page's own app, when it is a simulator page: its origin. */
@@ -14,14 +16,11 @@ export function simulatorApp(pageUrl: string | undefined): string | null {
 }
 
 /** The seller's app itself when it says it is a buyer simulator: its own pages stand in for
- * Etsy's, so nothing it asks for is done on the real shop. */
-export function ownSimulator(appUrl: string, simulator: boolean | undefined): string | null {
-  if (!simulator) return null;
-  try {
-    return new URL(appUrl).origin;
-  } catch {
-    return null;
-  }
+ * Etsy's, so nothing it asks for is done on the real shop. Throws when the app doesn't say: a
+ * simulator holds a copy of the real orders, so a guess could message a real buyer. */
+export async function ownSimulator(app: Pick<AppClient, "version">, appUrl: string): Promise<string | null> {
+  const { simulator } = await app.version();
+  return simulator ? new URL(appUrl).origin : null;
 }
 
 /** A buyer simulator whose page Chrome showed, and when. */
