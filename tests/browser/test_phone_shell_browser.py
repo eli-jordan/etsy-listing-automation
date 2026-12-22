@@ -33,8 +33,16 @@ def test_the_tab_bar_sits_at_the_bottom_and_moves_between_pages(phone_page) -> N
     assert not nav.get_by_role("link", name="Mockup Templates").is_visible()
     nav.get_by_role("button", name="More").tap()
     menu = page.get_by_role("menu")
-    for name in ["Mockups", "Listing templates", "Admin"]:
+    for name in ["Mockups", "Listing templates", "Graphic components", "Admin"]:
         menu.get_by_role("menuitem", name=re.compile(f"^{name}")).wait_for(state="visible")
+    menu.get_by_role("menuitem", name=re.compile("^Graphic components")).tap()
+    page.wait_for_url("**/graphic-components")
+    page.get_by_role("heading", name="Graphic components", exact=True).wait_for(state="visible")
+    assert_mobile_page_fits(page)
+
+    more = nav.get_by_role("button", name="More")
+    assert "nav-item--active" in (more.get_attribute("class") or "")
+    more.tap()
     page.keyboard.press("Escape")
     menu.wait_for(state="detached")
 

@@ -1,6 +1,7 @@
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PinterestLogoIcon } from "@phosphor-icons/react/dist/csr/PinterestLogo";
+import { ShapesIcon } from "@phosphor-icons/react/dist/csr/Shapes";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -36,8 +37,7 @@ function WarningDot() {
 
 type Entry = { to: string; label: string; hint: string; icon: ReactNode; dot?: boolean };
 
-/** The phone tab bar's last tab: Pinterest, Mockups, Listing templates and Admin, rarely
- * needed on a phone, in a glass popover above it. */
+/** The phone tab bar's last tab: the pages rarely needed on a phone, in a glass popover above it. */
 export function MoreTab({ warning }: { warning: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -58,6 +58,12 @@ export function MoreTab({ warning }: { warning: boolean }) {
       label: "Listing templates",
       hint: "Shared listing setups",
       icon: <StackIcon />,
+    },
+    {
+      to: "/graphic-components",
+      label: "Graphic components",
+      hint: "Badges and stickers for images",
+      icon: <ShapesIcon />,
     },
     {
       to: "/admin",
@@ -85,14 +91,14 @@ export function MoreTab({ warning }: { warning: boolean }) {
         createPortal(
           <Menu
             menuRef={panel}
-            className="more-menu glass fixed right-3 bottom-[calc(var(--phone-tabbar-h)+4px)] z-[90] flex w-[250px] flex-col rounded-[26px] p-[6px] [border:0] [transform-origin:85%_100%] phone-landscape:right-(--phone-pin-right)"
+            className="more-menu glass fixed right-3 bottom-[calc(var(--phone-tabbar-h)+4px)] z-[90] flex max-h-[calc(100dvh-var(--phone-tabbar-h)-12px)] w-[250px] flex-col overflow-y-auto rounded-[26px] p-[6px] [border:0] [transform-origin:85%_100%] phone-landscape:right-(--phone-pin-right)"
           >
             {entries.map((entry) => (
               <Link
                 key={entry.to}
                 to={entry.to}
                 role="menuitem"
-                className={`menu__item relative flex min-h-[54px] items-center gap-3 rounded-[20px] px-3 text-text no-underline active:bg-(--glass-fill-strong) [&_svg]:size-[22px] ${pathname.startsWith(entry.to) ? "bg-(--glass-fill-strong)" : ""}`}
+                className={`menu__item relative flex min-h-[54px] flex-none items-center gap-3 rounded-[20px] px-3 text-text no-underline active:bg-(--glass-fill-strong) [&_svg]:size-[22px] ${pathname.startsWith(entry.to) ? "bg-(--glass-fill-strong)" : ""}`}
                 onClick={close}
               >
                 <span className="relative grid flex-none place-items-center [&_.bk-nav-dot]:absolute [&_.bk-nav-dot]:top-[-1px] [&_.bk-nav-dot]:right-[-1px]">

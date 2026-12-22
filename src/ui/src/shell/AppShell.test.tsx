@@ -348,6 +348,10 @@ describe("the phone's tab bar", () => {
       "href",
       "/listing-templates",
     );
+    expect(within(menu).getByRole("menuitem", { name: /Graphic components/ })).toHaveAttribute(
+      "href",
+      "/graphic-components",
+    );
     fireEvent.click(within(menu).getByRole("menuitem", { name: /Admin/ }));
 
     expect(await screen.findByText("admin content")).toBeInTheDocument();
