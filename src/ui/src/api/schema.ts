@@ -9511,6 +9511,12 @@ export interface components {
      */
     OutboxSend: {
       /**
+       * Approved At
+       * @description Epoch seconds. A seller message with these words from then on, with no failure shown on
+       *     it, is this one already sent: a retry reads the conversation before it presses Send.
+       */
+      approved_at: number;
+      /**
        * Attachments
        * @description A proof's images, attached before the words.
        */

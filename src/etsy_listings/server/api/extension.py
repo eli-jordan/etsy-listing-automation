@@ -142,6 +142,7 @@ def _outbox_send(workspace: Workspace, outgoing: Outgoing) -> OutboxSend:
         conversation_id=found.conversation_id if found else None,
         ship_by_to=int(to.timestamp()) if to else None,
         attachments=sent_with(workspace, outgoing.receipt, outgoing.kind),
+        approved_at=int(outgoing.approved_at.timestamp()),
     )
 
 

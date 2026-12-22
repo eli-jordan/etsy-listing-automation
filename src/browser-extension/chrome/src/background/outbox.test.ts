@@ -14,6 +14,7 @@ const send = (over: Partial<OutboxSend> = {}): OutboxSend => ({
   conversation_id: 1489203317,
   ship_by_to: null,
   attachments: [],
+  approved_at: 1798473600,
   ...over,
 });
 

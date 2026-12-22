@@ -2,7 +2,10 @@
 // presses Etsy's Send or the ship-by dialog's button. No chrome.* here, so it runs in Vitest
 // against the fixtures. A send counts only once the conversation shows it.
 import type { CapturedMessage } from "../api";
-import { composeBox, fill, insertProof, press, readThread, receiptOnPage, sendButton, threadLoaded, waitFor, type Attach, type Timing } from "./page";
+import {
+  composeBox, fill, insertProof, press, readThread, receiptOnPage, sellerPosts, sendButton, threadLoaded, waitFor,
+  type Attach, type Timing,
+} from "./page";
 import { SEL } from "./selectors";
 import { fillShipBy, orderScope } from "./ship-by";
 
@@ -11,8 +14,6 @@ export type SendOutcome =
   | { ok: false; error: string; maybeSent: boolean };
 
 export const failed = (error: string, maybeSent = false): SendOutcome => ({ ok: false, error, maybeSent });
-
-const same = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
 const alerts = (doc: Document) =>
   [...doc.querySelectorAll<HTMLElement>('[role="alert"]')].map((alert) => alert.textContent?.trim() ?? "");
@@ -38,24 +39,41 @@ export interface SendOptions extends Timing {
   attach?: Attach;
   /** How long the conversation has to show the message after the press. */
   readBackMs?: number;
+  /** After Etsy's alert, how long the conversation still has to show the message. */
+  settleMs?: number;
+}
+
+/** Etsy shows a message's time to the minute. */
+const MINUTE = 60_000;
+
+/** The message an earlier try, or the seller by hand, already sent: these words since `since`,
+ * with no sign on it that it didn't go. */
+function alreadySent(doc: Document, now: Date, text: string, since: Date | undefined): CapturedMessage | null {
+  if (!since) return null;
+  const from = since.getTime() - (since.getTime() % MINUTE);
+  const posted = sellerPosts(doc, now, text).find(({ message, unsent }) => !unsent && message.at && Date.parse(message.at) >= from);
+  return posted?.message ?? null;
 }
 
 /**
  * Sends `text` with `files` in the open conversation, which must be order `receipt`'s: a
- * conversation whose sidebar names another order, or none, gets nothing. Then waits for the
+ * conversation whose sidebar names another order, or none, gets nothing. The words already
+ * there since the approval (`since`) count as sent with no press. Then waits for the
  * conversation to show a new seller message with those words; one that never shows may still
  * have gone, so the seller checks before trying again.
  */
 export async function sendInConversation(
   doc: Document,
-  { receipt, text, files }: { receipt: number; text: string; files: File[] },
-  { now = () => new Date(), attach, readBackMs = 20_000, ...timing }: SendOptions = {},
+  { receipt, text, files, since }: { receipt: number; text: string; files: File[]; since?: Date },
+  { now = () => new Date(), attach, readBackMs = 20_000, settleMs = 3_000, ...timing }: SendOptions = {},
 ): Promise<SendOutcome> {
   const onPage = await waitFor(() => receiptOnPage(doc), { timeoutMs: 10_000, ...timing });
   if (onPage !== receipt) {
     return failed(onPage ? `This conversation is order #${onPage}'s, not #${receipt}'s.` : "The conversation doesn't name its order, so nothing was sent.");
   }
   if (!(await threadLoaded(doc, { timeoutMs: 10_000, ...timing }))) return failed("Etsy's conversation didn't load.");
+  const already = alreadySent(doc, now(), text, since);
+  if (already) return { ok: true, message: already, messages: readThread(doc, now()) ?? [] };
   const known = new Set((readThread(doc, now()) ?? []).map((m) => m.id));
   const stillHere = () => receiptOnPage(doc) === receipt;
   const inserted = await insertProof(doc, { files, text }, { stillHere, ...(attach && { attach }), ...timing });
@@ -65,19 +83,18 @@ export async function sendInConversation(
   if (!send) return failed("Etsy's Send button wasn't found.");
   const before = alertsBefore(doc);
   press(send);
-  const shown = await waitFor(
-    () => {
-      const messages = readThread(doc, now()) ?? [];
-      const message = messages.find((m) => m.sender === "seller" && !known.has(m.id) && same(m.text, text));
-      if (message) return { message, messages };
-      return etsyError(doc, before) ? "refused" : null;
-    },
-    { timeoutMs: readBackMs, ...timing },
-  );
-  if (!shown || shown === "refused") {
-    return unsent(doc, shown === "refused", "Send was pressed, but the conversation didn't show the message.", before);
+  const posted = () => {
+    const found = sellerPosts(doc, now(), text).find(({ message }) => !known.has(message.id));
+    if (!found) return null;
+    return found.unsent ? ("marked" as const) : { message: found.message, messages: readThread(doc, now()) ?? [] };
+  };
+  const shown = await waitFor(() => posted() ?? (etsyError(doc, before) ? "refused" : null), { timeoutMs: readBackMs, ...timing });
+  const settled = shown === "refused" ? ((await waitFor(posted, { ...timing, timeoutMs: settleMs })) ?? shown) : shown;
+  if (settled === "marked") return failed("Etsy marked the message as not sent.");
+  if (!settled || settled === "refused") {
+    return unsent(doc, settled === "refused", "Send was pressed, but the conversation didn't show the message.", before);
   }
-  return { ok: true, ...shown };
+  return { ok: true, ...settled };
 }
 
 /**

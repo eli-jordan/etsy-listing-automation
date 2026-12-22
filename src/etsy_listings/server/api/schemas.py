@@ -1426,6 +1426,9 @@ class OutboxSend(ApiModel):
     """With ``ship-by-extended``: the new date in epoch seconds, as Etsy's dialog writes it."""
     attachments: list[ExtensionAttachment]
     """A proof's images, attached before the words."""
+    approved_at: int
+    """Epoch seconds. A seller message with these words from then on, with no failure shown on
+    it, is this one already sent: a retry reads the conversation before it presses Send."""
 
 
 class SendWatch(ApiModel):

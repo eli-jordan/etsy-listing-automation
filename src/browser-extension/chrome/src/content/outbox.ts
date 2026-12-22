@@ -42,7 +42,7 @@ async function sendHere(send: OutboxSend, files: Files): Promise<SendOutcome> {
   }
   const r = route(new URL(location.href));
   const attached = { receipt, text, files: files.map(toFile) };
-  if (r.page === "conversation") return sendInConversation(document, attached);
+  if (r.page === "conversation") return sendInConversation(document, { ...attached, since: new Date(send.approved_at * 1000) });
   if (r.page !== "order" || r.receipt !== receipt) return fail("Etsy opened a page the extension doesn't send from.");
   return sendFromOrder(document, attached);
 }

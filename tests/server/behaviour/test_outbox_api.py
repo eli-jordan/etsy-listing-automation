@@ -98,6 +98,7 @@ def test_an_approved_message_is_sent_once_and_moves_the_order_as_its_kind(
         "Shipped note",
     )
     [send] = _poll(client)
+    assert abs(send.pop("approved_at") - datetime.now(UTC).timestamp()) < 60
     assert send == {
         "receipt": RECEIPT,
         "kind": "shipped",

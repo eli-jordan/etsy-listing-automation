@@ -74,8 +74,12 @@ message straight away. The read-back is what marks the follow-up sent or moves t
 as the seller's own send would. When the tab couldn't read it back (a ship-by note, a first
 message), the extension checks the conversation every minute, for up to ten minutes, until the
 message is there; the order reads *Sent, checking Etsy* until then. A failure is reported with
-Etsy's words: only an alert Etsy shows after the press counts as its answer, and a tab whose
-page never loaded sent nothing. A failure before Send was pressed goes back to the extension after 1, 2, 4, 8
+Etsy's words: only an alert Etsy shows after the press counts as its answer, and only when the
+conversation doesn't show the message a moment later; a message the conversation shows marked
+as not sent is a refusal too. A tab whose page never loaded sent nothing. Before pressing Send in
+a conversation, the extension looks for a seller message with the approved words, written since
+the approval and with no failure marked on it. One there counts as sent, with no press, so a
+retry of a message that went never sends it twice. A failure before Send was pressed goes back to the extension after 1, 2, 4, 8
 and then 15 minutes, the last half an hour after the first failure; the order reads *Not sent yet,
 trying again* meanwhile. A failure after the press, or one after the last retry, waits for the
 seller: the order joins Needs you and the phone gets one push, *A message to {name} didn't

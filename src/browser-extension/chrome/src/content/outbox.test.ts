@@ -23,6 +23,7 @@ const send: OutboxSend = {
   conversation_id: null,
   ship_by_to: null,
   attachments: [],
+  approved_at: 1798473600,
 };
 const SENT: SendOutcome = { ok: true, message: null, messages: [] };
 
@@ -55,6 +56,7 @@ describe("a tab's send", () => {
     await Promise.all([first, second]);
 
     expect(sends.sendInConversation).toHaveBeenCalledTimes(1);
+    expect(sends.sendInConversation).toHaveBeenCalledWith(document, expect.objectContaining({ receipt: RECEIPT, since: new Date(1798473600 * 1000) }));
     expect(done).toEqual([{ type: "outboxDone", outcome: SENT, conversation: "1489203317" }]);
   });
 

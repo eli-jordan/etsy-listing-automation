@@ -12710,6 +12710,11 @@
       "OutboxSend": {
         "description": "A message the seller approved, for the extension to send on Etsy.",
         "properties": {
+          "approved_at": {
+            "description": "Epoch seconds. A seller message with these words from then on, with no failure shown on\nit, is this one already sent: a retry reads the conversation before it presses Send.",
+            "title": "Approved At",
+            "type": "integer"
+          },
           "attachments": {
             "description": "A proof's images, attached before the words.",
             "items": {
@@ -12784,7 +12789,8 @@
           "text",
           "conversation_id",
           "ship_by_to",
-          "attachments"
+          "attachments",
+          "approved_at"
         ],
         "title": "OutboxSend",
         "type": "object"

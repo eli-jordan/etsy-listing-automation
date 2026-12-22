@@ -4,39 +4,46 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import conversation from "./fixtures/conversation.html?raw";
 import orderPage from "./fixtures/order-ship-by.html?raw";
-import { outboxReceipt } from "./page";
+import { outboxReceipt, readThread } from "./page";
 import { sendInConversation, sendShipBy, sendFromOrder } from "./send";
 
 const RECEIPT = 4271093384;
 const NOW = new Date(2026, 11, 3, 12, 0);
-const fast = { timeoutMs: 200, stepMs: 5, readBackMs: 200, now: () => NOW };
+const fast = { timeoutMs: 200, stepMs: 5, readBackMs: 200, settleMs: 100, now: () => NOW };
 const TEXT = "Hi Hannah, your shirt is on its way!\n\nThanks so much.";
 const DEC_28 = 1798498740;
 
-type Etsy = "posts" | "refuses" | "ignores";
+type Etsy = "posts" | "refuses" | "ignores" | "refuses-then-posts" | "marks-unsent";
 let pressedSend: number;
 
 const replyBox = () => document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Type your reply"]')!;
 
+/** A seller message in the thread, as Etsy renders one, with whatever Etsy shows beside it. */
+function postInThread(words: string, beside = "") {
+  const row = document.createElement("div");
+  row.className = "wt-display-flex-xs wt-justify-content-flex-end";
+  row.innerHTML = `<div class="wt-rounded"><span class="screen-reader-only">Message:</span><div class="wt-text-body-01"></div></div>${beside}<p class="timestamp-color">11:58 AM</p>`;
+  row.querySelector(".wt-text-body-01")!.textContent = words;
+  document.querySelector(".scrolling-message-list")!.append(row);
+}
+
+const refusal = () => document.body.insertAdjacentHTML("beforeend", '<div role="alert">Message could not be sent</div>');
+
 /** Etsy's Send: posts the reply box into the thread as the seller's message, refuses with its
- * alert banner, or does nothing. */
+ * alert banner, does nothing, shows a banner and posts it anyway, or posts it marked as not
+ * sent. */
 function conversationPage(etsy: Etsy = "posts") {
   document.body.innerHTML = conversation;
   pressedSend = 0;
   const send = [...document.querySelectorAll("button")].find((b) => b.textContent === "Send")!;
   send.addEventListener("click", () => {
     pressedSend++;
-    if (etsy === "refuses") {
-      document.body.insertAdjacentHTML("beforeend", '<div role="alert">Message could not be sent</div>');
-    } else if (etsy === "posts") {
-      const row = document.createElement("div");
-      row.className = "wt-display-flex-xs wt-justify-content-flex-end";
-      row.innerHTML =
-        '<div class="wt-rounded"><span class="screen-reader-only">Message:</span><div class="wt-text-body-01"></div></div><p class="timestamp-color">11:58 AM</p>';
-      row.querySelector(".wt-text-body-01")!.textContent = replyBox().value;
-      document.querySelector(".scrolling-message-list")!.append(row);
-      replyBox().value = "";
-    }
+    const words = replyBox().value;
+    if (etsy === "refuses" || etsy === "refuses-then-posts") refusal();
+    if (etsy === "posts") postInThread(words);
+    if (etsy === "refuses-then-posts") setTimeout(() => postInThread(words), 20);
+    if (etsy === "marks-unsent") postInThread(words, "<span>Not sent. Try again</span>");
+    if (etsy !== "ignores" && etsy !== "refuses") replyBox().value = "";
   });
 }
 
@@ -101,6 +108,55 @@ describe("sending in the conversation", () => {
 
     expect(pressedSend).toBe(1);
     expect(outcome).toMatchObject({ ok: false, maybeSent: true });
+  });
+
+  it("presses nothing when an earlier try's message already shows since the approval", async () => {
+    conversationPage();
+    postInThread(TEXT);
+    const at = Date.parse(readThread(document, NOW)!.at(-1)!.at!);
+
+    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [], since: new Date(at + 40_000) }, fast);
+
+    expect(pressedSend).toBe(0);
+    expect(outcome).toMatchObject({ ok: true, message: { sender: "seller", text: TEXT } });
+  });
+
+  it("sends again when the same words were sent before the approval", async () => {
+    conversationPage();
+    postInThread(TEXT);
+    const at = Date.parse(readThread(document, NOW)!.at(-1)!.at!);
+
+    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [], since: new Date(at + 60_000) }, fast);
+
+    expect(pressedSend).toBe(1);
+    expect(outcome.ok).toBe(true);
+  });
+
+  it("sends again over an earlier try Etsy marked as not sent", async () => {
+    conversationPage();
+    postInThread(TEXT, "<span>Not sent. Try again</span>");
+    const at = Date.parse(readThread(document, NOW)!.at(-1)!.at!);
+
+    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [], since: new Date(at) }, fast);
+
+    expect(pressedSend).toBe(1);
+    expect(outcome.ok).toBe(true);
+  });
+
+  it("counts the message once the thread shows it, though a banner came first", async () => {
+    conversationPage("refuses-then-posts");
+
+    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+
+    expect(outcome).toMatchObject({ ok: true, message: { sender: "seller", text: TEXT } });
+  });
+
+  it("takes a message Etsy marks as not sent as a refusal", async () => {
+    conversationPage("marks-unsent");
+
+    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+
+    expect(outcome).toEqual({ ok: false, error: "Etsy marked the message as not sent.", maybeSent: false });
   });
 
   it("doesn't take an alert already on the page as Etsy refusing the press", async () => {

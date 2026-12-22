@@ -152,8 +152,36 @@ export function readThread(doc: Document, now: Date): CapturedMessage[] | null {
   return list ? readRows(list, now).map(({ message }) => message) : null;
 }
 
+/** Words compared as Etsy shows them, with its line breaks and runs of spaces collapsed. */
+export const sameWords = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+
+export interface Posted {
+  message: CapturedMessage;
+  /** Etsy shows that it didn't go. */
+  unsent: boolean;
+}
+
+/** The thread's seller messages with `words`, oldest first. */
+export function sellerPosts(doc: Document, now: Date, words: string): Posted[] {
+  const list = doc.querySelector(SEL.messageList);
+  if (!list) return [];
+  return readRows(list, now)
+    .filter(({ message }) => message.sender === "seller" && sameWords(message.text, words))
+    .map(({ row, message }) => ({ message, unsent: markedUnsent(row) }));
+}
+
+/** An alert in the row, or words beside its messages saying one didn't go. */
+function markedUnsent(row: Element): boolean {
+  if (row.querySelector('[role="alert"]')) return true;
+  const beside = row.cloneNode(true) as Element;
+  for (const label of beside.querySelectorAll(SEL.srOnly)) {
+    if (text(label) === LABEL.message) label.nextElementSibling?.remove();
+  }
+  return SEL.unsentMark.test(beside.textContent ?? "");
+}
+
 function readRows(list: Element, now: Date) {
-  const messages: { part: Element; message: CapturedMessage }[] = [];
+  const messages: { row: Element; part: Element; message: CapturedMessage }[] = [];
   const repeats = new Map<string, number>();
   let when: Day = { day: null, label: null };
   for (const row of list.children) {
@@ -161,7 +189,7 @@ function readRows(list: Element, now: Date) {
     const date = labels.find((l) => text(l) === LABEL.date)?.nextElementSibling;
     if (date) when = { label: text(date), day: dayOf(text(date), now) };
     for (const part of messageParts(row, labels)) {
-      messages.push({ part, message: readMessage(row, part, when, repeats) });
+      messages.push({ row, part, message: readMessage(row, part, when, repeats) });
     }
   }
   return messages;
