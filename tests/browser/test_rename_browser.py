@@ -15,7 +15,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template
 from tests.support.browser import eventually, origin
-from tests.support.builders import FIXTURE_LISTING
+from tests.support.builders import FIXTURE_LISTING, copy_listing
 
 pytestmark = pytest.mark.browser
 
@@ -23,6 +23,23 @@ NOW = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 BATCH = "20261201-093000"
 TEMPLATE = "colour-chart-01"
 NEW_NAME = "renamed-by-the-seller"
+CROWDED = """() => {
+  const parts = [...document.querySelector(".page-head").children].map((part) => {
+    const box = part.getBoundingClientRect();
+    const inner = [...part.querySelectorAll("button, input, h1")].map((e) =>
+      e.getBoundingClientRect());
+    return { part: part.className, top: box.top,
+             left: Math.min(box.left, ...inner.map((e) => e.left)),
+             right: Math.max(box.right, ...inner.map((e) => e.right)) };
+  });
+  const crowds = (a, b) => a.top <= b.top && b.top - a.top < 20 && a.right > b.left + 9.5;
+  const page = document.querySelector("main").getBoundingClientRect();
+  return parts.filter(({ left, right }, at) => left < page.left || right > page.right ||
+    (at + 1 < parts.length && crowds(parts[at], parts[at + 1]))).map(({ part }) => part);
+}"""
+"""The parts of the page head that reach over their neighbour or out of the page. The field may
+start up to 9 px before the name did."""
+LONG_NAME = "-".join(["grandpas-garage-retro-sunset"] * 5)
 
 
 @dataclass(frozen=True)
@@ -178,3 +195,28 @@ def test_the_pencil_is_easy_to_hit_and_shows_the_focus(page, renamed: Renamed) -
     page.keyboard.press("Enter")
     page.keyboard.press("Escape")
     assert _focused(pencil)
+
+
+LONG_TITLES = {
+    "listing": (f"/listings/{LONG_NAME}", "Listing name"),
+    "batch": (f"/batches/{BATCH}", "Batch label"),
+}
+
+
+@pytest.mark.parametrize("width", [1440, 1280])
+@pytest.mark.parametrize("kind", LONG_TITLES)
+def test_a_long_name_covers_nothing_and_keeps_its_pencil(
+    page, workspace_root: Path, width: int, kind: str
+) -> None:
+    copy_listing(workspace_root, LONG_NAME)
+    store = BatchStore(Workspace.discover(root_override=workspace_root))
+    store.save(store.load(BATCH).model_copy(update={"label": LONG_NAME.replace("-", " ")}))
+    path, field = LONG_TITLES[kind]
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(f"{origin(page)}{path}")
+    _pencil(page).wait_for()
+    assert page.evaluate(CROWDED) == []
+
+    _pencil(page).click()
+    page.get_by_label(field).wait_for()
+    assert page.evaluate(CROWDED) == []
