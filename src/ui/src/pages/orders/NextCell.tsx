@@ -12,7 +12,7 @@ import { EXTEND } from "./extension";
 import { nextLine } from "./orderText";
 import { reviewPath } from "./review";
 import { useReceiptAction } from "./useOrderPage";
-import { PRINTIFY_ORDERS_URL } from "./links";
+import { printifyUrl } from "./links";
 import { ErrorText } from "../../components/ui/ErrorText";
 
 const KIND =
@@ -197,7 +197,7 @@ function ActionMini({ row }: { row: OrderRow }) {
   const [opened, setOpened] = useState(false);
   const { title, body, primary } = row.next_step;
   const look = row.group === "needs_you" ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
-  const url = primary?.does === "printify" ? (primary.url ?? PRINTIFY_ORDERS_URL) : null;
+  const url = primary?.does === "printify" ? printifyUrl(primary.url, row.receipt) : null;
   return (
     <Mini title={title} body={body}>
       {primary?.does === "etsy" && <ReviewLink row={row} look={look} />}

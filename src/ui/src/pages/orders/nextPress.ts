@@ -1,6 +1,7 @@
 import { client } from "../../api/client";
 import { orderPath, type NextAction } from "../../api/orders";
-import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl, type Parcel } from "./links";
+import { onSimulator } from "../../api/appConfig";
+import { etsyOrderUrl, printifyUrl, trackingUrl, type Parcel } from "./links";
 
 /** What a custom order's Next button does, for the order page's Next card and the phone list's
  * swipe alike, so the two never drift apart. */
@@ -17,7 +18,7 @@ export function nextUrl(
   parcels: Parcel[],
 ): string | null {
   if (does === "etsy") return etsyOrderUrl(receipt, message);
-  if (does === "printify") return url ?? PRINTIFY_ORDERS_URL;
+  if (does === "printify") return printifyUrl(url, receipt);
   if (does === "track") return trackingUrl(receipt, parcels);
   return null;
 }
@@ -31,7 +32,8 @@ export function printifyOrderLink(
   receipt: number,
   phone: boolean,
 ): { href: string; newTab: boolean; browser?: string } {
-  const web = url ?? PRINTIFY_ORDERS_URL;
+  const web = printifyUrl(url, receipt);
+  if (onSimulator()) return { href: web, newTab: true };
   if (phone && /\b(?:iPhone|iPad|iPod)\b/.test(navigator.userAgent)) {
     const query = new URLSearchParams({
       name: "OpenPrintifyOrder",
