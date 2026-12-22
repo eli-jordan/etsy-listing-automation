@@ -68,6 +68,8 @@ function useSize(ref: RefObject<HTMLDivElement | null>): Size {
   useLayoutEffect(() => {
     const target = ref.current;
     if (!target) return;
+    // The observer reports only after a frame, and the picture is placed by this size.
+    if (target.clientWidth > 0) setSize({ width: target.clientWidth, height: target.clientHeight });
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
     });
