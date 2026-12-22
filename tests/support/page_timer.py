@@ -111,6 +111,14 @@ class TimedPage:
         """How far the page has moved under the reader since the last press, or since it loaded."""
         return float(self.page.evaluate("timer.layoutShift()"))
 
+    def longest_task(self, act: Callable[[], object]) -> float:
+        """The longest the page is busy at one stretch from ``act`` until it is still again. 0
+        when that is under 50 ms, which the browser doesn't report."""
+        before = self.page.evaluate("timer.now()")
+        act()
+        self.quiet()
+        return float(self.page.evaluate("from => timer.longestTask(from)", before))
+
     def request(self, path: str) -> float:
         """How long the server takes to answer ``path`` in full, past the browser's cache."""
         return float(self.page.evaluate("path => timer.request(path)", path))

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -33,16 +33,16 @@ pytestmark = pytest.mark.speed
 RUNS = 10
 FRESH_PAGES = {LOCAL.name: 8, SLOW.name: 3}
 RELOADS = 4
+OPEN_FOR_MS = 3_000
 LISTINGS = 500
 
-NEXT_ORDERS = (
-    orders.NEEDS_PHOTO,
-    orders.PICK,
-    orders.REVISION,
-    orders.PRINTIFY,
-    orders.BLOCKED,
-)
-"""Orders that need the seller and have a picture; a delivered regular order is the sixth."""
+DESIGNED = (orders.PRINTIFY, orders.REVISION, orders.PICK)
+"""Orders that show a design and its mockup."""
+PHOTO_ONLY = (orders.NEEDS_PHOTO, orders.BLOCKED)
+"""Orders with the buyer's photo and no design yet."""
+NEXT_ORDERS = (*DESIGNED, *PHOTO_ONLY)
+"""Orders that need the seller and have a picture, in the strip's order; a delivered regular
+order is the sixth."""
 
 ORDER_LIST = "document.querySelector('.co-row')"
 A_LISTING = "document.querySelector('.listing-row__link')"
@@ -142,11 +142,34 @@ def warm_server(browser_type, calibrator_server: str) -> str:
     return calibrator_server
 
 
-def _open_from_list(timed: TimedPage, receipt: int) -> dict[str, float]:
-    row = timed.page.locator(".co-row", has_text=f"#{receipt}")
-    times = timed.press(row.click, readable=order_shown(receipt), pictures=pictures_shown(receipt))
+Step = tuple[int, dict[str, float]]
+"""The order stepped to, and what the step took."""
+
+
+def _step(timed: TimedPage, act: Callable[[], object], receipt: int) -> Step:
+    times = timed.press(act, readable=order_shown(receipt), pictures=pictures_shown(receipt))
     timed.quiet()
-    return times
+    return receipt, times | {"shift": timed.layout_shift()}
+
+
+def _step_rows(
+    came: str, steps: list[Step], link: Link, readable: Limit = Limit(), pictures: Limit = Limit()
+) -> list[Row]:
+    def took(mark: str, of: tuple[int, ...] = NEXT_ORDERS) -> list[float]:
+        return [times[mark] for receipt, times in steps if receipt in of]
+
+    shown = took("pictures", DESIGNED), took("pictures", PHOTO_ONLY)
+    return [
+        Row("S1", f"{came}: page readable", took("readable"), link.name, limit=readable),
+        Row("S2", f"{came}: its design and mockup showing", shown[0], link.name, limit=pictures),
+        Row("S2", f"{came}: its photo showing", shown[1], link.name, limit=pictures),
+        Row("S10", f"{came}: layout shift", took("shift"), link.name, unit="shift", limit=STEADY),
+    ]
+
+
+def _open_from_list(timed: TimedPage, receipt: int) -> Step:
+    row = timed.page.locator(".co-row", has_text=f"#{receipt}")
+    return _step(timed, row.click, receipt)
 
 
 def _back_to_list(timed: TimedPage) -> None:
@@ -157,9 +180,9 @@ def _back_to_list(timed: TimedPage) -> None:
 def test_opening_the_next_order_from_the_list(
     browser_type, warm_server: str, link: Link, report: SpeedReport
 ) -> None:
-    """Each order is new to its browser, which has opened another one before."""
-    steps: list[dict[str, float]] = []
-    shifts: list[float] = []
+    """No order has been opened in its browser before, though the one opened before it may have
+    read it ahead."""
+    steps: list[Step] = []
     while len(steps) < RUNS:
         with timed_page(browser_type, warm_server, link) as timed:
             timed.open("/orders", ORDER_LIST)
@@ -167,14 +190,46 @@ def test_opening_the_next_order_from_the_list(
             for receipt in NEXT_ORDERS:
                 _back_to_list(timed)
                 steps.append(_open_from_list(timed, receipt))
-                shifts.append(timed.layout_shift())
-    readable, pictures = ([step[mark] for step in steps] for mark in ("readable", "pictures"))
-    came = "Next order, pressed in the list"
+    report.record(*_step_rows("Next order, pressed in the list", steps, link))
+
+
+def test_stepping_from_the_strip(
+    browser_type, warm_server: str, link: Link, report: SpeedReport
+) -> None:
+    """Each order is new to its browser, and each step waits until the page has been open for the
+    three seconds that the order after it is given to load."""
+    steps: list[Step] = []
+    while len(steps) < 2 * RUNS:
+        with timed_page(browser_type, warm_server, link) as timed:
+            timed.open(f"/orders/{orders.PROOF_SENT}", pictures_shown(orders.PROOF_SENT))
+            following = timed.page.get_by_role("link", name="Next: ")
+            following.hover()
+            for receipt in NEXT_ORDERS:
+                timed.page.wait_for_timeout(OPEN_FOR_MS)
+                steps.append(_step(timed, following.click, receipt))
     report.record(
-        Row("S1", f"{came}: page readable", readable, link.name),
-        Row("S2", f"{came}: its main pictures showing", pictures, link.name),
-        Row("S10", f"{came}: layout shift", shifts, link.name, unit="shift", limit=STEADY),
+        *_step_rows(
+            "Next order, pressed in the strip",
+            steps,
+            link,
+            readable=Limit(median=50, slowest=100),
+            pictures=Limit(slowest=100),
+        )
     )
+
+
+def test_opening_the_strips_panel(browser_type, warm_server: str, report: SpeedReport) -> None:
+    tasks: list[float] = []
+    with timed_page(browser_type, warm_server) as timed:
+        timed.open(f"/orders/{orders.PICK}", pictures_shown(orders.PICK))
+        strip = timed.page.get_by_role("navigation", name="Orders that need you")
+        while len(tasks) < RUNS:
+            timed.page.mouse.move(0, 0)
+            timed.quiet()
+            tasks.append(timed.longest_task(strip.get_by_role("link", name="Next: ").hover))
+            strip.get_by_role("list").wait_for()
+    what = "The strip's panel opens: longest task, 0 when under 50 ms"
+    report.record(Row("S11", what, tasks, limit=Limit(slowest=50)))
 
 
 def test_picking_a_version(browser_type, warm_server: str, link: Link, report: SpeedReport) -> None:

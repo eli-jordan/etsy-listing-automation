@@ -109,6 +109,18 @@ def test_the_page_being_left_is_not_drawn_again(browser_type, timed: TimedPage) 
     assert b"PlatformColorChange" not in trace
 
 
+def test_the_longest_task_is_the_one_the_act_brought(timed: TimedPage) -> None:
+    def busy(ms: int) -> None:
+        timed.page.evaluate(
+            "ms => { setTimeout(() => {"
+            " const from = performance.now(); while (performance.now() - from < ms); }) }",
+            ms,
+        )
+
+    assert timed.longest_task(lambda: busy(TOO_LONG // 10)) >= TOO_LONG // 10
+    assert LATE <= timed.longest_task(lambda: busy(LATE)) < TOO_LONG // 10
+
+
 def test_a_result_already_there_cannot_be_timed(timed: TimedPage) -> None:
     with pytest.raises(Exception, match="there before the press: shown"):
         timed.press(timed.page.get_by_role("button").click, shown="document.body")
