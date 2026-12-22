@@ -159,6 +159,15 @@ describe("sending in the conversation", () => {
     expect(outcome).toEqual({ ok: false, error: "Etsy marked the message as not sent.", maybeSent: false });
   });
 
+  it("presses nothing once the app has given the send up", async () => {
+    conversationPage();
+
+    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, { ...fast, until: Date.now() - 1 });
+
+    expect(pressedSend).toBe(0);
+    expect(outcome).toMatchObject({ ok: false, maybeSent: false });
+  });
+
   it("doesn't take an alert already on the page as Etsy refusing the press", async () => {
     conversationPage("ignores");
     document.body.insertAdjacentHTML("beforeend", '<div role="alert">Etsy is updating its policies</div>');
@@ -291,5 +300,28 @@ describe("a buyer's first message", () => {
     const outcome = await sendFromOrder(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
 
     expect(outcome).toMatchObject({ ok: false, maybeSent: true });
+  });
+
+  it("counts a send whose alert came just before the reply box went", async () => {
+    etsy.abort();
+    etsy = new AbortController();
+    const drawer = document.querySelector("#drawer-messages")!;
+    document.body.addEventListener(
+      "click",
+      (event) => {
+        const el = event.target as HTMLElement;
+        if (el.textContent === "Message buyer") {
+          drawer.replaceChildren(document.querySelector<HTMLTemplateElement>("#drawer-compose")!.content.cloneNode(true));
+        } else if (el.textContent === "Send") {
+          document.body.insertAdjacentHTML("beforeend", '<div role="alert">Your message was sent</div>');
+          setTimeout(() => drawer.replaceChildren(), 20);
+        }
+      },
+      { signal: etsy.signal },
+    );
+
+    const outcome = await sendFromOrder(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+
+    expect(outcome).toEqual({ ok: true, message: null, messages: [] });
   });
 });
