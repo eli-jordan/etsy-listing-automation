@@ -311,6 +311,15 @@ describe("OrdersPage", () => {
     expect(within(row).queryByRole("link", { name: "Review & send" })).not.toBeInTheDocument();
   });
 
+  it("says a message didn't send on a row whose next step sends nothing", async () => {
+    const step = { ...REGULAR.next_step, kind: "standing" as const, primary: null };
+    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "failed", next_step: step }] });
+    renderPage();
+    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
+
+    expect(within(row).getByText("Not sent: open the order")).toBeInTheDocument();
+  });
+
   it("shows a message on its way as the next step, with no Mark as sent", async () => {
     const step = {
       ...REGULAR.next_step,

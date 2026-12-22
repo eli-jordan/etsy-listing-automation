@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { OrderDraft, OrderOutgoing, OrderPage as Page } from "../api/orders";
+import * as clipboard from "../clipboard";
 import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
 import { nextCard, orderPage, regularPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
@@ -218,6 +219,50 @@ describe("the message to send", () => {
 
     const review = within(await next()).getByRole("button", { name: "Review the note ↓" });
     expect(review).toHaveClass("btn-glass");
+  });
+});
+
+describe("an edited message", () => {
+  const offline = { extension: { online: false, seen_at: null } };
+
+  it("doesn't lend its words to the ship-by note put in its place", async () => {
+    const ship_by = {
+      due: "2026-12-21T12:00:00Z",
+      moved_from: null,
+      printify_ships_at: null,
+      risk: "It's still on hold in Printify",
+      why: null,
+      can_extend: true,
+      dates: ["2026-12-28T12:00:00Z"],
+      suggested: "2026-12-28T12:00:00Z",
+    };
+    renderOrderPage(due({ ship_by })).on("GET", "/api/orders/{receipt}/ship-by/note", () => ({
+      note: "Hi Meagan, new date",
+    }));
+    await userEvent.click(within(await outgoing()).getByRole("button", { name: "Edit" }));
+
+    const card = screen.getByRole("region", { name: "Ship-by date at risk" });
+    await userEvent.click(within(card).getByRole("button", { name: "Review the note ↓" }));
+
+    expect(await screen.findByRole("button", { name: "Move date and send" })).toBeInTheDocument();
+    const entry = await outgoing();
+    expect(entry).toHaveTextContent("Hi Meagan, new date");
+    expect(within(entry).queryByRole("textbox")).toBeNull();
+  });
+
+  it("is copied as edited when it's sent by hand from a phone", async () => {
+    onPhone();
+    const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
+    renderOrderPage(due(offline));
+    const entry = await outgoing();
+    await userEvent.click(within(entry).getByRole("button", { name: "Edit" }));
+    const box = within(entry).getByRole("textbox", { name: "Message" });
+    await userEvent.clear(box);
+    await userEvent.type(box, "It shipped!");
+
+    await userEvent.click(within(entry).getByRole("link", { name: /Copy & open in Etsy/ }));
+
+    expect(copy).toHaveBeenCalledWith("It shipped!");
   });
 });
 

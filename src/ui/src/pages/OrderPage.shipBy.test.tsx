@@ -88,6 +88,31 @@ describe("the ship-by date", () => {
     );
   });
 
+  it.each([
+    ["ship-by-extended", "failed", /didn't send: settle it in the timeline first/],
+    ["ship-by-extended", "approved", /The new date and its note are on their way/],
+    ["shipped", "approved", /Another message is on its way/],
+  ] as const)("waits for the %s message that is %s", async (kind, state, why) => {
+    const outgoing: OrderPage["outgoing"] = {
+      kind,
+      tag: "Note",
+      text: "Hi",
+      ship_by_to: null,
+      state,
+      approved_at: "2026-12-03T11:05:00Z",
+      sent_at: null,
+      failed_at: null,
+      error: null,
+      maybe_sent: false,
+      retry_at: null,
+      attachments: [],
+    };
+    renderOrderPage({ ...atRisk(), outgoing });
+
+    expect(await card()).toHaveTextContent(why);
+    expect(within(await card()).getByRole("button", { name: "Review the note ↓" })).toBeDisabled();
+  });
+
   it("takes the seller's word for a change made on Etsy", async () => {
     const moved = regularPage({
       receipt: RECEIPT,

@@ -283,7 +283,7 @@ function Draft({ page, shown }: { page: OrderPage; shown: Shown }) {
         icon={
           <span className={`size-[7px] rounded-pill ${online ? "bg-accent-2" : "bg-ink-faint"}`} />
         }
-        links={online ? undefined : <Fallback page={page} shown={shown} />}
+        links={online ? undefined : <Fallback page={page} shown={{ ...shown, text }} />}
       >
         {online ? ready(shown) : presence(page)}
       </Line>
@@ -444,5 +444,7 @@ export function Outgoing({ page }: { page: OrderPage }) {
     return <Going page={page} going={going} shown={shown} />;
   }
   const draft = shipBy ? shipByShown(shipBy) : page.draft && { ...page.draft, shipBy: null };
-  return draft ? <Draft page={page} shown={draft} /> : null;
+  if (!draft) return null;
+  // Another message starts unedited: words typed for one must never go as the other.
+  return <Draft key={`${draft.kind} ${draft.shipBy?.to ?? ""}`} page={page} shown={draft} />;
 }

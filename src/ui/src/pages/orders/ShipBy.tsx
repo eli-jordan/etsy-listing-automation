@@ -18,6 +18,17 @@ function choice(from: string, to: string): string {
   return `${dayHeading(to)} (+${days} day${days === 1 ? "" : "s"})`;
 }
 
+/** Why the note can't be reviewed yet: the extension takes one message per order, and the
+ * timeline shows that one until it is sent or put aside. */
+function held(outgoing: OrderPage["outgoing"]): string | null {
+  if (!outgoing) return null;
+  if (outgoing.state === "failed")
+    return "A message to the buyer didn't send: settle it in the timeline first.";
+  return outgoing.kind === "ship-by-extended"
+    ? "The new date and its note are on their way: the timeline shows how it went."
+    : "Another message is on its way: the date can move once it's sent.";
+}
+
 /** Picks the new date and puts its note at the timeline's end, where **Move date and send**
  * has the extension move the date on Etsy and message the buyer. The seller's
  * word covers a change made on Etsy by hand. */
@@ -31,7 +42,7 @@ export function ExtendShipBy({ page, shipBy }: { page: OrderPage; shipBy: ShipBy
   const why = blocked(shipBy);
   const to = picked ?? shipBy.suggested;
   if (why || !to) return <p className={NEXT_BODY}>{why}</p>;
-  const going = page.outgoing?.kind === "ship-by-extended";
+  const waits = held(page.outgoing);
   const pick = (date: string) => {
     setPicked(date);
     if (drafted) review(null); // the note named the date it replaces
@@ -54,7 +65,7 @@ export function ExtendShipBy({ page, shipBy }: { page: OrderPage; shipBy: ShipBy
         <select
           className="input min-w-0 flex-1"
           value={to}
-          disabled={going}
+          disabled={waits !== null}
           onChange={(event) => pick(event.target.value)}
         >
           {shipBy.dates.map((date) => (
@@ -64,11 +75,9 @@ export function ExtendShipBy({ page, shipBy }: { page: OrderPage; shipBy: ShipBy
           ))}
         </select>
       </label>
-      <ReviewButton kind="ship-by-extended" disabled={loading || going} onPress={draft} />
+      <ReviewButton kind="ship-by-extended" disabled={loading || waits !== null} onPress={draft} />
       <p className={NEXT_BODY}>
-        {going
-          ? "The new date and its note are on their way: the timeline shows how it went."
-          : "Etsy messages the buyer with the new date, and takes one change per order."}
+        {waits ?? "Etsy messages the buyer with the new date, and takes one change per order."}
       </p>
       <div className="quiet-ways">
         <button

@@ -94,6 +94,11 @@ function OutboxNote({ going }: { going: NonNullable<OrderRow["outbox"]> }) {
   );
 }
 
+/** Why an order whose own next step sends nothing is under Needs you: a message failed. */
+function Unsent({ row }: { row: OrderRow }) {
+  return row.outbox === "failed" ? <OutboxNote going="failed" /> : null;
+}
+
 /** A message to send opens the order at it, at the end of its timeline, where the seller
  * reads the conversation before pressing Send; one on its way says how it's going. */
 function ReviewLink({ row, look }: { row: OrderRow; look: string }) {
@@ -200,7 +205,7 @@ function ActionMini({ row }: { row: OrderRow }) {
   const url = primary?.does === "printify" ? printifyUrl(primary.url, row.receipt) : null;
   return (
     <Mini title={title} body={body}>
-      {primary?.does === "etsy" && <ReviewLink row={row} look={look} />}
+      {primary?.does === "etsy" ? <ReviewLink row={row} look={look} /> : <Unsent row={row} />}
       {primary && url && (
         <button
           type="button"
@@ -248,6 +253,10 @@ export function NextCell({ row }: { row: OrderRow }) {
     case "review_request":
       return <PrepareReviewMini row={row} />;
     default:
-      return <Mini title={nextLine(row)} body={null} />;
+      return (
+        <Mini title={nextLine(row)} body={null}>
+          <Unsent row={row} />
+        </Mini>
+      );
   }
 }
