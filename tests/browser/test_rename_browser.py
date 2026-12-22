@@ -197,6 +197,24 @@ def test_the_pencil_is_easy_to_hit_and_shows_the_focus(page, renamed: Renamed) -
     assert _focused(pencil)
 
 
+def test_escape_drops_a_name_and_a_press_elsewhere_keeps_the_next(
+    page, workspace_root: Path
+) -> None:
+    """The browser blurs a field that goes away, which must not read as a press elsewhere."""
+    batch = PAGES["batch"]
+    page.goto(f"{origin(page)}{batch.path}")
+    _pencil(page).click()
+    page.get_by_label(batch.field).fill("Dropped")
+    page.keyboard.press("Escape")
+    assert _title(page, batch).is_visible()
+
+    _pencil(page).click()
+    page.get_by_label(batch.field).fill(NEW_NAME)
+    page.locator("main").click(position={"x": 5, "y": 5})
+    page.locator(batch.title, has_text=NEW_NAME).wait_for()
+    assert batch.stored(workspace_root) == [NEW_NAME]
+
+
 LONG_TITLES = {
     "listing": (f"/listings/{LONG_NAME}", "Listing name"),
     "batch": (f"/batches/{BATCH}", "Batch label"),

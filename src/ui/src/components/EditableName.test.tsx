@@ -101,6 +101,20 @@ describe("EditableName", () => {
     expect(screen.getByRole("heading").textContent).toBe("take-a-hike");
   });
 
+  it("commits the next name on blur after an earlier Escape", () => {
+    const onCommit = vi.fn();
+    render(<EditableName value="take-a-hike" onCommit={onCommit} />);
+    fireEvent.doubleClick(screen.getByRole("heading"));
+    fireEvent.keyDown(screen.getByLabelText("Listing name"), { key: "Escape" });
+
+    fireEvent.doubleClick(screen.getByRole("heading"));
+    const input = screen.getByLabelText("Listing name");
+    fireEvent.change(input, { target: { value: "my-shirt" } });
+    fireEvent.blur(input);
+
+    expect(onCommit).toHaveBeenCalledWith("my-shirt");
+  });
+
   it("shows a refusal from the server and re-opens the field", () => {
     render(
       <EditableName

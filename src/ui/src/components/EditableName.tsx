@@ -60,9 +60,6 @@ export function EditableName({
   const [opened, setOpened] = useState(false);
   const [text, setText] = useState(value);
   const [committed, setCommitted] = useState(value);
-  // The browser fires blur after an Escape keydown, so the key handler records
-  // what it decided and the blur handler obeys it.
-  const reverting = useRef(false);
   const field = useRef<HTMLInputElement>(null);
   const pencil = useRef<HTMLButtonElement>(null);
   const closedByKey = useRef(false);
@@ -148,10 +145,6 @@ export function EditableName({
         }}
         onBlur={() => {
           closedByKey.current = false;
-          if (reverting.current) {
-            reverting.current = false;
-            return;
-          }
           commit();
         }}
         onKeyDown={(event) => {
@@ -159,7 +152,6 @@ export function EditableName({
           if (event.key === "Enter") {
             commit();
           } else if (event.key === "Escape") {
-            reverting.current = true;
             setText(value);
             setOpened(false);
           }
