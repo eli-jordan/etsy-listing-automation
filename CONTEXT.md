@@ -260,10 +260,27 @@ An order's after-shipping messages, stock or custom: the shipped note, the deliv
 check-in and the review request. It is part of the **order**: whether each message was sent
 or skipped, the review, and which messages of the **conversation** are replies to the
 check-in, with the turns sent to read them. Their words and readings are the
-conversation's. Only one message is due at a time, and the
-seller always presses Send on Etsy. A regular order is listed by its follow-up on the Orders
-page; a custom order is, once it ships.
-_Avoid_: aftercare, campaign, automation (nothing sends by itself)
+conversation's. Only one message is due at a time. It goes when the seller sends it on Etsy,
+or approves it in the app and the extension sends it (ADR-0079); nothing goes without one or
+the other. A regular order is listed by its follow-up on the Orders page; a custom order is,
+once it ships.
+_Avoid_: aftercare, campaign, automation (nothing sends without the seller)
+
+**Send run**:
+The extension's one way of sending a message the seller approved, on whichever Etsy page it
+goes from (the conversation, the order's ship-by dialog or the order drawer's *Message
+buyer*): it checks the page names the order, notes the press against the claim, presses
+Etsy's button once and waits for Etsy's answer. A claim pressed before is never pressed
+again; a page that can't show whether it went reports it as *maybe sent*.
+_Avoid_: send flow (the seller's own *Insert proof* in the panel), retry
+
+**Shop** (in the extension):
+An app and the Etsy pages the extension acts on for it, always together, with its own
+running send: the seller's app with etsy.com, or a buyer simulator's app with its own
+Etsy-shaped pages. The app says which it is; one that doesn't has no shop, and nothing is
+sent for it. Everywhere else the shop is the seller's Etsy shop, which the first of these
+stands for.
+_Avoid_: simulator or null, Etsy URL (half of a shop)
 
 **Phase**:
 Which part of an order the app shows it by and reads the buyer's reply for: `custom`
