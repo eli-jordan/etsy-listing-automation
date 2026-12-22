@@ -45,5 +45,5 @@ Preconditions:
 - After three failed syncs an intake alert with `Sync now` appears. Neither mode's receipts fail, so a run cannot show it.
 - A separate alert appears when the extension read nothing from Etsy; it needs extension health reports, which only [the extension](./extension.md) produces.
 - Wait for the rows rather than for network idle: the list reloads on focus and on order changes.
-- The other message lines (`Sending…`, `Not sent yet, trying again`, `Sent, checking Etsy`, `Not sent: open the order`) need an extension that sends; a run's extension can only reach the retrying line (see [extension](./extension.md)).
+- The other message lines (`Sending…`, `Not sent yet, trying again`, `Sent, checking Etsy`, `Not sent: open the order`) need an extension: in a `--extension` run the row follows a message through `Sending…` and `Not sent yet, trying again` to `Not sent: open the order` after 30 minutes, but never `Sent, checking Etsy` (see [extension](./extension.md)).
 - Sending Mei's note changes the seed: run it last or in its own run.
