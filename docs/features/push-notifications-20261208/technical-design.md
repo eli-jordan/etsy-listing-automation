@@ -88,10 +88,11 @@ Screen, or the subscription expired).
   fresh claims dict per send (`{"sub": "https://<origin host>"}`, no port; pywebpush mutates it), `ttl` 12 hours,
   `Urgency: high`, a 15-second timeout. The payload is the declarative JSON:
   `{"web_push": 8030, "notification": {"title", "body", "navigate": origin + path,
-  "app_badge": str(badge), "tag"}, "extras": {"icon", "actions"}}`. `tag` (when set) lets a
-  newer push replace the one showing on both platforms. `extras` sits outside the
+  "app_badge": str(badge), "tag"}, "extras": {"icon", "actions", "url"}}`. `tag` (when set)
+  lets a newer push replace the one showing on both platforms. `extras` sits outside the
   `notification` Safari validates and only the service worker reads it: the order's Etsy
-  listing image as the icon and one `{"action": "open", "title"}` button. Network errors return `ok=False` and never raise into the job.
+  listing image as the icon and, for a push with a button, one `{"action": "go", "title"}`
+  with the `url` it opens. A push with nothing in them has no `extras`. Network errors return `ok=False` and never raise into the job.
 - `RecordingSender`: the test fake; keeps every `(device, push)` and can be told to answer 410.
 - `NoSender`: sends nothing. The simulator's app is built with it (`etsy-listings simulator`
   and any other non-live hosting path), so a simulator never reaches a phone unless asked. Its
@@ -125,45 +126,60 @@ notifier can't drift apart.
 
 ### Wording
 
-`wording.py`. One row per reason. `{name}` is the first name or "A buyer" (then "A buyer's" for
-the possessive); `{item}` is the shortened listing title. Check each against the Orders list's
-status label in `presentation.py` and keep the two consistent.
+`wording.py`. One row per reason. `{name}` is the first name or "A buyer", `{whose}` its
+possessive ("Sarah's", "James'", "A buyer's"); `{object}` and `{owner}` the same mid-sentence
+("a buyer", "a buyer's"). The title leads with an emoji for the kind of action and says what to
+do, as the order's Next card does. Check each against the Orders list's status label in
+`presentation.py` and keep the two consistent.
 
-| Reason | Title | Body | Summary noun |
-|---|---|---|---|
-| `ship_by_risk` | {name}'s order may ship late | why, such as "Printify expects to ship it on 26 Dec" | late order |
-| `question` | {name} has a question | About the {item} | question |
-| `needs_photo` | {name}'s order needs a photo | {item} | photo |
-| `awaiting_review` | {name}'s designs are ready to review | {item} | designs |
-| `proof_ready` | {name}'s proof is ready to send | {item} | proof |
-| `awaiting_seller` | {name}'s order is waiting on you | {item} | order |
-| `extra_revision_requested` | {name} asked for another change | {item} | change request |
-| `on_hold_in_printify` | {name}'s order is on hold in Printify | {item} | Printify hold |
-| `blocked` | {name}'s order is blocked | {item} | blocked order |
-| `printify_approval` | {name}'s order needs Printify approval | {item} | Printify approval |
-| `reply_to_read` | {name} replied | {item} | reply |
-| `asking` | A message to {name} needs a look | {item} | message |
-| due `shipped` | {name}'s shipped note is ready | {item} | shipped note |
-| due `delivered` | {name}'s check-in is ready | {item} | check-in |
-| due `review-request` | {name}'s review request is ready | {item} | review request |
+| Reason | Title | Summary noun |
+|---|---|---|
+| `ship_by_risk` | ⏰ {whose} order may ship late | late order |
+| `question` | 💬 Answer {owner} question | question |
+| `needs_photo` | 📸 Ask {object} for a new photo | photo |
+| `awaiting_review` | 🎨 Pick the design for {owner} proof | designs |
+| `proof_ready` | 🎨 Pick the design for {owner} proof | proof |
+| `awaiting_seller` | 💬 {whose} order is waiting on you | order |
+| `extra_revision_requested` | ✏️ {name} asked for an extra revision | change request |
+| `on_hold_in_printify` | 🖨️ Approve {owner} order in Printify | Printify hold |
+| `blocked` | ⛔ {whose} order is blocked | blocked order |
+| `printify_approval` | 🖨️ Approve {owner} order in Printify | Printify approval |
+| `reply_to_read` | 🙂 Is {object} happy? | reply |
+| `asking` | ❓ A message to {object} needs a look | message |
+| due `shipped` | 📦 Send {object} the shipped note | shipped note |
+| due `delivered` | 👋 Check in with {object} | check-in |
+| due `review-request` | ⭐ Ask {object} for a review | review request |
 
 Pronouns are unknown, so no push says "her" or "his".
 
-A push about one order adds the order card's line under the body: "{item} · " when the body
-doesn't name the item, then the colour and size ("Ivory · L"), then "Ship by {day}" while the
-order waits to ship (the late push's body already says it). `Need` carries `variant`,
-`ship_by` and `image` (the first item's listing image from the follow-ups sync's
-`listing_images`) for it. Tags: `order-{receipt}`, `needs-you` (summary), `rollup`,
-`alert-{id}`, `test`. Buttons: "Open order", "Open Orders" (summary, roll-up, test), "Open"
-(alert).
+A push about one order reads like its order card: the body's first line is "{item} · {colour ·
+size}", the second the Orders list's status label behind a dot for its tone (🟠 accent, 🟡
+warn, 🔴 error, 🟢 ok, ⚪ neutral, 🔵 busy) then "Ship by {day}" while the order waits to
+ship. A late order's first line is why ("Printify expects to ship it on 26 Dec"), the second
+"{item} · {status}". `Need` carries `variant`, `ship_by`, `image` (the first item's listing
+image from the follow-ups sync's `listing_images`), `status` and `tone` (`ReceiptShown.label`
+and `.tone`) for it. Tags: `order-{receipt}`, `needs-you` (summary), `rollup`, `alert-{id}`,
+`test`.
 
-- **Summary** (more than one new order): title "{n} orders need you"; body a line each,
-  "{name}'s {noun} · {item}", at most four, then "and {k} more".
-- **Roll-up**: title "{n} order(s) need(s) you"; body "Oldest: {name}'s {noun}, since {when}"
+Buttons, on Chrome only, and only where a click can skip the app:
+
+- **Approve in Printify** for `printify_approval` and `on_hold_in_printify`, opening
+  `Need.printify_url`: the Next card's Printify link (a custom order's card primary, or the
+  follow-up progress action). No link, no button.
+- **Send on Etsy** for a due `shipped`, `delivered` or `review-request`, opening
+  `Need.etsy_send` on Etsy as the app's **Send on Etsy** does (`etsyHandOff.ts`):
+  `/messages/{conversation}#studio-assist={message}&order_id={receipt}`, or before there is a
+  conversation `/your/orders/sold?order_id={receipt}#studio-assist={message}`. The Etsy root
+  is `ETSY_URL`, or a simulator's own address (the notifier takes `etsy_url`).
+
+- **Summary** (more than one new order): title "📋 {n} orders need you"; body one sentence,
+  "{whose} {noun}" for at most four, joined with commas and "and", then "and {k} more".
+- **Roll-up**: title "☀️ {n} order(s) need(s) you"; body "Oldest: {name}'s {noun}, since {when}"
   (`when` = "today", "yesterday", or the weekday within a week, else "Dec 2"), then
-  a line "Also: {alert line}" per open alert. With no orders, the first alert's title and the rest as
-  "Also:" lines.
-- **Test**: "Notifications are on" / "Orders that need you: {n}" or "Nothing needs you right
+  a line "Also: {alert line}" per open alert. With no orders, the first alert's title behind
+  "⚠️ " and the rest as "Also:" lines.
+- **Alert**: "⚠️ {alert title}" / the alert's line.
+- **Test**: "✅ Notifications are on" / "Orders that need you: {n}" or "Nothing needs you right
   now".
 
 ### Alerts
@@ -268,9 +284,12 @@ secure. It does three things, from the POC's `sw.js`:
 
 - `push`: on WebKit, a declarative payload is left to Safari (don't call `showNotification`).
   Elsewhere, show it with the payload's `tag` (and `renotify`, so a replacement still alerts),
-  `extras.icon` (else the app icon) and `extras.actions`, and set the badge. No `via` flag: the live app always uses Safari's path.
-- `notificationclick` (the notification or its Open button; non-WebKit, and WebKit's declarative tap when the app is already open):
-  focus an open window and `postMessage({ open: path })`, or `openWindow(path)`.
+  `extras.icon` (else the app icon) and `extras.actions`, keep `extras.url` in the
+  notification's data, and set the badge. No `via` flag: the live app always uses Safari's path.
+- `notificationclick`: the button (`action == "go"`) opens `extras.url` in a new window
+  (Printify, or Etsy). Anything else (the notification itself; non-WebKit, and WebKit's
+  declarative tap when the app is already open) focuses an open window and
+  `postMessage({ open: path })`, or `openWindow(path)`.
 - `install`/`activate`: `skipWaiting` and `clients.claim`.
 
 The app starts listening for `{ open }` messages in `main.tsx`, before the first render, and the

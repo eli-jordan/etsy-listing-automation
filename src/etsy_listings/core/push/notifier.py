@@ -20,7 +20,7 @@ from etsy_listings.core.push.alerts import Alert, AlertId, open_alerts
 from etsy_listings.core.push.devices import Device, DeviceStore
 from etsy_listings.core.push.needs import Need, Reason, kind_of, needs_you
 from etsy_listings.core.push.sender import Push, PushSender, deliver
-from etsy_listings.core.push.wording import alert_push, needs_you_push, rollup, summary
+from etsy_listings.core.push.wording import ETSY_URL, alert_push, needs_you_push, rollup, summary
 from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -51,7 +51,7 @@ class NotifiedState(BaseModel):
 class Notifier:
     """One per app, run by the ``push`` timed job; the scheduler never runs it twice at once."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 -- the keyword arguments are optional wiring with defaults
         self,
         workspace: Workspace,
         devices: DeviceStore,
@@ -59,13 +59,16 @@ class Notifier:
         *,
         backup: BackupView | None = None,
         clock: Clock = utc_now,
+        etsy_url: str = ETSY_URL,
     ) -> None:
-        """``backup`` is the app's ``BackupCoordinator.overview``: without one, no backup alert."""
+        """``backup`` is the app's ``BackupCoordinator.overview``: without one, no backup alert.
+        ``etsy_url`` is where a templated message's button opens Etsy: a simulator's own."""
         self._workspace = workspace
         self._devices = devices
         self._sender = sender
         self._backup = backup
         self._clock = clock
+        self._etsy_url = etsy_url
         self._db = state_db(workspace)
 
     def check(self) -> None:
@@ -80,7 +83,7 @@ class Notifier:
         # the seller, so turning notifications on never announces everything already waiting.
         pushes: list[Push] = []
         if before is not None and devices:
-            pushes += _pushes(before, needs, settings)
+            pushes += _pushes(before, needs, settings, self._etsy_url)
             pushes += _alert_pushes(before, alerts, settings, badge=len(needs))
         after = _seen(before, needs, alerts, now)
         if _rollup_due(after, settings, now):
@@ -122,7 +125,7 @@ class Notifier:
 
 
 def _pushes(
-    before: NotifiedState, needs: Sequence[Need], settings: NotificationsSettings
+    before: NotifiedState, needs: Sequence[Need], settings: NotificationsSettings, etsy_url: str
 ) -> list[Push]:
     """Steps 4, 5 and 8. Step 6 (alerts) and step 7 (the roll-up, after the rest) add theirs."""
     joined = [need for need in needs if _joined(before, need)]
@@ -131,7 +134,7 @@ def _pushes(
     if not audible:
         return []
     if len(audible) == 1:
-        return [needs_you_push(audible[0], badge=badge)]
+        return [needs_you_push(audible[0], badge=badge, etsy_url=etsy_url)]
     return [summary(audible, badge=badge)]
 
 

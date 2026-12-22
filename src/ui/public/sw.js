@@ -1,7 +1,8 @@
 // The Home Screen app's service worker (technical design, *Service worker*; ADR-0072).
 // Pushes arrive as Declarative Web Push: {web_push: 8030, notification: {title, body, navigate,
-// app_badge, tag}, extras: {icon, actions}}. Safari shows them itself and never reads extras:
-// the order's picture and the Open button are for the browsers this worker shows them in.
+// app_badge, tag}, extras: {icon, actions, url}}. Safari shows them itself and never reads
+// extras: the order's picture and the one button (to Printify or Etsy, at `url`) are for the
+// browsers this worker shows them in.
 // Served from /sw.js with Cache-Control: no-cache, so a new one reaches the phone.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -42,7 +43,7 @@ self.addEventListener("push", (event) => {
       renotify: Boolean(note.tag),
       actions: Array.isArray(extras.actions) ? extras.actions : [],
       timestamp: Date.now(),
-      data: { path: appPath(note.navigate) },
+      data: { path: appPath(note.navigate), url: extras.url || null },
     }),
   ];
   const badge = Number(note.app_badge);
@@ -52,10 +53,16 @@ self.addEventListener("push", (event) => {
   event.waitUntil(Promise.all(work));
 });
 
-// A tap, on the notification or its one Open button: focus the open app and tell it where to
-// go, or open the app there. The app's shell listens for {open} and navigates.
+// The button opens its page (Printify, or Etsy for the extension to fill a message in) in the
+// browser. A tap anywhere else focuses the open app and tells it where to go, or opens the app
+// there; the app's shell listens for {open} and navigates.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const data = event.notification.data || {};
+  if (event.action === "go" && data.url) {
+    event.waitUntil(self.clients.openWindow(data.url));
+    return;
+  }
   const path = appPath(
     (event.notification.data && event.notification.data.path) || event.notification.navigate,
   );

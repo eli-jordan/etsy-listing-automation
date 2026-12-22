@@ -5,7 +5,7 @@ wording is the real one; the buyers, items and dates are invented."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Final, Literal, get_args
 
@@ -20,15 +20,30 @@ from etsy_listings.core.push.wording import (
     turned_on,
 )
 
-SampleKind = Literal["order", "late", "reply", "follow_up", "summary", "rollup", "alert", "test"]
+SampleKind = Literal[
+    "order", "printify", "late", "reply", "follow_up", "summary", "rollup", "alert", "test"
+]
 SAMPLE_KINDS: Final[tuple[SampleKind, ...]] = get_args(SampleKind)
 _RECEIPT: Final = 4270000901
 """Made-up receipts from here, each sample its own, so no sample replaces another."""
 
 
-def sample_push(kind: SampleKind, *, image: str | None, now: datetime) -> Push:
-    """``image`` is a listing picture for the order samples; ``None`` leaves the app icon."""
-    return _SAMPLES[kind](image, now)
+_PRINTIFY_ORDERS: Final = "https://printify.com/app/orders"
+
+
+def sample_push(kind: SampleKind, *, image: str | None, now: datetime, etsy_url: str) -> Push:
+    """``image`` is a listing picture for the order samples; ``None`` leaves the app icon.
+    ``etsy_url`` is where the follow-up sample's **Send on Etsy** opens: the simulator's own."""
+    return _SAMPLES[kind](_Made(image, now, etsy_url))
+
+
+@dataclass(frozen=True)
+class _Made:
+    """What a sample is made with: the picture, the time and the simulator's Etsy address."""
+
+    image: str | None
+    now: datetime
+    etsy_url: str
 
 
 def _need(offset: int, name: str, reason: Reason, image: str | None) -> Need:
@@ -42,45 +57,60 @@ def _need(offset: int, name: str, reason: Reason, image: str | None) -> Need:
         variant="Sand · XL",
         ship_by="27 Dec",
         image=image,
+        status="Pick a proof",
     )
 
 
-def _order(image: str | None, _now: datetime) -> Push:
-    return needs_you_push(_need(0, "Sarah", "proof_ready", image), badge=3)
+def _order(made: _Made) -> Push:
+    return needs_you_push(_need(0, "Sarah", "proof_ready", made.image), badge=3)
 
 
-def _late(image: str | None, _now: datetime) -> Push:
+def _printify(made: _Made) -> Push:
+    need = _need(10, "Alex", "printify_approval", made.image)
+    need = replace(need, status="Approve in Printify", tone="warn", printify_url=_PRINTIFY_ORDERS)
+    return needs_you_push(need, badge=3)
+
+
+def _late(made: _Made) -> Push:
     detail = "It's still on hold in Printify. Ship by 23 Dec."
-    return needs_you_push(replace(_need(1, "Priya", "ship_by_risk", image), detail=detail), badge=3)
+    need = _need(1, "Priya", "ship_by_risk", made.image)
+    need = replace(need, detail=detail, status="Ship-by date at risk", tone="warn")
+    return needs_you_push(need, badge=3)
 
 
-def _reply(image: str | None, _now: datetime) -> Push:
-    return needs_you_push(_need(2, "Tom", "reply_to_read", image), badge=3)
+def _reply(made: _Made) -> Push:
+    need = replace(
+        _need(2, "Tom", "reply_to_read", made.image), ship_by="", status="Read the reply"
+    )
+    return needs_you_push(need, badge=3)
 
 
-def _follow_up(image: str | None, _now: datetime) -> Push:
-    return needs_you_push(replace(_need(3, "Mei", "review-request", image), ship_by=""), badge=3)
+def _follow_up(made: _Made) -> Push:
+    need = replace(_need(3, "Mei", "review-request", made.image), ship_by="")
+    send = f"/your/orders/sold?order_id={need.receipt}#studio-assist=review-request"
+    need = replace(need, status="Ask for a review", etsy_send=send)
+    return needs_you_push(need, badge=3, etsy_url=made.etsy_url)
 
 
-def _summary(image: str | None, _now: datetime) -> Push:
+def _summary(made: _Made) -> Push:
     needs = [
-        replace(_need(4, "Noor", "question", image), item="Western Pet Portrait Tee"),
-        replace(_need(5, "James", "needs_photo", image), item="Metal Pet Portrait Tee"),
-        replace(_need(6, "Sam", "shipped", image), item="Hiking Club Tee"),
-        _need(7, "Jo", "awaiting_review", image),
-        _need(8, "Alex", "blocked", image),
+        replace(_need(4, "Noor", "question", made.image), item="Western Pet Portrait Tee"),
+        replace(_need(5, "James", "needs_photo", made.image), item="Metal Pet Portrait Tee"),
+        replace(_need(6, "Sam", "shipped", made.image), item="Hiking Club Tee"),
+        _need(7, "Jo", "awaiting_review", made.image),
+        _need(8, "Alex", "blocked", made.image),
     ]
     return summary(needs, badge=5)
 
 
-def _rollup(image: str | None, now: datetime) -> Push:
+def _rollup(made: _Made) -> Push:
     backup = Alert("backup", "Backups need attention", "Open Backup in Admin.", "/admin")
-    oldest = (_need(9, "Sarah", "question", image), now - timedelta(days=2))
-    return rollup(oldest, 4, [backup], today=now.astimezone().date(), badge=4)
+    oldest = (_need(9, "Sarah", "question", made.image), made.now - timedelta(days=2))
+    return rollup(oldest, 4, [backup], today=made.now.astimezone().date(), badge=4)
 
 
-def _alert(_image: str | None, now: datetime) -> Push:
-    ends = now.astimezone().date() + timedelta(days=12)
+def _alert(made: _Made) -> Push:
+    ends = made.now.astimezone().date() + timedelta(days=12)
     alert = Alert(
         "etsy_sign_in",
         "Etsy sign-in ends in 12 days",
@@ -90,7 +120,7 @@ def _alert(_image: str | None, now: datetime) -> Push:
     return alert_push(alert, badge=0)
 
 
-def _test(_image: str | None, _now: datetime) -> Push:
+def _test(_made: _Made) -> Push:
     return turned_on(3)
 
 
@@ -98,8 +128,9 @@ def _month_day(day: date) -> str:
     return f"{day:%B} {day.day}"
 
 
-_SAMPLES: Final[dict[SampleKind, Callable[[str | None, datetime], Push]]] = {
+_SAMPLES: Final[dict[SampleKind, Callable[[_Made], Push]]] = {
     "order": _order,
+    "printify": _printify,
     "late": _late,
     "reply": _reply,
     "follow_up": _follow_up,

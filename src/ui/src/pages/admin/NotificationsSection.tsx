@@ -209,9 +209,10 @@ function On({ push }: { push: Push }) {
 
 const SAMPLES: [SampleKind, string][] = [
   ["order", "An order"],
+  ["printify", "Printify approval"],
   ["late", "Ship-by at risk"],
   ["reply", "A buyer's reply"],
-  ["follow_up", "A follow-up"],
+  ["follow_up", "A review request"],
   ["summary", "Several orders"],
   ["rollup", "Morning roll-up"],
   ["alert", "Shop alert"],

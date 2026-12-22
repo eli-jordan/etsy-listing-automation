@@ -22382,7 +22382,16 @@ export interface operations {
       header?: never;
       path: {
         device_id: string;
-        kind: "order" | "late" | "reply" | "follow_up" | "summary" | "rollup" | "alert" | "test";
+        kind:
+          | "order"
+          | "printify"
+          | "late"
+          | "reply"
+          | "follow_up"
+          | "summary"
+          | "rollup"
+          | "alert"
+          | "test";
       };
       cookie?: never;
     };

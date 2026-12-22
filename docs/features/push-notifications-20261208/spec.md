@@ -75,21 +75,28 @@ holding the phone.
 
 | Reason | Title | Body |
 |---|---|---|
-| Buyer asked a question | Sarah has a question | About the Western Pet Portrait Tee<br>Ivory · L · Ship by 27 Dec |
-| Photo needed | Mei's order needs a photo | Western Pet Portrait Tee<br>Ivory · L |
-| Proof ready to send | Priya's proof is ready to send | Metal Pet Portrait Tee<br>Black · M · Ship by 30 Dec |
-| Ship-by date at risk | Sarah's order may ship late | Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · Ivory · L |
-| Follow-up due | Tom's shipped note is ready | Hiking Club Tee<br>Sand · XL |
-| Several | 3 orders need you | Tom's shipped note · Hiking Club Tee<br>Priya's proof · Metal Pet Portrait Tee<br>Mei's photo · Western Pet Portrait Tee |
+| Buyer asked a question | 💬 Answer Sarah's question | Western Pet Portrait Tee · Ivory · L<br>🟠 Buyer asked a question · Ship by 27 Dec |
+| Photo needed | 📸 Ask Mei for a new photo | Western Pet Portrait Tee · Ivory · L<br>🟡 Needs a clearer photo |
+| Proof ready to send | 🎨 Pick the design for Priya's proof | Metal Pet Portrait Tee · Black · M<br>🟠 Pick a proof · Ship by 30 Dec |
+| Printify approval | 🖨️ Approve Alex's order in Printify | Hiking Club Tee · Sand · XL<br>🟡 Approve in Printify · Ship by 27 Dec |
+| Ship-by date at risk | ⏰ Sarah's order may ship late | Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · 🟡 Ship-by date at risk |
+| Follow-up due | 📦 Send Tom the shipped note | Hiking Club Tee · Sand · XL<br>🟠 Send shipped note |
+| Several | 📋 3 orders need you | Tom's shipped note, Priya's proof and Mei's photo |
 
-A push about one order carries the order card's facts on a second line: colour and size, and
-the ship-by day while the order still waits to ship (amended 2026-12-22). A newer push about
-the same order, alert, summary or roll-up replaces the one still showing instead of stacking.
+A push about one order reads like its order card (amended 2026-12-22): the title leads with an
+emoji for the kind of action and says what to do; then the item with its colour and size; then
+the Orders list's status, with a coloured dot for its tone, and the ship-by day while the order
+still waits to ship. A newer push about the same order, alert, summary or roll-up replaces the
+one still showing instead of stacking.
 
 **On a computer (Chrome's installed app)** the notification also shows the order's listing
-picture beside the text and an **Open order** button (**Open Orders** for a summary, the
-roll-up and the test; **Open** for an alert). Safari draws the iPhone's notifications itself
-from the title and body, so the iPhone gets neither.
+picture beside the text. Two kinds get a button that skips the app: an order waiting for
+approval in Printify gets **Approve in Printify**, opening the order there, and a templated
+follow-up message that is due (shipped note, check-in, review request) gets **Send on Etsy**,
+opening the buyer's conversation with the Listings extension asked to fill the message in.
+Every other push has no button; a click opens the order (or Orders, or what fixes an alert).
+Safari draws the iPhone's notifications itself from the title and body, so the iPhone gets
+neither picture nor button.
 
 The full wording table, one row per needs-you reason, is in the technical design
 (*Wording*). A buyer without a first name on record is "A buyer".
@@ -175,6 +182,6 @@ Apple reports as gone (the app was deleted from the Home Screen) drops off the l
 - A cloud relay to push while the PC is off.
 - Quiet hours in the app.
 - Reminders per order (the roll-up is the only reminder).
-- Actions on a notification (iOS web push has no action buttons) or images in it.
+- Buttons or pictures on the iPhone (iOS web push shows neither).
 - A push when the count drops, or a silent badge update (iOS doesn't allow one).
 - Long-press shortcuts on the Home Screen icon (iOS ignores manifest shortcuts).

@@ -1,7 +1,7 @@
 """Sending one push to one device: the Declarative Web Push payload Safari shows and badges by
 itself (iOS 18.4+), signed with the server's VAPID key. Chrome has no declarative push, so the
 app's service worker shows it there, with the ``extras`` Safari never reads: the order's
-picture and a button."""
+picture and, for a few kinds, a button that opens Printify or Etsy."""
 
 from __future__ import annotations
 
@@ -44,7 +44,9 @@ class Push:
     image: str | None = None
     """A public picture URL, shown beside the text where the browser can (Chrome)."""
     action: str = ""
-    """The label of the one button that opens ``path`` (Chrome); empty for none."""
+    """The label of the one button (Chrome); empty for none."""
+    action_url: str = ""
+    """Where the button goes: a page on Printify or Etsy, opened in the browser."""
 
 
 @dataclass(frozen=True)
@@ -107,8 +109,9 @@ def _payload(device: Device, push: Push) -> dict[str, object]:
     extras: dict[str, object] = {}
     if push.image:
         extras["icon"] = push.image
-    if push.action:
-        extras["actions"] = [{"action": "open", "title": push.action}]
+    if push.action and push.action_url:
+        extras["actions"] = [{"action": "go", "title": push.action}]
+        extras["url"] = push.action_url
     payload: dict[str, object] = {"web_push": DECLARATIVE, "notification": notification}
     if extras:
         payload["extras"] = extras

@@ -12,6 +12,7 @@ from etsy_listings.core.application.follow_ups.messages import short_title
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.application.receipts.shown import ReceiptShown
+from etsy_listings.core.orders.presentation import Tone
 from etsy_listings.core.orders.ship_by import day_text, local_day, waits_to_ship
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -61,6 +62,16 @@ class Need:
     """The ship-by day while the order still waits to ship: "Fri, Dec 27"; else empty."""
     image: str | None = None
     """The first item's Etsy listing image, a public URL: the order card's picture."""
+    status: str = ""
+    """The Orders list's status column for the order: "Pick a proof"."""
+    tone: Tone = "accent"
+    """That status's colour: the seller's turn, a warning, an error."""
+    printify_url: str | None = None
+    """Where the order waits for approval in Printify, while it does."""
+    etsy_send: str | None = None
+    """For a templated follow-up message that is due: the path on Etsy, from its root, that
+    opens the buyer's conversation (or the order, before there is one) with the Listings
+    extension asked to fill the message in, as the order's **Send on Etsy** does."""
 
 
 def kind_of(reason: Reason) -> Kind:
@@ -92,7 +103,33 @@ def _need(shown: ReceiptShown, images: dict[int, str]) -> Need:
         variant=variant,
         ship_by=day_text(local_day(due)) if due is not None and waits_to_ship(shared) else "",
         image=images.get(first.listing_id) if first and first.listing_id else None,
+        status=shown.label,
+        tone=shown.tone,
+        printify_url=_printify_url(shown),
+        etsy_send=_etsy_send(shown, reason),
     )
+
+
+def _printify_url(shown: ReceiptShown) -> str | None:
+    """The Next card's **Approve in Printify** link, a custom order's or a follow-up's."""
+    card = shown.card
+    if card is not None and card.primary is not None and card.primary.does == "printify":
+        return card.primary.url
+    action = shown.follow_up.progress.action
+    if action is not None and action.does == "printify":
+        return action.url
+    return None
+
+
+def _etsy_send(shown: ReceiptShown, reason: Reason) -> str | None:
+    """As the app's **Send on Etsy** opens it on a computer (``etsyHandOff.ts``)."""
+    if reason not in _FOLLOW_UPS_DUE:
+        return None
+    receipt = shown.receipt.receipt
+    conversation = shown.follow_up.follow_up.conversation_id
+    if conversation is not None:
+        return f"/messages/{conversation}#studio-assist={reason}&order_id={receipt}"
+    return f"/your/orders/sold?order_id={receipt}#studio-assist={reason}"
 
 
 def _reason(shown: ReceiptShown) -> Reason:

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -89,6 +90,39 @@ def test_a_push_is_declarative_and_opens_the_app_on_the_devices_origin(
     }
     assert call["vapid_private_key"].private_pem() == vapid_keys(workspace).private.private_pem()
     assert (call["ttl"], call["headers"], call["timeout"]) == (12 * 3600, {"Urgency": "high"}, 15)
+
+
+def test_the_picture_and_button_go_outside_what_safari_reads(
+    monkeypatch: pytest.MonkeyPatch, workspace: Workspace, device: Device
+) -> None:
+    calls = _patch_webpush(monkeypatch, _Answer(201))
+    push = replace(
+        PUSH,
+        tag="order-42",
+        image="https://i.etsystatic.com/1/il_570xN.jpg",
+        action="Approve in Printify",
+        action_url="https://printify.com/app/order/1",
+    )
+
+    WebPushSender(workspace).send(device, push)
+
+    payload = json.loads(calls[0]["data"])
+    assert payload["notification"]["tag"] == "order-42"
+    assert payload["extras"] == {
+        "icon": "https://i.etsystatic.com/1/il_570xN.jpg",
+        "actions": [{"action": "go", "title": "Approve in Printify"}],
+        "url": "https://printify.com/app/order/1",
+    }
+
+
+def test_a_button_with_nowhere_to_go_is_left_off(
+    monkeypatch: pytest.MonkeyPatch, workspace: Workspace, device: Device
+) -> None:
+    calls = _patch_webpush(monkeypatch, _Answer(201))
+
+    WebPushSender(workspace).send(device, replace(PUSH, action="Send on Etsy"))
+
+    assert "extras" not in json.loads(calls[0]["data"])
 
 
 def test_each_send_gets_fresh_claims_naming_the_devices_origin(
