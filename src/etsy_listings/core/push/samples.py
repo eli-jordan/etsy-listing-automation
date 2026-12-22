@@ -1,14 +1,15 @@
 """One made-up push of each kind, for the simulator's sample buttons in Admin → Notifications:
-the seller sees how each looks on a device without waiting for an order to need them. The
-wording is the real one; the buyers, items and dates are invented."""
+the seller sees how each looks on a device without waiting for an order to need them. Every
+needs-you reason has one, then the summary, the roll-up, an alert and the test. The wording and
+the status labels are the real ones; the buyers, items and dates are invented."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Final, Literal, get_args
 
+from etsy_listings.core.orders.presentation import Tone
 from etsy_listings.core.push.alerts import Alert
 from etsy_listings.core.push.needs import Need, Reason, kind_of
 from etsy_listings.core.push.sender import Push
@@ -21,91 +22,116 @@ from etsy_listings.core.push.wording import (
 )
 
 SampleKind = Literal[
-    "order", "printify", "late", "reply", "follow_up", "summary", "rollup", "alert", "test"
+    "printify_approval",
+    "on_hold_in_printify",
+    "shipped",
+    "delivered",
+    "review-request",
+    "question",
+    "awaiting_seller",
+    "needs_photo",
+    "awaiting_review",
+    "proof_ready",
+    "extra_revision_requested",
+    "reply_to_read",
+    "asking",
+    "ship_by_risk",
+    "blocked",
+    "summary",
+    "rollup",
+    "alert",
+    "test",
 ]
+"""A needs-you reason by its own name, then the pushes that aren't about one order."""
 SAMPLE_KINDS: Final[tuple[SampleKind, ...]] = get_args(SampleKind)
 _RECEIPT: Final = 4270000901
 """Made-up receipts from here, each sample its own, so no sample replaces another."""
 
 
+@dataclass(frozen=True)
+class _Order:
+    """A sample order: whose, its status as the Orders list shows it, and whether it shipped."""
+
+    name: str
+    status: str
+    tone: Tone = "accent"
+    shipped: bool = False
+    detail: str = ""
+
+
+_ORDERS: Final[dict[Reason, _Order]] = {
+    "printify_approval": _Order("Alex", "Approve in Printify"),
+    "on_hold_in_printify": _Order("Jo", "Approve in Printify"),
+    "shipped": _Order("Tom", "Send shipped note", shipped=True),
+    "delivered": _Order("Mei", "Send check-in", shipped=True),
+    "review-request": _Order("Sam", "Ask for a review", shipped=True),
+    "question": _Order("Noor", "Buyer asked a question"),
+    "awaiting_seller": _Order("Priya", "Buyer asked a question"),
+    "needs_photo": _Order("James", "Needs a clearer photo", "warn"),
+    "awaiting_review": _Order("Sarah", "Pick a proof"),
+    "proof_ready": _Order("Lena", "Pick a proof"),
+    "extra_revision_requested": _Order("Omar", "Extra revision requested"),
+    "reply_to_read": _Order("Tom", "Read Tom's reply", shipped=True),
+    "asking": _Order("Mei", "What was this message?", "neutral", shipped=True),
+    "ship_by_risk": _Order(
+        "Priya", "Ship-by date at risk", "warn", detail="It's still on hold in Printify."
+    ),
+    "blocked": _Order("Alex", "Blocked", "error"),
+}
+
+
 def sample_push(kind: SampleKind, *, image: str | None, now: datetime) -> Push:
     """``image`` is a listing picture for the order samples; ``None`` leaves the app icon."""
-    return _SAMPLES[kind](_Made(image, now))
+    for reason in _ORDERS:
+        if reason == kind:
+            return needs_you_push(_need(reason, image), badge=3)
+    if kind == "summary":
+        return _summary(image)
+    if kind == "rollup":
+        return _rollup(image, now)
+    if kind == "alert":
+        return _alert(now)
+    return turned_on(3)
 
 
-@dataclass(frozen=True)
-class _Made:
-    """What a sample is made with: the picture and the time."""
-
-    image: str | None
-    now: datetime
-
-
-def _need(offset: int, name: str, reason: Reason, image: str | None) -> Need:
-    """Take a Hike Tee in Sand · XL, to ship by 27 Dec; ``replace`` changes the rest."""
+def _need(reason: Reason, image: str | None) -> Need:
+    """Take a Hike Tee in Sand · XL, to ship by 27 Dec unless it shipped."""
+    order = _ORDERS[reason]
+    detail = f"{order.detail} Ship by 23 Dec." if order.detail else ""
     return Need(
-        receipt=_RECEIPT + offset,
-        first_name=name,
+        receipt=_RECEIPT + list(_ORDERS).index(reason),
+        first_name=order.name,
         item="Take a Hike Tee",
         reason=reason,
         kind=kind_of(reason),
+        detail=detail,
         variant="Sand · XL",
-        ship_by="27 Dec",
+        ship_by="" if order.shipped else "27 Dec",
         image=image,
-        status="Pick a proof",
+        status=order.status,
+        tone=order.tone,
     )
 
 
-def _order(made: _Made) -> Push:
-    return needs_you_push(_need(0, "Sarah", "proof_ready", made.image), badge=3)
-
-
-def _printify(made: _Made) -> Push:
-    need = _need(10, "Alex", "printify_approval", made.image)
-    need = replace(need, status="Approve in Printify", tone="warn")
-    return needs_you_push(need, badge=3)
-
-
-def _late(made: _Made) -> Push:
-    detail = "It's still on hold in Printify. Ship by 23 Dec."
-    need = _need(1, "Priya", "ship_by_risk", made.image)
-    need = replace(need, detail=detail, status="Ship-by date at risk", tone="warn")
-    return needs_you_push(need, badge=3)
-
-
-def _reply(made: _Made) -> Push:
-    need = replace(
-        _need(2, "Tom", "reply_to_read", made.image), ship_by="", status="Read the reply"
-    )
-    return needs_you_push(need, badge=3)
-
-
-def _follow_up(made: _Made) -> Push:
-    need = replace(
-        _need(3, "Mei", "review-request", made.image), ship_by="", status="Ask for a review"
-    )
-    return needs_you_push(need, badge=3)
-
-
-def _summary(made: _Made) -> Push:
+def _summary(image: str | None) -> Push:
     needs = [
-        replace(_need(4, "Noor", "question", made.image), item="Western Pet Portrait Tee"),
-        replace(_need(5, "James", "needs_photo", made.image), item="Metal Pet Portrait Tee"),
-        replace(_need(6, "Sam", "shipped", made.image), item="Hiking Club Tee"),
-        _need(7, "Jo", "awaiting_review", made.image),
-        _need(8, "Alex", "blocked", made.image),
+        replace(_need("question", image), item="Western Pet Portrait Tee"),
+        replace(_need("needs_photo", image), item="Metal Pet Portrait Tee"),
+        replace(_need("shipped", image), item="Hiking Club Tee"),
+        _need("awaiting_review", image),
+        _need("blocked", image),
     ]
     return summary(needs, badge=5)
 
 
-def _rollup(made: _Made) -> Push:
+def _rollup(image: str | None, now: datetime) -> Push:
     backup = Alert("backup", "Backups need attention", "Open Backup in Admin.", "/admin")
-    oldest = (_need(9, "Sarah", "question", made.image), made.now - timedelta(days=2))
-    return rollup(oldest, 4, [backup], today=made.now.astimezone().date(), badge=4)
+    oldest = (_need("question", image), now - timedelta(days=2))
+    return rollup(oldest, 4, [backup], today=now.astimezone().date(), badge=4)
 
 
-def _alert(made: _Made) -> Push:
-    ends = made.now.astimezone().date() + timedelta(days=12)
+def _alert(now: datetime) -> Push:
+    ends = now.astimezone().date() + timedelta(days=12)
     alert = Alert(
         "etsy_sign_in",
         "Etsy sign-in ends in 12 days",
@@ -115,22 +141,5 @@ def _alert(made: _Made) -> Push:
     return alert_push(alert, badge=0)
 
 
-def _test(_made: _Made) -> Push:
-    return turned_on(3)
-
-
 def _month_day(day: date) -> str:
     return f"{day:%B} {day.day}"
-
-
-_SAMPLES: Final[dict[SampleKind, Callable[[_Made], Push]]] = {
-    "order": _order,
-    "printify": _printify,
-    "late": _late,
-    "reply": _reply,
-    "follow_up": _follow_up,
-    "summary": _summary,
-    "rollup": _rollup,
-    "alert": _alert,
-    "test": _test,
-}

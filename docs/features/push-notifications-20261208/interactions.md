@@ -141,8 +141,9 @@ or restore), they are disabled like the rest of Admin.
   removes that device on the server; that phone stops receiving pushes and keeps its old badge
   until the app is opened there.
 - **Sample notifications** (buyer simulator only): a folded section under **Send a test**
-  with a button per kind (an order, a Printify approval, ship-by at risk, a buyer's reply, a
-  review request, several orders, the morning roll-up, a shop alert, the test). Each sends one made-up push of that
+  with a button per kind: one for every needs-you reason (each led by its title's emoji, such
+  as "✅ Printify approval" or "📩 Shipped note"), then several orders, the morning roll-up, a
+  shop alert and the test. Each sends one made-up push of that
   kind to this device alone (`POST /api/push/devices/{id}/sample/{kind}`, 404 off the
   simulator), in the real wording; the button shows "Sent" for 3 seconds.
 - **Check again** re-reads `Notification.permission`. If it is now `granted`, it runs Turning

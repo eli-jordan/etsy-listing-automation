@@ -158,7 +158,7 @@ def test_only_a_simulator_sends_sample_pushes(workspace: Workspace) -> None:
     client = _client(workspace, RecordingSender())
     device = _subscribe(client).json()
 
-    refused = client.post(f"/api/push/devices/{device['id']}/sample/order")
+    refused = client.post(f"/api/push/devices/{device['id']}/sample/question")
 
     assert refused.status_code == 404
 
@@ -180,7 +180,7 @@ def test_a_simulator_sends_each_sample_to_that_device_alone(
 
     assert {pushed_to.id for pushed_to, _ in sender.sent} == {device["id"]}
     assert [push.title for _, push in sender.sent][:2] == [
-        "🎨 Pick the design for Sarah's proof",
         "✅ Approve Alex's order in Printify",
+        "✅ Approve Jo's order in Printify",
     ]
     assert client.post(f"/api/push/devices/{device['id']}/sample/nope").status_code == 422

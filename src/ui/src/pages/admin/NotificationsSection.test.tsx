@@ -156,9 +156,9 @@ describe("the top of the section, by device", () => {
     expect(samples).not.toBeNull();
     expect(samples).not.toHaveAttribute("open");
     fireEvent.click(
-      within(samples as HTMLElement).getByRole("button", { name: "Ship-by at risk" }),
+      within(samples as HTMLElement).getByRole("button", { name: "⏰ Ship-by at risk" }),
     );
-    await waitFor(() => expect(pushServer().sendSample).toHaveBeenCalledWith("d1", "late"));
+    await waitFor(() => expect(pushServer().sendSample).toHaveBeenCalledWith("d1", "ship_by_risk"));
     expect(await within(panel).findByRole("button", { name: "Sent" })).toBeInTheDocument();
   });
 

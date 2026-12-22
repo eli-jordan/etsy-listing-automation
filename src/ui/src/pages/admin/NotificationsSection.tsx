@@ -208,15 +208,25 @@ function On({ push }: { push: Push }) {
 }
 
 const SAMPLES: [SampleKind, string][] = [
-  ["order", "An order"],
-  ["printify", "Printify approval"],
-  ["late", "Ship-by at risk"],
-  ["reply", "A buyer's reply"],
-  ["follow_up", "A review request"],
-  ["summary", "Several orders"],
-  ["rollup", "Morning roll-up"],
-  ["alert", "Shop alert"],
-  ["test", "Test"],
+  ["printify_approval", "✅ Printify approval"],
+  ["on_hold_in_printify", "✅ On hold in Printify"],
+  ["shipped", "📩 Shipped note"],
+  ["delivered", "📩 Check-in"],
+  ["review-request", "📩 Review request"],
+  ["question", "💬 Question"],
+  ["awaiting_seller", "👉 Waiting on you"],
+  ["needs_photo", "📸 New photo"],
+  ["awaiting_review", "🎨 Designs to review"],
+  ["proof_ready", "🎨 Proof ready"],
+  ["extra_revision_requested", "✏️ Extra revision"],
+  ["reply_to_read", "👀 Buyer's reply"],
+  ["asking", "🔍 Message to check"],
+  ["ship_by_risk", "⏰ Ship-by at risk"],
+  ["blocked", "⛔ Blocked"],
+  ["summary", "📋 Several orders"],
+  ["rollup", "☀️ Morning roll-up"],
+  ["alert", "⚠️ Shop alert"],
+  ["test", "🔔 Test"],
 ];
 
 /** A buyer simulator's sample notifications, folded away under the test: one made-up push of
