@@ -74,27 +74,15 @@ def test_a_shipped_order_names_no_ship_by_day(workspace_root: Path) -> None:
     assert need.ship_by == ""
 
 
-def test_a_need_carries_the_status_column_and_where_its_button_goes(
-    workspace_root: Path,
-) -> None:
+def test_a_need_carries_the_orders_list_status(workspace_root: Path) -> None:
     workspace = push_workspace(workspace_root)
     now = datetime(2026, 12, 8, 9, 30, tzinfo=UTC)
-    orders = Orders(workspace, now)
-    approval = orders.add("printify_approval")
-    talking = orders.follow_up(shipped_at=now - timedelta(days=1), conversation_id=77)
-    unwritten = orders.add("shipped")
-    question = orders.add("question")
+    Orders(workspace, now).every_reason()
     listed = TestClient(create_app(workspace)).get("/api/orders").json()["orders"]
     labels = {row["receipt"]: row["label"] for row in listed}
 
-    needs = {need.receipt: need for need in needs_you(workspace, now=now)}
+    needs = needs_you(workspace, now=now)
 
-    assert {receipt: need.status for receipt, need in needs.items()} == {
-        receipt: labels[receipt] for receipt in needs
+    assert {need.receipt: need.status for need in needs} == {
+        need.receipt: labels[need.receipt] for need in needs
     }
-    assert needs[approval].printify_url == "https://printify.example/o/1"
-    assert needs[talking].etsy_send == (f"/messages/77#studio-assist=shipped&order_id={talking}")
-    assert needs[unwritten].etsy_send == (
-        f"/your/orders/sold?order_id={unwritten}#studio-assist=shipped"
-    )
-    assert (needs[question].printify_url, needs[question].etsy_send) == (None, None)

@@ -48,7 +48,6 @@ from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
-from etsy_listings.core.push.wording import ETSY_URL
 from etsy_listings.core.workspace.sqlite import close_all_dbs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
@@ -164,13 +163,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     notifying = (
         ()
         if push_sender is None
-        else push_jobs(
-            workspace,
-            push_devices,
-            push_sender,
-            backup=backups.overview,
-            etsy_url=ETSY_URL if simulator is None else simulator.base_url,
-        )
+        else push_jobs(workspace, push_devices, push_sender, backup=backups.overview)
     )
     pin_t3, pin_weeks = _pin_weeks(
         workspace, clients, PinterestPushes(push_devices, sender), simulator

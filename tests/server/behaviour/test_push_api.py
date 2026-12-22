@@ -121,7 +121,7 @@ def test_the_test_push_reaches_the_device_through_the_real_sender(
     payload = json.loads(call["data"])
     assert payload["web_push"] == 8030
     assert payload["notification"] == {
-        "title": "✅ Notifications are on",
+        "title": "🔔 Notifications are on",
         "body": "Nothing needs you right now",
         "navigate": f"{ORIGIN}/orders",
         "app_badge": "0",
@@ -181,6 +181,6 @@ def test_a_simulator_sends_each_sample_to_that_device_alone(
     assert {pushed_to.id for pushed_to, _ in sender.sent} == {device["id"]}
     assert [push.title for _, push in sender.sent][:2] == [
         "🎨 Pick the design for Sarah's proof",
-        "🖨️ Approve Alex's order in Printify",
+        "✅ Approve Alex's order in Printify",
     ]
     assert client.post(f"/api/push/devices/{device['id']}/sample/nope").status_code == 422

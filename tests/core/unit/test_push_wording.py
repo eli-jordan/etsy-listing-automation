@@ -9,17 +9,9 @@ import pytest
 
 from etsy_listings.core.push.needs import Need, Reason, kind_of
 from etsy_listings.core.push.sender import Push
-from etsy_listings.core.push.wording import (
-    APPROVE_IN_PRINTIFY,
-    SEND_ON_ETSY,
-    needs_you_push,
-    summary,
-    turned_on,
-)
+from etsy_listings.core.push.wording import needs_you_push, summary, turned_on
 
 ITEM = "Western Pet Portrait Tee"
-PRINTIFY = "https://printify.com/app/order/abc"
-SEND = "/messages/77#studio-assist=shipped&order_id=4270000101"
 
 
 def _need(reason: Reason, name: str | None = "Sarah", receipt: int = 4270000101) -> Need:
@@ -28,7 +20,7 @@ def _need(reason: Reason, name: str | None = "Sarah", receipt: int = 4270000101)
 
 def test_the_test_push_counts_what_needs_the_seller() -> None:
     assert turned_on(4) == Push(
-        title="✅ Notifications are on",
+        title="🔔 Notifications are on",
         body="Orders that need you: 4",
         path="/orders",
         badge=4,
@@ -44,16 +36,16 @@ def test_the_test_push_counts_what_needs_the_seller() -> None:
         ("needs_photo", "📸 Ask Sarah for a new photo"),
         ("awaiting_review", "🎨 Pick the design for Sarah's proof"),
         ("proof_ready", "🎨 Pick the design for Sarah's proof"),
-        ("awaiting_seller", "💬 Sarah's order is waiting on you"),
+        ("awaiting_seller", "👉 Sarah's order is waiting on you"),
         ("extra_revision_requested", "✏️ Sarah asked for an extra revision"),
-        ("on_hold_in_printify", "🖨️ Approve Sarah's order in Printify"),
+        ("on_hold_in_printify", "✅ Approve Sarah's order in Printify"),
         ("blocked", "⛔ Sarah's order is blocked"),
-        ("printify_approval", "🖨️ Approve Sarah's order in Printify"),
-        ("reply_to_read", "🙂 Is Sarah happy?"),
-        ("asking", "❓ A message to Sarah needs a look"),
-        ("shipped", "📦 Send Sarah the shipped note"),
-        ("delivered", "👋 Check in with Sarah"),
-        ("review-request", "⭐ Ask Sarah for a review"),
+        ("printify_approval", "✅ Approve Sarah's order in Printify"),
+        ("reply_to_read", "👀 Is Sarah happy?"),
+        ("asking", "🔍 A message to Sarah needs a look"),
+        ("shipped", "📩 Send Sarah the shipped note"),
+        ("delivered", "📩 Check in with Sarah"),
+        ("review-request", "📩 Ask Sarah for a review"),
     ],
 )
 def test_one_order_leads_with_an_emoji_and_what_to_do(reason: Reason, title: str) -> None:
@@ -78,7 +70,6 @@ def test_one_order_shows_the_card_facts_status_and_picture() -> None:
     push = needs_you_push(need, badge=1)
     assert push.body == f"{ITEM} · Ivory · L\n🟠 Pick a proof · Ship by 27 Dec"
     assert push.image == "https://i.etsystatic.com/1/il_570xN.jpg"
-    assert push.action == ""
 
 
 def test_a_late_order_leads_with_why_then_the_item_and_status() -> None:
@@ -95,27 +86,6 @@ def test_a_late_order_leads_with_why_then_the_item_and_status() -> None:
     )
 
 
-@pytest.mark.parametrize("reason", ["printify_approval", "on_hold_in_printify"])
-def test_an_order_waiting_on_printify_gets_a_button_to_printify(reason: Reason) -> None:
-    push = needs_you_push(replace(_need(reason), printify_url=PRINTIFY), badge=1)
-    assert (push.action, push.action_url) == (APPROVE_IN_PRINTIFY, PRINTIFY)
-
-
-def test_a_printify_order_with_no_printify_link_has_no_button() -> None:
-    assert needs_you_push(_need("printify_approval"), badge=1).action == ""
-
-
-def test_a_templated_message_gets_a_button_to_send_it_on_etsy() -> None:
-    push = needs_you_push(replace(_need("shipped"), etsy_send=SEND), badge=1)
-    assert (push.action, push.action_url) == (SEND_ON_ETSY, f"https://www.etsy.com{SEND}")
-
-
-def test_a_simulator_sends_the_message_on_its_own_etsy() -> None:
-    need = replace(_need("review-request"), etsy_send=SEND)
-    push = needs_you_push(need, badge=1, etsy_url="https://sim.test:8100/")
-    assert push.action_url == f"https://sim.test:8100{SEND}"
-
-
 def test_a_buyer_with_no_first_name_is_a_buyer() -> None:
     assert needs_you_push(_need("question", name=None), badge=1).title == (
         "💬 Answer a buyer's question"
@@ -124,7 +94,7 @@ def test_a_buyer_with_no_first_name_is_a_buyer() -> None:
         "⛔ A buyer's order is blocked"
     )
     assert needs_you_push(_need("asking", name=None), badge=1).title == (
-        "❓ A message to a buyer needs a look"
+        "🔍 A message to a buyer needs a look"
     )
 
 

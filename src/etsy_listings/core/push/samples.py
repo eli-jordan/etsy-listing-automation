@@ -28,22 +28,17 @@ _RECEIPT: Final = 4270000901
 """Made-up receipts from here, each sample its own, so no sample replaces another."""
 
 
-_PRINTIFY_ORDERS: Final = "https://printify.com/app/orders"
-
-
-def sample_push(kind: SampleKind, *, image: str | None, now: datetime, etsy_url: str) -> Push:
-    """``image`` is a listing picture for the order samples; ``None`` leaves the app icon.
-    ``etsy_url`` is where the follow-up sample's **Send on Etsy** opens: the simulator's own."""
-    return _SAMPLES[kind](_Made(image, now, etsy_url))
+def sample_push(kind: SampleKind, *, image: str | None, now: datetime) -> Push:
+    """``image`` is a listing picture for the order samples; ``None`` leaves the app icon."""
+    return _SAMPLES[kind](_Made(image, now))
 
 
 @dataclass(frozen=True)
 class _Made:
-    """What a sample is made with: the picture, the time and the simulator's Etsy address."""
+    """What a sample is made with: the picture and the time."""
 
     image: str | None
     now: datetime
-    etsy_url: str
 
 
 def _need(offset: int, name: str, reason: Reason, image: str | None) -> Need:
@@ -67,7 +62,7 @@ def _order(made: _Made) -> Push:
 
 def _printify(made: _Made) -> Push:
     need = _need(10, "Alex", "printify_approval", made.image)
-    need = replace(need, status="Approve in Printify", tone="warn", printify_url=_PRINTIFY_ORDERS)
+    need = replace(need, status="Approve in Printify", tone="warn")
     return needs_you_push(need, badge=3)
 
 
@@ -86,10 +81,10 @@ def _reply(made: _Made) -> Push:
 
 
 def _follow_up(made: _Made) -> Push:
-    need = replace(_need(3, "Mei", "review-request", made.image), ship_by="")
-    send = f"/your/orders/sold?order_id={need.receipt}#studio-assist=review-request"
-    need = replace(need, status="Ask for a review", etsy_send=send)
-    return needs_you_push(need, badge=3, etsy_url=made.etsy_url)
+    need = replace(
+        _need(3, "Mei", "review-request", made.image), ship_by="", status="Ask for a review"
+    )
+    return needs_you_push(need, badge=3)
 
 
 def _summary(made: _Made) -> Push:

@@ -21,9 +21,6 @@ SUMMARY_NAMES: Final = 4
 WEEK: Final = 7
 """The roll-up names the weekday an order joined within a week, else its date."""
 
-ETSY_URL: Final = "https://www.etsy.com"
-"""Where a templated message's button opens Etsy; a simulator passes its own address."""
-
 # The title and the summary's noun. The title leads with an emoji for the kind of action, then
 # says what to do, as the order's Next card does. ``{name}`` is the first name or "A buyer",
 # ``{whose}`` its possessive; ``{object}`` and ``{owner}`` the same mid-sentence ("a buyer",
@@ -35,16 +32,16 @@ _WORDS: Final[dict[Reason, tuple[str, str]]] = {
     "needs_photo": ("📸 Ask {object} for a new photo", "photo"),
     "awaiting_review": ("🎨 Pick the design for {owner} proof", "designs"),
     "proof_ready": ("🎨 Pick the design for {owner} proof", "proof"),
-    "awaiting_seller": ("💬 {whose} order is waiting on you", "order"),
+    "awaiting_seller": ("👉 {whose} order is waiting on you", "order"),
     "extra_revision_requested": ("✏️ {name} asked for an extra revision", "change request"),
-    "on_hold_in_printify": ("🖨️ Approve {owner} order in Printify", "Printify hold"),
+    "on_hold_in_printify": ("✅ Approve {owner} order in Printify", "Printify hold"),
     "blocked": ("⛔ {whose} order is blocked", "blocked order"),
-    "printify_approval": ("🖨️ Approve {owner} order in Printify", "Printify approval"),
-    "reply_to_read": ("🙂 Is {object} happy?", "reply"),
-    "asking": ("❓ A message to {object} needs a look", "message"),
-    "shipped": ("📦 Send {object} the shipped note", "shipped note"),
-    "delivered": ("👋 Check in with {object}", "check-in"),
-    "review-request": ("⭐ Ask {object} for a review", "review request"),
+    "printify_approval": ("✅ Approve {owner} order in Printify", "Printify approval"),
+    "reply_to_read": ("👀 Is {object} happy?", "reply"),
+    "asking": ("🔍 A message to {object} needs a look", "message"),
+    "shipped": ("📩 Send {object} the shipped note", "shipped note"),
+    "delivered": ("📩 Check in with {object}", "check-in"),
+    "review-request": ("📩 Ask {object} for a review", "review request"),
 }
 
 _DOT: Final[dict[Tone, str]] = {
@@ -57,25 +54,18 @@ _DOT: Final[dict[Tone, str]] = {
 }
 """The status tag's colour, as a notification can only show text."""
 
-APPROVE_IN_PRINTIFY: Final = "Approve in Printify"
-SEND_ON_ETSY: Final = "Send on Etsy"
-_PRINTIFY: Final[frozenset[Reason]] = frozenset({"on_hold_in_printify", "printify_approval"})
-
 
 def turned_on(needs_you: int) -> Push:
     """**Send a test**: proves the device is reached, and sets the badge like any push."""
     body = f"Orders that need you: {needs_you}" if needs_you else "Nothing needs you right now"
     return Push(
-        title="✅ Notifications are on", body=body, path=ORDERS_PATH, badge=needs_you, tag="test"
+        title="🔔 Notifications are on", body=body, path=ORDERS_PATH, badge=needs_you, tag="test"
     )
 
 
-def needs_you_push(need: Need, *, badge: int, etsy_url: str = ETSY_URL) -> Push:
+def needs_you_push(need: Need, *, badge: int) -> Push:
     """One order that joined Needs you; a tap opens it. The order card's facts under the title:
-    the item with its colour and size, then the status and the ship-by day. An order waiting
-    for Printify approval gets a button to Printify, and a templated follow-up message one to
-    Etsy, where the Listings extension fills the message in."""
-    action, action_url = _button(need, etsy_url)
+    the item with its colour and size, then the status and the ship-by day."""
     return Push(
         title=_fill(_WORDS[need.reason][0], need),
         body="\n".join(line for line in _lines(need) if line),
@@ -83,8 +73,6 @@ def needs_you_push(need: Need, *, badge: int, etsy_url: str = ETSY_URL) -> Push:
         badge=badge,
         tag=f"order-{need.receipt}",
         image=need.image,
-        action=action,
-        action_url=action_url,
     )
 
 
@@ -100,14 +88,6 @@ def _lines(need: Need) -> list[str]:
 
 def _joined(*parts: str) -> str:
     return " · ".join(part for part in parts if part)
-
-
-def _button(need: Need, etsy_url: str) -> tuple[str, str]:
-    if need.reason in _PRINTIFY and need.printify_url:
-        return APPROVE_IN_PRINTIFY, need.printify_url
-    if need.etsy_send:
-        return SEND_ON_ETSY, etsy_url.rstrip("/") + need.etsy_send
-    return "", ""
 
 
 def summary(needs: Sequence[Need], *, badge: int) -> Push:

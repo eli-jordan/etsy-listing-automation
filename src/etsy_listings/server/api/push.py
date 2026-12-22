@@ -148,14 +148,12 @@ def send_sample(request: Request, device_id: str, kind: SampleKind) -> PushDeliv
     """The simulator's sample buttons: one made-up push of that kind to that device alone, to
     see how it looks. Only a buyer simulator sends them, so the seller's real devices never
     get a made-up order."""
-    simulator = app_state.services(request).simulator
-    if simulator is None:
+    if app_state.services(request).simulator is None:
         raise HTTPException(status_code=404, detail="This server isn't a buyer simulator.")
     device = _found(request, device_id)
     images = sync_state(app_state.workspace(request)).listing_images
     now = datetime.now(UTC)
+    push = sample_push(kind, image=next(iter(images.values()), None), now=now)
     services = app_state.services(request)
-    image = next(iter(images.values()), None)
-    push = sample_push(kind, image=image, now=now, etsy_url=simulator.base_url)
     delivery = deliver(services.push_devices, services.push_sender, device, push, now=now)
     return from_object(PushDelivery, delivery)

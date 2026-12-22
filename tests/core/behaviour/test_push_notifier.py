@@ -31,15 +31,13 @@ PHOTO = "🟡 Needs a clearer photo"
 QUESTION = "🟠 Buyer asked a question"
 
 
-def order_push(title: str, body: str, receipt: int, badge: int, **button: str) -> Push:
-    """``button``: the ``action`` and ``action_url`` of a push that opens Printify or Etsy."""
+def order_push(title: str, body: str, receipt: int, badge: int) -> Push:
     return Push(
         title=title,
         body=body,
         path=f"/orders/{receipt}",
         badge=badge,
         tag=f"order-{receipt}",
-        **button,
     )
 
 
@@ -215,7 +213,7 @@ def test_a_custom_order_handed_to_its_follow_up_pushes_when_its_message_is_due(
     seeded: Shop,
 ) -> None:
     jo = seeded.orders.add("on_hold_in_printify", "Jo")
-    assert [push.title for push in seeded.check()] == ["🖨️ Approve Jo's order in Printify"]
+    assert [push.title for push in seeded.check()] == ["✅ Approve Jo's order in Printify"]
 
     def shipped(order: Order) -> Order:
         assert order.custom is not None
@@ -223,16 +221,8 @@ def test_a_custom_order_handed_to_its_follow_up_pushes_when_its_message_is_due(
         return order.model_copy(update={"custom": custom, "shipped_at": NOW - timedelta(hours=1)})
 
     OrderStore(seeded.workspace).update(jo, shipped)
-    send = f"https://www.etsy.com/your/orders/sold?order_id={jo}#studio-assist=shipped"
     assert seeded.check() == [
-        order_push(
-            "📦 Send Jo the shipped note",
-            f"{CARD}\n🟠 Send shipped note",
-            jo,
-            1,
-            action="Send on Etsy",
-            action_url=send,
-        )
+        order_push("📩 Send Jo the shipped note", f"{CARD}\n🟠 Send shipped note", jo, 1)
     ]
 
 

@@ -10,7 +10,6 @@ from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.notifier import BackupView, Notifier
 from etsy_listings.core.push.sender import PushSender
-from etsy_listings.core.push.wording import ETSY_URL
 from etsy_listings.core.workspace.workspace import Workspace
 
 PUSH_JOB: Final = "push"
@@ -24,9 +23,8 @@ def push_jobs(
     sender: PushSender,
     *,
     backup: BackupView | None = None,
-    etsy_url: str = ETSY_URL,
 ) -> tuple[TimedJob, ...]:
     """With the app's own device store, whose lock the push API shares, and its backup
-    coordinator's overview for the backup alert. ``etsy_url``: a simulator's own Etsy pages."""
-    notifier = Notifier(workspace, devices, sender, backup=backup, etsy_url=etsy_url)
+    coordinator's overview for the backup alert."""
+    notifier = Notifier(workspace, devices, sender, backup=backup)
     return (TimedJob(PUSH_JOB, EVERY, notifier.check, label="Checking what to notify"),)
