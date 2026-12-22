@@ -99,4 +99,4 @@ def test_the_servers_push_job_watches_its_backups(
         assert sender.arrived.wait(GATE_TIMEOUT)
 
     [(_device, push)] = sender.sent
-    assert (push.title, push.path) == ("Backups need attention", "/admin?section=backup")
+    assert (push.title, push.path) == ("⚠️ Backups need attention", "/admin?section=backup")

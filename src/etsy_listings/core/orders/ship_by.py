@@ -17,6 +17,7 @@ AFTER_ESTIMATE: Final = timedelta(days=2)
 """How long after Printify's estimate the suggested date is, so a late parcel still makes it."""
 WITHOUT_ESTIMATE: Final = timedelta(days=7)
 
+PASSED: Final = "The ship-by date has passed and it hasn't shipped"
 _SHIPPED: Final = "fulfilled"
 _PROBLEMS: Final[dict[str, str]] = {
     "has-issues": "Printify reports a problem with the order",
@@ -38,8 +39,21 @@ def risk(f: ReceiptFields, now: datetime) -> str | None:
         return None
     late = _late(f.printify_ship, due)
     if late is None and now > due and f.printify_ship.status != _SHIPPED:
-        return "The ship-by date has passed and it hasn't shipped"
+        return PASSED
     return late
+
+
+def days_late(f: ReceiptFields, now: datetime) -> int:
+    """How many days past its ship-by day the order will ship: the days already gone by, or
+    Printify's later estimate, whichever is more. 0 while neither is past the day."""
+    due = f.due_to_ship
+    if due is None or not waits_to_ship(f):
+        return 0
+    day = local_day(due)
+    gone = (local_day(now) - day).days
+    ships_at = f.printify_ship.ships_at if f.printify_ship else None
+    expected = (ships_at.date() - day).days if ships_at is not None else 0
+    return max(gone, expected, 0)
 
 
 def unsaid(f: ReceiptFields, why: str | None) -> str | None:

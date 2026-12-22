@@ -25,6 +25,28 @@ NOW = datetime(2026, 12, 8, 9, 30).astimezone()
 """On the PC's clock, as the notifier reads dates and the roll-up time: a date a push names
 (the sign-in alert's "December 20") is the same in every time zone."""
 ORIGIN = "https://studio.tailnet.ts.net"
+CARD = f"{ITEM} · Ivory · L"
+"""A custom order's first line: the item with its colour and size from the order card."""
+
+
+def order_push(title: str, body: str, receipt: int, badge: int) -> Push:
+    return Push(
+        title=title,
+        body=body,
+        path=f"/orders/{receipt}",
+        badge=badge,
+        tag=f"order-{receipt}",
+    )
+
+
+def summary_push(body: str, count: int, badge: int) -> Push:
+    return Push(
+        title=f"📋 {count} orders need you",
+        body=body,
+        path="/orders",
+        badge=badge,
+        tag="needs-you",
+    )
 
 
 class Shop:
@@ -112,9 +134,7 @@ def test_the_first_check_pushes_nothing_already_waiting(shop: Shop) -> None:
     assert shop.check() == []
 
     mei = shop.orders.add("needs_photo", "Mei")
-    assert shop.check() == [
-        Push(title="Mei's order needs a photo", body=ITEM, path=f"/orders/{mei}", badge=3)
-    ]
+    assert shop.check() == [order_push("📸 Ask Mei for a new photo", CARD, mei, 3)]
 
 
 def test_nothing_pushes_while_no_device_is_on(shop: Shop) -> None:
@@ -134,9 +154,7 @@ def test_one_new_order_gets_its_own_push_on_every_device(seeded: Shop) -> None:
 
     seeded.notifier().check()
 
-    pushed = Push(
-        title="Sarah has a question", body=f"About the {ITEM}", path=f"/orders/{sarah}", badge=1
-    )
+    pushed = order_push("💬 Answer Sarah's question", CARD, sarah, 1)
     assert sorted(device.name for device, _ in seeded.sender.sent) == ["iPhone", "iPhone"]
     assert {push for _, push in seeded.sender.sent} == {pushed}
 
@@ -147,12 +165,7 @@ def test_several_new_orders_make_one_summary(seeded: Shop) -> None:
     seeded.orders.add("needs_photo", "Mei")
 
     assert seeded.check() == [
-        Push(
-            title="3 orders need you",
-            body="Priya's proof, Mei's photo and Tom's shipped note",
-            path="/orders",
-            badge=3,
-        )
+        summary_push("Priya's proof, Mei's photo and Tom's shipped note", 3, 3)
     ]
 
 
@@ -172,7 +185,7 @@ def test_an_order_that_leaves_needs_you_and_comes_back_pushes_again(seeded: Shop
     seeded.orders.set_status(sarah, "proof_sent")
     assert seeded.check() == []
     seeded.orders.set_status(sarah, "question")
-    assert [push.title for push in seeded.check()] == ["Sarah has a question"]
+    assert [push.title for push in seeded.check()] == ["💬 Answer Sarah's question"]
 
 
 @pytest.mark.parametrize(
@@ -190,7 +203,7 @@ def test_a_kind_switched_off_pushes_nothing_but_still_counts_in_the_badge(
     assert seeded.check() == [], "a muted order was recorded, so it never pushes later"
     seeded.orders.add(heard, "Tom")
     [push] = seeded.check()
-    assert push.title.startswith("Tom")
+    assert "Tom" in push.title
     assert push.badge == 2
 
 
@@ -198,7 +211,7 @@ def test_a_custom_order_handed_to_its_follow_up_pushes_when_its_message_is_due(
     seeded: Shop,
 ) -> None:
     jo = seeded.orders.add("on_hold_in_printify", "Jo")
-    assert [push.title for push in seeded.check()] == ["Jo's order is on hold in Printify"]
+    assert [push.title for push in seeded.check()] == ["✅ Approve Jo's order in Printify"]
 
     def shipped(order: Order) -> Order:
         assert order.custom is not None
@@ -206,9 +219,7 @@ def test_a_custom_order_handed_to_its_follow_up_pushes_when_its_message_is_due(
         return order.model_copy(update={"custom": custom, "shipped_at": NOW - timedelta(hours=1)})
 
     OrderStore(seeded.workspace).update(jo, shipped)
-    assert seeded.check() == [
-        Push(title="Jo's shipped note is ready", body=ITEM, path=f"/orders/{jo}", badge=1)
-    ]
+    assert seeded.check() == [order_push("📩 Send Jo the shipped note", CARD, jo, 1)]
 
 
 def test_a_ship_by_date_at_risk_pushes_even_when_the_order_already_needed_the_seller(
@@ -226,8 +237,8 @@ def test_a_ship_by_date_at_risk_pushes_even_when_the_order_already_needed_the_se
     OrderStore(seeded.workspace).update(receipt, due_soon)
 
     [push] = seeded.check()
-    assert push.title == "Sarah's order may ship late"
-    assert push.body == "It's still on hold in Printify. Ship by 9 Dec."
+    assert push.title == "⏰ Sarah's order may ship late"
+    assert push.body == f"⚠️ Ship by 9 Dec · It's still on hold in Printify\n{ITEM}"
     assert push.path == f"/orders/{receipt}"
     assert seeded.check() == []
 
@@ -251,14 +262,7 @@ def test_orders_that_joined_while_the_server_was_down_push_as_one_summary(seeded
     seeded.orders.add("shipped", "Tom")
     seeded.orders.add("blocked", "Noor")
 
-    assert seeded.check() == [
-        Push(
-            title="2 orders need you",
-            body="Noor's blocked order and Tom's shipped note",
-            path="/orders",
-            badge=3,
-        )
-    ]
+    assert seeded.check() == [summary_push("Noor's blocked order and Tom's shipped note", 2, 3)]
 
 
 class Failing:
@@ -288,37 +292,41 @@ ALERTS: list[tuple[AlertId, Push]] = [
     (
         "etsy_sync",
         Push(
-            title="Etsy orders aren't syncing",
+            title="⚠️ Etsy orders aren't syncing",
             body="New orders may be missing. Sync now from Orders.",
             path="/orders",
             badge=0,
+            tag="alert-etsy_sync",
         ),
     ),
     (
         "messages",
         Push(
-            title="Buyer messages aren't reaching the app",
+            title="⚠️ Buyer messages aren't reaching the app",
             body="Etsy may have changed its page. The Orders page says what to fix.",
             path="/orders",
             badge=0,
+            tag="alert-messages",
         ),
     ),
     (
         "etsy_sign_in",
         Push(
-            title="Etsy sign-in ends in 12 days",
+            title="⚠️ Etsy sign-in ends in 12 days",
             body="Sign in again before December 20, or orders stop syncing.",
             path="/admin?section=connected",
             badge=0,
+            tag="alert-etsy_sign_in",
         ),
     ),
     (
         "backup",
         Push(
-            title="Backups need attention",
+            title="⚠️ Backups need attention",
             body="Open Backup in Admin to see what's wrong.",
             path="/admin?section=backup",
             badge=0,
+            tag="alert-backup",
         ),
     ),
 ]
@@ -341,7 +349,7 @@ def test_a_shop_alert_pushes_once_when_it_opens_and_again_only_after_it_clears(
 
 def test_the_sign_in_alert_counting_down_does_not_push_again(seeded: Shop) -> None:
     seeded.alerts.open("etsy_sign_in", sign_in_days=12)
-    assert [push.title for push in seeded.check()] == ["Etsy sign-in ends in 12 days"]
+    assert [push.title for push in seeded.check()] == ["⚠️ Etsy sign-in ends in 12 days"]
 
     seeded.alerts.open("etsy_sign_in", sign_in_days=11)
     seeded.now += timedelta(days=1)
@@ -394,7 +402,7 @@ def morning(shop: Shop) -> Shop:
 
 
 def rollup(title: str, body: str, badge: int) -> Push:
-    return Push(title=title, body=body, path="/orders", badge=badge)
+    return Push(title=f"☀️ {title}", body=body, path="/orders", badge=badge, tag="rollup")
 
 
 def test_the_rollup_goes_once_a_day_at_its_time(morning: Shop) -> None:
@@ -434,7 +442,7 @@ def test_a_rollup_from_a_day_the_server_was_down_never_goes(morning: Shop) -> No
     morning.now = local(8, 8)
     assert morning.check() == []
     morning.now = local(8, 10)
-    assert [push.title for push in morning.check()] == ["1 order needs you"]
+    assert [push.title for push in morning.check()] == ["☀️ 1 order needs you"]
 
 
 def test_a_day_with_nothing_waiting_has_no_rollup(morning: Shop) -> None:
@@ -474,7 +482,7 @@ def test_the_rollup_adds_each_open_alert(morning: Shop) -> None:
     assert morning.check() == [
         rollup(
             "1 order needs you",
-            "Oldest: Sarah's question, since yesterday. Also: Etsy sign-in ends in 11 days. "
+            "Oldest: Sarah's question, since yesterday.\nAlso: Etsy sign-in ends in 11 days.\n"
             "Also: Backups need attention.",
             1,
         )
@@ -512,8 +520,8 @@ def test_with_no_orders_waiting_the_rollup_leads_with_an_alert(morning: Shop) ->
 
     morning.now = local(8, 10)
     [push] = morning.check()
-    assert (push.title, push.path, push.badge) == ("Etsy sign-in ends in 11 days", "/orders", 0)
-    assert push.body.endswith(", or orders stop syncing. Also: Backups need attention.")
+    assert (push.title, push.path, push.badge) == ("⚠️ Etsy sign-in ends in 11 days", "/orders", 0)
+    assert push.body.endswith(", or orders stop syncing.\nAlso: Backups need attention.")
 
 
 def test_a_rollup_due_with_a_new_order_goes_after_it(morning: Shop) -> None:
@@ -523,7 +531,7 @@ def test_a_rollup_due_with_a_new_order_goes_after_it(morning: Shop) -> None:
     morning.now = local(8, 10)
     mei = morning.orders.add("needs_photo", "Mei")
     assert morning.check() == [
-        Push(title="Mei's order needs a photo", body=ITEM, path=f"/orders/{mei}", badge=2),
+        order_push("📸 Ask Mei for a new photo", CARD, mei, 2),
         rollup("2 orders need you", "Oldest: Sarah's question, since yesterday.", 2),
     ]
 

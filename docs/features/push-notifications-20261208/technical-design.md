@@ -88,7 +88,11 @@ Screen, or the subscription expired).
   fresh claims dict per send (`{"sub": "https://<origin host>"}`, no port; pywebpush mutates it), `ttl` 12 hours,
   `Urgency: high`, a 15-second timeout. The payload is the declarative JSON:
   `{"web_push": 8030, "notification": {"title", "body", "navigate": origin + path,
-  "app_badge": str(badge)}}`. Network errors return `ok=False` and never raise into the job.
+  "app_badge": str(badge), "tag"}, "extras": {"icon"}}`. `tag` (when set) lets a newer push
+  replace the one showing on both platforms. `extras` sits outside the `notification` Safari
+  validates and only the service worker reads it: the order's Etsy listing image as the icon.
+  A push without one has no `extras`. No push has action buttons: Chrome on a Mac adds its
+  own Settings action and macOS folds two behind **More**. Network errors return `ok=False` and never raise into the job.
 - `RecordingSender`: the test fake; keeps every `(device, push)` and can be told to answer 410.
 - `NoSender`: sends nothing. The simulator's app is built with it (`etsy-listings simulator`
   and any other non-live hosting path), so a simulator never reaches a phone unless asked. Its
@@ -122,37 +126,50 @@ notifier can't drift apart.
 
 ### Wording
 
-`wording.py`. One row per reason. `{name}` is the first name or "A buyer" (then "A buyer's" for
-the possessive); `{item}` is the shortened listing title. Check each against the Orders list's
-status label in `presentation.py` and keep the two consistent.
+`wording.py`. One row per reason. `{name}` is the first name or "A buyer", `{whose}` its
+possessive ("Sarah's", "James'", "A buyer's"); `{object}` and `{owner}` the same mid-sentence
+("a buyer", "a buyer's"). The title leads with an emoji for the kind of action and says what to
+do, as the order's Next card does: ✅ approve in Printify, 📩 send a templated message, and so on. Check each against the Orders list's status label in
+`presentation.py` and keep the two consistent.
 
-| Reason | Title | Body | Summary noun |
-|---|---|---|---|
-| `ship_by_risk` | {name}'s order may ship late | why, such as "Printify expects to ship it on 26 Dec" | late order |
-| `question` | {name} has a question | About the {item} | question |
-| `needs_photo` | {name}'s order needs a photo | {item} | photo |
-| `awaiting_review` | {name}'s designs are ready to review | {item} | designs |
-| `proof_ready` | {name}'s proof is ready to send | {item} | proof |
-| `awaiting_seller` | {name}'s order is waiting on you | {item} | order |
-| `extra_revision_requested` | {name} asked for another change | {item} | change request |
-| `on_hold_in_printify` | {name}'s order is on hold in Printify | {item} | Printify hold |
-| `blocked` | {name}'s order is blocked | {item} | blocked order |
-| `printify_approval` | {name}'s order needs Printify approval | {item} | Printify approval |
-| `reply_to_read` | {name} replied | Open the order to read it | reply |
-| `asking` | A message to {name} needs a look | {item} | message |
-| due `shipped` | {name}'s shipped note is ready | {item} | shipped note |
-| due `delivered` | {name}'s check-in is ready | {item} | check-in |
-| due `review-request` | {name}'s review request is ready | {item} | review request |
+| Reason | Title | Summary noun |
+|---|---|---|
+| `ship_by_risk` | ⏰ {whose} order may ship late | late order |
+| `question` | 💬 Answer {owner} question | question |
+| `needs_photo` | 📸 Ask {object} for a new photo | photo |
+| `awaiting_review` | 🎨 Pick the design for {owner} proof | designs |
+| `proof_ready` | 🎨 Pick the design for {owner} proof | proof |
+| `awaiting_seller` | 👉 {whose} order is waiting on you | order |
+| `extra_revision_requested` | ✏️ {name} asked for an extra revision | change request |
+| `on_hold_in_printify` | ✅ Approve {owner} order in Printify | Printify hold |
+| `blocked` | ⛔ {whose} order is blocked | blocked order |
+| `printify_approval` | ✅ Approve {owner} order in Printify | Printify approval |
+| `reply_to_read` | 👀 Is {object} happy? | reply |
+| `asking` | 🔍 A message to {object} needs a look | message |
+| due `shipped` | 📩 Send {object} the shipped note | shipped note |
+| due `delivered` | 📩 Check in with {object} | check-in |
+| due `review-request` | 📩 Ask {object} for a review | review request |
 
 Pronouns are unknown, so no push says "her" or "his".
 
-- **Summary** (more than one new order): title "{n} orders need you"; body joins
-  "{name}'s {noun}" with commas and "and", at most four, then "and {k} more".
-- **Roll-up**: title "{n} order(s) need(s) you"; body "Oldest: {name}'s {noun}, since {when}"
+A push about one order reads like its order card: the body is "{item} · {colour · size}". A
+late order's body puts a line before it: "⚠️ {n} day(s) late · {why}", where `n` is
+`ship_by.days_late` (the days since the ship-by day, or from it to Printify's estimate,
+whichever is more) and `why` the risk ("Printify expects to ship it on 26 Dec"; left out when
+it is only that the date has passed). While `n` is 0, "⚠️ Ship by {day} · {why}". `Need`
+carries `variant`, `ship_by`, `days_late` and `image` (the first item's listing image from the
+follow-ups sync's `listing_images`) for it. On a Mac with Chrome's app attribution on, no picture shows: the
+app's icon takes the left and Chrome draws no content image. Tags: `order-{receipt}`, `needs-you` (summary), `rollup`, `alert-{id}`,
+`test`.
+
+- **Summary** (more than one new order): title "📋 {n} orders need you"; body one sentence,
+  "{whose} {noun}" for at most four, joined with commas and "and", then "and {k} more".
+- **Roll-up**: title "☀️ {n} order(s) need(s) you"; body "Oldest: {name}'s {noun}, since {when}"
   (`when` = "today", "yesterday", or the weekday within a week, else "Dec 2"), then
-  " Also: {alert line}" per open alert. With no orders, the first alert's title and the rest as
-  "Also:" lines.
-- **Test**: "Notifications are on" / "Orders that need you: {n}" or "Nothing needs you right
+  a line "Also: {alert line}" per open alert. With no orders, the first alert's title behind
+  "⚠️ " and the rest as "Also:" lines.
+- **Alert**: "⚠️ {alert title}" / the alert's line.
+- **Test**: "🔔 Notifications are on" / "Orders that need you: {n}" or "Nothing needs you right
   now".
 
 ### Alerts
@@ -256,7 +273,8 @@ Registered once from `main.tsx` when `serviceWorker` is in `navigator` and the c
 secure. It does three things, from the POC's `sw.js`:
 
 - `push`: on WebKit, a declarative payload is left to Safari (don't call `showNotification`).
-  Elsewhere, show it and set the badge. No `via` flag: the live app always uses Safari's path.
+  Elsewhere, show it with the payload's `tag` (and `renotify`, so a replacement still alerts),
+  `extras.icon` (else the app icon), and set the badge. No `via` flag: the live app always uses Safari's path.
 - `notificationclick` (non-WebKit, and WebKit's declarative tap when the app is already open):
   focus an open window and `postMessage({ open: path })`, or `openWindow(path)`.
 - `install`/`activate`: `skipWaiting` and `clients.claim`.

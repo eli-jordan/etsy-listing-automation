@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client, dataOf } from "../api/client";
+import type { operations } from "../api/schema";
 import {
   devicePath,
   lookupDevice,
@@ -18,6 +19,10 @@ import {
   showBadge,
 } from "./support";
 import { errorMessage } from "../errors";
+
+/** The simulator's sample notifications, one of each kind (`core/push/samples.py`). */
+export type SampleKind =
+  operations["send_sample_api_push_devices__device_id__sample__kind__post"]["parameters"]["path"]["kind"];
 
 export type PushState = "loading" | "unsupported" | "browser" | "denied" | "off" | "on";
 
@@ -168,6 +173,19 @@ export function usePush({ devices: listDevices = true } = {}) {
     return delivery;
   }, [thisDevice, forget]);
 
+  /** A buyer simulator's made-up push of one kind, to this device alone. */
+  const sample = useCallback(
+    async (kind: SampleKind): Promise<PushDelivery | null> => {
+      if (!thisDevice) return null;
+      return dataOf(
+        client.POST("/api/push/devices/{device_id}/sample/{kind}", {
+          params: { path: { device_id: thisDevice, kind } },
+        }),
+      );
+    },
+    [thisDevice],
+  );
+
   const remove = useCallback(
     async (id: string) => {
       await removeDevice(id);
@@ -176,5 +194,17 @@ export function usePush({ devices: listDevices = true } = {}) {
     [forget],
   );
 
-  return { state, devices, thisDevice, error, busy, turnOn, turnOff, checkAgain, test, remove };
+  return {
+    state,
+    devices,
+    thisDevice,
+    error,
+    busy,
+    turnOn,
+    turnOff,
+    checkAgain,
+    test,
+    sample,
+    remove,
+  };
 }

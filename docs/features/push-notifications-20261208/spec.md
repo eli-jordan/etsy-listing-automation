@@ -75,12 +75,31 @@ holding the phone.
 
 | Reason | Title | Body |
 |---|---|---|
-| Buyer asked a question | Sarah has a question | About the Western Pet Portrait Tee |
-| Photo needed | Mei's order needs a photo | Western Pet Portrait Tee |
-| Proof ready to send | Priya's proof is ready to send | Metal Pet Portrait Tee |
-| Ship-by date at risk | Sarah's order may ship late | Printify expects to ship it on 26 Dec |
-| Follow-up due | Tom's shipped note is ready | Hiking Club Tee |
-| Several | 3 orders need you | Tom's shipped note, Priya's proof and Mei's photo |
+| Buyer asked a question | 💬 Answer Sarah's question | Western Pet Portrait Tee · Ivory · L |
+| Photo needed | 📸 Ask Mei for a new photo | Western Pet Portrait Tee · Ivory · L |
+| Proof ready to send | 🎨 Pick the design for Priya's proof | Metal Pet Portrait Tee · Black · M |
+| Printify approval | ✅ Approve Alex's order in Printify | Hiking Club Tee · Sand · XL |
+| Ship-by date at risk | ⏰ Sarah's order may ship late | ⚠️ 3 days late · Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · Ivory · L |
+| Follow-up due | 📩 Send Tom the shipped note | Hiking Club Tee · Sand · XL |
+| Several | 📋 3 orders need you | Tom's shipped note, Priya's proof and Mei's photo |
+
+A push about one order reads like its order card (amended 2026-12-22): the title leads with an
+emoji for the kind of action and says what to do; then the item with its colour and size. Only
+the push about a ship-by date at risk names the date: how many days late the order will ship
+("⚠️ 3 days late"), from the days already gone by or Printify's later estimate, and why; before
+either is past the date, "⚠️ Ship by 23 Dec". A newer push about the same order, alert, summary or roll-up replaces the
+one still showing instead of stacking.
+
+The emoji names the kind of action: ✅ approve in Printify, 📩 send a templated message
+(shipped note, check-in, review request), 💬 answer a question, 📸 ask for a photo, 🎨 pick a
+design, ⏰ a ship-by date at risk, ⛔ blocked.
+
+**On a computer (Chrome's installed app)** the notification also shows the order's listing
+picture beside the text. No push has a button: a click opens the order (or Orders, or what
+fixes an alert). Chrome on a Mac always adds its own Settings action, and macOS folds two
+actions behind a **More** menu, so a button would never show on the banner itself. Safari
+draws the iPhone's notifications itself from the title and body, so the iPhone gets no
+picture.
 
 The full wording table, one row per needs-you reason, is in the technical design
 (*Wording*). A buyer without a first name on record is "A buyer".
@@ -166,6 +185,6 @@ Apple reports as gone (the app was deleted from the Home Screen) drops off the l
 - A cloud relay to push while the PC is off.
 - Quiet hours in the app.
 - Reminders per order (the roll-up is the only reminder).
-- Actions on a notification (iOS web push has no action buttons) or images in it.
+- Buttons on a notification (a Mac hides them behind **More**), or pictures on the iPhone.
 - A push when the count drops, or a silent badge update (iOS doesn't allow one).
 - Long-press shortcuts on the Home Screen icon (iOS ignores manifest shortcuts).

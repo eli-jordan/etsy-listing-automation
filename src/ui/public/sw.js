@@ -1,6 +1,8 @@
 // The Home Screen app's service worker (technical design, *Service worker*; ADR-0072).
 // Pushes arrive as Declarative Web Push: {web_push: 8030, notification: {title, body, navigate,
-// app_badge}}. Served from /sw.js with Cache-Control: no-cache, so a new one reaches the phone.
+// app_badge, tag}, extras: {icon}}. Safari shows them itself and never reads extras: the
+// order's picture is for the browsers this worker shows them in.
+// Served from /sw.js with Cache-Control: no-cache, so a new one reaches the phone.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -24,6 +26,7 @@ function appPath(url) {
 self.addEventListener("push", (event) => {
   const data = readPush(event);
   const note = data.web_push === DECLARATIVE ? data.notification || {} : data;
+  const extras = data.extras || {};
   // Safari shows a declarative push and applies its app_badge itself (iOS 18.4+). Showing one
   // here would replace Safari's, and its badge with it, so WebKit is left alone. Browsers
   // without declarative push still need it shown here.
@@ -32,7 +35,12 @@ self.addEventListener("push", (event) => {
   const work = [
     self.registration.showNotification(note.title || "Listings", {
       body: note.body || "",
-      icon: "/icon-192.png",
+      icon: extras.icon || "/icon-192.png",
+      badge: "/icon-192.png",
+      // A newer push about the same order replaces the one showing, and still alerts.
+      tag: note.tag || undefined,
+      renotify: Boolean(note.tag),
+      timestamp: Date.now(),
       data: { path: appPath(note.navigate) },
     }),
   ];
@@ -43,7 +51,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(Promise.all(work));
 });
 
-// A tap: focus the open app and tell it where to go, or open the app there. The app's shell
+// A tap focuses the open app and tells it where to go, or opens the app there; the app's shell
 // listens for {open} and navigates.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

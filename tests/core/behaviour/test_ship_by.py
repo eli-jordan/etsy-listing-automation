@@ -18,7 +18,13 @@ from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.orders.model import PrintifyShip, ReceiptFields
-from etsy_listings.core.orders.ship_by import extension_dates, local_day, risk, suggested_date
+from etsy_listings.core.orders.ship_by import (
+    days_late,
+    extension_dates,
+    local_day,
+    risk,
+    suggested_date,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.follow_ups import FollowUps
@@ -82,6 +88,23 @@ def test_an_order_past_its_date_is_at_risk_whatever_printify_expected() -> None:
     assert risk(_order(_making(20)), DUE + timedelta(hours=2)) == (
         "The ship-by date has passed and it hasn't shipped"
     )
+
+
+@pytest.mark.parametrize(
+    ("order", "now", "late"),
+    [
+        (_order(_making(24)), SOON, 3),
+        (_order(_making(20)), SOON, 0),
+        (_order(PrintifyShip(status="on-hold")), SOON, 0),
+        (_order(PrintifyShip(status="on-hold")), DUE + timedelta(days=2), 2),
+        (_order(_making(30)), DUE + timedelta(days=2), 9),
+        (_order(_making(24), shipped_at=SOON), DUE + timedelta(days=2), 0),
+    ],
+)
+def test_days_late_counts_the_days_gone_by_or_to_printifys_estimate(
+    order: ReceiptFields, now: datetime, late: int
+) -> None:
+    assert days_late(order, now) == late
 
 
 def test_every_date_offered_is_after_printifys_estimate() -> None:
