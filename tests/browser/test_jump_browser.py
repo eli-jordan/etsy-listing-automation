@@ -125,6 +125,24 @@ def test_what_is_known_shows_while_a_list_is_on_its_way(page: Any, box: Any, exp
     expect(box.get_by_role("option")).to_have_count(2)
 
 
+def test_its_keys_never_step_from_an_order_to_the_next(page: Any, box: Any, expect) -> None:
+    page.goto(f"{origin(page)}/orders/{orders.PICK}")
+    strip = page.get_by_role("navigation", name="Orders that need you")
+    strip.get_by_role("link", name="Next: ").wait_for()
+    here = page.url
+    # Some letters may come before the box's code.
+    page.keyboard.press("Control+k")
+    page.keyboard.type("jk")
+    expect(box.get_by_role("combobox")).to_have_value("jk")
+    page.keyboard.press("Control+k")
+    expect(box).to_have_count(0)
+    page.wait_for_timeout(300)
+    assert page.url == here
+
+    page.keyboard.press("j")
+    page.wait_for_url(lambda url: url != here)
+
+
 def test_it_stays_shut_over_a_dialog_and_on_a_phone(
     page: Any, phone_page: Any, box: Any, expect
 ) -> None:
