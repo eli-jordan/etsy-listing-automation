@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from etsy_listings.core.application.receipts import outbox
+from etsy_listings.core.application.receipts import outbox, send_watch
 from etsy_listings.core.application.receipts.sent import SellerMessage
 from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.errors import ConflictError
@@ -155,6 +155,17 @@ def test_a_send_that_may_have_gone_is_never_tried_again(workspace: Workspace) ->
 
     assert (failed.state, failed.retry_at) == ("failed", None)
     assert outbox.approved(workspace, now=NOW + timedelta(hours=1)) == []
+
+
+def test_only_a_send_that_may_have_gone_has_its_conversation_checked(workspace: Workspace) -> None:
+    outbox.approve(workspace, RECEIPT, "shipped", TEXT, now=NOW)
+
+    _fail_at(workspace, 0)
+    assert not send_watch.watching(workspace, now=NOW).new_conversation, "Etsy never had it"
+
+    _fail_at(workspace, 1, maybe_sent=True)
+    checked = NOW + timedelta(minutes=2)
+    assert send_watch.watching(workspace, now=checked).new_conversation
 
 
 def test_a_retry_may_be_cancelled_and_try_again_starts_the_count_afresh(

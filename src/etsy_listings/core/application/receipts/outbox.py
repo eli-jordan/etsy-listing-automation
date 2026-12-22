@@ -343,7 +343,8 @@ def report_failed(  # noqa: PLR0913 -- the claim, and what became of it
 ) -> Outgoing:
     """The extension couldn't send it, in Etsy's words where it had some: it goes back to the
     extension after doubling gaps for :data:`RETRY_FOR`, then waits for the seller. ``maybe_sent``
-    when it pressed Send but read nothing back, which is never retried: Etsy may have it."""
+    when it pressed Send but read nothing back, which is never retried: Etsy may have it, so the
+    conversation is checked each minute, and settles it once it shows the message."""
 
     def fail(box: _Outbox) -> _Outbox:
         current = _claimed(box, receipt, claim, _RUNNING)
@@ -363,6 +364,8 @@ def report_failed(  # noqa: PLR0913 -- the claim, and what became of it
 
     failed = _of(_change(workspace, receipt, fail, now), receipt)
     assert failed is not None, "the report just stored it"
+    if maybe_sent:
+        send_watch.watch_send(workspace, receipt, now=now, watch_for=CONFIRM_WITHIN)
     return failed
 
 
@@ -453,9 +456,26 @@ def _dated(said: list[Message], record: Outgoing) -> Message | None:
 
 
 def _is(message: Message, record: Outgoing) -> bool:
+    return _says(record, message.text, message.at)
+
+
+def _says(record: Outgoing, text: str, at: datetime) -> bool:
     # Etsy shows a message's time to the minute.
     since = record.looked_for_since.replace(second=0, microsecond=0)
-    return message.at >= since and alike(message.text, record.text)
+    return at >= since and alike(text, record.text)
+
+
+def approved_as(
+    workspace: Workspace, receipt: int, message: sent.SellerMessage, *, now: datetime
+) -> PanelKind | None:
+    """The kind the seller approved ``message`` as, where the extension pressed Send but didn't
+    read it back: the seller may have rewritten it past what the app's own draft would match."""
+    record = _of(_STORE.read(workspace, _Outbox()), receipt)
+    if record is None or record.message_id is not None:
+        return None
+    shown = record.shown(now)
+    pressed = shown.state == "sent" or shown.maybe_sent
+    return record.kind if pressed and _says(record, message.text, message.at or now) else None
 
 
 def delivered(workspace: Workspace, receipt: int) -> list[Delivered]:

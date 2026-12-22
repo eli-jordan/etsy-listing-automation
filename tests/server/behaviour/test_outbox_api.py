@@ -359,6 +359,50 @@ def test_a_send_read_back_later_says_when_it_was_approved_and_sent(
     assert _row_says(client) is None
 
 
+REWRITTEN = "Good news Sam: the parcel left this morning, so look out for the postman on Friday!"
+
+
+@pytest.mark.usefixtures("shipped")
+@pytest.mark.parametrize(
+    ("how", "body"),
+    [("sent", {}), ("failed", {"error": "Etsy said nothing", "maybe_sent": True})],
+)
+def test_a_rewritten_message_read_later_is_the_kind_approved(
+    client: TestClient, how: str, body: dict[str, object]
+) -> None:
+    _approve(client, text=REWRITTEN)
+    _report(client, how, **body)
+
+    read = {"id": "1302", "sender": "seller", "text": REWRITTEN, "at": _now()}
+    client.post(
+        "/api/extension/messages", json={"receipt": RECEIPT, "messages": [read]}
+    ).raise_for_status()
+
+    page = client.get(PAGE).json()
+    assert page["outgoing"] is None
+    assert _step(page, "shipped")["state"] == "done", "the words are nothing like the app's draft"
+    assert page["draft"] is None
+
+
+@pytest.mark.usefixtures("shipped")
+def test_another_message_read_while_a_send_is_unconfirmed_isnt_taken_for_it(
+    client: TestClient,
+) -> None:
+    _approve(client, text=REWRITTEN)
+    _report(client, "failed", error="Etsy said nothing", maybe_sent=True)
+
+    read = {"id": "1303", "sender": "seller", "text": "Which size was it again?", "at": _now()}
+    client.post(
+        "/api/extension/messages", json={"receipt": RECEIPT, "messages": [read]}
+    ).raise_for_status()
+
+    assert client.get(PAGE).json()["outgoing"]["state"] == "failed"
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
 def test_an_unknown_order_has_nothing_to_approve(client: TestClient) -> None:
     assert client.post(f"{PAGE}/outbox", json={"kind": "shipped", "text": "x"}).status_code == 404
     assert client.delete(f"{PAGE}/outbox").status_code == 404
