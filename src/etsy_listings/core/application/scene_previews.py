@@ -212,9 +212,8 @@ def remembered_scene(
     size: SceneSize = "full",
     images: SceneImages,
 ) -> ScenePicture:
-    """May answer from digests kept from before a restart, so only a viewer
-    that checks with :func:`remembered_scene_was_wrong` asks; nothing that
-    renders or deploys does."""
+    """May answer from digests kept from before a restart, so only previews and
+    what draws them ahead ask; nothing that renders or deploys does."""
     return _saved_scene(workspace, name, layers, _Asked(size, images, remembered=True))
 
 
