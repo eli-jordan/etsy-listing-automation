@@ -64,8 +64,12 @@ def pictures_shown(receipt: int) -> str:
 
 
 def version_picked(name: str) -> str:
-    picked = "document.querySelector('[role=radio][aria-checked=true]')"
-    return f"{picked}?.textContent.includes('{name}')"
+    return (
+        "document.querySelector('[aria-label=Versions] [role=radio][aria-checked=true]')"
+        f"?.getAttribute('aria-label') === '{name}'"
+        " && [...document.querySelectorAll('[aria-label=\"Next step\"] button')]"
+        f".some(button => button.innerText.includes('Send {name} to'))"
+    )
 
 
 PAGES = {
@@ -250,7 +254,10 @@ def test_picking_a_version(browser_type, warm_server: str, link: Link, report: S
             pick(name)
         while len(picks) < RUNS:
             picks += [pick("Candidate B"), pick("Candidate A")]
-    report.record(Row("S3", "Pick a version, ring changed", picks, link.name))
+    limit = Limit(median=50, slowest=100)
+    report.record(
+        Row("S3", "Pick a version, ring and button changed", picks, link.name, limit=limit)
+    )
 
 
 def _drawn_mockups(workspace: Workspace) -> int:
@@ -286,7 +293,7 @@ def test_a_new_versions_mockup(
     second: list[float] = []
     with timed_page(browser_type, warm_server) as timed:
         timed.open(f"/orders/{orders.PICK}", pictures_shown(orders.PICK))
-        mockup = timed.page.locator("img[src*='mockup-preview']").get_attribute("src")
+        mockup = timed.page.locator("img[src*='mockup-preview']").first.get_attribute("src")
         assert "v1.png" in mockup
         for n in range(RUNS):
             version = _save_drawn_version(warm_server, workspace, run.id, n)
