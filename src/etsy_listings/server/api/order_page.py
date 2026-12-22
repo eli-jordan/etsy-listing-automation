@@ -58,7 +58,7 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.orders.store import OrderNotFoundError
 from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.proof_attachments import sent_with
+from etsy_listings.server.api.proof_attachments import approved_with, proof_attachments
 from etsy_listings.server.api.schemas import ExtensionAttachment, from_object
 
 
@@ -406,24 +406,24 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
         printify_url=printify_page(found.follow_up, custom=found.order is not None),
         people=OrderPeople.of(found.follow_up),
         ship_by=OrderShipBy.of(shown, now),
-        **_sending(workspace, receipt, now),
+        **_sending(workspace, shown, now),
     )
 
 
-def _sending(workspace: Workspace, receipt: int, now: datetime) -> dict[str, object]:
+def _sending(workspace: Workspace, shown: ReceiptShown, now: datetime) -> dict[str, object]:
     """The draft at the timeline's end, or the approved message on its way."""
-    going = outbox.outgoing(workspace, receipt, now=now)
-    shown = None
+    receipt, going = shown.receipt.receipt, shown.outgoing
+    outgoing = None
     if going is not None:
-        shown = from_object(
+        outgoing = from_object(
             OrderOutgoing,
             going,
             tag=label(going.kind),
-            attachments=sent_with(workspace, receipt, going.kind),
+            attachments=approved_with(workspace, going),
         )
     return {
-        "draft": _draft(workspace, receipt, now) if shown is None else None,
-        "outgoing": shown,
+        "draft": _draft(workspace, receipt, now) if outgoing is None else None,
+        "outgoing": outgoing,
         "delivered": outbox.delivered(workspace, receipt),
         "extension": ExtensionPresence(
             online=outbox.online(workspace, now=now), seen_at=outbox.last_seen(workspace)
@@ -440,7 +440,7 @@ def _draft(workspace: Workspace, receipt: int, now: datetime) -> OrderDraft | No
         kind=message.kind,
         tag=label(message.kind),
         text=message.text,
-        attachments=sent_with(workspace, receipt, message.kind),
+        attachments=proof_attachments(workspace, shown.proof) if shown and shown.proof else [],
     )
 
 

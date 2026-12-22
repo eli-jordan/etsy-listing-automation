@@ -1,5 +1,6 @@
 // What the content script and the popup ask the service worker (runtime messages are JSON).
-import type { CapturedMessage, ExtensionOrder, MessageKind, NeedsYouOrder, OutboxSend } from "./api";
+import type { CapturedMessage, ExtensionOrder, MessageKind, NeedsYouOrder } from "./api";
+import type { OutboxJob } from "./background/outbox";
 import type { Report } from "./background/send-flow";
 import type { SendOutcome } from "./etsy/send";
 import type { HourlyResult, TabResults } from "./background/hourly";
@@ -34,7 +35,7 @@ export interface Replies {
   openApp: { ok: true };
   refreshResult: { ok: true };
   /** The approved message this tab sends, with its files; null when it sends none. */
-  outboxJob: { ok: true; job: { send: OutboxSend; files: { name: string; dataUrl: string }[] } | null } | Failure;
+  outboxJob: { ok: true; job: (OutboxJob & { files: { name: string; dataUrl: string }[] }) | null } | Failure;
   outboxDone: { ok: true };
 }
 

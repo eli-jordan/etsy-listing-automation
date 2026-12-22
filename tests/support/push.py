@@ -159,11 +159,16 @@ class Orders:
         once when Etsy may have taken it, else on its first try and retried."""
         receipt = self._shipped(name)
         outbox.approve(self.workspace, receipt, "shipped", "The shipped message.", now=self.now)
-        outbox.claim(self.workspace, receipt, now=self.now)
-        outbox.report_failed(
-            self.workspace, receipt, "Etsy didn't load", maybe_sent=maybe_sent, now=self.now
-        )
+        self.fails_to_send(receipt, at=self.now, maybe_sent=maybe_sent)
         return receipt
+
+    def fails_to_send(self, receipt: int, *, at: datetime, maybe_sent: bool) -> None:
+        """The extension claims the approved message and reports that it didn't go."""
+        claim = outbox.claim(self.workspace, receipt, now=at).claim
+        assert claim is not None
+        outbox.report_failed(
+            self.workspace, receipt, claim, "Etsy didn't load", maybe_sent=maybe_sent, now=at
+        )
 
     def _shipped(self, name: str | None) -> int:
         return self.follow_up(name, shipped_at=self.now - timedelta(days=1))

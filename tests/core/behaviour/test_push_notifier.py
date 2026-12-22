@@ -240,10 +240,7 @@ def test_a_send_pushes_once_it_is_given_up_and_never_while_it_is_retried(seeded:
 
     for minutes in (1, 3, 7, 15, 30):
         seeded.now = NOW + timedelta(minutes=minutes)
-        outbox.claim(seeded.workspace, jo, now=seeded.now)
-        outbox.report_failed(
-            seeded.workspace, jo, "Etsy didn't load", maybe_sent=False, now=seeded.now
-        )
+        seeded.orders.fails_to_send(jo, at=seeded.now, maybe_sent=False)
         pushed += seeded.check()
 
     assert pushed == [

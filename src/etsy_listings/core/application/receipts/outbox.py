@@ -1,25 +1,29 @@
 """The messages the seller approved on the order's timeline, one per receipt, for the extension
 to send on Etsy: ``approved → sending → sent | retrying | failed`` (ADR-0079).
 
-Only an approved message the order still sends can be claimed, and the extension claims before
-it presses Send, so a message never goes twice."""
+Only an approved message the order still sends can be claimed, the extension claims before it
+presses Send, and only that claim's holder reports on it, so a message never goes twice."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Final, Literal
+from uuid import uuid4
 
 from pydantic import BaseModel
 
 from etsy_listings.core.application.orders import ship_by
-from etsy_listings.core.application.orders.proofs import Sent
+from etsy_listings.core.application.orders.proofs import PROOF_KINDS, Sent
 from etsy_listings.core.application.receipts import send_watch, sent
 from etsy_listings.core.application.receipts.receipt import Receipt, load
 from etsy_listings.core.application.receipts.sendable import PanelKind, sendable
-from etsy_listings.core.conversations import Conversation, ConversationStore
+from etsy_listings.core.conversations import Conversation, ConversationStore, Message
+from etsy_listings.core.conversations.conversation import alike
 from etsy_listings.core.errors import ConflictError, RefusedError
+from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Changed
 from etsy_listings.core.orders.model import new_event
 from etsy_listings.core.orders.store import OrderNotFoundError, OrderStore
@@ -56,9 +60,16 @@ class Outgoing(BaseModel):
     whose note is off, which leaves Etsy's own."""
     ship_by_to: datetime | None = None
     """The new ship-by date a ``ship-by-extended`` note goes with."""
+    version: str | None = None
+    """The version whose images a proof was approved with."""
     state: OutboxState = "approved"
     approved_at: datetime
+    since: datetime | None = None
+    """When these words were first approved, where this approval tries them again."""
     claimed_at: datetime | None = None
+    claim: str | None = None
+    """Names the extension's claim, which its report repeats: a Chrome whose claim timed out
+    can't report on the one another Chrome made since."""
     sent_at: datetime | None = None
     message_id: str | None = None
     """The message the extension read back; ``None`` for a ship-by date, whose note Etsy
@@ -74,6 +85,12 @@ class Outgoing(BaseModel):
     """When a ``retrying`` message goes back to the extension."""
     put_aside: bool = False
     """A send never read back that the seller settled themselves."""
+
+    @property
+    def looked_for_since(self) -> datetime:
+        """A seller message with these words from then on is this one: an earlier try may have
+        gone."""
+        return self.since or self.approved_at
 
     def shown(self, now: datetime) -> Outgoing:
         """A claim past :data:`CLAIM_TIMEOUT` with no report reads as failed, maybe sent."""
@@ -125,13 +142,17 @@ def approve(  # noqa: PLR0913 -- the message, and the date a ship-by note goes w
     the note with a new ship-by date Etsy would take. A message still waiting is replaced; one
     the extension is sending isn't."""
     found = _found(workspace, receipt)
+    before = outgoing(workspace, receipt, now=now)
     record = Outgoing(
         receipt=receipt,
         kind=kind,
         text=text.strip(),
         ship_by_to=ship_by_to if kind == SHIP_BY else None,
+        version=_proof_version(found, kind),
         approved_at=now,
     )
+    if before is not None and _same_message(before, record):
+        record = record.model_copy(update={"since": before.looked_for_since})
     _check(workspace, found, record, now)
 
     def put(box: _Outbox) -> _Outbox:
@@ -144,6 +165,16 @@ def approve(  # noqa: PLR0913 -- the message, and the date a ship-by note goes w
     return record
 
 
+def _proof_version(found: Receipt, kind: PanelKind) -> str | None:
+    if kind not in PROOF_KINDS or found.order is None:
+        return None
+    return transitions.proof_version(found.order)
+
+
+def _same_message(a: Outgoing, b: Outgoing) -> bool:
+    return (a.kind, a.text, a.ship_by_to, a.version) == (b.kind, b.text, b.ship_by_to, b.version)
+
+
 def _check(workspace: Workspace, found: Receipt, record: Outgoing, now: datetime) -> None:
     kind = record.kind
     if kind == SHIP_BY:
@@ -153,7 +184,9 @@ def _check(workspace: Workspace, found: Receipt, record: Outgoing, now: datetime
         return
     if not record.text:
         raise RefusedError("The message is empty.")
-    if sendable(workspace, found).inserts(kind, now) != kind:
+    if record.version != _proof_version(found, kind):
+        raise RefusedError("The order's proof has changed since this message was approved.")
+    if not sendable(workspace, found).sends(kind, now):
         raise RefusedError(f"This order has no {sent.label(kind).lower()} to send now.")
 
 
@@ -194,7 +227,8 @@ def _claimable(record: Outgoing, now: datetime) -> bool:
 
 
 def claim(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing:
-    """The extension starts sending: refused unless the message is still approved, or a retry is
+    """The extension starts sending the message answered, whatever its poll listed: the seller
+    may have changed it since. Refused unless the message is still approved, or a retry is
     due, so a second Chrome or a repeated poll never sends it twice. An approval the order no
     longer sends (the seller sent it by hand, and its read placed it) goes instead."""
     current = _of(_STORE.read(workspace, _Outbox()), receipt)
@@ -205,7 +239,14 @@ def claim(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing:
         current = _of(box, receipt)
         if current is None or not _claimable(current, now):
             raise ConflictError("This order has no approved message due to send.")
-        taken = current.model_copy(update={"state": "sending", "claimed_at": now, "retry_at": None})
+        taken = current.model_copy(
+            update={
+                "state": "sending",
+                "claimed_at": now,
+                "claim": uuid4().hex,
+                "retry_at": None,
+            }
+        )
         return _with(box, taken, now)
 
     claimed = _of(_change(workspace, receipt, take, now), receipt)
@@ -216,7 +257,7 @@ def claim(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing:
 def _due(workspace: Workspace, record: Outgoing, now: datetime) -> bool:
     try:
         _check(workspace, _found(workspace, record.receipt), record, now)
-    except RefusedError:
+    except (RefusedError, OrderNotFoundError):
         return False
     return True
 
@@ -242,26 +283,32 @@ def _waiting(record: Outgoing, now: datetime) -> bool:
 
 
 def report_sent(
-    workspace: Workspace, receipt: int, message: sent.SellerMessage | None, *, now: datetime
+    workspace: Workspace,
+    receipt: int,
+    claim: str,
+    message: sent.SellerMessage | None,
+    *,
+    now: datetime,
 ) -> Sent | None:
     """The extension read the message back from the conversation (``message``): the approved
     kind moves the order as any send would (ADR-0070). Without one (a ship-by date Etsy took, a
     first message whose conversation the tab didn't show) the conversation is checked each
     minute, and its read places the message. A report after the claim timed out still counts.
     ``None`` when no message was read back."""
-    current = _claimed(workspace, receipt)
+    current = _claimed(_STORE.read(workspace, _Outbox()), receipt, claim, _MAY_HAVE_GONE)
     placed = None
     if current.kind == SHIP_BY:
-        assert current.ship_by_to is not None, "a ship-by note is approved with its date"
-        ship_by.record_extension(workspace, receipt, current.ship_by_to, at=now)
-    if message is not None and current.kind != SHIP_BY:
+        message = None
+        _record_moved(workspace, current, now)
+    if message is None:
+        send_watch.watch_send(workspace, receipt, now=now, watch_for=CONFIRM_WITHIN)
+    else:
         placed = sent.place(
             workspace, receipt, message, inserted=current.kind, reported=True, at=now, approved=True
         )
-    if message is None:
-        send_watch.watch_send(workspace, receipt, now=now, watch_for=CONFIRM_WITHIN)
-    done = current.model_copy(
-        update={
+
+    def done(box: _Outbox) -> _Outbox:
+        update = {
             "state": "sent",
             "sent_at": now,
             "message_id": message.message_id if message else None,
@@ -270,23 +317,40 @@ def report_sent(
             "maybe_sent": False,
             "retry_at": None,
         }
-    )
-    _change(workspace, receipt, lambda box: _with(box, done, now), now)
+        record = _claimed(box, receipt, claim, _MAY_HAVE_GONE).model_copy(update=update)
+        return _with(box, record, now)
+
+    _change(workspace, receipt, done, now)
     return placed
 
 
-def report_failed(
-    workspace: Workspace, receipt: int, error: str, *, maybe_sent: bool, now: datetime
+def _record_moved(workspace: Workspace, record: Outgoing, now: datetime) -> None:
+    """Etsy took the date. An order that shipped or was cancelled meanwhile keeps its own: the
+    send still went."""
+    assert record.ship_by_to is not None, "a ship-by note is approved with its date"
+    with suppress(RefusedError):
+        ship_by.record_extension(workspace, record.receipt, record.ship_by_to, at=now)
+
+
+def report_failed(  # noqa: PLR0913 -- the claim, and what became of it
+    workspace: Workspace,
+    receipt: int,
+    claim: str,
+    error: str,
+    *,
+    maybe_sent: bool,
+    now: datetime,
 ) -> Outgoing:
     """The extension couldn't send it, in Etsy's words where it had some: it goes back to the
     extension after doubling gaps for :data:`RETRY_FOR`, then waits for the seller. ``maybe_sent``
     when it pressed Send but read nothing back, which is never retried: Etsy may have it."""
-    current = _claimed(workspace, receipt)
-    attempts = current.attempts + 1
-    first = current.first_failed_at or now
-    retry_at = None if maybe_sent else _retry_at(attempts, first, now)
-    failed = current.model_copy(
-        update={
+
+    def fail(box: _Outbox) -> _Outbox:
+        current = _claimed(box, receipt, claim, _RUNNING)
+        attempts = current.attempts + 1
+        first = current.first_failed_at or now
+        retry_at = None if maybe_sent else _retry_at(attempts, first, now)
+        update = {
             "state": "failed" if retry_at is None else "retrying",
             "failed_at": now,
             "error": error,
@@ -295,8 +359,10 @@ def report_failed(
             "first_failed_at": first,
             "retry_at": retry_at,
         }
-    )
-    _change(workspace, receipt, lambda box: _with(box, failed, now), now)
+        return _with(box, current.model_copy(update=update), now)
+
+    failed = _of(_change(workspace, receipt, fail, now), receipt)
+    assert failed is not None, "the report just stored it"
     return failed
 
 
@@ -310,9 +376,13 @@ def _retry_at(attempts: int, first: datetime, now: datetime) -> datetime | None:
     return min(now + wait, last)
 
 
-def _claimed(workspace: Workspace, receipt: int) -> Outgoing:
-    current = _of(_STORE.read(workspace, _Outbox()), receipt)
-    if current is None or current.state not in ("sending", "failed"):
+_RUNNING: Final[frozenset[OutboxState]] = frozenset({"sending"})
+_MAY_HAVE_GONE: Final[frozenset[OutboxState]] = frozenset({"sending", "failed", "retrying"})
+
+
+def _claimed(box: _Outbox, receipt: int, claim: str, states: frozenset[OutboxState]) -> Outgoing:
+    current = _of(box, receipt)
+    if current is None or current.state not in states or current.claim != claim:
         raise ConflictError("This order's message wasn't claimed for sending.")
     return current
 
@@ -326,59 +396,8 @@ def outgoing(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing |
     return _as_now(current, lambda: ConversationStore(workspace).load(receipt), now)
 
 
-def _as_now(
-    record: Outgoing, conversation: Callable[[], Conversation], now: datetime
-) -> Outgoing | None:
-    """``record`` as the seller sees it now; ``None`` once it's read into the conversation or
-    put aside. A send unread after :data:`CONFIRM_WITHIN` waits for the seller."""
-    if record.state != "sent":
-        return record.shown(now)
-    if record.put_aside or _read_back(conversation(), record):
-        return None
-    if record.sent_at is None or now - record.sent_at < CONFIRM_WITHIN:
-        return record
-    return record.model_copy(
-        update={
-            "state": "failed",
-            "failed_at": record.sent_at + CONFIRM_WITHIN,
-            "error": UNSEEN,
-            "maybe_sent": True,
-        }
-    )
-
-
-def _read_back(conversation: Conversation, record: Outgoing) -> bool:
-    if record.message_id is not None:
-        return conversation.known(record.message_id)
-    return _read_as(conversation, record) is not None
-
-
-def _read_as(conversation: Conversation, record: Outgoing) -> str | None:
-    """The seller message a send with nothing read back became: the first read after it, the
-    one with its words if there are several."""
-    sent_at = record.sent_at or record.approved_at
-    after = [
-        m for m in conversation.messages() if m.sender == "seller" and m.recorded_at >= sent_at
-    ]
-    worded = [m for m in after if " ".join(m.text.split()) == " ".join(record.text.split())]
-    found = worded or after
-    return found[0].message_id if found else None
-
-
-def state(workspace: Workspace, *, now: datetime) -> dict[int, OutboxState]:
-    """Each order's message on its way, for the Orders list: one sent shows until it's read
-    into the conversation."""
-    return {receipt: o.state for receipt, o in _current(workspace, now).items()}
-
-
-def on_its_way(workspace: Workspace, *, now: datetime) -> dict[int, Outgoing]:
-    """Each order's approved message that needs nothing more from the seller: approved,
-    sending, retrying, or sent and not yet read into the conversation."""
-    return {r: o for r, o in _current(workspace, now).items() if o.state != "failed"}
-
-
-def _current(workspace: Workspace, now: datetime) -> dict[int, Outgoing]:
-    """Each order's latest message, as the seller sees it now."""
+def all_outgoing(workspace: Workspace, *, now: datetime) -> dict[int, Outgoing]:
+    """Each order's :func:`outgoing`, for the Orders list."""
     box = _STORE.read(workspace, _Outbox())
     conversations = ConversationStore(workspace)
     shown: dict[int, Outgoing] = {}
@@ -391,9 +410,52 @@ def _current(workspace: Workspace, now: datetime) -> dict[int, Outgoing]:
     return shown
 
 
-def given_up(workspace: Workspace, *, now: datetime) -> frozenset[int]:
-    """The orders whose message failed for good: the seller decides what happens to it."""
-    return frozenset(r for r, o in _current(workspace, now).items() if o.state == "failed")
+def _as_now(
+    record: Outgoing, conversation: Callable[[], Conversation], now: datetime
+) -> Outgoing | None:
+    """``record`` as the seller sees it now; ``None`` once it's read into the conversation or
+    put aside. A send unread after :data:`CONFIRM_WITHIN` waits for the seller, and one that
+    may have gone waits only until the conversation shows it."""
+    shown = record.shown(now)
+    if shown.state != "sent" and not shown.maybe_sent:
+        return shown
+    if record.put_aside or _read_as(conversation, record) is not None:
+        return None
+    if record.state != "sent" or record.sent_at is None or now - record.sent_at < CONFIRM_WITHIN:
+        return shown
+    return record.model_copy(
+        update={
+            "state": "failed",
+            "failed_at": record.sent_at + CONFIRM_WITHIN,
+            "error": UNSEEN,
+            "maybe_sent": True,
+        }
+    )
+
+
+def _read_as(conversation: Callable[[], Conversation], record: Outgoing) -> str | None:
+    """The seller message the send became: the one the extension read back, else the first with
+    its words since they were approved. Etsy may post its own note with a ship-by date, so the
+    first message read after that counts too."""
+    if record.message_id is not None:
+        return record.message_id
+    said = [m for m in conversation().messages() if m.sender == "seller"]
+    found = next((m for m in said if _is(m, record)), None) or _dated(said, record)
+    return found.message_id if found is not None else None
+
+
+def _dated(said: list[Message], record: Outgoing) -> Message | None:
+    """The first message read after Etsy took a ship-by date."""
+    sent_at = record.sent_at
+    if record.kind != SHIP_BY or sent_at is None:
+        return None
+    return next((m for m in said if m.recorded_at >= sent_at), None)
+
+
+def _is(message: Message, record: Outgoing) -> bool:
+    # Etsy shows a message's time to the minute.
+    since = record.looked_for_since.replace(second=0, microsecond=0)
+    return message.at >= since and alike(message.text, record.text)
 
 
 def delivered(workspace: Workspace, receipt: int) -> list[Delivered]:
@@ -404,7 +466,7 @@ def delivered(workspace: Workspace, receipt: int) -> list[Delivered]:
     for o in box.outgoing:
         if o.receipt != receipt or o.sent_at is None:
             continue
-        message_id = o.message_id or _read_as(conversation, o)
+        message_id = _read_as(lambda: conversation, o)
         if message_id is not None:
             shown.append(
                 Delivered(message_id=message_id, approved_at=o.approved_at, sent_at=o.sent_at)

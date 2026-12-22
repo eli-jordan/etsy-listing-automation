@@ -542,11 +542,46 @@ def test_an_approved_proof_goes_with_its_images_in_the_sellers_words(
     assert approved.json()["outgoing"]["attachments"] == draft["attachments"]
     [send] = client.get("/api/extension/send-watch").json()["outbox"]
     assert (send["text"], send["attachments"]) == (words, draft["attachments"])
-    assert client.post(f"/api/extension/outbox/{RECEIPT}/claim").status_code == 204
-    read_back = {"message_id": "13021990001", "text": words, "at": SENT_AT}
+    claimed = client.post(f"/api/extension/outbox/{RECEIPT}/claim").json()
+    assert claimed["send"] == send
+    read_back = {
+        "claim": claimed["claim"],
+        "message_id": "13021990001",
+        "text": words,
+        "at": SENT_AT,
+    }
     assert client.post(f"/api/extension/outbox/{RECEIPT}/sent", json=read_back).status_code == 204
     assert store.require_custom(RECEIPT).status == "proof_sent"
     assert [(s.kind, s.how) for s in _conversation(store).sends()] == [("proof", "extension")]
+
+
+def _approve_proof(client: TestClient) -> None:
+    body = {"kind": "proof", "text": "Here it is."}
+    assert client.post(f"/api/orders/{RECEIPT}/outbox", json=body).status_code == 200
+
+
+def test_an_approved_proof_isnt_sent_with_a_version_picked_since(
+    client: TestClient, store: OrderStore
+) -> None:
+    advance_to(store, RECEIPT, "proof_ready", at=NOW, versions=2)
+    _approve_proof(client)
+
+    transitions.version_picked(store, RECEIPT, version="v2", at=NOW)
+
+    assert client.post(f"/api/extension/outbox/{RECEIPT}/claim").status_code == 409
+    page = client.get(f"/api/orders/{RECEIPT}").json()
+    assert (page["outgoing"], page["draft"]["kind"]) == (None, "proof")
+
+
+def test_an_approved_proof_isnt_sent_once_the_order_is_past_it(
+    client: TestClient, store: OrderStore
+) -> None:
+    advance_to(store, RECEIPT, "proof_ready", at=NOW)
+    _approve_proof(client)
+
+    transitions.proof_sent(store, RECEIPT, at=NOW, settings=SETTINGS)
+
+    assert client.post(f"/api/extension/outbox/{RECEIPT}/claim").status_code == 409
 
 
 def test_a_proof_sent_while_none_is_being_picked_is_recorded_with_a_warning(

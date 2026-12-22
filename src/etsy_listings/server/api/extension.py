@@ -4,9 +4,10 @@ Messages; the app applies it through the transition table. The extension sends o
 the messages the seller approved in the app (ADR-0079): ``/outbox/...`` claims and reports
 them.
 
-Every request but ``/version`` carries the extension's build in ``X-Extension-Version``;
-another build gets 409, so a stale extension reloads instead of writing (*No silent
-drift*). Before any build there is nothing to compare, and nothing is refused.
+Every request but ``/version`` and a send's report must carry the app's build in
+``X-Extension-Version``; another build gets 409, so a stale extension reloads instead of
+writing (*No silent drift*). Before any build there is nothing to compare, and nothing is
+refused.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from etsy_listings.core.browser_extension import CaptureReport, Health, built_ve
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.proof_attachments import proof_attachments, sent_with
+from etsy_listings.server.api.proof_attachments import approved_with, proof_attachments
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     AttachmentSaved,
@@ -42,6 +43,7 @@ from etsy_listings.server.api.schemas import (
     ExtensionShipBy,
     ExtensionVersion,
     NeedsYouOrder,
+    OutboxClaim,
     OutboxFailed,
     OutboxSend,
     OutboxSent,
@@ -135,50 +137,51 @@ def extension_send_watch(request: Request) -> SendWatch:
 def _outbox_send(workspace: Workspace, outgoing: Outgoing) -> OutboxSend:
     found = load(workspace, outgoing.receipt)
     to = outgoing.ship_by_to
-    return OutboxSend(
-        receipt=outgoing.receipt,
-        kind=outgoing.kind,
-        text=outgoing.text,
+    return from_object(
+        OutboxSend,
+        outgoing,
         conversation_id=found.conversation_id if found else None,
         ship_by_to=int(to.timestamp()) if to else None,
-        attachments=sent_with(workspace, outgoing.receipt, outgoing.kind),
-        approved_at=int(outgoing.approved_at.timestamp()),
+        attachments=approved_with(workspace, outgoing),
+        since=int(outgoing.looked_for_since.timestamp()),
     )
 
 
 _UNCLAIMED = {409: "The order has no approved message waiting, or it wasn't claimed"}
 
 
-@checked.post("/outbox/{receipt}/claim", status_code=204, responses=refusals(_UNCLAIMED))
-def claim_outbox(request: Request, receipt: int) -> None:
-    """The extension starts sending the order's approved message; a second claim is refused,
-    so it goes once."""
-    outbox.claim(app_state.workspace(request), receipt, now=utc_now())
+@checked.post("/outbox/{receipt}/claim", responses=refusals(_UNCLAIMED))
+def claim_outbox(request: Request, receipt: int) -> OutboxClaim:
+    """The extension starts sending the order's approved message, as it reads now; a second
+    claim is refused, so it goes once."""
+    workspace = app_state.workspace(request)
+    claimed = outbox.claim(workspace, receipt, now=utc_now())
+    assert claimed.claim is not None, "a claimed message names its claim"
+    return OutboxClaim(send=_outbox_send(workspace, claimed), claim=claimed.claim)
 
 
-@checked.post(
-    "/outbox/{receipt}/sent",
-    status_code=204,
-    responses=refusals({**_UNCLAIMED, 422: "Etsy wouldn't take that ship-by date"}),
-)
+@router.post("/outbox/{receipt}/sent", status_code=204, responses=refusals(_UNCLAIMED))
 def outbox_sent(request: Request, receipt: int, body: OutboxSent) -> None:
     """The approved message, read back from the conversation, moves the order as the kind the
     seller approved; a ship-by date Etsy took is recorded. Without a message read back, the
-    extension checks the order's conversation each minute and its read places the message."""
+    extension checks the order's conversation each minute and its read places the message. Taken
+    from any build: the message went, whatever the app was updated to meanwhile."""
     said = (
         sent.SellerMessage(message_id=body.message_id, text=body.text, at=body.at)
         if body.message_id
         else None
     )
-    outbox.report_sent(app_state.workspace(request), receipt, said, now=utc_now())
+    outbox.report_sent(app_state.workspace(request), receipt, body.claim, said, now=utc_now())
 
 
-@checked.post("/outbox/{receipt}/failed", status_code=204, responses=refusals(_UNCLAIMED))
+@router.post("/outbox/{receipt}/failed", status_code=204, responses=refusals(_UNCLAIMED))
 def outbox_failed(request: Request, receipt: int, body: OutboxFailed) -> None:
-    """The extension couldn't send it: the order's timeline says why, and the seller decides."""
+    """The extension couldn't send it: the order's timeline says why, and the seller decides.
+    Taken from any build, as a send is."""
     outbox.report_failed(
         app_state.workspace(request),
         receipt,
+        body.claim,
         body.error,
         maybe_sent=body.maybe_sent,
         now=utc_now(),

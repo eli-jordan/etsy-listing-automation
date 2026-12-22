@@ -66,7 +66,10 @@ or failed, and pressing it withdraws the approval: the seller is sending it by h
 **An approval goes once, and only while it is due.** Mark as sent, Skip this message and *I
 changed it on Etsy* withdraw an approval of the same message that is still waiting. The
 extension's claim re-checks that the order still sends that message, so one the seller sent by
-hand and the app has since read is dropped rather than sent again.
+hand and the app has since read is dropped rather than sent again. So is a shipped note once
+the parcel is delivered, a message to a custom order that has moved on, and a proof whose
+version has changed since the seller approved its pictures. The claim answers the words as they
+read then, so an edit made after the poll is what goes.
 
 ## How it is sent
 
@@ -90,7 +93,14 @@ retry of a message that went never sends it twice. A failure before Send was pre
 and then 15 minutes, the last half an hour after the first failure; the order reads *Not sent yet,
 trying again* meanwhile. A failure after the press, or one after the last retry, waits for the
 seller: the order joins Needs you and the phone gets one push, *A message to {name} didn't
-send*. Trying again by hand starts the count afresh.
+send*. Trying again by hand starts the count afresh, but the extension still looks for
+the words since they were first approved, so a first try that did go isn't sent twice. A send
+that couldn't be confirmed settles by itself once the app reads its words in the conversation.
+
+A Chrome that wakes after its three minutes are up presses nothing, and one whose claim the app
+gave up can't report on the next claim. The extension puts off reloading itself while a send
+runs, and an app that can't be reached hears the report at the next poll. When the app doesn't
+say whether it is a buyer simulator, nothing is sent.
 
 ## Out of scope
 

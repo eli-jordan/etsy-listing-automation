@@ -1267,8 +1267,8 @@ and the seller presses Send. A message the seller approved on the order's timeli
 the extension itself (ADR-0079): the per-minute send-watch poll lists the app's outbox, the
 worker claims one and opens its conversation (or the order) in a background tab, and the
 content script there (`content/outbox.ts`, `etsy/send.ts`) checks the page names the order,
-attaches, presses Send and reports the message it reads back to `/outbox/{receipt}/sent`,
-which moves the order as the approved kind. Before the buyer has a conversation it sends from
+attaches, presses Send and reports the message it reads back, with the claim's token, to
+`/outbox/{receipt}/sent`, which moves the order as the approved kind. Before the buyer has a conversation it sends from
 the order's drawer, whose *Message buyer* opens a reply box there; the conversation's next
 read places that message. A buyer simulator whose page Chrome showed in the last twelve hours
 is polled too: its approved messages go through its own Etsy-shaped pages (the drawer, the

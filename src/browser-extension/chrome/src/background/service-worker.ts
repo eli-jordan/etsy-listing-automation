@@ -3,7 +3,7 @@
 import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient, type AppClient, type ExtensionOrder, type OutboxSend } from "../api";
 import type { Replies, Request, Status } from "../messages";
 import { runHourly, runSendWatch, type HourlyDeps, type TabResults } from "./hourly";
-import { jobFor, outboxDone, startOutbox, type OutboxDeps } from "./outbox";
+import { jobFor, outboxDone, outboxRunning, startOutbox, type OutboxDeps } from "./outbox";
 import { sendFlow } from "./send-flow";
 import { chromeStore as store } from "./store";
 import { ownSimulator, recentSimulator, simulatorApp, type SeenSimulator } from "../simulator";
@@ -49,7 +49,7 @@ async function update(sender?: Sender) {
     now: Date.now,
     // After a beat, so the request that found the new build still gets its answer.
     reload: () => setTimeout(() => chrome.runtime.reload(), 500),
-    busy: () => sendFlow({ app: client, store }).inserting(),
+    busy: async () => (await sendFlow({ app: client, store }).inserting()) || (await outboxRunning(store, Date.now())),
   });
 }
 
@@ -306,10 +306,10 @@ const handlers: Handlers = {
   async outboxJob(_request, sender) {
     try {
       const simulator = simulatorApp(sender.tab?.url);
-      const send = await jobFor({ store, ...(simulator && { etsyUrl: simulator }) }, sender.tab?.id);
-      if (!send) return { ok: true, job: null };
-      const files = await filesFor(await app(sender), send.receipt, send.attachments);
-      return { ok: true, job: { send, files } };
+      const job = await jobFor({ store, now: Date.now, ...(simulator && { etsyUrl: simulator }) }, sender.tab?.id);
+      if (!job) return { ok: true, job: null };
+      const files = await filesFor(await app(sender), job.send.receipt, job.send.attachments);
+      return { ok: true, job: { ...job, files } };
     } catch (error) {
       return { ok: false, error: describe(error) };
     }
@@ -318,7 +318,8 @@ const handlers: Handlers = {
     const client = await app(sender);
     const simulator = simulatorApp(sender.tab?.url);
     await outboxDone(outboxDeps(client, simulator), sender.tab?.id, outcome, conversation);
-    void sendNext(client, simulator).catch(() => {});
+    // A reload the send held back comes before the next send.
+    void update(sender).then((found) => (found === "reloading" ? undefined : sendNext(client, simulator))).catch(() => {});
     return OK;
   },
   async refreshResult(request, sender) {

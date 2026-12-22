@@ -1426,9 +1426,18 @@ class OutboxSend(ApiModel):
     """With ``ship-by-extended``: the new date in epoch seconds, as Etsy's dialog writes it."""
     attachments: list[ExtensionAttachment]
     """A proof's images, attached before the words."""
-    approved_at: int
-    """Epoch seconds. A seller message with these words from then on, with no failure shown on
-    it, is this one already sent: a retry reads the conversation before it presses Send."""
+    since: int
+    """Epoch seconds: when these words were first approved. A seller message with them from
+    then on, with no failure shown on it, is this one already sent: a retry reads the
+    conversation before it presses Send."""
+
+
+class OutboxClaim(ApiModel):
+    """A message the extension may now send, once."""
+
+    send: OutboxSend
+    claim: str
+    """What the report on it repeats."""
 
 
 class SendWatch(ApiModel):
@@ -1445,6 +1454,7 @@ class OutboxSent(ApiModel):
     """The approved message as the extension read it back from the conversation; no message
     for a ship-by date Etsy took."""
 
+    claim: str
     message_id: str | None = Field(default=None, min_length=1)
     text: str = ""
     at: datetime | None = None
@@ -1452,6 +1462,7 @@ class OutboxSent(ApiModel):
 
 
 class OutboxFailed(ApiModel):
+    claim: str
     error: str = Field(min_length=1)
     """What went wrong, in Etsy's words where the page had some."""
     maybe_sent: bool = False

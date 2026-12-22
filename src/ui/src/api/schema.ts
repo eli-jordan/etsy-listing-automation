@@ -1165,8 +1165,8 @@ export interface paths {
     put?: never;
     /**
      * Claim Outbox
-     * @description The extension starts sending the order's approved message; a second claim is refused,
-     *     so it goes once.
+     * @description The extension starts sending the order's approved message, as it reads now; a second
+     *     claim is refused, so it goes once.
      */
     post: operations["claim_outbox_api_extension_outbox__receipt__claim_post"];
     delete?: never;
@@ -1187,6 +1187,7 @@ export interface paths {
     /**
      * Outbox Failed
      * @description The extension couldn't send it: the order's timeline says why, and the seller decides.
+     *     Taken from any build, as a send is.
      */
     post: operations["outbox_failed_api_extension_outbox__receipt__failed_post"];
     delete?: never;
@@ -1208,7 +1209,8 @@ export interface paths {
      * Outbox Sent
      * @description The approved message, read back from the conversation, moves the order as the kind the
      *     seller approved; a ship-by date Etsy took is recorded. Without a message read back, the
-     *     extension checks the order's conversation each minute and its read places the message.
+     *     extension checks the order's conversation each minute and its read places the message. Taken
+     *     from any build: the message went, whatever the app was updated to meanwhile.
      */
     post: operations["outbox_sent_api_extension_outbox__receipt__sent_post"];
     delete?: never;
@@ -9492,8 +9494,22 @@ export interface components {
        */
       versions: components["schemas"]["Version"][];
     };
+    /**
+     * OutboxClaim
+     * @description A message the extension may now send, once.
+     */
+    OutboxClaim: {
+      /**
+       * Claim
+       * @description What the report on it repeats.
+       */
+      claim: string;
+      send: components["schemas"]["OutboxSend"];
+    };
     /** OutboxFailed */
     OutboxFailed: {
+      /** Claim */
+      claim: string;
       /**
        * Error
        * @description What went wrong, in Etsy's words where the page had some.
@@ -9511,12 +9527,6 @@ export interface components {
      * @description A message the seller approved, for the extension to send on Etsy.
      */
     OutboxSend: {
-      /**
-       * Approved At
-       * @description Epoch seconds. A seller message with these words from then on, with no failure shown on
-       *     it, is this one already sent: a retry reads the conversation before it presses Send.
-       */
-      approved_at: number;
       /**
        * Attachments
        * @description A proof's images, attached before the words.
@@ -9548,6 +9558,13 @@ export interface components {
        */
       ship_by_to: number | null;
       /**
+       * Since
+       * @description Epoch seconds: when these words were first approved. A seller message with them from
+       *     then on, with no failure shown on it, is this one already sent: a retry reads the
+       *     conversation before it presses Send.
+       */
+      since: number;
+      /**
        * Text
        * @description Exactly what to send; empty only with a ship-by date whose note is off.
        */
@@ -9564,6 +9581,8 @@ export interface components {
        * @description When Etsy shows it sent.
        */
       at?: string | null;
+      /** Claim */
+      claim: string;
       /** Message Id */
       message_id?: string | null;
       /**
@@ -15001,11 +15020,13 @@ export interface operations {
     requestBody?: never;
     responses: {
       /** @description Successful Response */
-      204: {
+      200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          "application/json": components["schemas"]["OutboxClaim"];
+        };
       };
       /** @description The order has no approved message waiting, or it wasn't claimed */
       409: {
@@ -15030,9 +15051,7 @@ export interface operations {
   outbox_failed_api_extension_outbox__receipt__failed_post: {
     parameters: {
       query?: never;
-      header?: {
-        "X-Extension-Version"?: string | null;
-      };
+      header?: never;
       path: {
         receipt: number;
       };
@@ -15074,9 +15093,7 @@ export interface operations {
   outbox_sent_api_extension_outbox__receipt__sent_post: {
     parameters: {
       query?: never;
-      header?: {
-        "X-Extension-Version"?: string | null;
-      };
+      header?: never;
       path: {
         receipt: number;
       };
@@ -15104,13 +15121,13 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description Etsy wouldn't take that ship-by date */
+      /** @description Validation Error */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Refusal"];
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

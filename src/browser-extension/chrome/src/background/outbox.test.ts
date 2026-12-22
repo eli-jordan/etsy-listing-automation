@@ -1,22 +1,12 @@
 // The worker's side of an approved send (ADR-0079): claim, open the tab, hand the tab its job,
 // report and close; and a tab that never reports given up at a later poll.
 import { describe, expect, it } from "vitest";
-import type { OutboxSend } from "../api";
-import { RECEIPT, fakeApp, seller } from "./fake-app";
-import { GAVE_UP, NEVER_LOADED, OUTBOX_TAB_MS, jobFor, outboxDone, outboxUrl, startOutbox, type OutboxDeps } from "./outbox";
+import { CLAIM, RECEIPT, approvedSend, fakeApp, seller } from "./fake-app";
+import { GAVE_UP, NEVER_LOADED, OUTBOX_TAB_MS, jobFor, outboxDone, outboxRunning, outboxUrl, startOutbox, type OutboxDeps } from "./outbox";
 import { memoryStore } from "./store";
 
 const TEXT = "Hi Hannah, your shirt is on its way!";
-const send = (over: Partial<OutboxSend> = {}): OutboxSend => ({
-  receipt: RECEIPT,
-  kind: "shipped",
-  text: TEXT,
-  conversation_id: 1489203317,
-  ship_by_to: null,
-  attachments: [],
-  approved_at: 1798473600,
-  ...over,
-});
+const send = approvedSend;
 
 function setup(overrides: Parameters<typeof fakeApp>[0] = {}) {
   const { app, calls } = fakeApp(overrides);
@@ -59,7 +49,7 @@ describe("an approved send", () => {
 
     expect(calls).toEqual([["claim", RECEIPT]]);
     expect(opened).toHaveLength(1);
-    expect(await jobFor(deps, 7)).toEqual(send());
+    expect((await jobFor(deps, 7))?.send).toEqual(send());
     expect(await jobFor(deps, 8)).toBeNull();
     expect(await jobFor(deps, undefined)).toBeNull();
   });
@@ -78,14 +68,14 @@ describe("an approved send", () => {
   it("runs in a buyer simulator beside Etsy, each with its own tab", async () => {
     const etsy = setup();
     const simulator = setup();
-    const sim = { ...simulator.deps, store: etsy.deps.store, etsyUrl: "http://localhost:8100" };
+    const sim = { ...simulator.deps, app: fakeApp({ outboxClaim: async (receipt) => ({ claim: CLAIM, send: send({ receipt, conversation_id: null }) }) }).app, store: etsy.deps.store, etsyUrl: "http://localhost:8100" };
     await startOutbox(etsy.deps, [send()]);
 
     expect(await startOutbox(sim, [send({ receipt: 9000000001, conversation_id: null })])).toBe(9000000001);
 
     expect(simulator.opened).toEqual(["http://localhost:8100/your/orders/sold?order_id=9000000001#studio-assist-outbox=9000000001"]);
-    expect((await jobFor(etsy.deps, 7))?.receipt).toBe(RECEIPT);
-    expect((await jobFor(sim, 7))?.receipt).toBe(9000000001);
+    expect((await jobFor(etsy.deps, 7))?.send.receipt).toBe(RECEIPT);
+    expect((await jobFor(sim, 7))?.send.receipt).toBe(9000000001);
   });
 
   it("goes one at a time", async () => {
@@ -105,7 +95,7 @@ describe("an approved send", () => {
 
     expect(calls.at(-1)).toEqual([
       "outboxSent",
-      { receipt: RECEIPT, message_id: "seller-abc", text: TEXT, at: "2026-12-03T11:58:00.000Z" },
+      { receipt: RECEIPT, claim: CLAIM, message_id: "seller-abc", text: TEXT, at: "2026-12-03T11:58:00.000Z" },
     ]);
     expect(captured).toEqual([{ receipt: RECEIPT, messages: [message], conversation: "1489203317" }]);
     expect(closed).toEqual([7]);
@@ -133,7 +123,7 @@ describe("an approved send", () => {
 
     await outboxDone(deps, 7, { ok: false, error: "Etsy said: no", maybeSent: true });
 
-    expect(calls.at(-1)).toEqual(["outboxFailed", { receipt: RECEIPT, error: "Etsy said: no", maybe_sent: true }]);
+    expect(calls.at(-1)).toEqual(["outboxFailed", { receipt: RECEIPT, claim: CLAIM, error: "Etsy said: no", maybe_sent: true }]);
     expect(closed).toEqual([7]);
   });
 
@@ -155,7 +145,7 @@ describe("an approved send", () => {
 
     expect(await startOutbox(deps, [send({ receipt: 2 })])).toBe(2);
 
-    expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, error: GAVE_UP, maybe_sent: true }]);
+    expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, claim: CLAIM, error: GAVE_UP, maybe_sent: true }]);
     expect(closed).toEqual([7]);
   });
 
@@ -166,7 +156,7 @@ describe("an approved send", () => {
 
     await startOutbox(deps, []);
 
-    expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, error: NEVER_LOADED, maybe_sent: false }]);
+    expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, claim: CLAIM, error: NEVER_LOADED, maybe_sent: false }]);
     expect(closed).toEqual([7]);
   });
 
@@ -180,7 +170,74 @@ describe("an approved send", () => {
 
     expect(calls.at(-1)).toEqual([
       "outboxFailed",
-      { receipt: RECEIPT, error: "Chrome didn't open Etsy: no window", maybe_sent: false },
+      { receipt: RECEIPT, claim: CLAIM, error: "Chrome didn't open Etsy: no window", maybe_sent: false },
     ]);
+  });
+
+  it("sends what the claim answers, not what the poll listed before the seller edited it", async () => {
+    const edited = send({ text: "Hi Hannah, it shipped today." });
+    const { deps } = setup({ outboxClaim: async () => ({ send: edited, claim: CLAIM }) });
+
+    await startOutbox(deps, [send()]);
+
+    expect((await jobFor(deps, 7))?.send).toEqual(edited);
+  });
+
+  it("goes on to the next when the app refuses the first", async () => {
+    const { deps } = setup({
+      outboxClaim: async (receipt) => {
+        if (receipt === RECEIPT) throw new Error("This order has no approved message due to send.");
+        return { send: send({ receipt }), claim: CLAIM };
+      },
+    });
+
+    expect(await startOutbox(deps, [send(), send({ receipt: 2 })])).toBe(2);
+  });
+
+  it("claims one message when two polls start at once", async () => {
+    const { deps, calls, opened } = setup();
+
+    await Promise.all([startOutbox(deps, [send()]), startOutbox(deps, [send({ receipt: 2 })])]);
+
+    expect(calls).toEqual([["claim", RECEIPT]]);
+    expect(opened).toHaveLength(1);
+  });
+
+  it("gives no job to a page that loads after the send is given up", async () => {
+    const { deps, later } = setup();
+    await startOutbox(deps, [send()]);
+    later(OUTBOX_TAB_MS);
+
+    expect(await jobFor(deps, 7)).toBeNull();
+  });
+
+  it("holds back a reload while it runs", async () => {
+    const { deps } = setup();
+    await startOutbox(deps, [send()]);
+    expect(await outboxRunning(deps.store, deps.now())).toBe(true);
+
+    await outboxDone(deps, 7, { ok: true, message: null, messages: [] });
+
+    expect(await outboxRunning(deps.store, deps.now())).toBe(false);
+  });
+
+  it("tells an app that was restarting at the next poll, before the next send", async () => {
+    let up = false;
+    const heard: unknown[] = [];
+    const { deps, closed } = setup({
+      outboxSent: async (receipt, body) => {
+        if (!up) throw new TypeError("Failed to fetch");
+        heard.push({ receipt, ...body });
+      },
+    });
+    await startOutbox(deps, [send()]);
+    await outboxDone(deps, 7, { ok: true, message: null, messages: [] });
+    expect(closed).toEqual([7]);
+    expect(await startOutbox(deps, [send({ receipt: 2 })])).toBeNull();
+    up = true;
+
+    expect(await startOutbox(deps, [send({ receipt: 2 })])).toBe(2);
+
+    expect(heard).toEqual([{ receipt: RECEIPT, claim: CLAIM, text: "" }]);
   });
 });

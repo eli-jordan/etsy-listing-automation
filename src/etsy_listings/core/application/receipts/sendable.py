@@ -75,6 +75,12 @@ class Sendable:
             return self._follow_up_due(now)
         return follow_up
 
+    def sends(self, kind: PanelKind, now: datetime) -> bool:
+        """Whether ``kind`` is a message the order sends now, stricter than :meth:`inserts`: the
+        extension sends an approval with nobody watching, so what has moved on since the seller
+        approved it stops it."""
+        return kind in self.custom if self.found.phase == "custom" else kind == self.due(now)
+
     @property
     def _custom_due(self) -> BuyerMessageKind | None:
         return self.custom[0] if self.custom else None

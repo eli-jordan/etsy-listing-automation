@@ -67,6 +67,18 @@ def _poll(client: TestClient) -> list[dict[str, object]]:
     return list(client.get("/api/extension/send-watch").json()["outbox"])
 
 
+def _claim(client: TestClient) -> str:
+    answer = client.post(f"{OUTBOX}/claim")
+    assert answer.status_code == 200, answer.text
+    return str(answer.json()["claim"])
+
+
+def _report(client: TestClient, how: str, **body: object) -> None:
+    """The extension claims the approved message, then says how the send went."""
+    answer = client.post(f"{OUTBOX}/{how}", json={"claim": _claim(client), **body})
+    assert answer.status_code == 204, answer.text
+
+
 def _step(page: dict[str, object], kind: str) -> dict[str, object]:
     follow_up = page["follow_up"]
     assert isinstance(follow_up, dict)
@@ -98,7 +110,7 @@ def test_an_approved_message_is_sent_once_and_moves_the_order_as_its_kind(
         "Shipped note",
     )
     [send] = _poll(client)
-    assert abs(send.pop("approved_at") - datetime.now(UTC).timestamp()) < 60
+    assert abs(send.pop("since") - datetime.now(UTC).timestamp()) < 60
     assert send == {
         "receipt": RECEIPT,
         "kind": "shipped",
@@ -109,13 +121,13 @@ def test_an_approved_message_is_sent_once_and_moves_the_order_as_its_kind(
     }
     assert client.get(PAGE).json()["extension"]["online"]
 
-    assert client.post(f"{OUTBOX}/claim").status_code == 204
+    claim = _claim(client)
     assert client.post(f"{OUTBOX}/claim").status_code == 409
     assert _poll(client) == []
     assert client.get(PAGE).json()["outgoing"]["state"] == "sending"
     assert client.get("/api/orders").json()["orders"][0]["outbox"] == "sending"
 
-    read_back = {"message_id": "13021991700", "text": EDITED, "at": NOW.isoformat()}
+    read_back = {"claim": claim, "message_id": "13021991700", "text": EDITED, "at": NOW.isoformat()}
     assert client.post(f"{OUTBOX}/sent", json=read_back).status_code == 204
 
     page = client.get(PAGE).json()
@@ -152,9 +164,9 @@ def test_an_approved_message_is_no_longer_asked_for_while_it_goes(client: TestCl
         "Shipped note on its way",
         "Shipped note on its way to Sam",
     )
-    client.post(f"{OUTBOX}/claim")
+    claim = _claim(client)
     assert client.get(PAGE).json()["next_step"]["body"] == "Chrome is sending it on Etsy now."
-    client.post(f"{OUTBOX}/failed", json={"error": "No Send button"})
+    client.post(f"{OUTBOX}/failed", json={"claim": claim, "error": "No Send button"})
     assert client.get(PAGE).json()["next_step"]["body"] == (
         "Etsy didn't take it yet. Chrome tries again soon."
     )
@@ -163,8 +175,7 @@ def test_an_approved_message_is_no_longer_asked_for_while_it_goes(client: TestCl
 @pytest.mark.usefixtures("shipped")
 def test_a_send_etsy_hasnt_shown_yet_isnt_asked_for_again(client: TestClient) -> None:
     _approve(client)
-    client.post(f"{OUTBOX}/claim")
-    client.post(f"{OUTBOX}/sent", json={})
+    _report(client, "sent")
 
     step = client.get(PAGE).json()["next_step"]
 
@@ -178,8 +189,7 @@ def test_a_send_etsy_hasnt_shown_yet_isnt_asked_for_again(client: TestClient) ->
 @pytest.mark.usefixtures("shipped")
 def test_a_send_that_failed_for_good_asks_for_the_seller_again(client: TestClient) -> None:
     _approve(client)
-    client.post(f"{OUTBOX}/claim")
-    client.post(f"{OUTBOX}/failed", json={"error": "Etsy said: no", "maybe_sent": True})
+    _report(client, "failed", error="Etsy said: no", maybe_sent=True)
 
     assert client.get(PAGE).json()["next_step"]["kind"] == "due_message"
     assert _row(client)["group"] == "needs_you"
@@ -188,13 +198,9 @@ def test_a_send_that_failed_for_good_asks_for_the_seller_again(client: TestClien
 @pytest.mark.usefixtures("shipped")
 def test_a_failure_waits_for_the_seller_who_can_put_it_aside(client: TestClient) -> None:
     _approve(client)
-    client.post(f"{OUTBOX}/claim")
 
-    failed = client.post(
-        f"{OUTBOX}/failed", json={"error": "Etsy said: message not sent", "maybe_sent": True}
-    )
+    _report(client, "failed", error="Etsy said: message not sent", maybe_sent=True)
 
-    assert failed.status_code == 204
     outgoing = client.get(PAGE).json()["outgoing"]
     assert (outgoing["state"], outgoing["error"], outgoing["maybe_sent"]) == (
         "failed",
@@ -210,9 +216,8 @@ def test_a_failure_waits_for_the_seller_who_can_put_it_aside(client: TestClient)
 @pytest.mark.usefixtures("shipped")
 def test_a_failure_before_the_press_is_retried_in_a_minute(client: TestClient) -> None:
     _approve(client)
-    client.post(f"{OUTBOX}/claim")
 
-    client.post(f"{OUTBOX}/failed", json={"error": "No Send button"})
+    _report(client, "failed", error="No Send button")
 
     outgoing = client.get(PAGE).json()["outgoing"]
     assert (outgoing["state"], outgoing["error"]) == ("retrying", "No Send button")
@@ -224,8 +229,7 @@ def test_a_failure_before_the_press_is_retried_in_a_minute(client: TestClient) -
 @pytest.mark.usefixtures("shipped")
 def test_trying_again_approves_it_anew(client: TestClient) -> None:
     _approve(client)
-    client.post(f"{OUTBOX}/claim")
-    client.post(f"{OUTBOX}/failed", json={"error": "No Send button"})
+    _report(client, "failed", error="No Send button")
 
     again = _approve(client)
 
@@ -273,8 +277,11 @@ def test_only_a_message_the_order_could_send_is_approved(
 def test_the_extension_reports_only_what_it_claimed(client: TestClient) -> None:
     _approve(client)
 
-    assert client.post(f"{OUTBOX}/failed", json={"error": "x"}).status_code == 409
-    sent = client.post(f"{OUTBOX}/sent", json={"message_id": "1", "text": EDITED})
+    unclaimed = {"claim": "made-up", "error": "x"}
+    assert client.post(f"{OUTBOX}/failed", json=unclaimed).status_code == 409
+    sent = client.post(
+        f"{OUTBOX}/sent", json={"claim": "made-up", "message_id": "1", "text": EDITED}
+    )
     assert sent.status_code == 409
 
 
@@ -284,9 +291,8 @@ def test_a_send_with_nothing_read_back_waits_for_the_conversations_read(
 ) -> None:
     """A first message started from the order: the tab never showed the conversation."""
     _approve(client)
-    client.post(f"{OUTBOX}/claim")
 
-    assert client.post(f"{OUTBOX}/sent", json={}).status_code == 204
+    _report(client, "sent")
 
     page = client.get(PAGE).json()
     assert page["outgoing"]["state"] == "sent"
@@ -301,8 +307,7 @@ def test_a_send_read_back_later_says_when_it_was_approved_and_sent(
     client: TestClient, workspace: Workspace
 ) -> None:
     _approve(client)
-    client.post(f"{OUTBOX}/claim")
-    client.post(f"{OUTBOX}/sent", json={})
+    _report(client, "sent")
     read = datetime.now(UTC)
     ConversationStore(workspace).append(
         RECEIPT,
@@ -350,8 +355,7 @@ def test_a_new_ship_by_date_goes_with_its_note(client: TestClient, workspace: Wo
         note,
         int(to.timestamp()),
     )
-    client.post(f"{OUTBOX}/claim")
-    assert client.post(f"{OUTBOX}/sent", json={}).status_code == 204
+    _report(client, "sent")
 
     page = client.get(PAGE).json()
     assert datetime.fromisoformat(page["ship_by"]["due"]) == to
@@ -429,3 +433,26 @@ def test_a_ship_by_date_moved_on_etsy_by_hand_isnt_moved_again(
 
     assert page["outgoing"] is None
     assert _poll(client) == []
+
+
+@pytest.mark.usefixtures("shipped")
+def test_the_claim_answers_the_words_approved_since_the_poll(client: TestClient) -> None:
+    _approve(client)
+    _poll(client)
+    _approve(client, text="Hi Sam, it shipped today.")
+
+    claimed = client.post(f"{OUTBOX}/claim").json()
+
+    assert claimed["send"]["text"] == "Hi Sam, it shipped today."
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_send_is_reported_though_the_app_was_updated_meanwhile(client: TestClient) -> None:
+    _approve(client)
+    claim = _claim(client)
+    old = {"X-Extension-Version": "an-older-build"}
+
+    assert client.post(f"{OUTBOX}/claim", headers=old).json()["detail"]["expected"] == BUILD
+    sent = client.post(f"{OUTBOX}/sent", json={"claim": claim}, headers=old)
+
+    assert sent.status_code == 204

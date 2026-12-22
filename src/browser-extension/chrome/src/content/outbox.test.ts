@@ -23,8 +23,9 @@ const send: OutboxSend = {
   conversation_id: null,
   ship_by_to: null,
   attachments: [],
-  approved_at: 1798473600,
+  since: 1798473600,
 };
+const UNTIL = 1798473780000;
 const SENT: SendOutcome = { ok: true, message: null, messages: [] };
 
 let done: unknown[];
@@ -32,7 +33,7 @@ let done: unknown[];
 beforeEach(() => {
   done = [];
   ask.mockImplementation(async (request: { type: string }) => {
-    if (request.type === "outboxJob") return { ok: true, job: { send, files: [] } };
+    if (request.type === "outboxJob") return { ok: true, job: { send, files: [], until: UNTIL } };
     done.push(request);
     return { ok: true };
   });
@@ -56,7 +57,7 @@ describe("a tab's send", () => {
     await Promise.all([first, second]);
 
     expect(sends.sendInConversation).toHaveBeenCalledTimes(1);
-    expect(sends.sendInConversation).toHaveBeenCalledWith(document, expect.objectContaining({ receipt: RECEIPT, since: new Date(1798473600 * 1000) }));
+    expect(sends.sendInConversation).toHaveBeenCalledWith(document, expect.objectContaining({ receipt: RECEIPT, since: new Date(1798473600 * 1000) }), { until: UNTIL });
     expect(done).toEqual([{ type: "outboxDone", outcome: SENT, conversation: "1489203317" }]);
   });
 
@@ -66,7 +67,21 @@ describe("a tab's send", () => {
 
     await runOutboxJob();
 
-    expect(sends.sendFromOrder).toHaveBeenCalledWith(document, { receipt: RECEIPT, text: send.text, files: [] });
+    expect(sends.sendFromOrder).toHaveBeenCalledWith(document, { receipt: RECEIPT, text: send.text, files: [] }, { until: UNTIL });
     expect(done).toEqual([{ type: "outboxDone", outcome: SENT, conversation: null }]);
+  });
+
+  it("reports a job the app couldn't hand over as not sent, rather than leaving it to time out", async () => {
+    ask.mockImplementation(async (request: { type: string }) => {
+      if (request.type === "outboxJob") return { ok: false, error: "/api/mockup-preview: HTTP 500" };
+      done.push(request);
+      return { ok: true };
+    });
+
+    await runOutboxJob();
+
+    expect(done).toEqual([
+      { type: "outboxDone", outcome: { ok: false, error: "/api/mockup-preview: HTTP 500", maybeSent: false }, conversation: null },
+    ]);
   });
 });

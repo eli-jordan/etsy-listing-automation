@@ -4,7 +4,7 @@ no page or list decides the phase itself."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cached_property
@@ -87,10 +87,8 @@ class _Context:
     settings: Settings
     currency: str
     now: datetime
-    given_up: frozenset[int]
-    """The orders whose approved message failed for good."""
-    going: dict[int, outbox.Outgoing]
-    """The orders whose approved message is on its way, needing nothing from the seller."""
+    outgoing: Mapping[int, outbox.Outgoing]
+    """Each order's message the seller approved, until the conversation shows it."""
 
 
 @dataclass(frozen=True)
@@ -122,9 +120,15 @@ class ReceiptShown:
         return custom.next if custom else None
 
     @property
+    def outgoing(self) -> outbox.Outgoing | None:
+        """The message the seller approved, on its way or failed for good."""
+        return self._context.outgoing.get(self.receipt.receipt)
+
+    @property
     def going(self) -> outbox.Outgoing | None:
         """The message the seller approved, on its way: what it asked of them is done."""
-        return self._context.going.get(self.receipt.receipt)
+        found = self.outgoing
+        return None if self.send_failed else found
 
     @cached_property
     def ship_by_risk(self) -> str | None:
@@ -149,7 +153,7 @@ class ReceiptShown:
     @property
     def send_failed(self) -> bool:
         """The message the seller approved failed for good: it waits for them."""
-        return self.receipt.receipt in self._context.given_up
+        return self.outgoing is not None and self.outgoing.state == "failed"
 
     @property
     def group(self) -> Group:
@@ -247,12 +251,16 @@ class ReceiptShown:
 def receipt_shown(workspace: Workspace, receipt: int, *, now: datetime) -> ReceiptShown | None:
     """``None`` when the workspace has no order for the receipt."""
     found = load(workspace, receipt)
-    return None if found is None else _shown(_context(workspace, now), found)
+    if found is None:
+        return None
+    outgoing = outbox.outgoing(workspace, receipt, now=now)
+    context = _context(workspace, now, {receipt: outgoing} if outgoing is not None else {})
+    return _shown(context, found)
 
 
 def listed(workspace: Workspace, *, now: datetime) -> list[ReceiptShown]:
     """Every receipt as it reads now, by receipt number."""
-    context = _context(workspace, now)
+    context = _context(workspace, now, outbox.all_outgoing(workspace, now=now))
     return [_shown(context, found) for found in load_all(workspace)]
 
 
@@ -265,14 +273,15 @@ def waiting_on_seller(workspace: Workspace, *, now: datetime) -> list[ReceiptSho
     return [*custom, *(s for s in waiting if s.phase != "custom")]
 
 
-def _context(workspace: Workspace, now: datetime) -> _Context:
+def _context(
+    workspace: Workspace, now: datetime, outgoing: Mapping[int, outbox.Outgoing]
+) -> _Context:
     return _Context(
         workspace,
         workspace.capture_settings(),
         workspace.defaults.etsy.currency,
         now,
-        outbox.given_up(workspace, now=now),
-        outbox.on_its_way(workspace, now=now),
+        outgoing,
     )
 
 

@@ -18,7 +18,8 @@ naming the order, the message kind and its words, and an approval sends once.
 - **The app keeps an outbox.** An approval is a record per receipt (`approved → sending →
   sent | retrying | failed`). The extension's per-minute send-watch poll returns what is approved; it
   claims one before sending, and a claim is refused unless the record is still approved, so a
-  second Chrome or a retried poll can't send it twice.
+  second Chrome or a retried poll can't send it twice. The claim answers what to send and a
+  token the report repeats, so a Chrome whose claim timed out can't report on a later one.
 - **Sent means read back.** A message counts as sent once the extension reads it back from the
   conversation, and that read is what moves the order (the kind the seller approved, applied as
   ADR-0070 applies a send). A claim with no report within five minutes, or a press with no read
