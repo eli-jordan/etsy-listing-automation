@@ -136,6 +136,9 @@
   }
 }
 
+/* The order page, wide enough for its two columns (pages/orders/orders.css). */
+@custom-variant two-columns (@media (min-width: 1100px));
+
 /* The phone lists' chevron, a rotated corner: on its own, or as a row's after:chevron. */
 @utility chevron {
   flex: none;

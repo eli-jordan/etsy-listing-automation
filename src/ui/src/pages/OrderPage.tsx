@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useParams } from "react-router-dom";
 import { isCustomOrder, type OrderPage } from "../api/orders";
 import { useIsPhone } from "../phone/usePhone";
@@ -49,11 +49,30 @@ function OrderTop({ page }: { page: OrderPage }) {
   );
 }
 
-/** One layout for every order and status: the design (a regular order's item) and the buyer
- * (its facts) on the left; the Next card, then the timeline, on the right. A custom order's
- * proof steps own the Next card until it ships, then its follow-ups do, as they do a regular
- * order's from the start. A phone stacks them under the order's picture (interactions,
- * *Phone*). */
+// The padding a column's negative margin takes back keeps focus rings and the cards' shadows
+// clear of the edges it scrolls under.
+const LEFT_COLUMN =
+  "two-columns:-mt-1 two-columns:-mr-5 two-columns:-ml-1 two-columns:h-[calc(100%+var(--space-1))] two-columns:overflow-y-auto two-columns:pt-1 two-columns:pb-4 two-columns:pl-1";
+const RIGHT_COLUMN =
+  "flex flex-col gap-3 two-columns:-mx-3 two-columns:-mt-1 two-columns:overflow-y-auto two-columns:px-3 two-columns:pt-1";
+
+/** Its scroller reaches into the gap beside it and its content keeps the column's own width, so
+ * a scrollbar takes no room from the pictures. */
+function LeftColumn({ children }: { children: ReactNode }) {
+  return (
+    <div className="ox-left @container min-w-0">
+      <div className={LEFT_COLUMN}>
+        <div className="flex w-[100cqw] flex-col gap-3">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** One layout for every order and status: the head, then the design (a regular order's item) and
+ * the buyer (its facts) on the left; the Next card, then the timeline, on the right. Each column
+ * scrolls by itself, and a narrow window stacks them. A custom order's proof steps own the Next
+ * card until it ships, then its follow-ups do, as they do a regular order's from the start. A
+ * phone stacks them under the order's picture (interactions, *Phone*). */
 function OrderView({ receipt }: { receipt: number }) {
   const { page, error } = useOrderPage(receipt);
   usePageUsable(Boolean(page));
@@ -108,22 +127,18 @@ function OrderView({ receipt }: { receipt: number }) {
         {dialog}
       </>
     );
-  // A narrow window (a laptop window at half width) stacks the design above the Next card and
-  // the timeline, and the page scrolls.
   return (
-    <div className="flex h-[calc(100vh-2*var(--space-6))] min-h-[560px] flex-col [@media(max-width:1100px)]:h-auto">
-      <div className="mb-3 flex flex-none flex-col gap-2">
-        <OrderTop page={page} />
-      </div>
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(380px,44%)] gap-4 [@media(max-width:1100px)]:grid-cols-[minmax(0,1fr)]">
-        <div className="ox-left flex min-h-0 flex-col gap-3 overflow-auto pr-[2px] [@media(max-width:1100px)]:overflow-visible">
-          {left}
+    <div className="ox-page flex flex-col gap-4 two-columns:grid two-columns:min-h-0 two-columns:flex-1 two-columns:grid-cols-[minmax(0,1fr)_minmax(380px,44%)] two-columns:grid-rows-[minmax(0,1fr)] two-columns:gap-6">
+      <LeftColumn>
+        <div className="flex flex-col gap-2">
+          <OrderTop page={page} />
         </div>
-        <aside className="flex min-h-0 flex-col gap-3" aria-label="Next step and timeline">
-          {next}
-          {timeline}
-        </aside>
-      </div>
+        {left}
+      </LeftColumn>
+      <aside className={RIGHT_COLUMN} aria-label="Next step and timeline">
+        {next}
+        {timeline}
+      </aside>
       {dialog}
     </div>
   );
