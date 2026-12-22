@@ -6,7 +6,7 @@ import { usePager } from "../../../phone/usePager";
 import { landingIndex, usePhoneAddress } from "./phoneAddress";
 
 const PILL =
-  "absolute right-3 bottom-10 flex items-center gap-1 rounded-pill px-[10px] py-[4px] text-sm font-semibold text-bg [background:rgb(32_30_29/55%)]";
+  "absolute right-3 bottom-10 flex items-center gap-1 rounded-pill px-[10px] py-[4px] text-sm font-semibold text-bg [background:rgb(32_30_29/68%)]";
 
 /**
  * The listing's gallery across the top of its phone page (plan P4): one picture at a time, swiped

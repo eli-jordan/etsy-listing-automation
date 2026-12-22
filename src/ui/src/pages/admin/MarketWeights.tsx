@@ -7,9 +7,9 @@ import "./marketWeights.css";
 const SEG = [
   "var(--color-accent-600)",
   "var(--color-accent-400)",
-  "var(--color-accent-2-600)",
+  "var(--color-accent-2-700)",
   "var(--color-accent-2-400)",
-  "var(--color-neutral-600)",
+  "var(--color-neutral-700)",
   "var(--color-neutral-400)",
 ];
 const edgesOf = (shares: number[]) =>
@@ -109,7 +109,7 @@ export function MarketWeights({
         {shares.map((share, i) => (
           <span
             key={METRICS[i]?.key}
-            className="flex items-center justify-center overflow-hidden text-sm font-bold whitespace-nowrap text-bg first:rounded-l-sm nth-6:rounded-r-sm"
+            className="flex items-center justify-center overflow-hidden text-sm font-bold whitespace-nowrap text-bg even:text-text first:rounded-l-sm nth-6:rounded-r-sm"
             style={{ width: `${share}%`, background: SEG[i] }}
             title={`${METRICS[i]?.label}: ${share}%`}
           >

@@ -1,6 +1,6 @@
 /** Class strings the Backup section's parts share. */
 
-export const SUB = "block text-sm leading-[1.4] text-neutral-600";
+export const SUB = "block text-sm leading-[1.4] text-ink-soft";
 export const RUNNING = "m-0 mt-2 flex items-center gap-[6px] text-md text-neutral-700";
 export const WARN_TINT = "bg-[color-mix(in_srgb,var(--color-warning)_18%,var(--color-bg))]";
 
@@ -28,5 +28,5 @@ export const DIALOG_FOOT =
 export const DIALOG_BUTTON = "phone:min-h-[46px] phone:w-full phone:justify-center";
 export const FACTS =
   "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-[6px] rounded-sm bg-surface px-4 py-3 text-md";
-export const FACT_TERM = "text-neutral-600";
+export const FACT_TERM = "text-ink-soft";
 export const FACT_DETAIL = "m-0 min-w-0 tabular-nums";

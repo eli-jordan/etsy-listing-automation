@@ -279,7 +279,7 @@ export function StoragePipeline({
         </li>
         <li className="grid [align-content:start] gap-2">
           {view.copies.length === 0 && (
-            <span className={`${NODE} text-sm leading-[1.4] text-neutral-600`}>
+            <span className={`${NODE} text-sm leading-[1.4] text-ink-faint`}>
               No destinations. A failed disk loses the backups too.
             </span>
           )}
@@ -341,7 +341,7 @@ export function History({
       title="Backup history"
       lede={`Every backup from the last ${retention.keep_within_days} days, then the latest of each week for ${retention.weekly} weeks and of each month for ${retention.monthly} months.`}
     >
-      <table className="bk-table w-full table-fixed border-collapse text-md [&_th]:px-3 [&_th]:pt-0 [&_th]:pb-2 [&_th]:text-left [&_th]:text-sm [&_th]:font-semibold [&_th]:text-neutral-600 [&_th]:border-b [&_th]:border-b-divider [&_td]:py-2 [&_td]:px-3 [&_td]:align-top [&_td]:border-b [&_td]:border-b-divider [&_tr:last-child_td]:[border-bottom:0] [&_.bk-num]:text-right [&_.bk-num]:[font-variant-numeric:tabular-nums] [&_.bk-num]:whitespace-nowrap phone:block phone:[&_tbody]:block phone:[&_colgroup]:hidden phone:[&_thead]:absolute phone:[&_thead]:w-[1px] phone:[&_thead]:h-[1px] phone:[&_thead]:overflow-hidden phone:[&_thead]:[clip-path:inset(50%)] phone:[&_thead]:whitespace-nowrap phone:[&_td]:block phone:[&_td]:p-0 phone:[&_td]:[border:0]">
+      <table className="bk-table w-full table-fixed border-collapse text-md [&_th]:px-3 [&_th]:pt-0 [&_th]:pb-2 [&_th]:text-left [&_th]:text-sm [&_th]:font-semibold [&_th]:text-ink-faint [&_th]:border-b [&_th]:border-b-divider [&_td]:py-2 [&_td]:px-3 [&_td]:align-top [&_td]:border-b [&_td]:border-b-divider [&_tr:last-child_td]:[border-bottom:0] [&_.bk-num]:text-right [&_.bk-num]:[font-variant-numeric:tabular-nums] [&_.bk-num]:whitespace-nowrap phone:block phone:[&_tbody]:block phone:[&_colgroup]:hidden phone:[&_thead]:absolute phone:[&_thead]:w-[1px] phone:[&_thead]:h-[1px] phone:[&_thead]:overflow-hidden phone:[&_thead]:[clip-path:inset(50%)] phone:[&_thead]:whitespace-nowrap phone:[&_td]:block phone:[&_td]:p-0 phone:[&_td]:[border:0]">
         <colgroup>
           <col className="w-[200px]" />
           <col />
@@ -387,7 +387,7 @@ export function History({
                   </span>
                   <span className={`${SUB} mt-[2px]`}>{detail}</span>
                 </td>
-                <td className="bk-num phone:[grid-area:2/2] phone:text-md phone:before:text-neutral-600 phone:before:content-['Added_']">
+                <td className="bk-num phone:[grid-area:2/2] phone:text-md phone:before:text-ink-faint phone:before:content-['Added_']">
                   {bytes(run.data_added)}
                 </td>
                 <td className="phone:[grid-area:1/2] phone:[justify-self:end]">

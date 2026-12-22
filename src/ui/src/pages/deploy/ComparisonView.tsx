@@ -37,7 +37,7 @@ const CAPTION = "mt-[3px] text-2xs leading-[1.25] text-ink-soft";
 const BADGE =
   "absolute inset-x-[4px] bottom-[4px] rounded-[3px] text-center text-2xs leading-[16px] font-bold";
 const BADGES = {
-  new: `${BADGE} dv-thumb__badge--new bg-accent-2 text-bg`,
+  new: `${BADGE} dv-thumb__badge--new bg-accent-2-700 text-bg`,
   moved: `${BADGE} dv-thumb__badge--moved bg-neutral-100 text-neutral-800`,
   gone: `${BADGE} dv-thumb__badge--gone bg-danger text-bg`,
 };
