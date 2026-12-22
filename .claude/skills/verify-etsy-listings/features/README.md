@@ -117,13 +117,13 @@ Orders:
 
 - [Orders page](./custom-orders.md): every order (custom and regular), search, filters, groups, ship-by dates, the Follow-up messages tab and Sync.
 - [Order page statuses](./order-statuses.md): the order page in each of the 16 seeded orders.
-- [Order tools](./order-tools.md): design editor, Adjust mockup, Not right?, timeline filters, the order's one agent thread, blocked print-file actions and the Send proof hand-off.
+- [Order tools](./order-tools.md): design editor, Adjust mockup, Not right?, timeline filters, the order's one agent thread, blocked print-file actions and reviewing and approving the message to send.
 
 Other surfaces:
 
 - [Phone layouts](./phone.md): where phones differ: the bottom bar and More menu, cards and swipes, filters, pull-to-refresh, portrait and sideways.
-- [The CLI](./cli.md): `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `backup`, `marigold` and `design`.
-- [Studio assist extension](./extension.md): the popup, the chip and tray on a conversation and the order-page hand-off.
+- [The CLI](./cli.md): `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `backup`, `marigold`, `design`, `simulator` and `perf-dashboard`.
+- [Studio assist extension](./extension.md): the popup, the chip and tray on a conversation, sending the messages the seller approves, and the Open on Etsy fallback.
 
 ## Proven live
 
@@ -154,11 +154,13 @@ Maintenance pass on 2026-12-04, on one-thread-per-order (cfc5ba11) merged with m
 
 Maintenance pass on 2026-12-20, on origin/main at 71fdae032 (evidence in `<runs>\m20f\`, `m20c\`, `m20g\`): `--fake` runs drove every feature file at least once with `order_statuses.py`, `order_pick_a_proof.py`, `extension_panel.py` and scratch journeys following each file's recipe; `j.order` and `j.conversation` now read `.state/state.db`. No real run this pass: the real journeys' changed tab locator was driven only in `--fake` scratch journeys.
 
+Maintenance pass on 2026-12-22, on t3/extension-message-review-design at ca8f78ae, on a Mac (evidence in `<runs>/m22f/` to `m22n/` and `m22x/` under `$TMPDIR/verify-etsy-listings`): `--fake` runs drove every feature file at least once with `order_statuses.py`, `order_pick_a_proof.py`, `extension_panel.py` and scratch journeys following each file's recipe. `m22x` (`--extension`) approved Hannah's proof and watched the run's extension claim it, fail on the unreachable Etsy page and retry. Chromium now launches without the back/forward cache and without display-paced frames, `verify.py cli` honours `--run` and `--stdin` before NAME, and `j.outbox` reads the approved message. No real run this pass.
+
 Earlier runs:
 
-- [order-tools](./order-tools.md) (`--fake` run): the design editor, mockup position and Send proof hand-off on Pick a proof, through `journeys/order_pick_a_proof.py`.
+- [order-tools](./order-tools.md) (`--fake` run): the design editor, mockup position and approving then cancelling the proof message on Pick a proof, through `journeys/order_pick_a_proof.py`.
 - [order-statuses](./order-statuses.md) (all 16 orders) and the groups on [custom-orders](./custom-orders.md), through `journeys/order_statuses.py`.
 - [extension](./extension.md): the popup and panel, through `journeys/extension_panel.py`.
 - [cli](./cli.md): the offline commands, through `verify.py cli` transcripts.
 
-Since the 2026-12-20 pass every feature file has been driven at least once; a recipe step not yet driven says so in its own Gotchas. `/maintain-verification-skill` drives every feature.
+Since the 2026-12-22 pass every feature file has been driven at least once; a recipe step not yet driven says so in its own Gotchas. `/maintain-verification-skill` drives every feature.

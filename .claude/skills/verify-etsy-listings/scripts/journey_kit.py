@@ -95,14 +95,21 @@ class Journey:
         )
         return [json.loads(row) for row in rows]
 
-    def _state_rows(self, sql: str, receipt: int) -> list[str]:
+    def outbox(self, receipt: int) -> dict[str, Any] | None:
+        """The message the seller approved for this order (``state``, ``kind``, ``text``,
+        ``attempts``, ``error`` ...) until it is read back from the conversation, else None."""
+        rows = self._state_rows("SELECT payload_json FROM kv_state WHERE key = ?", "outbox")
+        outgoing = json.loads(rows[0]).get("outgoing", []) if rows else []
+        return next((dict(o) for o in outgoing if o.get("receipt") == receipt), None)
+
+    def _state_rows(self, sql: str, param: int | str) -> list[str]:
         """One column of ``.state/state.db``, opened read-only so a journey never writes it."""
         db = self.workspace / ".state" / "state.db"
         if not db.exists():
             raise OSError(f"{db} does not exist yet")
         conn = sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True, timeout=5)
         try:
-            return [str(row[0]) for row in conn.execute(sql, (receipt,))]
+            return [str(row[0]) for row in conn.execute(sql, (param,))]
         finally:
             conn.close()
 

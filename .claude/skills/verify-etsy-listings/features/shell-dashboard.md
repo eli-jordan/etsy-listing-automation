@@ -5,7 +5,7 @@ The app shell frames every page: the sidebar names the shop and links each area,
 ## Sub-features
 
 - `shell-nav` reaches every area from the sidebar, and the active link is highlighted.
-- `shell-badge` shows how many orders need the seller.
+- `shell-badge` shows how many orders need the seller. An order whose approved message is on its way stops counting until the message is read back, or until its send fails for good.
 - `shell-backup-banner` warns when backups need attention, with a link to Admin's Backup section (`/admin?section=backup`).
 - `dashboard-stats` shows the Draft, Deployed, Live and Dirty counts.
 - `dashboard-new` starts a new listing.
@@ -33,7 +33,7 @@ Preconditions:
 - The badge renders only when the count is above 0, and it appears a moment after the page: wait for it before reading the count. Its `aria-label` (`10 orders need you`) joins the link's accessible name (`Orders 10 orders need you`), so `--name Orders --exact` stops matching the sidebar link once the badge shows; match `Orders` without `--exact`.
 - On a phone the badge is hidden, and Listing Templates, Mockup Templates, Graphic components and Admin move behind `More`; see [phone](./phone.md).
 - The notifications card `Know when an order needs you` (`Turn on notifications`, `Not now`) shows on the Dashboard only in the Home Screen app with push available, so a run cannot show it: report it `verified-unreachable`.
-- The badge reloads on window focus and when an order changes. After a status change in another tab, refocus or reload before asserting the count.
+- The badge reloads on window focus and when an order changes in this tab. After a status change in another tab, or a send the extension finishes, refocus or reload before asserting the count. Approving Mei's shipped note (see [Orders page](./custom-orders.md)) drops it to `9 orders need you`.
 - Stat cards are plain text on desktop and links (`/listings?status=draft`) only on phones; see [phone](./phone.md).
 - The backup banner (`Backups need attention.` with link `Open Backup`) and the Admin nav dot (`img "Backups need attention"`) appear only after a backup has failed, and the banner is hidden on `/admin`. The seed has backups off and in-memory restic never fails on its own, so neither shows in a run: report them `verified-unreachable`.
 - An `IntakeAlert` with `Sync now` appears only after three failed Etsy syncs. Neither mode's receipts fail, so a run cannot show it.
