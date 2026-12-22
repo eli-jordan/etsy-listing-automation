@@ -128,6 +128,63 @@ def test_an_approved_message_is_sent_once_and_moves_the_order_as_its_kind(
     assert client.get("/api/orders").json()["orders"][0]["outbox"] is None
 
 
+def _row(client: TestClient) -> dict[str, Any]:
+    return next(o for o in client.get("/api/orders").json()["orders"] if o["receipt"] == RECEIPT)
+
+
+@pytest.mark.usefixtures("shipped")
+def test_an_approved_message_is_no_longer_asked_for_while_it_goes(client: TestClient) -> None:
+    assert client.get(PAGE).json()["next_step"]["title"] == "Send Sam the shipped note"
+
+    _approve(client)
+
+    page = client.get(PAGE).json()
+    step = page["next_step"]
+    assert (step["kind"], step["title"], step["primary"]) == (
+        "on_its_way",
+        "Shipped note on its way to Sam",
+        None,
+    )
+    assert step["body"] == "Approved. Chrome sends it on Etsy."
+    row = _row(client)
+    assert (row["group"], row["label"], row["next"]) == (
+        "waiting",
+        "Shipped note on its way",
+        "Shipped note on its way to Sam",
+    )
+    client.post(f"{OUTBOX}/claim")
+    assert client.get(PAGE).json()["next_step"]["body"] == "Chrome is sending it on Etsy now."
+    client.post(f"{OUTBOX}/failed", json={"error": "No Send button"})
+    assert client.get(PAGE).json()["next_step"]["body"] == (
+        "Etsy didn't take it yet. Chrome tries again soon."
+    )
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_send_etsy_hasnt_shown_yet_isnt_asked_for_again(client: TestClient) -> None:
+    _approve(client)
+    client.post(f"{OUTBOX}/claim")
+    client.post(f"{OUTBOX}/sent", json={})
+
+    step = client.get(PAGE).json()["next_step"]
+
+    assert (step["kind"], step["body"]) == (
+        "on_its_way",
+        "Sent. The app is checking Etsy's conversation for it.",
+    )
+    assert _row(client)["group"] == "waiting"
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_send_that_failed_for_good_asks_for_the_seller_again(client: TestClient) -> None:
+    _approve(client)
+    client.post(f"{OUTBOX}/claim")
+    client.post(f"{OUTBOX}/failed", json={"error": "Etsy said: no", "maybe_sent": True})
+
+    assert client.get(PAGE).json()["next_step"]["kind"] == "due_message"
+    assert _row(client)["group"] == "needs_you"
+
+
 @pytest.mark.usefixtures("shipped")
 def test_a_failure_waits_for_the_seller_who_can_put_it_aside(client: TestClient) -> None:
     _approve(client)
@@ -301,6 +358,22 @@ def test_a_new_ship_by_date_goes_with_its_note(client: TestClient, workspace: Wo
     assert page["outgoing"]["state"] == "sent"
     watching = send_watch.watching(workspace, now=datetime.now(UTC))
     assert watching.new_conversation
+
+
+def test_a_new_ship_by_date_on_its_way_takes_the_order_off_needs_you(
+    client: TestClient, workspace: Workspace
+) -> None:
+    to = _judys_suggested_date(client, workspace)
+    assert _row(client)["group"] == "needs_you"
+
+    _approve(client, kind="ship-by-extended", text="", ship_by_to=to.isoformat())
+
+    row = _row(client)
+    assert (row["group"], row["next_step"]["kind"], row["next_step"]["title"]) == (
+        "waiting",
+        "on_its_way",
+        "New ship-by date on its way to Judy",
+    )
 
 
 def test_a_ship_by_date_etsy_wouldnt_take_is_refused(

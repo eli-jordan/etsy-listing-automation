@@ -8883,6 +8883,7 @@ export interface components {
        */
       kind:
         | "ship_by"
+        | "on_its_way"
         | "printify_approval"
         | "custom"
         | "due_message"

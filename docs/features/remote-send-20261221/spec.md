@@ -34,6 +34,11 @@ tagged with its kind (*Shipped note*, *Proof 1*), with the proof's images attach
 | Failed | solid red | *Not sent: Etsy's error* · Try again · Copy & open in Etsy · Put aside |
 | Couldn't confirm | solid red | *Couldn't confirm it went: check the conversation* · Open conversation · Try again · Put aside |
 
+While an approved message is on its way (approved, sending, retrying, or sent and not yet read
+back), the order no longer asks for it: its Next step, status and Orders row read *{Kind} on its
+way to {name}* with where the send is, and it leaves Needs you. A new ship-by date on its way
+also ends the ship-by warning. Only a failure for good asks the seller again.
+
 Etsy's alert after the press means it took nothing, so it reads as *Failed*. A press followed by
 silence (no message read back, the tab closed, the PC slept) reads as *Couldn't confirm*, and
 offers no Copy & open, since the message may already be there. *Put aside* drops a failure

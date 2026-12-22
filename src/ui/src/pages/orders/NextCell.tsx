@@ -235,6 +235,12 @@ export function NextCell({ row }: { row: OrderRow }) {
       ) : (
         <Mini title={row.next} body={null} />
       );
+    case "on_its_way":
+      return (
+        <Mini title={step.title} body={null}>
+          {row.outbox && <OutboxNote going={row.outbox} />}
+        </Mini>
+      );
     case "ship_by":
       return <ShipByMini row={row} />;
     case "reply":

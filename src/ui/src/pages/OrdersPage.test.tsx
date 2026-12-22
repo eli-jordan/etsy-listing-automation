@@ -311,6 +311,23 @@ describe("OrdersPage", () => {
     expect(within(row).queryByRole("link", { name: "Review & send" })).not.toBeInTheDocument();
   });
 
+  it("shows a message on its way as the next step, with no Mark as sent", async () => {
+    const step = {
+      ...REGULAR.next_step,
+      kind: "on_its_way" as const,
+      title: "Shipped note on its way to Sam",
+      body: "Approved. Chrome sends it on Etsy.",
+      primary: null,
+    };
+    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "approved", next_step: step }] });
+    renderPage();
+    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
+
+    expect(within(row).getByText("Shipped note on its way to Sam")).toBeInTheDocument();
+    expect(within(row).getByText("Approved, sending soon")).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Mark as sent" })).not.toBeInTheDocument();
+  });
+
   it("marks a message sent from the row, then loads the list again", async () => {
     moves(
       "/api/follow-ups/{receipt}/sent",

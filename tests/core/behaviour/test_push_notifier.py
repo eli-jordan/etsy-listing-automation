@@ -235,7 +235,7 @@ def test_a_ship_by_date_at_risk_pushes_even_when_the_order_already_needed_the_se
 
 def test_a_send_pushes_once_it_is_given_up_and_never_while_it_is_retried(seeded: Shop) -> None:
     jo = seeded.orders.send_failed("Jo", maybe_sent=False)
-    [shipped] = seeded.check()
+    assert seeded.check() == [], "a note the seller approved isn't ready for them again"
     pushed: list[Push] = []
 
     for minutes in (1, 3, 7, 15, 30):
@@ -246,7 +246,6 @@ def test_a_send_pushes_once_it_is_given_up_and_never_while_it_is_retried(seeded:
         )
         pushed += seeded.check()
 
-    assert shipped.title == "Jo's shipped note is ready"
     assert pushed == [
         Push(title="A message to Jo didn't send", body=ITEM, path=f"/orders/{jo}", badge=1)
     ]

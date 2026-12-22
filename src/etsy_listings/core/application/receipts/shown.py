@@ -11,7 +11,7 @@ from functools import cached_property
 from typing import Final, Literal
 
 from etsy_listings.core.application.follow_ups.messages import draft
-from etsy_listings.core.application.receipts import outbox
+from etsy_listings.core.application.receipts import outbox, sent
 from etsy_listings.core.application.receipts.receipt import Phase, Receipt, load, load_all
 from etsy_listings.core.application.receipts.stages import Stage, custom_stages, follow_up_stages
 from etsy_listings.core.application.receipts.timeline import (
@@ -43,7 +43,14 @@ _DELIVERED: Final = 2
 """Where a custom order's stages hand over to the follow-up's: Ordered and Shipped are its own."""
 
 NextKind = Literal[
-    "ship_by", "printify_approval", "custom", "due_message", "reply", "review_request", "standing"
+    "ship_by",
+    "on_its_way",
+    "printify_approval",
+    "custom",
+    "due_message",
+    "reply",
+    "review_request",
+    "standing",
 ]
 """Which step a receipt's Next is, so a page or a list knows which buttons go with it."""
 
@@ -82,6 +89,8 @@ class _Context:
     now: datetime
     given_up: frozenset[int]
     """The orders whose approved message failed for good."""
+    going: dict[int, outbox.Outgoing]
+    """The orders whose approved message is on its way, needing nothing from the seller."""
 
 
 @dataclass(frozen=True)
@@ -112,9 +121,18 @@ class ReceiptShown:
         custom = self._custom_now
         return custom.next if custom else None
 
+    @property
+    def going(self) -> outbox.Outgoing | None:
+        """The message the seller approved, on its way: what it asked of them is done."""
+        return self._context.going.get(self.receipt.receipt)
+
     @cached_property
     def ship_by_risk(self) -> str | None:
-        """Why the order may miss its ship-by date, whatever else it needs."""
+        """Why the order may miss its ship-by date, whatever else it needs; none while the
+        new date the seller approved is on its way."""
+        going = self.going
+        if going is not None and going.kind == outbox.SHIP_BY:
+            return None
         return ship_by.risk(self.receipt.follow_up, self._context.now)
 
     @property
@@ -141,6 +159,8 @@ class ReceiptShown:
 
     @property
     def _own_group(self) -> Group:
+        if self.going is not None:
+            return "waiting"
         custom = self._custom_now
         return custom.group if custom else self.follow_up.progress.group
 
@@ -148,6 +168,8 @@ class ReceiptShown:
     def tone(self) -> Tone:
         if self.late_leads:
             return "warn"
+        if self.going is not None:
+            return "neutral"
         custom = self._custom_now
         return custom.tone if custom else self.follow_up.progress.tone
 
@@ -157,6 +179,9 @@ class ReceiptShown:
             return ASKING
         if self.late_leads:
             return LATE
+        going = self.going
+        if going is not None:
+            return f"{sent.label(going.kind)} on its way"
         custom = self._custom_now
         return custom.label if custom else self.follow_up.progress.label
 
@@ -166,6 +191,9 @@ class ReceiptShown:
         the dates beside it say it all."""
         if self.late_leads:
             return self.ship_by_why or ""
+        going = self.going
+        if going is not None:
+            return _going_title(self, going)
         custom = self._custom_now
         return custom.next.title if custom else self.follow_up.progress.next
 
@@ -177,8 +205,9 @@ class ReceiptShown:
     @cached_property
     def next_step(self) -> NextStep:
         """The first that applies of: a ship-by date at risk while nothing else needs the
-        seller, approving the order in Printify, the custom part's Next card, the message due, a
-        reply to read, a review request to prepare, and where the follow-ups stand."""
+        seller, a message the seller approved on its way, approving the order in Printify, the
+        custom part's Next card, the message due, a reply to read, a review request to prepare,
+        and where the follow-ups stand."""
         for step in _NEXT_STEPS:
             found = step(self)
             if found is not None:
@@ -243,6 +272,7 @@ def _context(workspace: Workspace, now: datetime) -> _Context:
         workspace.defaults.etsy.currency,
         now,
         outbox.given_up(workspace, now=now),
+        outbox.on_its_way(workspace, now=now),
     )
 
 
@@ -283,6 +313,26 @@ def _ship_by(shown: ReceiptShown) -> NextStep | None:
         return None
     why = shown.ship_by_why
     return NextStep(kind="ship_by", title=LATE, body=f"{why}." if why else "")
+
+
+_GOING: Final[dict[outbox.OutboxState, str]] = {
+    "approved": "Approved. Chrome sends it on Etsy.",
+    "sending": "Chrome is sending it on Etsy now.",
+    "retrying": "Etsy didn't take it yet. Chrome tries again soon.",
+    "sent": "Sent. The app is checking Etsy's conversation for it.",
+}
+
+
+def _going_title(shown: ReceiptShown, going: outbox.Outgoing) -> str:
+    return f"{sent.label(going.kind)} on its way to {_name(shown)}"
+
+
+def _on_its_way(shown: ReceiptShown) -> NextStep | None:
+    going = shown.going
+    if going is None:
+        return None
+    body = _GOING.get(going.state, "")
+    return NextStep(kind="on_its_way", title=_going_title(shown, going), body=body)
 
 
 def _printify_approval(shown: ReceiptShown) -> NextStep | None:
@@ -343,6 +393,7 @@ def _standing(shown: ReceiptShown) -> NextStep:
 
 _NEXT_STEPS: Final[tuple[Callable[[ReceiptShown], NextStep | None], ...]] = (
     _ship_by,
+    _on_its_way,
     _printify_approval,
     _custom,
     _due_message,

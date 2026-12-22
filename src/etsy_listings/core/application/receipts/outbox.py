@@ -333,12 +333,23 @@ def _read_as(conversation: Conversation, record: Outgoing) -> str | None:
 def state(workspace: Workspace, *, now: datetime) -> dict[int, OutboxState]:
     """Each order's message on its way, for the Orders list: one sent shows until it's read
     into the conversation."""
+    return {receipt: o.state for receipt, o in _current(workspace, now).items()}
+
+
+def on_its_way(workspace: Workspace, *, now: datetime) -> dict[int, Outgoing]:
+    """Each order's approved message that needs nothing more from the seller: approved,
+    sending, retrying, or sent and not yet read into the conversation."""
+    return {r: o for r, o in _current(workspace, now).items() if o.state != "failed"}
+
+
+def _current(workspace: Workspace, now: datetime) -> dict[int, Outgoing]:
     box = _STORE.read(workspace, _Outbox())
     conversations = ConversationStore(workspace)
     return {
-        o.receipt: s
+        o.receipt: shown
         for o in box.outgoing
-        if (s := o.shown(now).state) != "sent" or not _read_back(conversations.load(o.receipt), o)
+        if (shown := o.shown(now)).state != "sent"
+        or not _read_back(conversations.load(o.receipt), o)
     }
 
 
