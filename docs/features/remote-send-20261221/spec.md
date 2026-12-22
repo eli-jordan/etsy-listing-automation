@@ -39,6 +39,13 @@ back), the order no longer asks for it: its Next step, status and Orders row rea
 way to {name}* with where the send is, and it leaves Needs you. A new ship-by date on its way
 also ends the ship-by warning. Only a failure for good asks the seller again.
 
+The server says all of this with the order's Next step, for the order page, the Orders row,
+the phone's swipe and the ship-by card alike: whether its message is reviewed, handed off,
+waited for or settled, and the words for each. An Orders row says where the send is in place of
+its send button, and a failed send on any row, whatever its step: *Approved, sending soon*,
+*Sending…*, *Not sent yet, trying again*, *Sent, checking Etsy*, *Not sent: open the order*.
+While a message hasn't gone, the ship-by card holds the date and says why.
+
 Etsy's alert after the press means it took nothing, so it reads as *Failed*. A press followed by
 silence (no message read back, the tab closed, the PC slept) reads as *Couldn't confirm*, and
 offers no Copy & open, since the message may already be there. *Put aside* drops a failure
@@ -47,7 +54,9 @@ without sending it.
 **Edit** turns the message into a text box; Send sends what it then says.
 
 **The Next card points at it.** The Next card keeps its title and words, and its one button
-becomes **Review the note ↓** (or *the proof*), which scrolls the timeline to the draft. On the
+becomes **Review the note ↓** (or *the proof*), which scrolls the timeline to the draft. A
+message that failed for good keeps the button, now leading to the failure, with why it didn't
+go under it (*Couldn't confirm it went: check the conversation.*). On the
 phone it is liquid glass; on the PC it is the app's orange button, with the card's other ways
 out (Mark as sent, Skip this message; Refine design, Adjust mockup) quiet under a hairline.
 **Send** in the timeline is blue glass on both.
