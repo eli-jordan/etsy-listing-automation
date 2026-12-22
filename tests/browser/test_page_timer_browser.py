@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests.support.page_timer import SLOW, TimedPage, timed_page
+from tests.support.page_timer import LOCAL, SLOW, TimedPage, timed_page, timed_runs
 
 pytestmark = pytest.mark.browser
 
@@ -89,6 +89,52 @@ def test_a_page_that_draws_too_few_frames_is_replaced(browser_type, calibrator_s
     with timed_page(browser, calibrator_server, slowest_frame_ms=STUTTER_MS / 2) as timed:
         assert timed.frame_ms() < STUTTER_MS / 2
     assert browser.left == 0
+
+
+TURNS_SLOW = f"""() => {{
+  const frame = requestAnimationFrame;
+  window.requestAnimationFrame = (f) => setTimeout(() => frame(f), {STUTTER_MS});
+}}"""
+
+
+def test_a_page_that_turns_slow_to_draw_is_thrown_away(
+    browser_type, calibrator_server: str
+) -> None:
+    pages: list[TimedPage] = []
+
+    def measure(timed: TimedPage) -> Iterator[str]:
+        pages.append(timed)
+        for run in range(2):
+            if len(pages) == 1 and run == 1:
+                timed.page.evaluate(TURNS_SLOW)
+            yield f"page {len(pages)}, run {run}"
+
+    runs = timed_runs(
+        browser_type, calibrator_server, LOCAL, measure, slowest_frame_ms=STUTTER_MS / 2
+    )
+    assert runs == ["page 2, run 0", "page 2, run 1"]
+
+
+def test_a_slow_result_is_kept(browser_type, calibrator_server: str) -> None:
+    def measure(timed: TimedPage) -> Iterator[float]:
+        timed.page.route(
+            "**/button", lambda route: route.fulfill(body=BUTTON, content_type="text/html")
+        )
+        timed.open("/button", "document.querySelector('button')")
+        yield timed.press(timed.page.get_by_role("button").click, done=DONE)["done"]
+
+    limit = STUTTER_MS / 2
+    (took,) = timed_runs(browser_type, calibrator_server, LOCAL, measure, slowest_frame_ms=limit)
+    assert took > LATE
+
+
+def test_an_app_that_slows_every_page_down_fails(browser_type, calibrator_server: str) -> None:
+    def measure(timed: TimedPage) -> Iterator[None]:
+        timed.page.evaluate(TURNS_SLOW)
+        yield
+
+    with pytest.raises(AssertionError, match="every page turned slow"):
+        timed_runs(browser_type, calibrator_server, LOCAL, measure, slowest_frame_ms=STUTTER_MS / 2)
 
 
 def test_a_reload_is_timed_until_its_first_paint(timed: TimedPage) -> None:

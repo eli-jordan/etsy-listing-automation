@@ -36,6 +36,7 @@ from tests.support.page_timer import (
     Link,
     TimedPage,
     timed_page,
+    timed_runs,
 )
 from tests.support.speed import Limit, Row, SpeedReport
 from tests.support.t3 import key_design
@@ -204,14 +205,17 @@ def test_opening_the_next_order_from_the_list(
 ) -> None:
     """No order has been opened in its browser before, though the one opened before it may have
     read it ahead."""
+
+    def measure(timed: TimedPage) -> Iterator[Step]:
+        timed.open("/orders", ORDER_LIST)
+        _open_from_list(timed, orders.PROOF_SENT)
+        for receipt in NEXT_ORDERS:
+            _back_to_list(timed)
+            yield _open_from_list(timed, receipt)
+
     steps: list[Step] = []
     while len(steps) < RUNS:
-        with timed_page(browser_type, warm_server, link) as timed:
-            timed.open("/orders", ORDER_LIST)
-            _open_from_list(timed, orders.PROOF_SENT)
-            for receipt in NEXT_ORDERS:
-                _back_to_list(timed)
-                steps.append(_open_from_list(timed, receipt))
+        steps += timed_runs(browser_type, warm_server, link, measure)
     report.record(*_step_rows("Next order, pressed in the list", steps, link))
 
 
@@ -220,15 +224,18 @@ def test_stepping_from_the_strip(
 ) -> None:
     """Each order is new to its browser, and each step waits until the page has been open for the
     three seconds that the order after it is given to load."""
+
+    def measure(timed: TimedPage) -> Iterator[Step]:
+        timed.open(f"/orders/{orders.PROOF_SENT}", pictures_shown(orders.PROOF_SENT))
+        following = timed.page.get_by_role("link", name="Next: ")
+        following.hover()
+        for receipt in NEXT_ORDERS:
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            yield _step(timed, following.click, receipt)
+
     steps: list[Step] = []
     while len(steps) < 2 * RUNS:
-        with timed_page(browser_type, warm_server, link) as timed:
-            timed.open(f"/orders/{orders.PROOF_SENT}", pictures_shown(orders.PROOF_SENT))
-            following = timed.page.get_by_role("link", name="Next: ")
-            following.hover()
-            for receipt in NEXT_ORDERS:
-                timed.page.wait_for_timeout(OPEN_FOR_MS)
-                steps.append(_step(timed, following.click, receipt))
+        steps += timed_runs(browser_type, warm_server, link, measure)
     report.record(
         *_step_rows(
             "Next order, pressed in the strip",
@@ -255,8 +262,7 @@ def test_opening_the_strips_panel(browser_type, warm_server: str, report: SpeedR
 
 
 def test_picking_a_version(browser_type, warm_server: str, link: Link, report: SpeedReport) -> None:
-    picks: list[float] = []
-    with timed_page(browser_type, warm_server, link) as timed:
+    def measure(timed: TimedPage) -> Iterator[float]:
         timed.open(f"/orders/{orders.PICK}", pictures_shown(orders.PICK))
 
         def pick(name: str) -> float:
@@ -268,8 +274,11 @@ def test_picking_a_version(browser_type, warm_server: str, link: Link, report: S
         # The first pick moves the order on; the later ones only change the version.
         for name in ("Candidate B", "Candidate A"):
             pick(name)
-        while len(picks) < RUNS:
-            picks += [pick("Candidate B"), pick("Candidate A")]
+        for _ in range(RUNS // 2):
+            yield pick("Candidate B")
+            yield pick("Candidate A")
+
+    picks = timed_runs(browser_type, warm_server, link, measure)
     limit = Limit(median=50, slowest=100)
     report.record(
         Row("S3", "Pick a version, ring and button changed", picks, link.name, limit=limit)
@@ -383,16 +392,17 @@ def _open_jump(timed: TimedPage) -> float:
 def test_opening_the_search_box(
     browser_type, warm_server: str, link: Link, report: SpeedReport
 ) -> None:
-    first: list[float] = []
-    again: list[float] = []
-    while len(first) < RUNS:
-        with timed_page(browser_type, warm_server, link) as timed:
-            timed.open(*PAGES["Dashboard"])
-            timed.wait(JUMP_LOADED)
-            for times in (first, again):
-                times.append(_open_jump(timed))
-                timed.page.keyboard.press("Escape")
-                timed.quiet()
+    def measure(timed: TimedPage) -> Iterator[float]:
+        timed.open(*PAGES["Dashboard"])
+        timed.wait(JUMP_LOADED)
+        for _ in range(2):
+            took = _open_jump(timed)
+            timed.page.keyboard.press("Escape")
+            timed.quiet()
+            yield took
+
+    pages = [timed_runs(browser_type, warm_server, link, measure) for _ in range(RUNS)]
+    first, again = ([page[n] for page in pages] for n in range(2))
     pressed = "Ctrl K, the box ready for typing"
     report.record(
         Row("S5", f"{pressed}: first", first, link.name, limit=Limit(median=150, slowest=300)),
@@ -403,24 +413,27 @@ def test_opening_the_search_box(
 def test_typing_in_the_search_box(
     browser_type, warm_server: str, link: Link, report: SpeedReport
 ) -> None:
+    def measure(timed: TimedPage) -> Iterator[float]:
+        timed.open(*PAGES["Dashboard"])
+        _open_jump(timed)
+        # Every number is in other listings' names, and some in orders'.
+        for key in ("1", "2", "Backspace", "3"):
+            before = json.dumps(timed.page.evaluate(JUMP_RESULTS))
+            press = partial(timed.page.keyboard.press, key)
+            took = timed.press(press, changed=f"{JUMP_RESULTS} !== {before}")
+            timed.quiet()
+            yield took["changed"]
+
     letters: list[float] = []
     while len(letters) < 2 * RUNS:
-        with timed_page(browser_type, warm_server, link) as timed:
-            timed.open(*PAGES["Dashboard"])
-            _open_jump(timed)
-            # Every number is in other listings' names, and some in orders'.
-            for key in ("1", "2", "Backspace", "3"):
-                before = json.dumps(timed.page.evaluate(JUMP_RESULTS))
-                press = partial(timed.page.keyboard.press, key)
-                took = timed.press(press, changed=f"{JUMP_RESULTS} !== {before}")
-                letters.append(took["changed"])
-                timed.quiet()
+        letters += timed_runs(browser_type, warm_server, link, measure)
     what = f"A letter typed, the results changed, {LISTINGS} listings"
     report.record(Row("S6", what, letters, link.name, limit=Limit(median=32)))
 
 
 def test_opening_a_result(browser_type, warm_server: str, report: SpeedReport) -> None:
-    """Each page is new to its browser."""
+    """Each page is new to its browser, and each listing to the server."""
+    names = (f"trail-tee-{n:03}" for n in range(LISTINGS))
 
     def opened(timed: TimedPage, query: str, readable: str) -> float:
         _open_jump(timed)
@@ -431,20 +444,21 @@ def test_opening_a_result(browser_type, warm_server: str, report: SpeedReport) -
         timed.quiet()
         return took
 
-    found_orders: list[float] = []
-    found_listings: list[float] = []
-    for turn in range(2):
-        with timed_page(browser_type, warm_server) as timed:
-            timed.open(*PAGES["Dashboard"])
-            for n, receipt in enumerate(NEXT_ORDERS):
-                found_orders.append(opened(timed, str(receipt), order_shown(receipt)))
-                name = f"trail-tee-{turn}{n}0"
-                found_listings.append(opened(timed, name, listing_shown(name)))
+    def measure(timed: TimedPage) -> Iterator[float]:
+        timed.open(*PAGES["Dashboard"])
+        for receipt in NEXT_ORDERS:
+            yield opened(timed, str(receipt), order_shown(receipt))
+            name = next(names)
+            yield opened(timed, name, listing_shown(name))
+
+    runs: list[float] = []
+    while len(runs) < 2 * RUNS:
+        runs += timed_runs(browser_type, warm_server, LOCAL, measure)
     enter = "Enter on a result highlighted for 300 ms, the page readable"
     limit = Limit(median=100)
     report.record(
-        Row("S7", f"{enter}: an order", found_orders, limit=limit),
-        Row("S7", f"{enter}: a listing", found_listings, limit=limit),
+        Row("S7", f"{enter}: an order", runs[::2], limit=limit),
+        Row("S7", f"{enter}: a listing", runs[1::2], limit=limit),
     )
 
 

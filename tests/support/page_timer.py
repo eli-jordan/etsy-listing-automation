@@ -3,7 +3,7 @@ in the document, so painting counts. A reload is timed to the end of the first f
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +15,8 @@ WAIT_MS = 60_000
 SMALL_FILE = "/favicon.png"
 """Opens the app's origin without loading any of the app."""
 TRIES = 10
+PAGES_TRIED = 40
+"""Half of them may turn slow once they show the app."""
 FRAMES_AT_ONCE = ("--disable-gpu-vsync", "--disable-frame-rate-limit")
 """Chromium's arguments for drawing a frame as soon as it is asked for. A page ready about when a
 frame is due otherwise waits for that one or the next, 16.7 ms apart, by chance."""
@@ -144,8 +146,9 @@ def timed_page(
 ) -> Iterator[TimedPage]:
     """A page in a browser profile of its own, so nothing is cached from another.
 
-    On Windows some of Chromium's headless pages draw only every 50 ms or so for as long as they
-    live, which would add 70 ms to every press. Such a page is replaced before it times anything.
+    On Windows some of Chromium's headless pages draw only every 50 ms or so, which would add 70 ms
+    to every press. Such a page is replaced before it times anything; :func:`timed_runs` watches
+    for one that turns slow later.
     """
     for _ in range(TRIES):
         with _page(browser, base_url) as timed:
@@ -156,3 +159,29 @@ def timed_page(
             yield timed
             return
     raise AssertionError(f"the browser draws a frame every {frame:.0f} ms, not {slowest_frame_ms}")
+
+
+def timed_runs[Run](
+    browser: Any,
+    base_url: str,
+    link: Link,
+    measure: Callable[[TimedPage], Iterable[Run]],
+    *,
+    slowest_frame_ms: float = 20,
+) -> list[Run]:
+    """What ``measure`` gives for one page, each run given once the page is still again.
+
+    A page can turn slow to draw once it has loaded the app, or between two runs. It is then thrown
+    away with all its runs, whatever they took: only its frames while nothing happens are judged.
+    An app that slows every page down fails here.
+    """
+    for _ in range(PAGES_TRIED):
+        runs: list[Run] = []
+        with timed_page(browser, base_url, link, slowest_frame_ms=slowest_frame_ms) as timed:
+            for run in measure(timed):
+                if (frame := timed.frame_ms()) > slowest_frame_ms:
+                    break
+                runs.append(run)
+            else:
+                return runs
+    raise AssertionError(f"every page turned slow: a frame every {frame:.0f} ms while still")
