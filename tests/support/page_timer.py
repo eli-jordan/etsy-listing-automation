@@ -1,0 +1,138 @@
+"""Times a press in a real page: from the event to the second animation frame after its result is
+in the document, so painting counts."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+SCRIPT = Path(__file__).with_suffix(".js").read_text(encoding="utf-8")
+WINDOW = {"width": 1440, "height": 900}
+WAIT_MS = 60_000
+SMALL_FILE = "/favicon.png"
+"""Opens the app's origin without loading any of the app."""
+TRIES = 10
+
+
+@dataclass(frozen=True)
+class Link:
+    """The network between the browser and the server."""
+
+    name: str
+    latency_ms: int = 0
+    megabits: float = 0
+
+    def apply(self, devtools: Any) -> None:
+        if self.latency_ms == 0:
+            return
+        bytes_a_second = self.megabits * 1_000_000 / 8
+        devtools.send(
+            "Network.emulateNetworkConditions",
+            {
+                "offline": False,
+                "latency": self.latency_ms,
+                "downloadThroughput": bytes_a_second,
+                "uploadThroughput": bytes_a_second,
+            },
+        )
+
+
+LOCAL = Link("local")
+SLOW = Link("slow", latency_ms=200, megabits=5)
+"""About what a phone away from home sees. Chromium's latency is the least time from a request to
+its answer, so the server's own time below 200 ms shows only on the local link."""
+
+
+@dataclass(frozen=True)
+class TimedPage:
+    page: Any
+    base_url: str
+    devtools: Any
+
+    def open(self, path: str, shown: str) -> None:
+        """Opens ``path`` and waits until the expression ``shown`` holds and the page is still."""
+        self.page.goto(f"{self.base_url}{path}")
+        self.wait(shown)
+
+    def reload(self, shown: str) -> float:
+        """Reloads the page and waits as :meth:`open` does. Milliseconds until its first text or
+        picture was painted.
+
+        Both ends are read on the page's own clock: Chromium's entry for the first paint counts
+        from a time the browser process stamps to one the display process stamps, and each of
+        those clocks can be tens of milliseconds off.
+        """
+        before = self._clock_zero()
+        with self.page.expect_navigation():
+            asked = self.page.evaluate("timer.reload()")
+        self.wait(shown)
+        painted = self.page.evaluate("timer.firstPaint")
+        return float(self._clock_zero() + painted - before - asked)
+
+    def _clock_zero(self) -> float:
+        """Where this document's ``performance.now()`` starts, on the renderer's clock, in ms."""
+        metrics = self.devtools.send("Performance.getMetrics")["metrics"]
+        return next(each["value"] for each in metrics if each["name"] == "NavigationStart") * 1000
+
+    def wait(self, shown: str) -> None:
+        self.page.wait_for_function(shown)
+        self.quiet()
+
+    def quiet(self) -> None:
+        self.page.evaluate("timer.quiet()")
+
+    def press(self, act: Callable[[], object], **marks: str) -> dict[str, float]:
+        """Milliseconds from the click or key ``act`` makes until each mark's result is painted.
+        A mark is an expression that turns true, or gives a promise, when it is there."""
+        self.page.evaluate("marks => timer.arm(marks)", marks)
+        act()
+        times: dict[str, float] = self.page.evaluate("timer.pressed()")
+        return times
+
+    def frame_ms(self) -> float:
+        return float(self.page.evaluate("timer.frame()"))
+
+    def layout_shift(self) -> float:
+        """How far the page has moved under the reader since the last press, or since it loaded."""
+        return float(self.page.evaluate("timer.layoutShift()"))
+
+    def request(self, path: str) -> float:
+        """How long the server takes to answer ``path`` in full, past the browser's cache."""
+        return float(self.page.evaluate("path => timer.request(path)", path))
+
+
+@contextmanager
+def _page(browser: Any, base_url: str) -> Iterator[TimedPage]:
+    context = browser.new_context(viewport=WINDOW)
+    context.set_default_timeout(WAIT_MS)
+    context.add_init_script(SCRIPT)
+    try:
+        page = context.new_page()
+        devtools = context.new_cdp_session(page)
+        devtools.send("Performance.enable")
+        yield TimedPage(page, base_url, devtools)
+    finally:
+        context.close()
+
+
+@contextmanager
+def timed_page(
+    browser: Any, base_url: str, link: Link = LOCAL, *, slowest_frame_ms: float = 20
+) -> Iterator[TimedPage]:
+    """A page in a browser profile of its own, so nothing is cached from another.
+
+    On Windows some of Chromium's headless pages draw only every 50 ms or so for as long as they
+    live, which would add 70 ms to every press. Such a page is replaced before it times anything.
+    """
+    for _ in range(TRIES):
+        with _page(browser, base_url) as timed:
+            timed.page.goto(f"{base_url}{SMALL_FILE}")
+            if (frame := timed.frame_ms()) > slowest_frame_ms:
+                continue
+            link.apply(timed.devtools)
+            yield timed
+            return
+    raise AssertionError(f"the browser draws a frame every {frame:.0f} ms, not {slowest_frame_ms}")
