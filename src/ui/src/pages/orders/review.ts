@@ -3,31 +3,12 @@
 // above it before pressing Send. A new ship-by date's note waits there too, built from the
 // date the ship-by card picked.
 import { createContext, useContext } from "react";
-import type { FollowUpKind } from "../../api/followUps";
 import type { OrderDraft } from "../../api/orders";
 
 /** The timeline entry's id, and the hash that opens the order at it. */
 export const OUTGOING = "outgoing";
 
 export type MessageKind = OrderDraft["kind"];
-
-const PROOFS: readonly MessageKind[] = ["proof", "revised-proof", "extra-revised-proof"];
-const NOTES: readonly MessageKind[] = [
-  "ship-by-extended",
-  "shipped",
-  "delivered",
-  "review-request",
-];
-
-export const isProof = (kind: MessageKind) => PROOFS.includes(kind);
-export const isFollowUp = (kind: MessageKind): kind is FollowUpKind => NOTES.includes(kind);
-
-/** "Review the proof": what the Next card's button takes the seller to read. */
-export function reviewLabel(kind: MessageKind | null | undefined): string {
-  if (kind && isProof(kind)) return "Review the proof";
-  if (kind && isFollowUp(kind)) return "Review the note";
-  return "Review the message";
-}
 
 export function scrollToOutgoing(behavior: ScrollBehavior = "smooth") {
   // Its end, where Send is: a long message would otherwise put the buttons below the fold.

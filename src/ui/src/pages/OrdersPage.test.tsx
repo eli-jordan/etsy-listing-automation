@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation } from "react-router-dom";
 import type { paths } from "../api/schema";
 import type { OrderList, OrderRow } from "../api/orders";
-import { nextCard, NOW, orderRow, serveOrders } from "../test/orders";
+import { nextCard, NOW, orderRow, serveOrders, stepMessage } from "../test/orders";
 import { listingDetail, listingEtsy, fakeListings } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 import { renderAt } from "../test/router";
@@ -41,6 +41,23 @@ const regular = (overrides: Partial<OrderRow> = {}) =>
     ...overrides,
   });
 const REGULAR = regular();
+
+/** The shipped note the seller approved, on its way: `says` where it has got to. */
+const onItsWay = (says: string): OrderRow["next_step"] => ({
+  ...REGULAR.next_step,
+  kind: "on_its_way",
+  title: "Shipped note on its way to Sam",
+  body: "Approved. Chrome sends it on Etsy.",
+  primary: null,
+  message: stepMessage("wait", { kind: "shipped", says }),
+});
+
+/** A custom order's proof to send, reviewed at the order. */
+const PROOF_STEP: OrderRow["next_step"] = {
+  kind: "custom",
+  ...nextCard(),
+  message: stepMessage("review", { kind: "proof", review: "Review the proof" }),
+};
 
 const LIST: OrderList = {
   needs_you: 2,
@@ -294,48 +311,32 @@ describe("OrdersPage", () => {
   });
 
   it("says how a message the seller approved is going, in place of its send button", async () => {
-    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "sending" }] });
-    renderPage();
-    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
-
-    expect(within(row).getByText("Sending…")).toBeInTheDocument();
-    expect(within(row).queryByRole("link", { name: "Review & send" })).not.toBeInTheDocument();
-  });
-
-  it("says a message the extension sent is waiting to be read back, with no send button", async () => {
-    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "sent" }] });
-    renderPage();
-    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
-
-    expect(within(row).getByText("Sent, checking Etsy")).toBeInTheDocument();
-    expect(within(row).queryByRole("link", { name: "Review & send" })).not.toBeInTheDocument();
-  });
-
-  it("says a message didn't send on a row whose next step sends nothing", async () => {
-    const step = { ...REGULAR.next_step, kind: "standing" as const, primary: null };
-    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "failed", next_step: step }] });
-    renderPage();
-    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
-
-    expect(within(row).getByText("Not sent: open the order")).toBeInTheDocument();
-  });
-
-  it("shows a message on its way as the next step, with no Mark as sent", async () => {
-    const step = {
-      ...REGULAR.next_step,
-      kind: "on_its_way" as const,
-      title: "Shipped note on its way to Sam",
-      body: "Approved. Chrome sends it on Etsy.",
-      primary: null,
-    };
-    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "approved", next_step: step }] });
+    serveOrders({ ...LIST, orders: [{ ...REGULAR, next_step: onItsWay("Sending…") }] });
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
 
     expect(within(row).getByText("Shipped note on its way to Sam")).toBeInTheDocument();
-    expect(within(row).getByText("Approved, sending soon")).toBeInTheDocument();
+    expect(within(row).getByText("Sending…")).toBeInTheDocument();
+    expect(within(row).queryByRole("link", { name: "Review & send" })).not.toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: "Mark as sent" })).not.toBeInTheDocument();
   });
+
+  it.each(["standing", "reply", "review_request"] as const)(
+    "says a message didn't send on a %s row, whose step sends nothing",
+    async (kind) => {
+      const step = {
+        ...REGULAR.next_step,
+        kind,
+        primary: null,
+        message: stepMessage("settle", { kind: "shipped", says: "Not sent: open the order" }),
+      };
+      serveOrders({ ...LIST, orders: [{ ...REGULAR, next_step: step }] });
+      renderPage();
+      const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
+
+      expect(within(row).getByText("Not sent: open the order")).toHaveClass("text-danger");
+    },
+  );
 
   it("marks a message sent from the row, then loads the list again", async () => {
     moves(
@@ -425,7 +426,7 @@ describe("OrdersPage", () => {
   it("opens a custom order at its proof to send from the row", async () => {
     serveOrders({
       ...LIST,
-      orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
+      orders: [orderRow({ next_step: PROOF_STEP })],
     });
     renderPage();
 
@@ -630,7 +631,7 @@ describe("Orders on a phone", () => {
   it("swipes a proof to send to the order, where the seller looks at it before sending", async () => {
     serveOrders({
       ...LIST,
-      orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
+      orders: [orderRow({ next_step: PROOF_STEP })],
     });
     renderPage();
 
@@ -641,8 +642,12 @@ describe("Orders on a phone", () => {
     expect(screen.getByText("order page#outgoing")).toBeInTheDocument();
   });
 
-  it("swipes a message already on its way only to the order", async () => {
-    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "approved" }] });
+  it("swipes a message that didn't send only to the order", async () => {
+    const message = stepMessage("settle", { kind: "shipped", review: "Review the note" });
+    serveOrders({
+      ...LIST,
+      orders: [{ ...REGULAR, next_step: { ...REGULAR.next_step, message } }],
+    });
     renderPage();
 
     const list = await screen.findByRole("list", { name: "Needs you orders" });
@@ -846,8 +851,9 @@ describe("ship-by dates and recipients in the list", () => {
     }
   });
 
-  it("says how a new ship-by date the seller approved is going, in place of Extend", async () => {
-    serveOrders({ ...LIST, orders: [{ ...LATE, outbox: "retrying" }] });
+  it("says how the message on its way is going, in place of Extend", async () => {
+    const message = stepMessage("wait", { kind: "proof", says: "Not sent yet, trying again" });
+    serveOrders({ ...LIST, orders: [{ ...LATE, next_step: { ...LATE.next_step, message } }] });
     renderPage();
 
     expect(await screen.findByText("Not sent yet, trying again")).toBeInTheDocument();

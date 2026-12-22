@@ -76,10 +76,9 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
   const [opened, setOpened] = useState<{ does: Does; on: string } | null>(null);
 
   const { run, busy, refusal } = useReceiptAction(order.receipt);
-  // A drafted message waits at the timeline's end, under the conversation: the card points at
-  // it. With nothing drafted, the seller writes it on Etsy.
-  const review = primary?.does === "etsy" && (page.draft !== null || page.outgoing !== null);
-  const etsy = primary?.does === "etsy" && !review;
+  const message = page.next_step.message;
+  const review = message?.review;
+  const etsy = message?.does === "hand_off";
   const sending = useEtsyHandOff(
     {
       part: "custom",
@@ -107,7 +106,7 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
       </div>
       {review && (
         <>
-          <ReviewButton kind={page.outgoing?.kind ?? page.draft?.kind ?? primary.message} />
+          <ReviewButton label={review} error={message?.error} />
           {(secondary.length > 0 || makeAnyway) && (
             <div className="quiet-ways">
               <OtherWays page={page} onTool={onTool} quiet />

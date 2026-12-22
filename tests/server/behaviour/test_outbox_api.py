@@ -173,6 +173,34 @@ def test_an_approved_message_is_no_longer_asked_for_while_it_goes(client: TestCl
 
 
 @pytest.mark.usefixtures("shipped")
+def test_the_page_and_its_row_say_how_the_steps_message_is_going(client: TestClient) -> None:
+    review = {"does": "review", "kind": "shipped", "review": "Review the note"}
+    waiting = {"does": "wait", "kind": "shipped", "says": "Approved, sending soon"}
+    settle = {
+        "does": "settle",
+        "kind": "shipped",
+        "review": "Review the note",
+        "says": "Not sent: open the order",
+        "error": "Not sent: Etsy said no.",
+    }
+    nothing = {"review": None, "says": None, "error": None}
+
+    def message() -> tuple[object, object]:
+        return client.get(PAGE).json()["next_step"]["message"], _row(client)["next_step"]["message"]
+
+    assert message() == (nothing | review, nothing | review)
+    _approve(client)
+    assert message() == (nothing | waiting, nothing | waiting)
+    claim = _claim(client)
+    failed = {"claim": claim, "error": "Etsy said no", "maybe_sent": True}
+    assert client.post(f"{OUTBOX}/failed", json=failed).status_code == 204
+    assert (
+        message()
+        == (nothing | settle | {"error": "Couldn't confirm it went: check the conversation."},) * 2
+    )
+
+
+@pytest.mark.usefixtures("shipped")
 def test_a_send_etsy_hasnt_shown_yet_isnt_asked_for_again(client: TestClient) -> None:
     _approve(client)
     _report(client, "sent")
@@ -377,6 +405,19 @@ def test_a_new_ship_by_date_on_its_way_takes_the_order_off_needs_you(
         "waiting",
         "on_its_way",
         "New ship-by date on its way to Judy",
+    )
+
+
+def test_a_new_ship_by_date_on_its_way_holds_the_date_picker(
+    client: TestClient, workspace: Workspace
+) -> None:
+    to = _judys_suggested_date(client, workspace)
+    assert client.get(PAGE).json()["ship_by"]["held"] is None
+
+    _approve(client, kind="ship-by-extended", text="", ship_by_to=to.isoformat())
+
+    assert client.get(PAGE).json()["ship_by"]["held"] == (
+        "The new date and its note are on their way: the timeline shows how it went."
     )
 
 

@@ -207,6 +207,8 @@ class OrderShipBy(BaseModel):
     """The later dates to offer, each after Printify's estimate; empty when Etsy's limit comes
     before the estimate."""
     suggested: datetime | None
+    held: str | None = None
+    """Why a new date can't be approved yet: the order's message hasn't gone."""
 
     @classmethod
     def of(cls, shown: ReceiptShown, now: datetime) -> OrderShipBy | None:
@@ -222,6 +224,7 @@ class OrderShipBy(BaseModel):
             can_extend=ship_by.can_extend(f, now),
             dates=ship_by.extension_dates(f, now),
             suggested=ship_by.suggested_date(f, now),
+            held=shown.ship_by_held,
         )
 
 
@@ -411,7 +414,8 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
 
 
 def _sending(workspace: Workspace, shown: ReceiptShown, now: datetime) -> dict[str, object]:
-    """The draft at the timeline's end, or the approved message on its way."""
+    """The draft at the timeline's end, or the approved message on its way, and the Next step
+    beside them."""
     receipt, going = shown.receipt.receipt, shown.outgoing
     outgoing = None
     if going is not None:
@@ -421,8 +425,10 @@ def _sending(workspace: Workspace, shown: ReceiptShown, now: datetime) -> dict[s
             tag=label(going.kind),
             attachments=approved_with(workspace, going),
         )
+    drafted = _draft(workspace, receipt, now) if outgoing is None else None
     return {
-        "draft": _draft(workspace, receipt, now) if outgoing is None else None,
+        "next_step": shown.next_step_beside(drafted.kind if drafted else None),
+        "draft": drafted,
         "outgoing": outgoing,
         "delivered": outbox.delivered(workspace, receipt),
         "extension": ExtensionPresence(

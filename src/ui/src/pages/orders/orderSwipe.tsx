@@ -24,17 +24,21 @@ export type ListActs = {
   notify: (text: string) => void;
 };
 
-/** Opens the order at the message to send, under the conversation; one already on its way just
- * opens the order. */
-function reviewAction(row: OrderRow, { open, review }: ListActs): SwipeAction {
-  if (row.outbox) return openAction("Open the order", open);
-  return {
-    label: "Review & send",
-    short: "Send",
-    icon: <PaperPlaneTiltIcon weight="fill" />,
-    tone: "ok",
-    onPress: review,
-  };
+/** The step's message leads the swipe where it is the step's button: one to send opens the
+ * order at it, under the conversation; one that failed opens the order. */
+function messageActions(row: OrderRow, { open, review }: ListActs): SwipeAction[] | null {
+  const message = row.next_step.message;
+  if (message?.does === "review" || message?.does === "hand_off")
+    return [
+      {
+        label: "Review & send",
+        short: "Send",
+        icon: <PaperPlaneTiltIcon weight="fill" />,
+        tone: "ok",
+        onPress: review,
+      },
+    ];
+  return message?.review ? [openAction("Open the order", open)] : null;
 }
 
 function openAction(label: string, open: () => void): SwipeAction {
@@ -48,7 +52,8 @@ function openAction(label: string, open: () => void): SwipeAction {
 }
 
 /** The custom order's Next button on a phone, pressed from the list: retry or approve in
- * Printify exactly as the order page does; anything else opens the order. */
+ * Printify exactly as the order page does; anything else opens the order. A message to send
+ * leads before it (`messageActions`). */
 function nextAction(action: NextAction, row: OrderRow, acts: ListActs): SwipeAction[] {
   const { run, open } = acts;
   if (action.does === "wait") return [];
@@ -75,18 +80,16 @@ function nextAction(action: NextAction, row: OrderRow, acts: ListActs): SwipeAct
       },
     ];
   }
-  if (action.does === "etsy") return [reviewAction(row, acts)];
   // Tracking needs the parcels, which only the order page has (and a shipped order is past its
   // custom phase anyway).
   return [openAction(action.label, open)];
 }
 
-/** The follow-up's Next on a phone: open the due message to send, read an unclear reply as
- * happy or not, prepare a review request. */
+/** The follow-up's Next on a phone: read an unclear reply as happy or not, prepare a review
+ * request. */
 function followUpActions(row: OrderRow, acts: ListActs): SwipeAction[] {
   const { run } = acts;
   const kind = row.next_step.kind;
-  if (kind === "due_message" && row.follow_up?.due) return [reviewAction(row, acts)];
   if (kind === "reply")
     return [
       {
@@ -118,6 +121,8 @@ function followUpActions(row: OrderRow, acts: ListActs): SwipeAction[] {
 }
 
 function ownActions(row: OrderRow, acts: ListActs): SwipeAction[] {
+  const led = messageActions(row, acts);
+  if (led) return led;
   const { kind, primary } = row.next_step;
   if (kind !== "custom" && kind !== "printify_approval") return followUpActions(row, acts);
   return primary ? nextAction(primary, row, acts) : [];

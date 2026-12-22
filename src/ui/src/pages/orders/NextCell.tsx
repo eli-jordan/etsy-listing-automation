@@ -77,41 +77,26 @@ function Mini({
   );
 }
 
-/** Where a message the seller approved has got to, in place of its send button. */
-const OUTBOX: Record<NonNullable<OrderRow["outbox"]>, string> = {
-  approved: "Approved, sending soon",
-  sending: "Sending…",
-  retrying: "Not sent yet, trying again",
-  failed: "Not sent: open the order",
-  sent: "Sent, checking Etsy",
-};
-
-function OutboxNote({ going }: { going: NonNullable<OrderRow["outbox"]> }) {
+/** The step's message: one to send opens the order at it, at the end of its timeline, where
+ * the seller reads the conversation before pressing Send; an approved one says how it's going. */
+function MessageLine({ row, look = "btn btn-primary btn-sm" }: { row: OrderRow; look?: string }) {
+  const message = row.next_step.message;
+  if (!message) return null;
+  if (message.does === "review" || message.does === "hand_off")
+    return (
+      <Link
+        className={look}
+        to={reviewPath(row.receipt)}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <PaperPlaneTiltIcon aria-hidden="true" />
+        Review & send
+      </Link>
+    );
   return (
-    <span className={going === "failed" ? "text-sm text-danger" : "text-sm text-ink-muted"}>
-      {OUTBOX[going]}
+    <span className={message.does === "settle" ? "text-sm text-danger" : "text-sm text-ink-muted"}>
+      {message.says}
     </span>
-  );
-}
-
-/** Why an order whose own next step sends nothing is under Needs you: a message failed. */
-function Unsent({ row }: { row: OrderRow }) {
-  return row.outbox === "failed" ? <OutboxNote going="failed" /> : null;
-}
-
-/** A message to send opens the order at it, at the end of its timeline, where the seller
- * reads the conversation before pressing Send; one on its way says how it's going. */
-function ReviewLink({ row, look }: { row: OrderRow; look: string }) {
-  if (row.outbox) return <OutboxNote going={row.outbox} />;
-  return (
-    <Link
-      className={look}
-      to={reviewPath(row.receipt)}
-      onClick={(event) => event.stopPropagation()}
-    >
-      <PaperPlaneTiltIcon aria-hidden="true" />
-      Review & send
-    </Link>
   );
 }
 
@@ -119,7 +104,7 @@ function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step:
   const { busy, refusal: error, run } = useReceiptAction(row.receipt);
   return (
     <Mini title={step.title} body={step.body} error={error}>
-      <ReviewLink row={row} look="btn btn-primary btn-sm" />
+      <MessageLine row={row} />
       <button
         type="button"
         className="btn btn-ghost btn-sm"
@@ -136,8 +121,8 @@ function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step:
 function ShipByMini({ row }: { row: OrderRow }) {
   return (
     <Mini title={row.next} body={null}>
-      {row.outbox ? (
-        <OutboxNote going={row.outbox} />
+      {row.next_step.message ? (
+        <MessageLine row={row} />
       ) : (
         <Link
           className="btn btn-primary btn-sm"
@@ -163,6 +148,7 @@ function PrepareReviewMini({ row }: { row: OrderRow }) {
       >
         Prepare review request
       </button>
+      <MessageLine row={row} />
     </Mini>
   );
 }
@@ -192,6 +178,7 @@ function ReplyMini({ row }: { row: OrderRow }) {
         <SmileySadIcon aria-hidden="true" />
         Not happy
       </button>
+      <MessageLine row={row} />
     </Mini>
   );
 }
@@ -205,7 +192,7 @@ function ActionMini({ row }: { row: OrderRow }) {
   const url = primary?.does === "printify" ? printifyUrl(primary.url, row.receipt) : null;
   return (
     <Mini title={title} body={body}>
-      {primary?.does === "etsy" ? <ReviewLink row={row} look={look} /> : <Unsent row={row} />}
+      <MessageLine row={row} look={look} />
       {primary && url && (
         <button
           type="button"
@@ -243,7 +230,7 @@ export function NextCell({ row }: { row: OrderRow }) {
     case "on_its_way":
       return (
         <Mini title={step.title} body={null}>
-          {row.outbox && <OutboxNote going={row.outbox} />}
+          <MessageLine row={row} />
         </Mini>
       );
     case "ship_by":
@@ -255,7 +242,7 @@ export function NextCell({ row }: { row: OrderRow }) {
     default:
       return (
         <Mini title={nextLine(row)} body={null}>
-          <Unsent row={row} />
+          <MessageLine row={row} />
         </Mini>
       );
   }

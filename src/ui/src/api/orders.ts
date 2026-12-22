@@ -21,6 +21,8 @@ export type OrderVersion = components["schemas"]["Version"];
 export type NextCard = components["schemas"]["NextCard"];
 /** The one thing to do now for a receipt, as the server decided it for the page and the list. */
 export type NextStep = components["schemas"]["NextStep"];
+/** What the Next step does about its message, and the words for it. */
+export type StepMessage = components["schemas"]["StepMessage"];
 export type NextAction = components["schemas"]["NextAction"];
 export type StartRun = components["schemas"]["StartRunRequest"];
 export type EditorModel = components["schemas"]["EditorModel"];
