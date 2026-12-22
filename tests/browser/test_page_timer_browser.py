@@ -49,6 +49,17 @@ def test_a_press_is_timed_until_what_it_brings_is_painted(timed: TimedPage) -> N
     assert 0 < times["pressed"] < times["done"]
 
 
+def test_what_the_page_does_with_the_key_is_timed(timed: TimedPage) -> None:
+    timed.page.evaluate(
+        f"""() => window.addEventListener('keydown', () => {{
+          const until = performance.now() + {LATE};
+          while (performance.now() < until);
+          document.querySelector('p').textContent = 'Done';
+        }}, true)"""
+    )
+    assert timed.press(lambda: timed.page.keyboard.press("a"), done=DONE)["done"] > LATE
+
+
 def test_a_shift_counts_from_the_press_that_moved_the_page(timed: TimedPage) -> None:
     timed.press(timed.page.get_by_role("button").click, done=DONE)
     timed.quiet()

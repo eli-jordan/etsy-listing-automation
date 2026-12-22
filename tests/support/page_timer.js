@@ -10,6 +10,10 @@
   let pressed = Promise.reject(new Error("nothing was pressed"));
   pressed.catch(() => {});
 
+  // Added before the page's own, so what those do with the press is timed too.
+  let onPress = null;
+  for (const type of ["click", "keydown"]) window.addEventListener(type, () => onPress?.(), true);
+
   const changed = () => {
     changedAt = performance.now();
     for (const look of [...watching]) look(2);
@@ -122,17 +126,14 @@
           settle(name, found, frames).catch(reject);
         }
       };
-      const onPress = () => {
-        window.removeEventListener("click", onPress, true);
-        window.removeEventListener("keydown", onPress, true);
+      onPress = () => {
+        onPress = null;
         // Not the event's own time: the browser process stamps that, and its clock can run
         // tens of milliseconds behind the page's.
         pressedAt = performance.now();
         watching.add(look);
         requestAnimationFrame(everyFrame);
       };
-      window.addEventListener("click", onPress, true);
-      window.addEventListener("keydown", onPress, true);
     });
     pressed.catch(() => {});
   }
