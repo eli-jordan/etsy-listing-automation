@@ -9236,8 +9236,6 @@ export interface components {
        * Format: date-time
        */
       ordered_at: string;
-      /** Outbox */
-      outbox?: ("approved" | "sending" | "retrying" | "failed") | "sent" | null;
       people: components["schemas"]["OrderPeople"];
       /**
        * Phase

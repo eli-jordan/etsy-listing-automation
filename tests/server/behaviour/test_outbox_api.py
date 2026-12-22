@@ -125,7 +125,7 @@ def test_an_approved_message_is_sent_once_and_moves_the_order_as_its_kind(
     assert client.post(f"{OUTBOX}/claim").status_code == 409
     assert _poll(client) == []
     assert client.get(PAGE).json()["outgoing"]["state"] == "sending"
-    assert client.get("/api/orders").json()["orders"][0]["outbox"] == "sending"
+    assert _row_says(client) == "Sending…"
 
     read_back = {"claim": claim, "message_id": "13021991700", "text": EDITED, "at": NOW.isoformat()}
     assert client.post(f"{OUTBOX}/sent", json=read_back).status_code == 204
@@ -137,7 +137,13 @@ def test_an_approved_message_is_sent_once_and_moves_the_order_as_its_kind(
     assert delivered["message_id"] == "13021991700"
     sent = next(e for e in page["entries"] if e["id"] == "13021991700")
     assert (sent["message"], sent["tag"]) == (EDITED, "Shipped note")
-    assert client.get("/api/orders").json()["orders"][0]["outbox"] is None
+    assert _row_says(client) is None
+
+
+def _row_says(client: TestClient) -> str | None:
+    """What the Orders row says about the order's approved message, if anything."""
+    message = client.get("/api/orders").json()["orders"][0]["next_step"]["message"]
+    return message["says"] if message else None
 
 
 def _row(client: TestClient) -> dict[str, Any]:
@@ -250,7 +256,7 @@ def test_a_failure_before_the_press_is_retried_in_a_minute(client: TestClient) -
     outgoing = client.get(PAGE).json()["outgoing"]
     assert (outgoing["state"], outgoing["error"]) == ("retrying", "No Send button")
     assert outgoing["retry_at"] is not None
-    assert client.get("/api/orders").json()["orders"][0]["outbox"] == "retrying"
+    assert _row_says(client) == "Not sent yet, trying again"
     assert _poll(client) == []
 
 
@@ -326,7 +332,7 @@ def test_a_send_with_nothing_read_back_waits_for_the_conversations_read(
     assert page["outgoing"]["state"] == "sent"
     assert _step(page, "shipped")["state"] != "done"
     assert send_watch.watching(workspace, now=datetime.now(UTC)).new_conversation
-    assert client.get("/api/orders").json()["orders"][0]["outbox"] == "sent"
+    assert _row_says(client) == "Sent, checking Etsy"
     assert page["delivered"] == []
 
 
@@ -348,7 +354,7 @@ def test_a_send_read_back_later_says_when_it_was_approved_and_sent(
     assert page["outgoing"] is None
     [delivered] = page["delivered"]
     assert delivered["message_id"] == "1302"
-    assert client.get("/api/orders").json()["orders"][0]["outbox"] is None
+    assert _row_says(client) is None
 
 
 def test_an_unknown_order_has_nothing_to_approve(client: TestClient) -> None:

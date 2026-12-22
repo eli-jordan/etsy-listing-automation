@@ -11982,27 +11982,6 @@
             "title": "Ordered At",
             "type": "string"
           },
-          "outbox": {
-            "anyOf": [
-              {
-                "enum": [
-                  "approved",
-                  "sending",
-                  "retrying",
-                  "failed"
-                ],
-                "type": "string"
-              },
-              {
-                "const": "sent",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Outbox"
-          },
           "people": {
             "$ref": "#/components/schemas/OrderPeople"
           },

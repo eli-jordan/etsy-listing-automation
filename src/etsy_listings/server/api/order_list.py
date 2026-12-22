@@ -15,7 +15,6 @@ from etsy_listings.core.application.follow_ups.messages import product_name
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.application.receipts import shown as receipts
-from etsy_listings.core.application.receipts.outbox import OutboxState
 from etsy_listings.core.application.receipts.receipt import Phase
 from etsy_listings.core.application.receipts.shown import FollowUpView, NextStep, ReceiptShown
 from etsy_listings.core.application.receipts.stages import Stage
@@ -104,8 +103,6 @@ class OrderRow(BaseModel):
     """Set in the follow-ups phase."""
     stages: list[Stage]
     """The order page's stepper, for the row's progress chain."""
-    outbox: OutboxState | None = None
-    """A message the seller approved, until it is read into the conversation."""
 
 
 class OrderList(BaseModel):
@@ -196,7 +193,6 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) ->
         photo=_row_photo(workspace, order),
         design=None,
         follow_up=_followed(shown),
-        outbox=shown.outgoing.state if shown.outgoing else None,
     )
 
 
@@ -222,7 +218,6 @@ def _regular_row(shown: ReceiptShown, images: dict[int, str]) -> OrderRow:
         design=first.listing if first else None,
         listing_image_url=images.get(first.listing_id) if first and first.listing_id else None,
         follow_up=_followed(shown),
-        outbox=shown.outgoing.state if shown.outgoing else None,
     )
 
 
