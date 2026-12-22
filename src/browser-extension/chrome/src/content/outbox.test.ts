@@ -7,7 +7,7 @@ import { CLAIM, RECEIPT, approvedSend, fakeApp } from "../background/fake-app";
 import { jobFor, outboxDone, outboxPressing, startOutbox, type OutboxDeps } from "../background/outbox";
 import { memoryStore } from "../background/store";
 import { fakeConversation, fakeOrderPage, postInThread, type FakeEtsy } from "../etsy/fake-etsy";
-import { PRESSED_BEFORE } from "../etsy/send";
+import { ETSY, PRESSED_BEFORE } from "../etsy/send";
 import type { Request } from "../messages";
 import { runOutboxJob } from "./outbox";
 
@@ -35,6 +35,7 @@ async function worker(send: OutboxSend) {
     now: Date.now,
     tabs: { open: async () => TAB, close: async () => {} },
     capture: async () => {},
+    etsy: ETSY,
   };
   const tab = { reports: true };
   ask.mockImplementation(async (request: Request) => {

@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { CLAIM, RECEIPT, approvedSend, fakeApp, seller } from "./fake-app";
 import { GAVE_UP, NEVER_LOADED, OUTBOX_TAB_MS, STOPPED, jobFor, outboxDone, outboxPressing, outboxRunning, startOutbox, type OutboxDeps } from "./outbox";
+import { ETSY } from "../etsy/send";
 import { memoryStore } from "./store";
 
 const TEXT = "Hi Hannah, your shirt is on its way!";
@@ -26,6 +27,7 @@ function setup(overrides: Parameters<typeof fakeApp>[0] = {}) {
       close: async (tab) => void closed.push(tab),
     },
     capture: async (receipt, messages, conversation) => void captured.push({ receipt, messages, conversation }),
+    etsy: ETSY,
   };
   const later = (ms: number) => (clock += ms);
   return { deps, calls, opened, closed, captured, later };
@@ -58,7 +60,7 @@ describe("an approved send", () => {
   it("runs in a buyer simulator beside Etsy, each with its own tab", async () => {
     const etsy = setup();
     const simulator = setup();
-    const sim = { ...simulator.deps, app: fakeApp({ outboxClaim: async (receipt) => ({ claim: CLAIM, send: send({ receipt, conversation_id: null }) }) }).app, store: etsy.deps.store, etsyUrl: "http://localhost:8100" };
+    const sim = { ...simulator.deps, app: fakeApp({ outboxClaim: async (receipt) => ({ claim: CLAIM, send: send({ receipt, conversation_id: null }) }) }).app, store: etsy.deps.store, etsy: "http://localhost:8100" };
     await startOutbox(etsy.deps, [send()]);
 
     expect(await startOutbox(sim, [send({ receipt: 9000000001, conversation_id: null })])).toBe(9000000001);

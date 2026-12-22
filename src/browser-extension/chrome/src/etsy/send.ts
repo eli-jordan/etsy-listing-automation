@@ -19,13 +19,13 @@ export const SENT_UNREAD: SendOutcome = { ok: true, message: null, messages: [] 
  * dialog, or the order drawer's *Message buyer*. */
 export type SendFrom = "conversation" | "ship-by" | "drawer";
 
-const ETSY = "https://www.etsy.com";
+export const ETSY = "https://www.etsy.com";
 
 /** Which page `send` goes from, and its address on `etsy`: the buyer's conversation, else the
  * order, whose drawer's *Message buyer* starts one; a new ship-by date is moved on the order.
  * Etsy sends the bare orders address on to the order's tab, open or completed, with this hash
  * kept (seen 2026-12-21). */
-export function sendPlace(send: Pick<OutboxSend, "receipt" | "kind" | "conversation_id">, etsy = ETSY): { from: SendFrom; url: string } {
+export function sendPlace(send: Pick<OutboxSend, "receipt" | "kind" | "conversation_id">, etsy: string): { from: SendFrom; url: string } {
   const hash = `#${OUTBOX_PARAM}=${send.receipt}`;
   const order = `${etsy}/your/orders/sold?order_id=${send.receipt}${hash}`;
   if (send.kind === "ship-by-extended") return { from: "ship-by", url: order };

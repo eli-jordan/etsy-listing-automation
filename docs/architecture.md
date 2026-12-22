@@ -1282,9 +1282,19 @@ the tab its job again, marked pressed: the conversation counts it sent when the 
 the words, and the dialog and the drawer, which can't tell, report *maybe sent*. The tab
 reports the message it reads back, with the claim's token, to `/outbox/{receipt}/sent`, which
 moves the order as the approved kind; the conversation's next read places a message sent from
-the drawer. A buyer simulator whose page Chrome showed in the last twelve hours
-is polled too: its approved messages go through its own Etsy-shaped pages (the drawer, the
-reply box and the *Update ship by date* dialog), each Etsy with its own outbox task. The next capture reports a seller message the worker hasn't
+the drawer. Which app goes with which Etsy pages is decided in one place, the **shop**
+(`background/shop.ts`): an app, the Etsy pages it acts on, its running send and its own hold
+on reloading, always together. A tab or a poll resolves to a shop or to none, never to an
+app without its pages. The app says whether it is a buyer simulator (`/version`'s
+`simulator`); one that doesn't say, or doesn't answer, has no shop and nothing is sent for
+it, because a simulator holds a copy of the real orders and a guess could message a real
+buyer. A simulator's app is paired only with its own Etsy-shaped pages (the drawer, the reply
+box and the *Update ship by date* dialog): an etsy.com tab has no shop while the seller's app
+is a simulator, and a simulator page whose app says it is the real shop has none either. The
+minute poll sends for the seller's app and for a simulator whose page Chrome showed in the
+last twelve hours, each shop with its own outbox task. A send's tab finds the shop that
+opened it from the worker's record of that tab, so its report is kept while the app
+restarts. The next capture reports a seller message the worker hasn't
 seen to `/sent`, with the inserted kind, before posting the thread to `/messages`. The
 hourly check follows inbox pages in a background tab, captures read and unread conversations
 through the latest order date shown on each thread, and restores any unread marks it found.

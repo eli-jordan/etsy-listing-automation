@@ -6,8 +6,6 @@ import { REFRESH_HASH, RESTORE_HASH, type Restored } from "../etsy/page";
 import type { Report } from "./send-flow";
 import type { Store } from "./store";
 
-const MESSAGES_URL = "https://www.etsy.com/messages";
-const ALL_MESSAGES_URL = `${MESSAGES_URL}/all`;
 const LOCK_MS = 10 * 60_000;
 const RESTORE_IDS = "restoreIds";
 
@@ -38,8 +36,8 @@ export interface HourlyDeps {
   health(report: CaptureReport): Promise<unknown>;
   /** Throws when the app can't take a capture (down, or a build without these routes). */
   ready(): Promise<unknown>;
-  /** Etsy's inbox, or a buyer simulator's stand-in for it. */
-  inboxUrl?: string;
+  /** The inbox page that lists every conversation: Etsy's, or a buyer simulator's. */
+  inbox: string;
 }
 
 interface InboxScan {
@@ -107,7 +105,7 @@ async function inInboxTab(
   await store.set("hourlyRunning", at);
   let tab: number | null = null;
   try {
-    const url = deps.inboxUrl ?? ALL_MESSAGES_URL;
+    const url = deps.inbox;
     tab = await tabs.open(url + REFRESH_HASH);
     return await work(tab, url, await deps.next(tab, "inbox"));
   } catch (error) {
@@ -154,7 +152,7 @@ async function checkPage(
     for (const row of rows) {
       await deps.store.set("hourlyRunning", deps.now());
       if (row.unread) unread.push(row.conversationId);
-      const thread = await visit(deps, tab, `${deps.inboxUrl ?? MESSAGES_URL}/${row.conversationId}${REFRESH_HASH}`, "thread");
+      const thread = await visit(deps, tab, `${new URL(deps.inbox).origin}/messages/${row.conversationId}${REFRESH_HASH}`, "thread");
       opened++;
       if (!thread) {
         failed ??= "An Etsy conversation didn't load. Open it on Etsy and try again.";

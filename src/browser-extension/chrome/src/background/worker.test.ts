@@ -188,6 +188,7 @@ describe("the hourly check", () => {
       })),
       health: vi.fn(async () => {}),
       ready: vi.fn(async () => {}),
+      inbox: "https://www.etsy.com/messages/all",
     };
     return { deps, visits };
   }
@@ -260,7 +261,7 @@ describe("the hourly check", () => {
       [`${SIM}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
     });
 
-    const result = await runHourly({ ...deps, inboxUrl: SIM });
+    const result = await runHourly({ ...deps, inbox: SIM });
 
     expect(visits).toEqual([
       `${SIM}#studio-assist-refresh`,

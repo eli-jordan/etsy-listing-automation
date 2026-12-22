@@ -4,7 +4,7 @@
 // and reports how it went, and the report closes the tab. A tab that never reports is given
 // up at a later poll: as *couldn't confirm* once its page noted a press, never as sent.
 import type { AppClient, CapturedMessage, OutboxSend } from "../api";
-import { failed, sendPlace, type SendFrom, type SendOutcome } from "../etsy/send";
+import { ETSY, failed, sendPlace, type SendFrom, type SendOutcome } from "../etsy/send";
 import type { Store } from "./store";
 
 const TASK = "outboxTask";
@@ -43,19 +43,22 @@ export interface OutboxDeps {
   tabs: { open(url: string): Promise<number>; close(tab: number): Promise<void> };
   /** Records the conversation the tab read back, as any capture does. */
   capture(receipt: number, messages: CapturedMessage[], conversation: string | null): Promise<unknown>;
-  /** Etsy, or a buyer simulator standing in for it. */
-  etsyUrl?: string;
+  /** Etsy's origin, or the buyer simulator's that stands in for it: the shop's own. */
+  etsy: string;
 }
 
-/** Etsy's sends and a buyer simulator's each keep their own task. */
-type TaskDeps = Pick<OutboxDeps, "store" | "etsyUrl">;
-const key = ({ etsyUrl }: TaskDeps) => (etsyUrl ? `${TASK}:${etsyUrl}` : TASK);
+/** Etsy's sends and each buyer simulator's keep their own task. */
+type TaskDeps = Pick<OutboxDeps, "store" | "etsy">;
+const key = ({ etsy }: TaskDeps) => (etsy === ETSY ? TASK : `${TASK}:${etsy}`);
 const current = (deps: TaskDeps) => deps.store.get<OutboxTask | null>(key(deps));
 
-/** While a send runs the extension mustn't reload itself: the page's script would lose its
- * way to report, and the new one would start the same send again beside it. */
-const SENDING_UNTIL = "outboxSendingUntil";
-export const outboxRunning = async (store: Store, now: number) => now < ((await store.get<number>(SENDING_UNTIL)) ?? 0);
+/** While any shop's send runs the extension mustn't reload itself: the page's script would
+ * lose its way to report, and the new one would start the same send again beside it. Each
+ * shop holds it until its own send ends, by its Etsy's origin. */
+const SENDING = "outboxSending";
+const holds = async (store: Store) => (await store.get<Record<string, number>>(SENDING)) ?? {};
+const hold = async (deps: TaskDeps, until: number) => deps.store.set(SENDING, { ...(await holds(deps.store)), [deps.etsy]: until });
+export const outboxRunning = async (store: Store, now: number) => Object.values(await holds(store)).some((until) => now < until);
 
 let last: Promise<unknown> = Promise.resolve();
 
@@ -80,10 +83,10 @@ async function start(deps: OutboxDeps, sends: OutboxSend[]): Promise<number | nu
   if (await current(deps)) return null; // the app still can't be told
   const claimed = await claimFirst(deps.app, sends);
   if (!claimed) return null;
-  const { from, url } = sendPlace(claimed.send, deps.etsyUrl);
+  const { from, url } = sendPlace(claimed.send, deps.etsy);
   const task: OutboxTask = { ...claimed, from, tab: null, at: deps.now() };
   await deps.store.set(key(deps), task);
-  await deps.store.set(SENDING_UNTIL, task.at + OUTBOX_TAB_MS);
+  await hold(deps, task.at + OUTBOX_TAB_MS);
   try {
     const tab = await deps.tabs.open(url);
     await deps.store.set(key(deps), { ...task, tab });
@@ -165,7 +168,7 @@ export function outboxDone(
  * at the next poll; one that refuses has moved on. */
 async function finish(deps: OutboxDeps, task: OutboxTask, ended: Ended) {
   await deps.store.set(key(deps), { ...task, tab: null, ended });
-  await deps.store.set(SENDING_UNTIL, 0);
+  await hold(deps, 0);
   try {
     await report(deps, task, ended);
     await deps.store.set(key(deps), null);

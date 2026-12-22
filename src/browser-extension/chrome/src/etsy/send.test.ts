@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { approvedSend } from "../background/fake-app";
 import { fakeConversation, fakeOrderPage, postInThread, type Answer, type FakeEtsy } from "./fake-etsy";
 import { outboxReceipt, readThread } from "./page";
-import { NOT_RECORDED, PRESSED_BEFORE, TOO_LATE, runSend, sendPlace, type RunOptions, type SendFrom, type SendPage } from "./send";
+import { ETSY, NOT_RECORDED, PRESSED_BEFORE, TOO_LATE, runSend, sendPlace, type RunOptions, type SendFrom, type SendPage } from "./send";
 import { inConversation, inOrderDrawer, inShipByDialog, sendPage } from "./send-pages";
 
 const RECEIPT = 4271093384;
@@ -31,7 +31,7 @@ const lastAt = () => Date.parse(readThread(document, NOW)!.at(-1)!.at!);
 
 describe("where a send goes from", () => {
   it("is the conversation when the app knows it, else the order's drawer, and a ship-by date the order's dialog", () => {
-    expect(sendPlace(approvedSend())).toEqual({
+    expect(sendPlace(approvedSend(), ETSY)).toEqual({
       from: "conversation",
       url: `https://www.etsy.com/messages/1489203317#studio-assist-outbox=${approvedSend().receipt}`,
     });
@@ -39,7 +39,7 @@ describe("where a send goes from", () => {
       from: "drawer",
       url: `http://localhost:8100/your/orders/sold?order_id=${approvedSend().receipt}#studio-assist-outbox=${approvedSend().receipt}`,
     });
-    expect(sendPlace(approvedSend({ kind: "ship-by-extended", ship_by_to: DEC_28 })).from).toBe("ship-by");
+    expect(sendPlace(approvedSend({ kind: "ship-by-extended", ship_by_to: DEC_28 }), ETSY).from).toBe("ship-by");
   });
 
   it("gives each place its own page", () => {
