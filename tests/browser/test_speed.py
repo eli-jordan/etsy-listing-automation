@@ -26,7 +26,15 @@ from tests.support import orders
 from tests.support.builders import copy_listing
 from tests.support.clients import FakeClients
 from tests.support.marigold import wait_until
-from tests.support.page_timer import FRAMES_AT_ONCE, LOCAL, SLOW, Link, TimedPage, timed_page
+from tests.support.page_timer import (
+    FRAMES_AT_ONCE,
+    LOCAL,
+    SLOW,
+    SMALL_FILE,
+    Link,
+    TimedPage,
+    timed_page,
+)
 from tests.support.speed import Limit, Row, SpeedReport
 from tests.support.t3 import key_design
 
@@ -295,6 +303,8 @@ def test_a_new_versions_mockup(
         timed.open(f"/orders/{orders.PICK}", pictures_shown(orders.PICK))
         mockup = timed.page.locator("img[src*='mockup-preview']").first.get_attribute("src")
         assert "v1.png" in mockup
+        # Left open, the order would ask for each version as it is saved and draw it too.
+        timed.page.goto(f"{warm_server}{SMALL_FILE}")
         for n in range(RUNS):
             version = _save_drawn_version(warm_server, workspace, run.id, n)
             address = mockup.replace("v1.png", f"{version}.png")
