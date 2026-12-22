@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { viewHeader } from "../telemetry/session";
-import { openEventStream } from "./sse";
+import { type EventStreamHandle, type EventStreamOptions, openEventStream } from "./sse";
 
 /** A response body the test writes chunk by chunk, then ends. */
 function streamed() {
@@ -15,8 +15,10 @@ function streamed() {
     response: new Response(body, { status: 200 }),
     write: (text: string) => controller.enqueue(encoder.encode(text)),
     end: () => controller.close(),
+    fail: (why: unknown) => controller.error(why),
   };
 }
+type Streamed = ReturnType<typeof streamed>;
 
 const frame = (n: number) => `id: ${n}\nevent: step\ndata: {"n":${n}}\n\n`;
 
@@ -24,7 +26,17 @@ async function settled() {
   for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+const opened: EventStreamHandle[] = [];
+
+/** A stream the test needn't close: an open one follows the window's page events. */
+function open(options: EventStreamOptions<unknown>): EventStreamHandle {
+  const stream = openEventStream("/api/runs/1/events", options);
+  opened.push(stream);
+  return stream;
+}
+
 afterEach(() => {
+  for (const stream of opened.splice(0)) stream.close();
   vi.unstubAllGlobals();
 });
 
@@ -36,7 +48,7 @@ describe("openEventStream", () => {
       vi.fn(async () => body.response),
     );
     const onEvent = vi.fn();
-    openEventStream("/api/runs/1/events", { onEvent });
+    open({ onEvent });
 
     const whole = frame(1) + frame(2);
     body.write(whole.slice(0, 20));
@@ -60,7 +72,7 @@ describe("openEventStream", () => {
     );
     const onDone = vi.fn();
     const onError = vi.fn();
-    openEventStream("/api/runs/1/events", { onEvent: vi.fn(), onDone, onError });
+    open({ onEvent: vi.fn(), onDone, onError });
 
     body.write(frame(1));
     body.end();
@@ -77,7 +89,7 @@ describe("openEventStream", () => {
     );
     const onDone = vi.fn();
     const onError = vi.fn();
-    openEventStream("/api/runs/1/events", { onEvent: vi.fn(), onDone, onError });
+    open({ onEvent: vi.fn(), onDone, onError });
     await settled();
 
     expect(onError).toHaveBeenCalledTimes(1);
@@ -87,7 +99,7 @@ describe("openEventStream", () => {
   it("asks to resume after the last event seen", async () => {
     const fetch = vi.fn(async () => streamed().response);
     vi.stubGlobal("fetch", fetch);
-    openEventStream("/api/runs/1/events", { onEvent: vi.fn(), lastEventId: 7 });
+    open({ onEvent: vi.fn(), lastEventId: 7 });
 
     expect(fetch).toHaveBeenCalledWith(
       "/api/runs/1/events",
@@ -102,7 +114,7 @@ describe("openEventStream", () => {
       vi.fn(async () => body.response),
     );
     const onError = vi.fn();
-    const stream = openEventStream("/api/runs/1/events", { onEvent: vi.fn(), onError });
+    const stream = open({ onEvent: vi.fn(), onError });
 
     body.end();
     await settled();
@@ -111,5 +123,72 @@ describe("openEventStream", () => {
     await settled();
 
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  describe("while the browser holds the page in its back/forward cache", () => {
+    /** Each request the stream made, with the connection's signal and body. */
+    function connections() {
+      const made: { lastEventId: string | undefined; signal: AbortSignal; body: Streamed }[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+          const body = streamed();
+          const signal = init.signal as AbortSignal;
+          signal.addEventListener("abort", () => body.fail(signal.reason));
+          const headers = init.headers as Record<string, string>;
+          made.push({ lastEventId: headers["Last-Event-ID"], signal, body });
+          return body.response;
+        }),
+      );
+      return made;
+    }
+    const leave = () => window.dispatchEvent(new Event("pagehide"));
+    const comeBack = () => window.dispatchEvent(new Event("pageshow"));
+
+    it("gives its connection up, and resumes after the last event once the page is back", async () => {
+      const made = connections();
+      const options = { onEvent: vi.fn(), onDone: vi.fn(), onError: vi.fn() };
+      open({ ...options, lastEventId: 3 });
+      await settled();
+      made[0]?.body.write(frame(4));
+      await settled();
+
+      leave();
+      await settled();
+      expect(made[0]?.signal.aborted).toBe(true);
+      expect(made).toHaveLength(1);
+
+      comeBack();
+      await settled();
+      expect(made.map((c) => c.lastEventId)).toEqual(["3", "4"]);
+      made[1]?.body.write(frame(5));
+      await settled();
+
+      expect(options.onEvent.mock.calls).toEqual([[{ n: 4 }], [{ n: 5 }]]);
+      expect(options.onDone).not.toHaveBeenCalled();
+      expect(options.onError).not.toHaveBeenCalled();
+    });
+
+    it("keeps the connection it has when the page shows for the first time", async () => {
+      const made = connections();
+      open({ onEvent: vi.fn() });
+      comeBack();
+      await settled();
+      expect(made).toHaveLength(1);
+    });
+
+    it.each(["closed", "finished"])("stays shut once %s", async (how) => {
+      const made = connections();
+      const stream = open({ onEvent: vi.fn() });
+      await settled();
+      if (how === "closed") stream.close();
+      else made[0]?.body.end();
+      await settled();
+
+      leave();
+      comeBack();
+      await settled();
+      expect(made).toHaveLength(1);
+    });
   });
 });

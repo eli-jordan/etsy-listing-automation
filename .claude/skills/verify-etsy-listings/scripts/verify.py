@@ -75,11 +75,19 @@ def main(argv: list[str]) -> int:
     child: list[str] | None = None
     if argv[:1] == ["cli"] and "--" in argv:
         # Everything after `--` is etsy-listings' own; before it, verify.py's options (`--run`,
-        # `--stdin`) wherever they sit, which a REMAINDER right after NAME would swallow.
+        # `--stdin`) wherever they sit.
         cut = argv.index("--")
         argv, child = argv[:cut], argv[cut + 1 :]
     args = parser().parse_args(argv)
     if child is not None:
+        # The REMAINDER right after NAME took verify.py's own options with it: read them back.
+        mine = argparse.ArgumentParser(add_help=False)
+        mine.add_argument("--run")
+        mine.add_argument("--stdin")
+        mine.add_argument("--timeout", type=float)
+        for key, value in vars(mine.parse_args(args.args)).items():
+            if value is not None:
+                setattr(args, key, value)
         args.args = child
     try:
         return commands.dispatch(args)

@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { OrderPage } from "../api/orders";
 import * as clipboard from "../clipboard";
-import { queryClient } from "../shell/query";
 import { refusal } from "../test/api";
 import { renderOrderPage } from "../test/orderPage";
 import { nextCard, orderPage, regularPage } from "../test/orders";
@@ -41,6 +40,7 @@ const atRisk = (overrides: Partial<ShipBy> = {}) =>
 const ON_HOLD = "It's still on hold in Printify";
 
 const card = () => screen.findByRole("region", { name: "Ship-by date at risk" });
+const outgoing = () => screen.findByRole("listitem", { name: "Message to send" });
 
 describe("the ship-by date", () => {
   it("says why when the dates don't", async () => {
@@ -48,28 +48,57 @@ describe("the ship-by date", () => {
     expect(await card()).toHaveTextContent(`${ON_HOLD}.`);
   });
 
-  it("warns without repeating Printify's date, and hands Etsy the suggested one, or another the seller picks", async () => {
-    const server = renderOrderPage(atRisk());
+  it("warns without repeating Printify's date, and puts the note for the date picked at the timeline's end", async () => {
+    const server = renderOrderPage(atRisk()).on(
+      "GET",
+      "/api/orders/{receipt}/ship-by/note",
+      ({ query }) => ({ note: `Hi Judy, the new date is ${query.get("to")}` }),
+    );
     const warning = await card();
     expect(warning).not.toHaveTextContent(RISK);
-    const link = within(warning).getByRole("link", { name: "Extend on Etsy" });
-    expect(link).toHaveAttribute(
-      "href",
-      expect.stringContaining(`#studio-assist-ship-by=${Date.parse(DEC_28) / 1000}`),
-    );
+    expect(within(warning).queryByRole("link", { name: "Extend on Etsy" })).toBeNull();
 
     await userEvent.selectOptions(within(warning).getByLabelText("New date"), DEC_30);
+    await userEvent.click(within(warning).getByRole("button", { name: "Review the note ↓" }));
 
-    expect(link).toHaveAttribute(
-      "href",
-      expect.stringContaining(
-        `order_id=${RECEIPT}#studio-assist-ship-by=${Date.parse(DEC_30) / 1000}`,
-      ),
+    const note = await outgoing();
+    expect(note).toHaveTextContent(
+      "Moves Etsy's ship-by date from Mon 21 Dec to Wed 30 Dec when it sends",
     );
+    expect(note).toHaveTextContent(`Hi Judy, the new date is ${DEC_30}`);
     expect(server.sent("POST", "/api/orders")).toHaveLength(0);
   });
 
-  it("takes the seller's word for the change once Etsy was opened", async () => {
+  it("moves the date and sends the note through the extension", async () => {
+    const server = renderOrderPage(atRisk())
+      .on("GET", "/api/orders/{receipt}/ship-by/note", () => ({ note: "Hi Judy, new date" }))
+      .on("POST", "/api/orders/{receipt}/outbox", () => atRisk());
+    await userEvent.click(within(await card()).getByRole("button", { name: "Review the note ↓" }));
+
+    await userEvent.click(
+      within(await outgoing()).getByRole("button", { name: "Move date and send" }),
+    );
+
+    await waitFor(() =>
+      expect(server.sent("POST", `/api/orders/${RECEIPT}/outbox`)[0]?.body).toEqual({
+        kind: "ship-by-extended",
+        text: "Hi Judy, new date",
+        ship_by_to: DEC_28,
+      }),
+    );
+  });
+
+  it("holds the date while the order's message hasn't gone, as the server says", async () => {
+    renderOrderPage(
+      atRisk({ held: "Another message is on its way: the date can move once it's sent." }),
+    );
+
+    expect(await card()).toHaveTextContent("Another message is on its way");
+    expect(within(await card()).getByLabelText("New date")).toBeDisabled();
+    expect(within(await card()).getByRole("button", { name: "Review the note ↓" })).toBeDisabled();
+  });
+
+  it("takes the seller's word for a change made on Etsy", async () => {
     const moved = regularPage({
       receipt: RECEIPT,
       ship_by: shipBy({
@@ -86,11 +115,7 @@ describe("the ship-by date", () => {
       "/api/orders/{receipt}/ship-by",
       () => moved,
     );
-    const warning = await card();
-    expect(screen.queryByRole("button", { name: "I changed it on Etsy" })).toBeNull();
-    const link = within(warning).getByRole("link", { name: "Extend on Etsy" });
-    link.addEventListener("click", (event) => event.preventDefault());
-    await userEvent.click(link);
+    await card();
     await userEvent.click(screen.getByRole("button", { name: "I changed it on Etsy" }));
 
     expect(await screen.findByText(/moved from 21 Dec/)).toBeInTheDocument();
@@ -122,7 +147,7 @@ describe("the ship-by date", () => {
   ])("says why the date can't move: %j", async (overrides, why) => {
     renderOrderPage(atRisk(overrides));
     expect(await card()).toHaveTextContent(why);
-    expect(screen.queryByRole("link", { name: "Extend on Etsy" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review the note ↓" })).toBeNull();
   });
 
   it("moves a date that isn't at risk from the top of the page", async () => {
@@ -130,7 +155,7 @@ describe("the ship-by date", () => {
       regularPage({ receipt: RECEIPT, ship_by: shipBy({ risk: null, printify_ships_at: null }) }),
     );
     await userEvent.click(await screen.findByRole("button", { name: "Extend" }));
-    expect(screen.getByRole("link", { name: "Extend on Etsy" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review the note ↓" })).toBeInTheDocument();
     expect(screen.getByText("No ship date yet")).toBeInTheDocument();
   });
 
@@ -140,35 +165,25 @@ describe("the ship-by date", () => {
     expect(screen.getByRole("region", { name: "Next step" })).toBeInTheDocument();
   });
 
-  it("tells a phone, which has no extension, what to press on Etsy", async () => {
-    onPhone();
-    renderOrderPage(atRisk());
-    const link = within(await card()).getByRole("link", { name: "Extend on Etsy" });
-    link.addEventListener("click", (event) => event.preventDefault());
-    await userEvent.click(link);
-    expect(screen.getByText(/choose Update ship by date and pick Mon 28 Dec/)).toBeInTheDocument();
-  });
-
-  it("copies the note to the buyer on a phone before opening Etsy's app", async () => {
+  it("copies the note on a phone before opening Etsy's app while the extension is offline", async () => {
     onPhone();
     const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
-    renderOrderPage(atRisk()).on("GET", "/api/orders/{receipt}/ship-by/note", ({ query }) => ({
-      note: `Hi Judy, the new date is ${query.get("to")}`,
+    const offline = { ...atRisk(), extension: { online: false, seen_at: null } };
+    renderOrderPage(offline).on("GET", "/api/orders/{receipt}/ship-by/note", () => ({
+      note: "Hi Judy, new date",
     }));
-    const warning = await card();
-    await userEvent.selectOptions(within(warning).getByLabelText("New date"), DEC_30);
-    // Loaded before the tap, which iOS needs to copy.
-    await waitFor(() =>
-      expect(queryClient.getQueryData(["ship-by-note", RECEIPT, DEC_30])).toBeDefined(),
-    );
-    const link = within(warning).getByRole("link", { name: "Extend on Etsy" });
-    link.addEventListener("click", (event) => event.preventDefault());
-    await userEvent.click(link);
+    await userEvent.click(within(await card()).getByRole("button", { name: "Review the note ↓" }));
 
-    expect(copy).toHaveBeenCalledWith(`Hi Judy, the new date is ${DEC_30}`);
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Copied your message. In Etsy, open the order's menu, choose Update ship by date and pick Wed 30 Dec, then paste it over Etsy's note.",
+    const note = await outgoing();
+    expect(note).toHaveTextContent("The Listings extension hasn't checked in yet");
+    const etsy = within(note).getByRole("link", { name: /Copy & open in Etsy/ });
+    expect(etsy).toHaveAttribute(
+      "href",
+      expect.stringContaining(`#studio-assist-ship-by=${Date.parse(DEC_28) / 1000}`),
     );
+    await userEvent.click(etsy);
+
+    expect(copy).toHaveBeenCalledWith("Hi Judy, new date");
   });
 });
 

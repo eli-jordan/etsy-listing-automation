@@ -78,6 +78,7 @@ holding the phone.
 | Buyer asked a question | 💬 Answer Sarah's question | Western Pet Portrait Tee · Ivory · L |
 | Photo needed | 📸 Ask Mei for a new photo | Western Pet Portrait Tee · Ivory · L |
 | Proof ready to send | 🎨 Pick the design for Priya's proof | Metal Pet Portrait Tee · Black · M |
+| A message the seller approved failed for good | ❗ A message to Sarah didn't send | Western Pet Portrait Tee · Ivory · L |
 | Printify approval | ✅ Approve Alex's order in Printify | Hiking Club Tee · Sand · XL |
 | Ship-by date at risk | ⏰ Sarah's order may ship late | ⚠️ 3 days late · Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · Ivory · L |
 | Follow-up due | 📩 Send Tom the shipped note | Hiking Club Tee · Sand · XL |

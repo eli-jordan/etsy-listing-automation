@@ -134,6 +134,7 @@ do, as the order's Next card does: ✅ approve in Printify, 📩 send a template
 
 | Reason | Title | Summary noun |
 |---|---|---|
+| `send_failed` | ❗ A message to {object} didn't send | unsent message |
 | `ship_by_risk` | ⏰ {whose} order may ship late | late order |
 | `question` | 💬 Answer {owner} question | question |
 | `needs_photo` | 📸 Ask {object} for a new photo | photo |

@@ -23,7 +23,7 @@ These hold for every command, and the scripts enforce them:
 - **Etsy drafts only, no buyers, no messages, no orders.** `scripts/real.py` wraps every real client:
   - refused: setting an Etsy listing active (so `Publish on Etsy` and `apply --publish` fail), any write to an Etsy receipt, reading a real buyer's receipt (Sync takes in nothing; a seeded order's receipt is made up with a test recipient), creating a Printify order (refused like a Printify 403, so the order shows blocked with the reason), and deleting anything the run did not create;
   - the order client has no call that sends an order to production, and no journey drives printify.com, so nothing is approved;
-  - the app never sends Etsy messages, and the extension only ever runs on synthetic pages: real Etsy conversations carry buyers' personal data, so they stay out of scope;
+  - no message reaches a buyer: approving a message only puts it in the app's outbox, only the run's own extension (`--extension`) claims it, and its Etsy pages resolve to nothing, so it fails and retries. The extension only ever runs on synthetic pages: real Etsy conversations carry buyers' personal data, so they stay out of scope;
   - `verify.py cli` refuses `setup` and `auth` (they re-authorise the live accounts; `auth --check` only reads), `ui` and `--publish`.
 - **A spend cap.** Design runs stop starting once the run's Kittl and Kie ledgers reach $1.00, and each design run's own budget is $0.50.
 - **One real run at a time** (`<runs>/real.lock`): two would share the shop and the sign-in.
@@ -125,6 +125,7 @@ verify.py journey .claude/skills/verify-etsy-listings/journeys/order_pick_a_proo
 - `j.note(text)`.
 - `j.order(receipt)`: a read-only view of the order's custom part from `.state/state.db`.
 - `j.conversation(receipt)`: the receipt's stored conversation entries (messages, readings), read-only.
+- `j.outbox(receipt)`: the message the seller approved for the order (`state`, `kind`, `text`, `attempts`, `error`) until it is read back, else None.
 - `j.listing(name)`: a read-only view of `listing.yaml`.
 - `with j.phone(landscape=False) as page`: a touch phone context. `j.swipe` is `tests.support.mobile.swipe`.
 - `j.etsy_fixture(context, url, file)`: answers one Etsy URL with a synthetic fixture.

@@ -23,7 +23,10 @@ export function useOrderPage(receipt: number) {
       if (!live) return;
       const stream = openOrderEvents(receipt, {
         lastEventId: seen,
-        onEvent: () => void queryClient.invalidateQueries(orderPageQuery(receipt)),
+        onEvent: () => {
+          void queryClient.invalidateQueries(orderPageQuery(receipt));
+          announceOrdersChanged();
+        },
         onDone: () => reopen(),
         onError: () => reopen(),
       });
