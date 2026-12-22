@@ -4,6 +4,7 @@ import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import type { MouseEvent } from "react";
 import type { EtsyHandOff } from "./etsyHandOff";
+import { Steady } from "./Steady";
 
 const ICON = {
   open: PaperPlaneTiltIcon,
@@ -29,7 +30,7 @@ export function EtsyHandOffButton({
   icon?: boolean;
   title?: string;
 }) {
-  const { handOff, pressed, press } = sending;
+  const { handOff, pressed, press, others } = sending;
   const shown = compact && pressed;
   const before = icon ? ICON[handOff.how] : null;
   const Icon = shown ? CheckIcon : before;
@@ -54,7 +55,7 @@ export function EtsyHandOffButton({
   return (
     <button type="button" className={className} disabled={disabled} title={title} onClick={onClick}>
       {Icon && <Icon aria-hidden="true" />}
-      {label}
+      <Steady text={label} others={others.map((other) => other.label)} />
     </button>
   );
 }

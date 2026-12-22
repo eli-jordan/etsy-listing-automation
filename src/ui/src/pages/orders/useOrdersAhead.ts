@@ -1,11 +1,12 @@
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { orderListingQuery, orderPageQuery } from "../../api/queries";
-import { useHeldPictures } from "../../hooks/useHeldPictures";
+import { MOST_HELD, useHeldPictures } from "../../hooks/useHeldPictures";
+import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
 import { queryClient, useData } from "../../shell/query";
 import { picturesLoading } from "../../telemetry/quiet";
 import { pendingReads } from "../../telemetry/session";
-import { mainPictures, picturedListings } from "./mainPictures";
+import { mainPictures, picturedListings, smallPictures } from "./mainPictures";
 import { AHEAD_FRESH_MS } from "./useOrderPage";
 
 const CHECK_MS = 100;
@@ -49,6 +50,11 @@ export function useOrdersAhead(receipt: number, ahead: number[]): boolean {
   const pending = names.filter((_, at) => listings[at]?.isPending);
   const byName = new Map(names.map((name, at) => [name, listings[at]?.data]));
   const complete = pages.filter((p) => !picturedListings(p).some((n) => pending.includes(n)));
-  useHeldPictures(loaded ? complete.flatMap((page) => mainPictures(page, byName)) : []);
+  const shown = loaded ? complete : [];
+  // Shared out, so an order with many versions leaves room for the other's.
+  const each = Math.floor(MOST_HELD / Math.max(ahead.length, 1));
+  useHeldPictures(shown.flatMap((page) => mainPictures(page, byName).slice(0, each)));
+  // Never checked again once fetched, so these needn't be held.
+  usePreloadedPictures(shown.flatMap(smallPictures));
   return loaded;
 }

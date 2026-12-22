@@ -6,10 +6,16 @@ import { useIsPhone } from "../../phone/usePhone";
 import { etsyConversationUrl, etsyOrderUrl } from "./links";
 
 /** A message the seller sends on Etsy: a custom order's (its Next button names the message
- * the extension fills, if any), or a follow-up's due message with its words and the buyer's
- * name. */
+ * the extension fills, if any, and `labels` are what picking another version could make it say),
+ * or a follow-up's due message with its words and the buyer's name. */
 export type Sending =
-  | { part: "custom"; receipt: number; message: NextAction["message"]; label: string }
+  | {
+      part: "custom";
+      receipt: number;
+      message: NextAction["message"];
+      label: string;
+      labels?: readonly string[];
+    }
   | { part: "follow_up"; receipt: number; message: FollowUpKind; words: string; name: string };
 
 /** Where the seller is sending from. */
@@ -124,16 +130,24 @@ export function etsyHandOff(sending: Sending, from: SendingFrom): HandOff {
 /**
  * A card's or the list's hand-off on this device. `told` is what to say now: `before` until
  * the button is pressed, then `after` until `step` (the Next step's title) changes, so a live
- * update to another step drops the note.
+ * update to another step drops the note. `others` is what the button and `told` would say with
+ * another of the sending's `labels`.
  */
 export function useEtsyHandOff(
   sending: Sending,
   { conversation, step }: { conversation: number | null; step: string },
 ) {
   const phone = useIsPhone();
-  const handOff = etsyHandOff(sending, { phone, conversation });
+  const from = { phone, conversation };
+  const handOff = etsyHandOff(sending, from);
   const [pressed, setPressed] = useState<{ step: string; copied: boolean } | null>(null);
   const done = pressed?.step === step ? pressed : null;
+  const tell = ({ after, before }: HandOff) => (done ? after(done.copied) : before);
+  const labels = sending.part === "custom" ? (sending.labels ?? []) : [];
+  const others = labels.map((label) => {
+    const other = etsyHandOff({ ...sending, label } as Sending, from);
+    return { label: other.label, told: tell(other) };
+  });
   const press = () => {
     if (handOff.copies !== null) {
       // Sent in Etsy's app, where the extension can't see it.
@@ -147,7 +161,8 @@ export function useEtsyHandOff(
   return {
     handOff,
     pressed: done !== null,
-    told: done ? handOff.after(done.copied) : handOff.before,
+    told: tell(handOff),
+    others,
     press,
   };
 }

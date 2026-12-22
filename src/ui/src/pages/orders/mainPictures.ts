@@ -3,26 +3,43 @@ import {
   orderImageUrl,
   type CustomOrderPage,
   type OrderPage,
+  type OrderVersion,
 } from "../../api/orders";
 import { galleryPicture, isMockup, mediaKind } from "../../media";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { buyerPhoto } from "./orderText";
 import { mockupOf, versionFile } from "./versionUrls";
 
-/** The versions a custom order's page shows large, each with its mockup, or the buyer's photo
- * until there is one. */
-export function designShown(page: CustomOrderPage) {
+export interface ShownVersion {
+  version: OrderVersion;
+  design: string;
+  thumbnail: string;
+  /** None until the order or its listing has a mockup. */
+  mockup: string | null;
+}
+
+/** Whether the seller has several versions to pick from, as the server says. */
+export const choosing = (page: CustomOrderPage): boolean =>
+  Object.keys(page.custom.presentation.send_labels).length > 0;
+
+/** The versions a custom order's page shows, the current one first and alone unless the seller is
+ * choosing, or the buyer's photo until there is one. */
+export function designShown(page: CustomOrderPage): {
+  versions: ShownVersion[];
+  photo: string | null;
+} {
   const { order } = page.custom;
   const photo = buyerPhoto(order);
   // Retention deleted them all.
   if (order.buyer_data_deleted_at) return { versions: [], photo: null };
-  const versions = order.versions
-    .filter((version) => version.id === order.current_version)
-    .map((version) => ({
-      version,
-      design: versionFile(order, version, "editor"),
-      mockup: mockupOf(page, version),
-    }));
+  const current = order.versions.filter(({ id }) => id === order.current_version);
+  const others = order.versions.filter(({ id }) => id !== order.current_version);
+  const versions = [...current, ...(choosing(page) ? others : [])].map((version) => ({
+    version,
+    design: versionFile(order, version, "editor"),
+    thumbnail: versionFile(order, version, "thumbnail"),
+    mockup: mockupOf(page, version),
+  }));
   if (versions.length > 0) return { versions, photo: null };
   return { versions, photo: photo && orderImageUrl(order.receipt, photo, "editor") };
 }
@@ -76,7 +93,14 @@ export function mainPictures(
       itemPictures(listings.get(item.listing ?? ""), item, "editor").slice(0, 1),
     );
   const { versions, photo } = designShown(page);
+  if (choosing(page)) return versions.map(({ mockup, design }) => mockup ?? design);
   return [...versions.flatMap(({ design, mockup }) => [mockup, design]), photo].filter(
     (url): url is string => Boolean(url),
   );
+}
+
+/** The small designs beside the versions to pick from. */
+export function smallPictures(page: OrderPage): string[] {
+  if (!isCustomOrder(page) || !choosing(page)) return [];
+  return designShown(page).versions.map(({ thumbnail }) => thumbnail);
 }

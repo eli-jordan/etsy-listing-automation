@@ -1,19 +1,19 @@
-import { createPortal } from "react-dom";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState, type ReactNode } from "react";
-import { client } from "../../api/client";
-import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ZoomImage } from "../../components/ZoomImage";
-import { orderImageUrl, orderPath, type CustomOrderPage } from "../../api/orders";
+import { orderImageUrl, type CustomOrderPage } from "../../api/orders";
 import { buyerPhoto, modelName, removedNote } from "./orderText";
-import { designShown } from "./mainPictures";
-import { mockupOf, type Order, versionFile } from "./versionUrls";
+import { choosing, designShown } from "./mainPictures";
+import { type Order, versionFile } from "./versionUrls";
 import { workingStep } from "./tools";
-import { type OpenTool, useReceiptAction } from "./useOrderPage";
+import type { OpenTool } from "./useOrderPage";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { OrderStatusTag } from "./OrderStatusTag";
+import { ON_PICTURE, ToolPill } from "./ToolPill";
 import { CAPTION, FIGURE, WARN_ICON } from "./ui";
+import { VersionChoice } from "./VersionChoice";
+import { VersionLightbox, type VersionPicture } from "./VersionLightbox";
+import { usePickVersion } from "./versionPick";
 
 const NONE = "p-3 text-center text-sm text-ink-soft";
 const STAGE_IMAGE = "relative grid aspect-square place-items-center overflow-hidden rounded-sm";
@@ -74,7 +74,7 @@ function VersionStrip({
 }) {
   const { order } = page.custom;
   const canPick = page.custom.presentation.tools.can_pick;
-  const { run, refusal } = useReceiptAction(order.receipt);
+  const { pick, refusal } = usePickVersion(order);
   return (
     <>
       <div
@@ -92,15 +92,7 @@ function VersionStrip({
               aria-checked={on}
               disabled={!canPick && !on}
               className={`grid cursor-pointer grid-cols-[40px_auto] grid-rows-[auto_auto] items-center gap-x-[8px] rounded-md pt-[5px] pr-[10px] pb-[5px] pl-[5px] text-left [color:inherit] [font:inherit] disabled:cursor-default disabled:opacity-[0.55] ${on ? "[background:color-mix(in_srgb,var(--color-accent)_8%,var(--color-neutral-100))] [border:1.5px_solid_var(--color-accent)]" : "[background:var(--color-neutral-100)] [border:1.5px_solid_var(--color-divider)]"}`}
-              onClick={() =>
-                on ||
-                void run(() =>
-                  client.POST("/api/orders/{receipt}/current-version", {
-                    ...orderPath(order.receipt),
-                    body: { version: version.id },
-                  }),
-                )
-              }
+              onClick={() => pick(version.id)}
             >
               <img
                 className="h-[40px] w-[40px] rounded-[3px] bg-neutral-200 object-contain [grid-row:span_2]"
@@ -177,25 +169,10 @@ function Removed({ note }: { note: string }) {
   );
 }
 
-/** The pill in an image's upper-left corner that opens its tool. */
-function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="absolute top-[8px] left-[8px] z-[2] inline-flex cursor-pointer items-center gap-[5px] rounded-pill border border-divider pt-[4px] pr-[10px] pb-[4px] pl-[8px] font-[inherit] text-sm leading-[inherit] font-semibold text-text [background:color-mix(in_srgb,var(--color-bg)_92%,transparent)] [box-shadow:var(--shadow-sm)] hover:border-accent hover:text-accent-700 [&_svg]:text-md"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      <PencilSimpleIcon weight="bold" aria-hidden="true" />
-      Edit
-    </button>
-  );
-}
-
-/** The current design beside its mockup on the ordered colour, and every version under it.
- * Either image opens full size in the Lightbox. With `onTool`, Edit pills on the design and
- * the mockup open their dialogs; the Design editor shows it `compact`, without them. */
+/** The versions to pick from, or else the current design beside its mockup on the ordered colour,
+ * and every version under it. Either image opens full size in the Lightbox. With `onTool`, Edit
+ * pills on the design and the mockup open their dialogs; the Design editor shows it `compact`,
+ * without them and always as the one design. */
 export function DesignStage({
   page,
   onTool,
@@ -206,39 +183,18 @@ export function DesignStage({
   compact?: boolean;
 }) {
   const { order } = page.custom;
-  const [open, setOpen] = useState<number | null>(null);
-  const [actualSize, setActualSize] = useState(false);
+  const [open, setOpen] = useState<VersionPicture | null>(null);
   const removed = removedNote(order);
   if (removed) return <Removed note={removed} />;
   const { versions, photo } = designShown(page);
   const [shown] = versions;
   if (!shown) return <NoDesign order={order} shown={photo} />;
   const { version: current, design: designPreview, mockup } = shown;
+  const pills = onTool !== undefined && page.custom.presentation.tools.edit_pills ? onTool : null;
+  if (choosing(page) && !compact) return <VersionChoice page={page} onTool={pills} />;
   const labels = page.custom.presentation.version_labels;
   const label = labels[current.id] ?? current.id;
-  const pills = onTool !== undefined && page.custom.presentation.tools.edit_pills ? onTool : null;
   const working = workingStep(page) !== null;
-  const fullMockup = mockupOf(page, current, "full");
-  const items: LightboxItem[] = [
-    {
-      id: "design",
-      label: `${label} · design`,
-      url: designPreview,
-      fullUrl: versionFile(order, current),
-      placeholderUrl: versionFile(order, current, "thumbnail"),
-      transparent: true,
-    },
-    ...(mockup
-      ? [
-          {
-            id: "mockup",
-            label: `${label} · ${order.variant.colour} mockup`,
-            url: mockup,
-            fullUrl: fullMockup ?? mockup,
-          },
-        ]
-      : []),
-  ];
   return (
     <section aria-label="Design">
       <div
@@ -248,8 +204,15 @@ export function DesignStage({
           <div
             className={`${STAGE_IMAGE} [background:repeating-conic-gradient(var(--color-neutral-200)_0_25%,var(--color-neutral-100)_0_50%)_0_0/16px_16px] [&_img]:max-h-[92%] [&_img]:max-w-[86%] [&_img]:object-contain`}
           >
-            {pills && <EditPill label="Edit design" onClick={() => pills("design")} />}
-            <Zoom label={label} onOpen={() => setOpen(0)}>
+            {pills && (
+              <ToolPill
+                word="Edit"
+                label="Edit design"
+                className={ON_PICTURE}
+                onClick={() => pills("design")}
+              />
+            )}
+            <Zoom label={label} onOpen={() => setOpen("design")}>
               <img
                 src={designPreview}
                 alt={label}
@@ -271,13 +234,20 @@ export function DesignStage({
           <div
             className={`${STAGE_IMAGE} bg-neutral-200 [&_img]:h-full [&_img]:w-full [&_img]:object-cover`}
           >
-            {pills && <EditPill label="Edit mockup" onClick={() => pills("mockup")} />}
+            {pills && (
+              <ToolPill
+                word="Edit"
+                label="Edit mockup"
+                className={ON_PICTURE}
+                onClick={() => pills("mockup")}
+              />
+            )}
             <Mockup
               key={current.id}
               src={mockup}
               colour={order.variant.colour}
               label={label}
-              onOpen={() => setOpen(1)}
+              onOpen={() => setOpen("mockup")}
             />
           </div>
           <figcaption className={CAPTION}>
@@ -292,19 +262,9 @@ export function DesignStage({
         </p>
       )}
       {order.versions.length > 1 && <VersionStrip page={page} labels={labels} compact={compact} />}
-      {open !== null &&
-        items[open] &&
-        createPortal(
-          <Lightbox
-            items={items}
-            index={open}
-            actualSize={actualSize}
-            onActualSizeChange={setActualSize}
-            onIndexChange={setOpen}
-            onClose={() => setOpen(null)}
-          />,
-          document.body,
-        )}
+      {open && (
+        <VersionLightbox page={page} shown={shown} first={open} onClose={() => setOpen(null)} />
+      )}
     </section>
   );
 }

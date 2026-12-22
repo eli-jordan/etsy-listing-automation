@@ -4,7 +4,8 @@ import { orderPageQuery } from "../../api/queries";
 import { queryClient } from "../../shell/query";
 import { fakeApi } from "../../test/api";
 import { listingDetail } from "../../test/listings";
-import { orderPage, regularPage } from "../../test/orders";
+import { choosingPage, orderPage, regularPage, version } from "../../test/orders";
+import { MOST_HELD } from "../../hooks/useHeldPictures";
 import { useOrdersAhead } from "./useOrdersAhead";
 
 const HERE = orderPage({ receipt: 1 });
@@ -75,6 +76,28 @@ describe("the orders either side", () => {
     expect(asked[0]).toMatch(/mockup-preview.*versions%2Fv1\.png.*scale=editor/);
     expect(asked[1]).toMatch(/orders\/2\/versions%2Fv1\.png\?editor=1/);
     expect(asked[2]).toMatch(/orders\/3\/photo%2F1\.jpg\?editor=1/);
+  });
+
+  it("have every version to pick from held on its shirt, the picked one first", async () => {
+    const five = (receipt: number) => {
+      const versions = (["v1", "v2", "v3", "v4", "v5"] as const).map((id) => version(id));
+      const page = choosingPage("v3", versions);
+      return {
+        ...page,
+        receipt,
+        custom: { ...page.custom, order: { ...page.custom.order, receipt } },
+      };
+    };
+    const { server } = open(five(2), five(3));
+    showHere();
+
+    await waitFor(() => expect(asked).toHaveLength(MOST_HELD));
+    expect(asked.map((url) => /orders%2F(\d)%2Fversions%2F(v\d)/.exec(url)?.slice(1))).toEqual([
+      ...["v3", "v1", "v2", "v4"].map((id) => ["2", id]),
+      ...["v3", "v1", "v2", "v4"].map((id) => ["3", id]),
+    ]);
+    const designs = () => server.taken.filter(({ path }) => path.startsWith("/api/files/orders/"));
+    await waitFor(() => expect(designs()).toHaveLength(10));
   });
 
   it("have a regular order's item held as its listing shows it", async () => {
