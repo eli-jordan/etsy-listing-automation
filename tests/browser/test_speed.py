@@ -25,7 +25,7 @@ from tests.support import orders
 from tests.support.builders import copy_listing
 from tests.support.clients import FakeClients
 from tests.support.page_timer import LOCAL, SLOW, Link, TimedPage, timed_page
-from tests.support.speed import Row, SpeedReport
+from tests.support.speed import Limit, Row, SpeedReport
 
 pytestmark = pytest.mark.speed
 
@@ -69,6 +69,21 @@ PAGES = {
     "an order": (f"/orders/{orders.PICK}", pictures_shown(orders.PICK)),
     "Listings": ("/listings", A_LISTING),
 }
+
+FIRST_PAINT = {
+    "Dashboard": {LOCAL.name: 46.0, SLOW.name: 267.7},
+    "Orders": {LOCAL.name: 42.0, SLOW.name: 268.0},
+    "an order": {LOCAL.name: 41.0, SLOW.name: 274.5},
+    "Listings": {LOCAL.name: 49.9, SLOW.name: 333.0},
+}
+"""Each page's median first paint in the feature's speed record (speed-baseline.md)."""
+
+STEADY = Limit(slowest=0.02)
+"""How far a page may move while it loads, in every run."""
+
+
+def _first_paint_limit(page: str, link: Link) -> Limit:
+    return Limit(median=FIRST_PAINT[page][link.name] * 1.1)
 
 
 @pytest.fixture(scope="module")
@@ -147,7 +162,7 @@ def test_opening_the_next_order_from_the_list(
     report.record(
         Row("S1", f"{came}: page readable", readable, link.name),
         Row("S2", f"{came}: its main pictures showing", pictures, link.name),
-        Row("S10", f"{came}: layout shift", shifts, link.name, unit="shift"),
+        Row("S10", f"{came}: layout shift", shifts, link.name, unit="shift", limit=STEADY),
     )
 
 
@@ -196,6 +211,7 @@ def test_a_new_versions_mockup(
 
 
 def test_reloading_a_page(browser_type, warm_server: str, link: Link, report: SpeedReport) -> None:
+    rows: list[Row] = []
     for name, (path, shown) in PAGES.items():
         paints: list[float] = []
         shifts: list[float] = []
@@ -207,11 +223,14 @@ def test_reloading_a_page(browser_type, warm_server: str, link: Link, report: Sp
             for _ in range(RUNS):
                 paints.append(timed.reload(shown))
                 shifts.append(timed.layout_shift())
-        report.record(Row("S8", f"Reload {name}: first paint", paints, link.name))
+        what = f"Reload {name}"
+        limit = _first_paint_limit(name, link)
+        rows.append(Row("S8", f"{what}: first paint", paints, link.name, limit=limit))
         if name == "an order":
-            report.record(
-                Row("S10", f"Reload {name}: layout shift", shifts, link.name, unit="shift")
-            )
+            shift = f"{what}: layout shift"
+            rows.append(Row("S10", shift, shifts, link.name, unit="shift", limit=STEADY))
+    # Together at the end, so one page over its limit doesn't leave the others unmeasured.
+    report.record(*rows)
 
 
 def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) -> None:
