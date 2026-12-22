@@ -69,9 +69,13 @@ The extension asks the app every minute what to check (its existing send-watch p
 now also lists approved messages. For each, the extension claims it, opens the order's
 conversation (or the order, for a ship-by date, or for a first message the order's *Message
 buyer*) in a background tab, checks the page is that order's, attaches and fills, presses Send,
-reads the conversation back and reports the message it found. The read-back is what marks the
-follow-up sent or moves the custom order, as the seller's own send would. A failure is reported
-with Etsy's words. A failure before Send was pressed goes back to the extension after 1, 2, 4, 8
+reads the conversation back and reports the message it found, then takes the next approved
+message straight away. The read-back is what marks the follow-up sent or moves the custom order,
+as the seller's own send would. When the tab couldn't read it back (a ship-by note, a first
+message), the extension checks the conversation every minute, for up to ten minutes, until the
+message is there; the order reads *Sent, checking Etsy* until then. A failure is reported with
+Etsy's words: only an alert Etsy shows after the press counts as its answer, and a tab whose
+page never loaded sent nothing. A failure before Send was pressed goes back to the extension after 1, 2, 4, 8
 and then 15 minutes, the last half an hour after the first failure; the order reads *Not sent yet,
 trying again* meanwhile. A failure after the press, or one after the last retry, waits for the
 seller: the order joins Needs you and the phone gets one push, *A message to {name} didn't

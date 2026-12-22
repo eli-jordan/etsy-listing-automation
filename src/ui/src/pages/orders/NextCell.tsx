@@ -83,17 +83,21 @@ const OUTBOX: Record<NonNullable<OrderRow["outbox"]>, string> = {
   sending: "Sending…",
   retrying: "Not sent yet, trying again",
   failed: "Not sent: open the order",
+  sent: "Sent, checking Etsy",
 };
+
+function OutboxNote({ going }: { going: NonNullable<OrderRow["outbox"]> }) {
+  return (
+    <span className={going === "failed" ? "text-sm text-danger" : "text-sm text-ink-muted"}>
+      {OUTBOX[going]}
+    </span>
+  );
+}
 
 /** A message to send opens the order at it, at the end of its timeline, where the seller
  * reads the conversation before pressing Send; one on its way says how it's going. */
 function ReviewLink({ row, look }: { row: OrderRow; look: string }) {
-  if (row.outbox)
-    return (
-      <span className={row.outbox === "failed" ? "text-sm text-danger" : "text-sm text-ink-muted"}>
-        {OUTBOX[row.outbox]}
-      </span>
-    );
+  if (row.outbox) return <OutboxNote going={row.outbox} />;
   return (
     <Link
       className={look}
@@ -127,13 +131,17 @@ function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step:
 function ShipByMini({ row }: { row: OrderRow }) {
   return (
     <Mini title={row.next} body={null}>
-      <Link
-        className="btn btn-primary btn-sm"
-        to={`/orders/${row.receipt}?${EXTEND}`}
-        onClick={(event) => event.stopPropagation()}
-      >
-        Extend ship-by date
-      </Link>
+      {row.outbox ? (
+        <OutboxNote going={row.outbox} />
+      ) : (
+        <Link
+          className="btn btn-primary btn-sm"
+          to={`/orders/${row.receipt}?${EXTEND}`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          Extend ship-by date
+        </Link>
+      )}
     </Mini>
   );
 }

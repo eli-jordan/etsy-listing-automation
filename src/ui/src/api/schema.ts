@@ -9233,7 +9233,7 @@ export interface components {
        */
       ordered_at: string;
       /** Outbox */
-      outbox?: ("approved" | "sending" | "retrying" | "failed") | null;
+      outbox?: ("approved" | "sending" | "retrying" | "failed") | "sent" | null;
       people: components["schemas"]["OrderPeople"];
       /**
        * Phase

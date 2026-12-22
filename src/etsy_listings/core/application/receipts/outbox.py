@@ -17,6 +17,7 @@ from etsy_listings.core.application.orders.proofs import Sent
 from etsy_listings.core.application.receipts import send_watch, sent
 from etsy_listings.core.application.receipts.receipt import Receipt, load
 from etsy_listings.core.application.receipts.sendable import PanelKind, sendable
+from etsy_listings.core.conversations import Conversation, ConversationStore
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders.events import Changed
 from etsy_listings.core.orders.model import new_event
@@ -308,35 +309,59 @@ def outgoing(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing |
     if current.state != "sent":
         return current.shown(now)
     found = load(workspace, receipt)
-    return current if found is not None and not _read_back(found, current) else None
+    return current if found is not None and not _read_back(found.conversation, current) else None
 
 
-def _read_back(found: Receipt, record: Outgoing) -> bool:
-    conversation = found.conversation
+def _read_back(conversation: Conversation, record: Outgoing) -> bool:
     if record.message_id is not None:
         return conversation.known(record.message_id)
+    return _read_as(conversation, record) is not None
+
+
+def _read_as(conversation: Conversation, record: Outgoing) -> str | None:
+    """The seller message a send with nothing read back became: the first read after it, the
+    one with its words if there are several."""
     sent_at = record.sent_at or record.approved_at
-    return any(m.sender == "seller" and m.recorded_at >= sent_at for m in conversation.messages())
+    after = [
+        m for m in conversation.messages() if m.sender == "seller" and m.recorded_at >= sent_at
+    ]
+    worded = [m for m in after if " ".join(m.text.split()) == " ".join(record.text.split())]
+    found = worded or after
+    return found[0].message_id if found else None
 
 
-def state(workspace: Workspace, *, now: datetime) -> dict[int, OnItsWay]:
-    """Each order's message not yet sent, for the Orders list."""
+def state(workspace: Workspace, *, now: datetime) -> dict[int, OutboxState]:
+    """Each order's message on its way, for the Orders list: one sent shows until it's read
+    into the conversation."""
     box = _STORE.read(workspace, _Outbox())
-    return {o.receipt: s for o in box.outgoing if (s := o.shown(now).state) != "sent"}
+    conversations = ConversationStore(workspace)
+    return {
+        o.receipt: s
+        for o in box.outgoing
+        if (s := o.shown(now).state) != "sent" or not _read_back(conversations.load(o.receipt), o)
+    }
 
 
 def given_up(workspace: Workspace, *, now: datetime) -> frozenset[int]:
     """The orders whose message failed for good: the seller decides what happens to it."""
-    return frozenset(r for r, s in state(workspace, now=now).items() if s == "failed")
+    box = _STORE.read(workspace, _Outbox())
+    return frozenset(o.receipt for o in box.outgoing if o.shown(now).state == "failed")
 
 
 def delivered(workspace: Workspace, receipt: int) -> list[Delivered]:
+    """The order's sends, each with the message it became once that is read."""
     box = _STORE.read(workspace, _Outbox())
-    return [
-        Delivered(message_id=o.message_id, approved_at=o.approved_at, sent_at=o.sent_at)
-        for o in box.outgoing
-        if o.receipt == receipt and o.message_id is not None and o.sent_at is not None
-    ]
+    conversation = ConversationStore(workspace).load(receipt)
+    shown: list[Delivered] = []
+    for o in box.outgoing:
+        if o.receipt != receipt or o.sent_at is None:
+            continue
+        message_id = o.message_id or _read_as(conversation, o)
+        if message_id is not None:
+            shown.append(
+                Delivered(message_id=message_id, approved_at=o.approved_at, sent_at=o.sent_at)
+            )
+    return shown
 
 
 def seen(workspace: Workspace, *, now: datetime) -> None:

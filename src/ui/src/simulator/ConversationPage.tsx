@@ -518,9 +518,12 @@ function Sidebar({
     }
   };
   const next = order?.reminder ?? order?.print_anyway;
+  const written = conversation.messages.length > 0 || Boolean(conversation.checkout_note);
   return (
     <aside className="sim-side">
-      <div className="buyer-info sim-card">
+      {/* Etsy's order link, which the extension reads the receipt from: none while no one has
+          written, as Etsy has no conversation page for the order then. */}
+      <div className={written ? "buyer-info sim-card" : "sim-card"}>
         <div className="sim-buyer">
           <span className="sim-avatar sim-avatar--lg" aria-hidden="true">
             {conversation.buyer.charAt(0).toUpperCase()}

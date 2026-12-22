@@ -1,6 +1,7 @@
 """Sends the extension can't see: a phone's *Copy & open in Etsy* sends in Etsy's app, so the
 app asks the extension to check the order's conversation every minute for
-:data:`WATCH_FOR` after the press, instead of waiting for the hourly check."""
+:data:`WATCH_FOR` after the press, or until the send is read, instead of waiting for the
+hourly check."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import Final
 from pydantic import BaseModel
 
 from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.workspace.sqlite import KV_SEND_WATCH
 from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -21,6 +23,8 @@ WATCH_FOR: Final = timedelta(minutes=10)
 class _Watch(BaseModel):
     receipt: int
     until: datetime
+    seller_messages: int = 0
+    """How many the seller had sent when the watch began: one more is the send read back."""
 
 
 class _Watches(BaseModel):
@@ -39,11 +43,15 @@ class Watching:
 
 
 def watch_send(workspace: Workspace, receipt: int, *, now: datetime) -> None:
-    """Watch the order's conversation from ``now``; a second press restarts the window."""
+    """Watch the order's conversation from ``now`` until a new seller message is read; a second
+    press restarts the window."""
+    watch = _Watch(
+        receipt=receipt, until=now + WATCH_FOR, seller_messages=_sent(workspace, receipt)
+    )
 
     def _add(record: _Watches) -> _Watches:
         live = [w for w in record.watches if w.until > now and w.receipt != receipt]
-        return _Watches(watches=[*live, _Watch(receipt=receipt, until=now + WATCH_FOR)])
+        return _Watches(watches=[*live, watch])
 
     _WATCH_STORE.update(workspace, _Watches, _add, updated_at=now)
 
@@ -65,4 +73,13 @@ def watching(workspace: Workspace, *, now: datetime) -> Watching:
 
 def _live(workspace: Workspace, now: datetime) -> list[_Watch]:
     record = _WATCH_STORE.read(workspace, _Watches())
-    return [w for w in record.watches if w.until > now]
+    return [
+        w
+        for w in record.watches
+        if w.until > now and _sent(workspace, w.receipt) <= w.seller_messages
+    ]
+
+
+def _sent(workspace: Workspace, receipt: int) -> int:
+    messages = ConversationStore(workspace).load(receipt).messages()
+    return sum(1 for m in messages if m.sender == "seller")

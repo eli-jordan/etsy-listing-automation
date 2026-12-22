@@ -163,6 +163,12 @@ async function startSending(client: AppClient, sends: OutboxSend[], simulator: s
   });
 }
 
+/** The next approved message as soon as one is done, not at the next poll. */
+async function sendNext(client: AppClient, simulator: string | null) {
+  const watch = await client.sendWatch().catch(() => null);
+  if (watch) await startSending(client, watch.outbox ?? [], simulator);
+}
+
 async function sendWatch() {
   const client = await app();
   const watch = await client.sendWatch().catch(() => null);
@@ -303,8 +309,10 @@ const handlers: Handlers = {
     }
   },
   async outboxDone({ outcome, conversation }, sender) {
-    const deps = outboxDeps(await app(sender), simulatorApp(sender.tab?.url));
-    await outboxDone(deps, sender.tab?.id, outcome, conversation);
+    const client = await app(sender);
+    const simulator = simulatorApp(sender.tab?.url);
+    await outboxDone(outboxDeps(client, simulator), sender.tab?.id, outcome, conversation);
+    void sendNext(client, simulator);
     return OK;
   },
   async refreshResult(request, sender) {

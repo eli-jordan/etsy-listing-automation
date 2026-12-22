@@ -172,6 +172,33 @@ describe("the inbox", () => {
     expect(found('a[href="/messages/2"] .sim-status').textContent).toBe("Send shipped note");
   });
 
+  it("keeps an order no one has written about out of Etsy's markup, as Etsy has no conversation for it", async () => {
+    const silent = { ...conversation, checkout_note: null, messages: [] };
+    vi.spyOn(api, "getConversation").mockResolvedValue(silent);
+    const quiet = { ...summary, last_message: null, last_sender: null };
+    render(
+      <InboxPage
+        overview={{ ...overview, conversations: [quiet] }}
+        refresh={() => Promise.resolve()}
+        say={vi.fn()}
+      />,
+    );
+    expect(document.querySelector("a.convo-card-link")).toBeNull();
+    expect(screen.getByText("Order placed, no messages yet")).toBeInTheDocument();
+
+    render(
+      <ConversationPage
+        receipt={RECEIPT}
+        overview={overview}
+        refresh={() => Promise.resolve()}
+        say={vi.fn()}
+      />,
+    );
+    await screen.findByRole("button", { name: "Buyer · Maya R." });
+    expect(document.querySelector(".buyer-info")).toBeNull();
+    expect(document.querySelector(".sim-order-link")?.textContent).toMatch(/#9000000001$/);
+  });
+
   it("starts with a purchase when there are no buyers", () => {
     render(
       <InboxPage

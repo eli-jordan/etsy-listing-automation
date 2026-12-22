@@ -30,7 +30,8 @@ export function reviewLabel(kind: MessageKind | null | undefined): string {
 }
 
 export function scrollToOutgoing(behavior: ScrollBehavior = "smooth") {
-  document.getElementById(OUTGOING)?.scrollIntoView({ behavior, block: "center" });
+  // Its end, where Send is: a long message would otherwise put the buttons below the fold.
+  document.getElementById(OUTGOING)?.scrollIntoView({ behavior, block: "end" });
 }
 
 /** The order page's address at the message to send. */

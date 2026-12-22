@@ -21,7 +21,7 @@ import {
 import { ErrorText } from "../../components/ui/ErrorText";
 import { EtsyHandOffButton } from "./EtsyHandOffButton";
 import { useEtsyHandOff, type Sending } from "./etsyHandOff";
-import { etsyConversationUrl } from "./links";
+import { etsyConversationUrl, etsyOrderUrl } from "./links";
 import { dayHeading, timeOfDay } from "./orderText";
 import {
   isFollowUp,
@@ -292,6 +292,30 @@ function Draft({ page, shown }: { page: OrderPage; shown: Shown }) {
   );
 }
 
+/** Where the seller checks whether a send went: its conversation, or the order when the
+ * send would have started one the app hasn't read yet. */
+function WhereItWent({ page }: { page: OrderPage }) {
+  const conversation = page.conversation_id;
+  const known = conversation !== null;
+  return (
+    <a
+      className="btn-link"
+      href={known ? etsyConversationUrl(conversation) : etsyOrderUrl(page.receipt)}
+      target="_blank"
+      rel="noreferrer"
+    >
+      <ArrowSquareOutIcon aria-hidden="true" />{" "}
+      {known ? "Open conversation" : "Open the order on Etsy"}
+    </a>
+  );
+}
+
+/** Why it didn't send, to go mid-sentence: Etsy's and the extension's words end in a stop. */
+function clause(error: string | null): string {
+  const words = error ?? "the extension couldn't send it";
+  return words.endsWith(".") ? words.slice(0, -1) : words;
+}
+
 function look(going: OrderOutgoing, online: boolean): Look {
   if (going.state === "approved" && !online) return "offline";
   if (going.state === "sending") return "approved";
@@ -349,7 +373,7 @@ function Going({ page, going, shown }: { page: OrderPage; going: OrderOutgoing; 
       ),
     retrying: unsent(
       <>
-        Not sent yet: {going.error ?? "the extension couldn't send it"}. Trying again at{" "}
+        Not sent yet: {clause(going.error)}. Trying again at{" "}
         {going.retry_at ? when(going.retry_at) : "the next check"}
       </>,
     ),
@@ -365,16 +389,7 @@ function Going({ page, going, shown }: { page: OrderPage; going: OrderOutgoing; 
         icon={<WarningCircleIcon weight="bold" />}
         links={
           <>
-            {going.maybe_sent && page.conversation_id !== null && (
-              <a
-                className="btn-link"
-                href={etsyConversationUrl(page.conversation_id)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ArrowSquareOutIcon aria-hidden="true" /> Open conversation
-              </a>
-            )}
+            {going.maybe_sent && <WhereItWent page={page} />}
             {again}
             {!going.maybe_sent && <Fallback page={page} shown={shown} withdraw={withdraw} />}
             {cancel("Put aside")}
@@ -384,7 +399,7 @@ function Going({ page, going, shown }: { page: OrderPage; going: OrderOutgoing; 
         {approved} ·{" "}
         {going.maybe_sent
           ? "Couldn't confirm it went: check the conversation"
-          : `Not sent: ${going.error ?? "the extension couldn't send it"}`}
+          : `Not sent: ${clause(going.error)}`}
       </Line>
     ),
   };

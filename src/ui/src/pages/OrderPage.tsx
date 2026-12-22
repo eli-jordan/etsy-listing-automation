@@ -125,7 +125,10 @@ function OrderView({ receipt }: { receipt: number }) {
         <div className="ox-left flex min-h-0 flex-col gap-3 overflow-auto pr-[2px] [@media(max-width:1100px)]:overflow-visible">
           {left}
         </div>
-        <aside className="flex min-h-0 flex-col gap-3" aria-label="Next step and timeline">
+        <aside
+          className="flex min-h-0 flex-col gap-3 overflow-auto [@media(max-width:1100px)]:overflow-visible"
+          aria-label="Next step and timeline"
+        >
           {next}
           {timeline}
         </aside>

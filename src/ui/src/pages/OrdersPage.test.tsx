@@ -302,6 +302,15 @@ describe("OrdersPage", () => {
     expect(within(row).queryByRole("link", { name: "Review & send" })).not.toBeInTheDocument();
   });
 
+  it("says a message the extension sent is waiting to be read back, with no send button", async () => {
+    serveOrders({ ...LIST, orders: [{ ...REGULAR, outbox: "sent" }] });
+    renderPage();
+    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
+
+    expect(within(row).getByText("Sent, checking Etsy")).toBeInTheDocument();
+    expect(within(row).queryByRole("link", { name: "Review & send" })).not.toBeInTheDocument();
+  });
+
   it("marks a message sent from the row, then loads the list again", async () => {
     moves(
       "/api/follow-ups/{receipt}/sent",
@@ -809,6 +818,14 @@ describe("ship-by dates and recipients in the list", () => {
       expect(screen.getByText(/Dana Price/)).toBeInTheDocument();
       expect(screen.queryByText(/Meagan/)).toBeNull();
     }
+  });
+
+  it("says how a new ship-by date the seller approved is going, in place of Extend", async () => {
+    serveOrders({ ...LIST, orders: [{ ...LATE, outbox: "retrying" }] });
+    renderPage();
+
+    expect(await screen.findByText("Not sent yet, trying again")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Extend ship-by date" })).toBeNull();
   });
 
   it("marks a date at risk beside Printify's, and opens the order to extend it", async () => {

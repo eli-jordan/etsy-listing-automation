@@ -102,6 +102,16 @@ describe("sending in the conversation", () => {
     expect(pressedSend).toBe(1);
     expect(outcome).toMatchObject({ ok: false, maybeSent: true });
   });
+
+  it("doesn't take an alert already on the page as Etsy refusing the press", async () => {
+    conversationPage("ignores");
+    document.body.insertAdjacentHTML("beforeend", '<div role="alert">Etsy is updating its policies</div>');
+
+    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+
+    expect(pressedSend).toBe(1);
+    expect(outcome).toMatchObject({ ok: false, maybeSent: true });
+  });
 });
 
 describe("moving the ship-by date", () => {

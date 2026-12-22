@@ -58,7 +58,7 @@ type TimelinePlace = "desktop" | "phone";
 
 const SCROLL: Record<TimelinePlace, string> = {
   desktop:
-    "min-h-0 flex-1 [@media(max-width:1100px)]:h-[420px] [@media(max-width:1100px)]:flex-none",
+    "min-h-[min(360px,55vh)] flex-1 [@media(max-width:1100px)]:h-[420px] [@media(max-width:1100px)]:flex-none",
   phone: "",
 };
 

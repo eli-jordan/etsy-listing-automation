@@ -680,6 +680,22 @@ def test_a_send_watch_ends_ten_minutes_after_the_press(workspace: Workspace) -> 
     assert not workspace.send_watch_file().exists()
 
 
+def test_a_send_watch_ends_once_a_new_seller_message_is_read_back(
+    store: OrderStore, workspace: Workspace
+) -> None:
+    _order(store, "proof_sent")
+    store.update(RECEIPT, lambda order: order.model_copy(update={"conversation_id": 2000}))
+    earlier = Message(message_id="s1", sender="seller", text="Hi", at=NOW, recorded_at=NOW)
+    ConversationStore(workspace).append(RECEIPT, earlier)
+    send_watch.watch_send(workspace, RECEIPT, now=NOW)
+    later = NOW + timedelta(minutes=2)
+
+    assert send_watch.watching(workspace, now=later).conversations == [2000]
+    went = Message(message_id="s2", sender="seller", text="Sent", at=later, recorded_at=later)
+    ConversationStore(workspace).append(RECEIPT, went)
+    assert send_watch.watching(workspace, now=later).conversations == []
+
+
 def test_concurrent_send_watches_preserve_every_watched_conversation(
     store: OrderStore, workspace: Workspace
 ) -> None:

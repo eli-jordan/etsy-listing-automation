@@ -14,16 +14,22 @@ export const failed = (error: string, maybeSent = false): SendOutcome => ({ ok: 
 
 const same = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
-/** Etsy's own words when it refuses a send, from its alert banner. */
-function etsyError(doc: Document): string | null {
-  const alert = doc.querySelector<HTMLElement>('[role="alert"]');
-  const said = alert?.textContent?.trim();
+const alerts = (doc: Document) =>
+  [...doc.querySelectorAll<HTMLElement>('[role="alert"]')].map((alert) => alert.textContent?.trim() ?? "");
+
+/** What the page's alerts said before the press: only words Etsy shows after it are its answer.
+ * Taking a banner already there as a refusal would retry a message that went. */
+const alertsBefore = (doc: Document) => new Set(alerts(doc));
+
+/** Etsy's own words when it refuses a send, from an alert banner the press brought. */
+function etsyError(doc: Document, before: Set<string>): string | null {
+  const said = alerts(doc).find((words) => words && !before.has(words));
   return said ? `Etsy said: ${said}` : null;
 }
 
 /** After the press: Etsy's alert means it took nothing; silence means it may have. */
-function unsent(doc: Document, refused: boolean, unconfirmed: string): SendOutcome {
-  const said = refused ? etsyError(doc) : null;
+function unsent(doc: Document, refused: boolean, unconfirmed: string, before: Set<string>): SendOutcome {
+  const said = refused ? etsyError(doc, before) : null;
   return said ? failed(said) : failed(unconfirmed, true);
 }
 
@@ -50,25 +56,26 @@ export async function sendInConversation(
     return failed(onPage ? `This conversation is order #${onPage}'s, not #${receipt}'s.` : "The conversation doesn't name its order, so nothing was sent.");
   }
   if (!(await threadLoaded(doc, { timeoutMs: 10_000, ...timing }))) return failed("Etsy's conversation didn't load.");
-  const before = new Set((readThread(doc, now()) ?? []).map((m) => m.id));
+  const known = new Set((readThread(doc, now()) ?? []).map((m) => m.id));
   const stillHere = () => receiptOnPage(doc) === receipt;
   const inserted = await insertProof(doc, { files, text }, { stillHere, ...(attach && { attach }), ...timing });
   if (!inserted.ok) return failed(inserted.error);
   const box = composeBox(doc);
   const send = box && sendButton(box);
   if (!send) return failed("Etsy's Send button wasn't found.");
+  const before = alertsBefore(doc);
   press(send);
   const shown = await waitFor(
     () => {
       const messages = readThread(doc, now()) ?? [];
-      const message = messages.find((m) => m.sender === "seller" && !before.has(m.id) && same(m.text, text));
+      const message = messages.find((m) => m.sender === "seller" && !known.has(m.id) && same(m.text, text));
       if (message) return { message, messages };
-      return etsyError(doc) ? "refused" : null;
+      return etsyError(doc, before) ? "refused" : null;
     },
     { timeoutMs: readBackMs, ...timing },
   );
   if (!shown || shown === "refused") {
-    return unsent(doc, shown === "refused", "Send was pressed, but the conversation didn't show the message.");
+    return unsent(doc, shown === "refused", "Send was pressed, but the conversation didn't show the message.", before);
   }
   return { ok: true, ...shown };
 }
@@ -85,13 +92,14 @@ export async function sendShipBy(
   const filled = await fillShipBy(doc, { receipt, to, note }, timing);
   if (!filled.ok) return failed(filled.error);
   const { dialog, confirm } = filled.dialog;
+  const before = alertsBefore(doc);
   press(confirm);
-  const closed = await waitFor(() => !dialog.isConnected || (etsyError(doc) ? "refused" : null), {
+  const closed = await waitFor(() => !dialog.isConnected || (etsyError(doc, before) ? "refused" : null), {
     timeoutMs: readBackMs,
     ...timing,
   });
   if (closed !== true) {
-    return unsent(doc, closed === "refused", "The dialog's button was pressed, but the dialog stayed open.");
+    return unsent(doc, closed === "refused", "The dialog's button was pressed, but the dialog stayed open.", before);
   }
   return { ok: true, message: null, messages: [] };
 }
@@ -118,12 +126,13 @@ export async function sendFromOrder(
   if (!inserted.ok) return failed(inserted.error);
   const send = sendButton(box);
   if (!send) return failed("Etsy's Send button wasn't found.");
+  const before = alertsBefore(doc);
   press(send);
-  const gone = await waitFor(() => !box.isConnected || !box.value.trim() || (etsyError(doc) ? "refused" : null), {
+  const gone = await waitFor(() => !box.isConnected || !box.value.trim() || (etsyError(doc, before) ? "refused" : null), {
     timeoutMs: readBackMs,
     ...timing,
   });
-  if (gone !== true) return unsent(doc, gone === "refused", "Send was pressed, but Etsy's reply box stayed open.");
+  if (gone !== true) return unsent(doc, gone === "refused", "Send was pressed, but Etsy's reply box stayed open.", before);
   return { ok: true, message: null, messages: [] };
 }
 

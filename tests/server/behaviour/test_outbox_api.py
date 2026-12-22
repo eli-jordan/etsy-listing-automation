@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.receipts import send_watch
+from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders.model import PrintifyShip
 from etsy_listings.core.workspace.workspace import Workspace
@@ -233,6 +234,30 @@ def test_a_send_with_nothing_read_back_waits_for_the_conversations_read(
     assert page["outgoing"]["state"] == "sent"
     assert _step(page, "shipped")["state"] != "done"
     assert send_watch.watching(workspace, now=datetime.now(UTC)).new_conversation
+    assert client.get("/api/orders").json()["orders"][0]["outbox"] == "sent"
+    assert page["delivered"] == []
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_send_read_back_later_says_when_it_was_approved_and_sent(
+    client: TestClient, workspace: Workspace
+) -> None:
+    _approve(client)
+    client.post(f"{OUTBOX}/claim")
+    client.post(f"{OUTBOX}/sent", json={})
+    read = datetime.now(UTC)
+    ConversationStore(workspace).append(
+        RECEIPT,
+        Message(message_id="older", sender="seller", text="Hi", at=NOW, recorded_at=NOW),
+        Message(message_id="1302", sender="seller", text=EDITED, at=read, recorded_at=read),
+    )
+
+    page = client.get(PAGE).json()
+
+    assert page["outgoing"] is None
+    [delivered] = page["delivered"]
+    assert delivered["message_id"] == "1302"
+    assert client.get("/api/orders").json()["orders"][0]["outbox"] is None
 
 
 def test_an_unknown_order_has_nothing_to_approve(client: TestClient) -> None:

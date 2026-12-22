@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { OutboxSend } from "../api";
 import { RECEIPT, fakeApp, seller } from "./fake-app";
-import { GAVE_UP, OUTBOX_TAB_MS, jobFor, outboxDone, outboxUrl, startOutbox, type OutboxDeps } from "./outbox";
+import { GAVE_UP, NEVER_LOADED, OUTBOX_TAB_MS, jobFor, outboxDone, outboxUrl, startOutbox, type OutboxDeps } from "./outbox";
 import { memoryStore } from "./store";
 
 const TEXT = "Hi Hannah, your shirt is on its way!";
@@ -149,11 +149,23 @@ describe("an approved send", () => {
   it("is given up at a later poll when its tab never reports, as maybe sent", async () => {
     const { deps, calls, closed, later } = setup();
     await startOutbox(deps, [send()]);
+    await jobFor(deps, 7);
     later(OUTBOX_TAB_MS);
 
     expect(await startOutbox(deps, [send({ receipt: 2 })])).toBe(2);
 
     expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, error: GAVE_UP, maybe_sent: true }]);
+    expect(closed).toEqual([7]);
+  });
+
+  it("is given up as not sent when its page never asked for the job: nothing was pressed", async () => {
+    const { deps, calls, closed, later } = setup();
+    await startOutbox(deps, [send()]);
+    later(OUTBOX_TAB_MS);
+
+    await startOutbox(deps, []);
+
+    expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, error: NEVER_LOADED, maybe_sent: false }]);
     expect(closed).toEqual([7]);
   });
 

@@ -227,7 +227,7 @@ def overview(request: Request, _mode: Mode) -> SimulatorOverview:
                 order=_order(found.order),
                 phase=status.phase if status else None,
                 follow_up=status.label if status and status.followed else None,
-                ship_by=status.receipt.follow_up.ship_by if status else None,
+                ship_by=status.receipt.follow_up.due_to_ship if status else None,
             )
         )
     return SimulatorOverview(

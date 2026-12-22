@@ -2,7 +2,7 @@
 // between any two steps, so nothing waits in memory: the minute poll claims one approved
 // message and opens its page in a background tab, the tab's content script asks for its job
 // and reports how it went, and the report closes the tab. A tab that never reports is given
-// up at a later poll; the app shows that as *couldn't confirm*, never as sent.
+// up at a later poll: as *couldn't confirm* once its page took the job, never as sent.
 import type { AppClient, CapturedMessage, OutboxSend } from "../api";
 import { OUTBOX_PARAM } from "../etsy/page";
 import type { SendOutcome } from "../etsy/send";
@@ -13,12 +13,15 @@ const TASK = "outboxTask";
 /** A send's tab that hasn't reported by then is given up: under the app's five-minute claim. */
 export const OUTBOX_TAB_MS = 3 * 60_000;
 export const GAVE_UP = "The send didn't finish in Chrome: the tab closed or the PC slept.";
+export const NEVER_LOADED = "Etsy's page never loaded in Chrome, so nothing was sent.";
 
 export interface OutboxTask {
   send: OutboxSend;
   /** The background tab; null between the claim and the tab opening. */
   tab: number | null;
   at: number;
+  /** The tab's page asked for its job, so it may have pressed Send. */
+  started?: boolean;
 }
 
 export interface OutboxDeps {
@@ -53,7 +56,10 @@ const current = (deps: TaskDeps) => deps.store.get<OutboxTask | null>(key(deps))
 export async function startOutbox(deps: OutboxDeps, sends: OutboxSend[]): Promise<number | null> {
   const running = await current(deps);
   if (running && deps.now() - running.at < OUTBOX_TAB_MS) return null;
-  if (running) await finish(deps, running, { ok: false, error: GAVE_UP, maybeSent: true });
+  if (running) {
+    const pressed = running.started === true;
+    await finish(deps, running, { ok: false, error: pressed ? GAVE_UP : NEVER_LOADED, maybeSent: pressed });
+  }
   const [send] = sends;
   if (!send) return null;
   try {
@@ -72,10 +78,13 @@ export async function startOutbox(deps: OutboxDeps, sends: OutboxSend[]): Promis
   return send.receipt;
 }
 
-/** The job for the tab that asks: null when this tab sends nothing. */
+/** The job for the tab that asks: null when this tab sends nothing. From then on the tab may
+ * press Send, so a tab that goes quiet is given up as maybe sent. */
 export async function jobFor(deps: TaskDeps, tab: number | undefined): Promise<OutboxSend | null> {
   const task = await current(deps);
-  return task && tab !== undefined && task.tab === tab ? task.send : null;
+  if (!task || tab === undefined || task.tab !== tab) return null;
+  if (!task.started) await deps.store.set(key(deps), { ...task, started: true });
+  return task.send;
 }
 
 /** The tab's report: the app hears it, then the tab closes. `conversation` is the address's

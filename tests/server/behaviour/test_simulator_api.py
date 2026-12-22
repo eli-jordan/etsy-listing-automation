@@ -21,6 +21,7 @@ from etsy_listings.core.application.simulator.state import SimulatorState
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.orders import OrderStore, Version, transitions
+from etsy_listings.core.orders.ship_by import moved
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.simulator import SimulatorMode
@@ -205,6 +206,24 @@ def test_update_ship_by_date_moves_etsys_date_and_sends_the_note(
     assert (last["sender"], last["text"]) == ("seller", "Your order ships a week later.")
     [stored] = SimulatorState(workspace.root).read().receipts
     assert {t["expected_ship_date"] for t in stored["transactions"]} == {int(to.timestamp())}
+
+
+def test_the_inbox_shows_the_ship_by_date_the_seller_moved_to(
+    client: TestClient, workspace: Workspace
+) -> None:
+    receipt = _buy(client)
+    store = OrderStore(workspace)
+    original = store.require(receipt).ship_by
+    assert original is not None
+    to = original + timedelta(days=5)
+    store.update(
+        receipt,
+        lambda o: o.model_copy(update={"ship_by_change": moved(o, to, datetime.now(UTC))}),
+    )
+
+    [row] = client.get("/api/simulator").json()["conversations"]
+
+    assert datetime.fromisoformat(row["ship_by"]) == to
 
 
 def test_marks_conversations_read_and_unread_as_the_inbox_toolbar_does(client: TestClient) -> None:

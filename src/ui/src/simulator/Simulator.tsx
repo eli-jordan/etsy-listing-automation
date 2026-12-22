@@ -73,7 +73,10 @@ export function Simulator() {
         <View page={page} overview={overview} refresh={refresh} say={say} />
       </div>
       {toast && (
-        <div className={toast.error ? "sim-toast sim-toast--error" : "sim-toast"} role="status">
+        <div
+          className={toast.error ? "sim-toast sim-toast--error" : "sim-toast"}
+          role={toast.error ? "alert" : "status"}
+        >
           {toast.text}
         </div>
       )}

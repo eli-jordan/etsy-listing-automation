@@ -11983,6 +11983,10 @@
                 "type": "string"
               },
               {
+                "const": "sent",
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],

@@ -156,6 +156,22 @@ describe("the message to send", () => {
     );
   });
 
+  it("points at the order on Etsy when it may have started a conversation the app hasn't read", async () => {
+    renderOrderPage(
+      due({
+        conversation_id: null,
+        draft: null,
+        outgoing: going({ state: "failed", maybe_sent: true, error: "Couldn't confirm it went." }),
+      }),
+    );
+    const entry = await outgoing();
+
+    expect(within(entry).getByRole("link", { name: "Open the order on Etsy" })).toHaveAttribute(
+      "href",
+      expect.stringContaining(`/your/orders/sold?order_id=${RECEIPT}`),
+    );
+  });
+
   it("says why Etsy didn't take it, and offers to send it by hand", async () => {
     renderOrderPage(
       due({ draft: null, outgoing: going({ state: "failed", error: "Etsy said: try later" }) }),
@@ -172,7 +188,7 @@ describe("the message to send", () => {
         draft: null,
         outgoing: going({
           state: "retrying",
-          error: "No Send button",
+          error: "No Send button.",
           retry_at: "2026-12-03T11:08:00Z",
         }),
       }),
