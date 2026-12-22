@@ -45,6 +45,12 @@ from etsy_listings.server.simulator_dev import serve_development
 SIMULATOR_HOST = "127.0.0.1"
 TELEMETRY_VAR = "ETSY_LISTINGS_TELEMETRY"
 """``off`` records no timings (ADR-0076)."""
+SHUTDOWN_GRACE_SECONDS = 3
+"""How long Ctrl-C waits for open requests before closing them. An open page's
+live-update stream never ends by itself, so without a limit the lifespan
+shutdown never ran and the service manager killed the server mid-stop
+(a backup started in that window could not even launch restic). Pages
+reconnect their streams once the server is back."""
 _WARM_BATCH_LIMIT = 5
 _WARM_HERO_PER_BATCH = 3
 logger = logging.getLogger(__name__)
@@ -128,7 +134,7 @@ def serve(
     _start_workspace_warmup(workspace)
     app = create_app(workspace, timed_jobs=server_jobs, push_sender=WebPushSender(workspace))
     with timings(workspace, "server"):
-        uvicorn.run(app, host=host, port=port)
+        uvicorn.run(app, host=host, port=port, timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS)
 
 
 def serve_simulator(  # noqa: PLR0913 -- each argument is one of the command's options
@@ -169,7 +175,15 @@ def serve_simulator(  # noqa: PLR0913 -- each argument is one of the command's o
             and (ui / "scripts/simulator/start.mjs").is_file()
         ):
             serve_development(
-                uvicorn.Config(app, host=SIMULATOR_HOST, port=0), ui, port, LOCAL_CLI_HOST
+                uvicorn.Config(
+                    app,
+                    host=SIMULATOR_HOST,
+                    port=0,
+                    timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
+                ),
+                ui,
+                port,
+                LOCAL_CLI_HOST,
             )
         else:
-            uvicorn.run(app, host=host, port=port)
+            uvicorn.run(app, host=host, port=port, timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS)
