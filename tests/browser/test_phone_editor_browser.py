@@ -174,7 +174,10 @@ def test_the_section_rows_sit_flush_and_tight_as_the_prototype_drew_them(phone_p
     _open_editor(page)
     sections = page.get_by_role("list", name="Sections")
     card = sections.bounding_box()
-    rows = [row.bounding_box() for row in sections.get_by_role("listitem").all()]
+    # At one moment: a row grows when its summary's answer arrives.
+    rows = sections.get_by_role("listitem").evaluate_all(
+        "rows => rows.map(row => row.getBoundingClientRect().toJSON())"
+    )
     for above, below in pairwise(rows):
         assert below["y"] == pytest.approx(above["y"] + above["height"], abs=1)
     for row in rows:
