@@ -7,6 +7,7 @@ import type {
   OrderList,
   OrderPage,
   OrderRow,
+  StepMessage,
   TimelineEntry,
 } from "../api/orders";
 import { fakeApi } from "./api";
@@ -21,6 +22,14 @@ export const NOW = new Date("2026-12-02T15:00:00Z");
 export function serveOrders(list: Partial<OrderList> = {}) {
   const answer = { orders: [], needs_you: 0, synced_at: null, extension_alert: null, ...list };
   return fakeApi().on("GET", "/api/orders", () => answer);
+}
+
+/** What the server says a Next step does about its message: `does`, and its words. */
+export function stepMessage(
+  does: StepMessage["does"],
+  overrides: Partial<StepMessage> = {},
+): StepMessage {
+  return { does, kind: null, review: null, says: null, error: null, ...overrides };
 }
 
 /** A row of the Orders list. Its Next step is what the server would pick for its parts,
@@ -199,8 +208,9 @@ const DUE_TITLES: Record<NonNullable<FollowUpRow["due"]>, string> = {
   "review-request": "Ask {name} for a review",
 };
 
-/** The Next step the server picks for a follow-up row like `row`, for fixtures only. */
-export function followUpStep(row: FollowUpRow): NextStep {
+/** The Next step the server picks for a follow-up row like `row`, for fixtures only. The list
+ * reviews a message due at the order; the page hands it off with nothing `drafted`. */
+export function followUpStep(row: FollowUpRow, drafted = true): NextStep {
   const name = row.buyer_first_name ?? "the buyer";
   const step = (kind: NextStep["kind"], title: string, body: string): NextStep => ({
     kind,
@@ -218,6 +228,9 @@ export function followUpStep(row: FollowUpRow): NextStep {
     return {
       ...step("due_message", DUE_TITLES[row.due].replace("{name}", name), row.message),
       primary: { label: "Send on Etsy", does: "etsy" },
+      message: drafted
+        ? stepMessage("review", { kind: row.due, review: "Review the note" })
+        : stepMessage("hand_off", { kind: row.due }),
     };
   if (row.reply_action && row.reply) return step("reply", `Is ${name} happy?`, row.next);
   if (row.can_prepare_review_request) return step("review_request", row.label, row.next);
@@ -229,21 +242,32 @@ const ASKING = "What was this message?";
 /** The status and Next step the server answers a page made of these parts with; a test may
  * name any of them itself. */
 function shown(
-  page: Pick<OrderPage, "phase" | "asking" | "custom" | "follow_up">,
+  page: Pick<OrderPage, "phase" | "asking" | "custom" | "follow_up" | "draft">,
   given: Partial<Shown>,
 ): Shown {
   const part = page.phase === "custom" && page.custom ? page.custom.presentation : null;
   const status = part ?? page.follow_up;
   const group = page.asking ? "needs_you" : status.group;
-  const card = part?.next;
-  const kind = card?.primary?.does === "printify" ? "printify_approval" : "custom";
   return {
     label: page.asking ? ASKING : status.label,
     tone: status.tone,
     group,
     waiting: group === "waiting",
-    next_step: card ? { kind, ...card } : followUpStep(page.follow_up),
+    next_step: part ? cardStep(part.next) : followUpStep(page.follow_up, page.draft !== null),
     ...given,
+  };
+}
+
+/** The custom part's card as its Next step; a message it sends, with nothing drafted, is
+ * handed off to Etsy. A test that drafts one names the step's message itself. */
+function cardStep(card: NextCard): NextStep {
+  const primary = card.primary;
+  if (primary?.does === "printify") return { kind: "printify_approval", ...card };
+  if (primary?.does !== "etsy") return { kind: "custom", ...card };
+  return {
+    kind: "custom",
+    ...card,
+    message: stepMessage("hand_off", { kind: primary.message ?? null }),
   };
 }
 

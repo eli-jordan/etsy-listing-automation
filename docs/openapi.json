@@ -11073,6 +11073,16 @@
             "title": "Make Anyway",
             "type": "boolean"
           },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepMessage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "primary": {
             "anyOf": [
               {
@@ -12348,6 +12358,17 @@
             "format": "date-time",
             "title": "Due",
             "type": "string"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held"
           },
           "moved_from": {
             "anyOf": [
@@ -18240,6 +18261,97 @@
           }
         },
         "title": "StartSamplesRunRequest",
+        "type": "object"
+      },
+      "StepMessage": {
+        "description": "What the Next step does about its message to the buyer, and the words for it: the order\npage, the Orders row and the phone's swipe draw it and decide nothing.",
+        "properties": {
+          "does": {
+            "description": "``review`` it at the timeline's end; ``hand_off`` to Etsy, when the order page drafted\nnothing; ``wait`` while an approved one is on its way; ``settle`` one that failed for good.",
+            "enum": [
+              "review",
+              "hand_off",
+              "wait",
+              "settle"
+            ],
+            "title": "Does",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a message that failed for good didn't go.",
+            "title": "Error"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "ship-by-extended",
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The message to send, or the approved one on its way or failed.",
+            "title": "Kind"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Next card's button to the message at the timeline's end, *Review the proof*: for a\nmessage the step sends, to review or to settle. ``None`` where the step keeps its own\nbuttons.",
+            "title": "Review"
+          },
+          "says": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where an approved message has got to, in a line: *Approved, sending soon*.",
+            "title": "Says"
+          }
+        },
+        "required": [
+          "does",
+          "kind",
+          "review",
+          "says",
+          "error"
+        ],
+        "title": "StepMessage",
         "type": "object"
       },
       "StickerBody": {

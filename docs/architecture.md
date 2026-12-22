@@ -1387,7 +1387,15 @@ while it owns the receipt (`card`) or the follow-up's view once that does (`foll
 the custom part's `presentation` and the follow-up's view in either phase for their own
 pages, the stepper (`stages`), the timeline (`entries`), the thread link and the asking
 card. An unplaced seller message turns any receipt's status into *What was this message?*
-and puts it in *Needs you*. The routes for the Orders list, the order page and the
+and puts it in *Needs you*. Its `next_step` also says what to do about the order's message
+(`StepMessage`): `review` it at the timeline's end, `hand_off` to Etsy when the order page
+drafted nothing, `wait` while an approved one is on its way, or `settle` one that failed for
+good, with the review button's words, the line for where the send is and a failure's error.
+The approved message wins over the step's own, so a failed send shows beside any step. The
+Orders list reads no drafts and takes a message the step sends as drafted whenever its kind is
+known; the order page passes its draft (`next_step_beside`). The Next card, the Orders row, the
+phone's swipe and the ship-by card (`ship_by_held`) draw that answer and keep no rule of their
+own. The routes for the Orders list, the order page and the
 follow-up page, the extension and the simulator only translate it to their HTTP models. `sendable.py` is the one answer to what the seller may send now, which the
 panel and the classifier both read so they never disagree: the message due (a reminder or
 printing notice the deadlines job drafted, else the one the custom part's status allows,

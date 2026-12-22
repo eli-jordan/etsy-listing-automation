@@ -8897,6 +8897,7 @@ export interface components {
        * @default false
        */
       make_anyway: boolean;
+      message?: components["schemas"]["StepMessage"] | null;
       primary?: components["schemas"]["NextAction"] | null;
       /** Print Anyway At */
       print_anyway_at?: string | null;
@@ -9377,6 +9378,8 @@ export interface components {
        * Format: date-time
        */
       due: string;
+      /** Held */
+      held?: string | null;
       /** Moved From */
       moved_from: string | null;
       /** Printify Ships At */
@@ -11949,6 +11952,53 @@ export interface components {
        * @description US dollars the run may spend, retries for failed checks included.
        */
       max_spend?: number | string | null;
+    };
+    /**
+     * StepMessage
+     * @description What the Next step does about its message to the buyer, and the words for it: the order
+     *     page, the Orders row and the phone's swipe draw it and decide nothing.
+     */
+    StepMessage: {
+      /**
+       * Does
+       * @description ``review`` it at the timeline's end; ``hand_off`` to Etsy, when the order page drafted
+       *     nothing; ``wait`` while an approved one is on its way; ``settle`` one that failed for good.
+       * @enum {string}
+       */
+      does: "review" | "hand_off" | "wait" | "settle";
+      /**
+       * Error
+       * @description Why a message that failed for good didn't go.
+       */
+      error: string | null;
+      /**
+       * Kind
+       * @description The message to send, or the approved one on its way or failed.
+       */
+      kind:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request")
+        | null;
+      /**
+       * Review
+       * @description The Next card's button to the message at the timeline's end, *Review the proof*: for a
+       *     message the step sends, to review or to settle. ``None`` where the step keeps its own
+       *     buttons.
+       */
+      review: string | null;
+      /**
+       * Says
+       * @description Where an approved message has got to, in a line: *Approved, sending soon*.
+       */
+      says: string | null;
     };
     /** StickerBody */
     StickerBody: {

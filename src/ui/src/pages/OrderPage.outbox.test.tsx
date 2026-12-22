@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { OrderDraft, OrderOutgoing, OrderPage as Page } from "../api/orders";
 import * as clipboard from "../clipboard";
 import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
-import { nextCard, orderPage, regularPage, timelineEntry } from "../test/orders";
+import { nextCard, orderPage, regularPage, stepMessage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 
 /** Sending from the order's timeline: the message the order sends next waits at the
@@ -25,6 +25,7 @@ const due = (overrides: Partial<Page> = {}): Page => ({
     next_step: {
       kind: "due_message",
       ...nextCard({ title: "Send Meagan the shipped note", body: NOTE, primary: null }),
+      message: stepMessage("review", { kind: "shipped", review: "Review the note" }),
     },
   }),
   draft: SHIPPED,
@@ -62,6 +63,23 @@ describe("the message to send", () => {
     expect(entry).toHaveTextContent("Shipped note");
     expect(entry).toHaveTextContent("Your shirt is on its way!");
     expect(entry).toHaveTextContent("Studio assist is online and sends it within a minute");
+  });
+
+  it("leads the Next card to a message that didn't send, and says why", async () => {
+    const message = stepMessage("settle", {
+      kind: "shipped",
+      review: "Review the note",
+      error: "Not sent: No Send button.",
+    });
+    const page = due({
+      draft: null,
+      outgoing: going({ state: "failed", error: "No Send button" }),
+    });
+    renderOrderPage({ ...page, next_step: { ...page.next_step, message } });
+
+    const card = await next();
+    expect(within(card).getByRole("button", { name: "Review the note ↓" })).toBeInTheDocument();
+    expect(within(card).getByText("Not sent: No Send button.")).toHaveClass("text-danger");
   });
 
   it("sends the seller's own words once edited", async () => {
@@ -287,6 +305,7 @@ describe("a custom order's proof", () => {
             primary: { does: "etsy", label: "Send proof for approval", message: "proof" },
             secondary: [{ label: "Refine design", tool: "design" }],
           }),
+          message: stepMessage("review", { kind: "proof", review: "Review the proof" }),
         },
       },
     );

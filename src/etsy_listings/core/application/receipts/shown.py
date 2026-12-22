@@ -10,16 +10,20 @@ from datetime import datetime
 from functools import cached_property
 from typing import Final, Literal
 
+from pydantic import BaseModel
+
 from etsy_listings.core.application.follow_ups.messages import draft
+from etsy_listings.core.application.orders.proofs import PROOF_KINDS
 from etsy_listings.core.application.receipts import outbox, sent
 from etsy_listings.core.application.receipts.receipt import Phase, Receipt, load, load_all
+from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.application.receipts.stages import Stage, custom_stages, follow_up_stages
 from etsy_listings.core.application.receipts.timeline import (
     asking_card,
     order_thread_link,
     receipt_timeline,
 )
-from etsy_listings.core.config.follow_ups import FollowUpKind
+from etsy_listings.core.config.follow_ups import FollowUpKind, as_follow_up_kind
 from etsy_listings.core.config.settings import Settings
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import Progress, open_reply, progress
@@ -34,6 +38,7 @@ from etsy_listings.core.orders.presentation import (
     present,
 )
 from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
+from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace.workspace import Workspace
 
 ASKING: Final = "What was this message?"
@@ -55,11 +60,37 @@ NextKind = Literal[
 """Which step a receipt's Next is, so a page or a list knows which buttons go with it."""
 
 
+MessageDoes = Literal["review", "hand_off", "wait", "settle"]
+
+
+class StepMessage(BaseModel):
+    """What the Next step does about its message to the buyer, and the words for it: the order
+    page, the Orders row and the phone's swipe draw it and decide nothing."""
+
+    model_config = WIRE
+
+    does: MessageDoes
+    """``review`` it at the timeline's end; ``hand_off`` to Etsy, when the order page drafted
+    nothing; ``wait`` while an approved one is on its way; ``settle`` one that failed for good."""
+    kind: PanelKind | None
+    """The message to send, or the approved one on its way or failed."""
+    review: str | None = None
+    """The Next card's button to the message at the timeline's end, *Review the proof*: for a
+    message the step sends, to review or to settle. ``None`` where the step keeps its own
+    buttons."""
+    says: str | None = None
+    """Where an approved message has got to, in a line: *Approved, sending soon*."""
+    error: str | None = None
+    """Why a message that failed for good didn't go."""
+
+
 class NextStep(NextCard):
     """The one thing to do now for a receipt, in the custom part's Next card shape. The order
     page and the Orders list both show it; neither picks it."""
 
     kind: NextKind
+    message: StepMessage | None = None
+    """What to do about the order's message: the step's own, or the one approved."""
 
 
 _SEND_ON_ETSY: Final = NextAction(label="Send on Etsy", does="etsy")
@@ -140,6 +171,19 @@ class ReceiptShown:
         return ship_by.risk(self.receipt.follow_up, self._context.now)
 
     @property
+    def ship_by_held(self) -> str | None:
+        """Why a new ship-by date can't be approved now: the extension takes one message per
+        order, and the approved one hasn't gone."""
+        found = self.outgoing
+        if found is None:
+            return None
+        if found.state == "failed":
+            return "A message to the buyer didn't send: settle it in the timeline first."
+        if found.kind == outbox.SHIP_BY:
+            return "The new date and its note are on their way: the timeline shows how it went."
+        return "Another message is on its way: the date can move once it's sent."
+
+    @property
     def ship_by_why(self) -> str | None:
         """The risk where both dates are on show: ``None`` when they already say it."""
         return ship_by.unsaid(self.receipt.follow_up, self.ship_by_risk)
@@ -211,7 +255,23 @@ class ReceiptShown:
         """The first that applies of: a ship-by date at risk while nothing else needs the
         seller, a message the seller approved on its way, approving the order in Printify, the
         custom part's Next card, the message due, a reply to read, a review request to prepare,
-        and where the follow-ups stand."""
+        and where the follow-ups stand. The Orders list reads no drafts, so a message the step
+        sends is taken as drafted whenever the order knows its kind."""
+        step = self._step
+        sends = _sends(self, step)
+        kind = sends.kind if sends else None
+        return _with_message(step, _message(self, sends, kind, drafted=kind is not None))
+
+    def next_step_beside(self, drafted: PanelKind | None) -> NextStep:
+        """:attr:`next_step` beside the order page's draft: a message the step sends is reviewed
+        as ``drafted``, or handed off to Etsy with nothing drafted."""
+        step = self._step
+        sends = _sends(self, step)
+        kind = drafted or (sends.kind if sends else None)
+        return _with_message(step, _message(self, sends, kind, drafted=drafted is not None))
+
+    @cached_property
+    def _step(self) -> NextStep:
         for step in _NEXT_STEPS:
             found = step(self)
             if found is not None:
@@ -398,6 +458,74 @@ def _review_request(shown: ReceiptShown) -> NextStep | None:
 def _standing(shown: ReceiptShown) -> NextStep:
     progress = shown.follow_up.progress
     return NextStep(kind="standing", title=progress.label, body=progress.next)
+
+
+@dataclass(frozen=True)
+class _Sends:
+    """A step whose own button sends a message, of this kind when the order knows it."""
+
+    kind: PanelKind | None
+
+
+def _sends(shown: ReceiptShown, step: NextStep) -> _Sends | None:
+    if step.kind == "due_message":
+        return _Sends(shown.follow_up.progress.due)
+    primary = step.primary
+    if step.kind == "custom" and primary is not None and primary.does == "etsy":
+        return _Sends(primary.message)
+    return None
+
+
+_SAYS: Final[dict[outbox.OutboxState, str]] = {
+    "approved": "Approved, sending soon",
+    "sending": "Sending…",
+    "retrying": "Not sent yet, trying again",
+    "failed": "Not sent: open the order",
+    "sent": "Sent, checking Etsy",
+}
+
+
+def _with_message(step: NextStep, message: StepMessage | None) -> NextStep:
+    return step.model_copy(update={"message": message})
+
+
+def _message(
+    shown: ReceiptShown, sends: _Sends | None, kind: PanelKind | None, *, drafted: bool
+) -> StepMessage | None:
+    """The approved message while there is one, else the one the step sends."""
+    going = shown.outgoing
+    if going is not None:
+        return _approved(going, own=sends is not None)
+    if sends is None:
+        return None
+    if not drafted:
+        return StepMessage(does="hand_off", kind=kind)
+    return StepMessage(does="review", kind=kind, review=_review(kind))
+
+
+def _approved(going: outbox.Outgoing, *, own: bool) -> StepMessage:
+    """``own``: the step sends a message itself, so its button leads to settling a failure."""
+    says = _SAYS[going.state]
+    if going.state != "failed":
+        return StepMessage(does="wait", kind=going.kind, says=says)
+    review = _review(going.kind) if own else None
+    error = _failure(going)
+    return StepMessage(does="settle", kind=going.kind, review=review, says=says, error=error)
+
+
+def _review(kind: PanelKind | None) -> str:
+    if kind in PROOF_KINDS:
+        return "Review the proof"
+    if as_follow_up_kind(kind) is not None:
+        return "Review the note"
+    return "Review the message"
+
+
+def _failure(going: outbox.Outgoing) -> str:
+    if going.maybe_sent:
+        return "Couldn't confirm it went: check the conversation."
+    words = (going.error or "the extension couldn't send it").removesuffix(".")
+    return f"Not sent: {words}."
 
 
 _NEXT_STEPS: Final[tuple[Callable[[ReceiptShown], NextStep | None], ...]] = (

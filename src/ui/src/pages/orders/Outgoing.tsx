@@ -18,13 +18,13 @@ import {
   type OrderOutgoing,
   type OrderPage,
 } from "../../api/orders";
+import type { FollowUpKind } from "../../api/followUps";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { EtsyHandOffButton } from "./EtsyHandOffButton";
 import { useEtsyHandOff, type Sending } from "./etsyHandOff";
 import { etsyConversationUrl, etsyOrderUrl } from "./links";
 import { dayHeading, timeOfDay } from "./orderText";
 import {
-  isFollowUp,
   OUTGOING,
   scrollToOutgoing,
   useShipByDraft,
@@ -35,6 +35,15 @@ import "./send.css";
 import { useReceiptAction } from "./useOrderPage";
 
 const EXTENSION = "Studio assist";
+
+const FOLLOW_UPS: readonly MessageKind[] = [
+  "ship-by-extended",
+  "shipped",
+  "delivered",
+  "review-request",
+];
+
+const isFollowUp = (kind: MessageKind): kind is FollowUpKind => FOLLOW_UPS.includes(kind);
 
 /** "14:05", or "Mon 21 Dec 14:05" on another day. */
 function when(iso: string): string {

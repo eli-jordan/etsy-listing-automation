@@ -121,18 +121,21 @@ function PrintifyApproval({ step, receipt }: { step: NextStep; receipt: number }
 }
 
 /** The due message waits at the end of the timeline, below the conversation, where the seller
- * reads it, edits it and sends it. With nothing drafted there, the seller writes it on Etsy. */
+ * reads it, edits it and sends it, unless the server hands it off to Etsy. */
 function DueMessage({ page, kind }: { page: OrderPage; kind: FollowUpKind }) {
-  const { title } = page.next_step;
+  const { title, message } = page.next_step;
   const { busy } = useContext(Running);
-  const review = page.draft !== null || page.outgoing !== null;
   return (
     <>
       <div>
         <span className="eyebrow text-accent-700">Next</span>
         <h2 className={NEXT_TITLE}>{title}</h2>
       </div>
-      {review ? <ReviewButton kind={kind} disabled={busy} /> : <HandOff page={page} kind={kind} />}
+      {message?.review ? (
+        <ReviewButton label={message.review} error={message.error} disabled={busy} />
+      ) : (
+        <HandOff page={page} kind={kind} />
+      )}
       <div className="quiet-ways">
         <Act
           look="quiet"
