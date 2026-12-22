@@ -16,11 +16,13 @@ from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.receipts import send_watch
 from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.follow_ups import FollowUp
-from etsy_listings.core.orders.model import PrintifyShip
+from etsy_listings.core.orders.model import Order, PrintifyShip, ReceiptFields, Status
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.follow_ups import FollowUps
+from tests.support.orders import custom_part
 
 RECEIPT = 4270000001
 NOW = datetime.now(UTC).replace(microsecond=0)
@@ -503,3 +505,48 @@ def test_a_send_is_reported_though_the_app_was_updated_meanwhile(client: TestCli
     sent = client.post(f"{OUTBOX}/sent", json={"claim": claim}, headers=old)
 
     assert sent.status_code == 204
+
+
+def _custom_order(workspace: Workspace, status: Status) -> None:
+    """Sam's custom order where the seller owes the buyer a message that leaves its status."""
+    order = custom_part(status, receipt=RECEIPT, revisions_used=3)
+    fields = ReceiptFields(receipt=RECEIPT, ordered_at=NOW, buyer_first_name="Sam")
+    OrderStore(workspace).save(Order(**fields.model_dump(), custom=order))
+
+
+ASKED = [
+    ("needs_photo", "photo-request", ("Waiting for Sam's new photo", "waiting")),
+    (
+        "extra_revision_requested",
+        "extra-revision-price",
+        ("Create Sam's custom order", "needs_you"),
+    ),
+]
+
+
+@pytest.mark.parametrize(("status", "kind", "then"), ASKED)
+def test_a_message_that_leaves_the_status_isnt_asked_for_again_until_the_buyer_writes(
+    client: TestClient, workspace: Workspace, status: Status, kind: str, then: tuple[str, str]
+) -> None:
+    _custom_order(workspace, status)
+    before = client.get(PAGE).json()
+    assert (before["draft"]["kind"], before["group"]) == (kind, "needs_you")
+    said = {"message_id": "13021991700", "text": EDITED, "at": NOW.isoformat()}
+
+    _approve(client, kind=kind)
+    _report(client, "sent", **said)
+
+    page = client.get(PAGE).json()
+    assert (page["next_step"]["title"], page["group"]) == then
+    assert (page["next_step"]["message"], page["draft"]) == (None, None)
+    assert (_row(client)["next_step"]["title"], _row(client)["group"]) == then
+    again = client.post(f"{PAGE}/outbox", json={"kind": kind, "text": EDITED})
+    assert again.status_code == 422, again.text
+
+    ConversationStore(workspace).append(
+        RECEIPT, Message(message_id="b1", sender="buyer", text="Why?", at=NOW, recorded_at=NOW)
+    )
+
+    page = client.get(PAGE).json()
+    assert page["next_step"]["title"] == before["next_step"]["title"]
+    assert (page["draft"]["kind"], page["group"]) == (kind, "needs_you")

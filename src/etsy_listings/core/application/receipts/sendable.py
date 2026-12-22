@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Final
 
 from etsy_listings.core.application.orders.proofs import PROOF_KINDS
 from etsy_listings.core.application.receipts.receipt import Receipt
@@ -38,6 +39,8 @@ class Sendable:
     custom: tuple[BuyerMessageKind, ...]
     """The custom messages the custom part could send: a reminder or printing notice the
     deadlines job drafted, while it still fits, before the one its status allows."""
+    asked: BuyerMessageKind | None
+    """:func:`asked`: it could go again, but the order doesn't call for it."""
 
     @property
     def could(self) -> list[PanelKind]:
@@ -79,11 +82,13 @@ class Sendable:
         """Whether ``kind`` is a message the order sends now, stricter than :meth:`inserts`: the
         extension sends an approval with nobody watching, so what has moved on since the seller
         approved it stops it."""
-        return kind in self.custom if self.found.phase == "custom" else kind == self.due(now)
+        if self.found.phase == "custom":
+            return kind in self.custom and kind != self.asked
+        return kind == self.due(now)
 
     @property
     def _custom_due(self) -> BuyerMessageKind | None:
-        return self.custom[0] if self.custom else None
+        return next((kind for kind in self.custom if kind != self.asked), None)
 
     def _follow_up_due(self, now: datetime) -> FollowUpKind | None:
         f = self.found.follow_up
@@ -95,7 +100,29 @@ class Sendable:
 
 def sendable(workspace: Workspace, found: Receipt) -> Sendable:
     settings = workspace.capture_settings()
-    return Sendable(found, settings.follow_ups, _custom(workspace, found, settings.custom_designs))
+    return Sendable(
+        found,
+        settings.follow_ups,
+        _custom(workspace, found, settings.custom_designs),
+        asked(found, settings.custom_designs),
+    )
+
+
+STATUS_STAYS: Final[frozenset[BuyerMessageKind]] = frozenset(
+    {"photo-request", "extra-revision-price"}
+)
+"""The messages whose send leaves the order's status as it is, so only the conversation says
+they went."""
+
+
+def asked(found: Receipt, settings: CustomDesignsSettings) -> BuyerMessageKind | None:
+    """The message the order's status calls for, when the buyer has it and hasn't answered."""
+    if found.order is None:
+        return None
+    kind = transitions.message_allowed(found.order, settings)
+    if kind not in STATUS_STAYS or not found.conversation.unanswered(kind):
+        return None
+    return kind
 
 
 def _custom(

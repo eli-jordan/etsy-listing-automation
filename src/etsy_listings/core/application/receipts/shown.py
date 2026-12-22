@@ -16,7 +16,7 @@ from etsy_listings.core.application.follow_ups.messages import draft
 from etsy_listings.core.application.orders.proofs import PROOF_KINDS
 from etsy_listings.core.application.receipts import outbox, sent
 from etsy_listings.core.application.receipts.receipt import Phase, Receipt, load, load_all
-from etsy_listings.core.application.receipts.sendable import PanelKind
+from etsy_listings.core.application.receipts.sendable import PanelKind, asked
 from etsy_listings.core.application.receipts.stages import Stage, custom_stages, follow_up_stages
 from etsy_listings.core.application.receipts.timeline import (
     asking_card,
@@ -353,6 +353,7 @@ def _shown(context: _Context, found: Receipt) -> ReceiptShown:
             context.settings.custom_designs,
             shop_currency=context.currency,
             shared=found.follow_up,
+            asked=asked(found, context.settings.custom_designs),
         )
         if order is not None
         else None

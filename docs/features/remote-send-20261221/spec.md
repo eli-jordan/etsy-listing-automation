@@ -39,6 +39,14 @@ back), the order no longer asks for it: its Next step, status and Orders row rea
 way to {name}* with where the send is, and it leaves Needs you. A new ship-by date on its way
 also ends the ship-by warning. Only a failure for good asks the seller again.
 
+Once it is read back, a photo request or an extra revision's price isn't asked for again either,
+though the order's status stays: until the buyer writes, *Needs a clearer photo* reads *Waiting
+for {name}'s new photo* and moves to Waiting, and *Extra revision requested* reads *Create
+{name}'s custom order* and stays under Needs you, since that step is the seller's.
+
+The Orders list and the nav badge follow a message on its way by themselves, within ten seconds,
+with no click or reload.
+
 The server says all of this with the order's Next step, for the order page, the Orders row,
 the phone's swipe and the ship-by card alike: whether its message is reviewed, handed off,
 waited for or settled, and the words for each. An Orders row says where the send is in place of
