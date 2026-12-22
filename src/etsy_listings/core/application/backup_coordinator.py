@@ -149,7 +149,8 @@ class BackupCoordinator:
         reading = self._refresh(settings)
         if reading.missing:
             return False
-        due = next_due(settings, last_success(reading), self._runs(settings), self._env.now())
+        runs = self._runs(settings)
+        due = next_due(settings, _known_success(reading, runs), runs, self._env.now())
         if self._env.now() < due:
             return False
         try:
@@ -463,3 +464,13 @@ class BackupCoordinator:
             return RepositoryReading(missing=False, snapshots=repository.snapshots(lock=False))
         except UserFacingError as exc:
             return RepositoryReading(missing=False, problem=str(exc))
+
+
+def _known_success(reading: RepositoryReading, runs: list[RunRecord]) -> datetime | None:
+    """The newest snapshot, or while restic cannot list them (as when the
+    service stopping has killed its console), the newest recorded one, so a
+    failed read is not taken for "never backed up"."""
+    if reading.problem is None:
+        return last_success(reading)
+    made = (run.started_at for run in runs if run.snapshot_id is not None)
+    return max(made, default=None)
