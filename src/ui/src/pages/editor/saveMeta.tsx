@@ -56,6 +56,6 @@ export function SaveMeta({
 
 function unnamed(template: boolean, phone: boolean): string {
   if (template) return "Not saved — name this template to save it";
-  const gesture = phone ? "tap" : "double-click";
-  return `Not saved — ${gesture} the name above to name this listing`;
+  const how = phone ? "tap the name above" : "use the pencil";
+  return `Not saved — ${how} to name this listing`;
 }

@@ -988,7 +988,7 @@ describe("ListingEditorPage at /listings/new", () => {
 
     // The same editor, not a second form: the tabs are right there.
     expect(screen.getByLabelText("Garment profile")).toBeInTheDocument();
-    expect(screen.getByText(/double-click the name above/i)).toBeInTheDocument();
+    expect(screen.getByText("Not saved — use the pencil to name this listing")).toBeInTheDocument();
   });
 
   it("naming it creates it and replaces the route with the real editor", async () => {

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { onPhone } from "../test/touch";
 import { EditableName } from "./EditableName";
 
 describe("EditableName", () => {
@@ -127,5 +128,50 @@ describe("EditableName", () => {
   it("is read-only while a commit is in flight", () => {
     render(<EditableName value="" onCommit={vi.fn()} busy />);
     expect(screen.getByLabelText("Listing name").hasAttribute("readonly")).toBe(true);
+  });
+});
+
+describe("the pencil beside a name", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const pencil = () => screen.getByRole("button", { name: "Rename" });
+
+  it("opens the field, ready for typing", () => {
+    render(<EditableName value="take-a-hike" onCommit={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "take-a-hike" })).not.toHaveAttribute("title");
+
+    fireEvent.click(pencil());
+    expect(screen.getByLabelText("Listing name")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Rename" })).toBeNull();
+  });
+
+  it.each(["Escape", "Enter"])("has the focus again after %s closes the field", (key) => {
+    render(<EditableName value="take-a-hike" onCommit={vi.fn()} />);
+    fireEvent.click(pencil());
+    fireEvent.keyDown(screen.getByLabelText("Listing name"), { key });
+    expect(pencil()).toHaveFocus();
+  });
+
+  it("leaves the focus alone when the seller went elsewhere", () => {
+    render(<EditableName value="take-a-hike" onCommit={vi.fn()} />);
+    fireEvent.click(pencil());
+    fireEvent.blur(screen.getByLabelText("Listing name"));
+    expect(pencil()).not.toHaveFocus();
+  });
+
+  it("puts the cursor in the open field of something not named yet", () => {
+    render(<EditableName value="" onCommit={vi.fn()} />);
+    const field = screen.getByLabelText("Listing name");
+    field.blur();
+
+    fireEvent.click(pencil());
+    expect(field).toHaveFocus();
+  });
+
+  it("isn't a button on a phone, where the name itself is tapped", () => {
+    onPhone();
+    render(<EditableName value="take-a-hike" onCommit={vi.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    fireEvent.click(screen.getByTitle("Tap to rename"));
+    expect(screen.getByLabelText("Listing name")).toBeInTheDocument();
   });
 });

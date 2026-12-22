@@ -356,8 +356,7 @@ describe("renaming the open template", () => {
   }
 
   async function typeName(name: string) {
-    const title = await screen.findByTitle("Double-click to rename");
-    fireEvent.doubleClick(title);
+    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
     const input = screen.getByLabelText("Template name");
     fireEvent.change(input, { target: { value: name } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -379,18 +378,18 @@ describe("renaming the open template", () => {
       path: "/api/templates/flat-lay-01/rename",
       body: { new_name: "tee" },
     });
-    expect(screen.getByTitle("Double-click to rename")).toHaveTextContent("tee");
+    expect(header().getByText("tee")).toBeInTheDocument();
   });
 
   it("selects the new name without waiting for the list to reload", async () => {
     const server = opened(() => ({ name: "tee", updated: [], unresolved: [] }));
     render(<CalibratorPage />);
-    await screen.findByTitle("Double-click to rename");
+    await screen.findByRole("button", { name: "Rename" });
     server.on("GET", "/api/templates", () => new Promise(() => {}));
     await typeName("tee");
 
     expect(await screen.findByText("Renamed")).toBeInTheDocument();
-    expect(screen.getByTitle("Double-click to rename")).toHaveTextContent("tee");
+    expect(header().getByText("tee")).toBeInTheDocument();
   });
 
   it("names the files it could not update", async () => {
