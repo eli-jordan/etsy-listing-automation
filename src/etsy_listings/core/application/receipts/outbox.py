@@ -456,9 +456,26 @@ def _dated(said: list[Message], record: Outgoing) -> Message | None:
 
 
 def _is(message: Message, record: Outgoing) -> bool:
+    return _says(record, message.text, message.at)
+
+
+def _says(record: Outgoing, text: str, at: datetime) -> bool:
     # Etsy shows a message's time to the minute.
     since = record.looked_for_since.replace(second=0, microsecond=0)
-    return message.at >= since and alike(message.text, record.text)
+    return at >= since and alike(text, record.text)
+
+
+def approved_as(
+    workspace: Workspace, receipt: int, message: sent.SellerMessage, *, now: datetime
+) -> PanelKind | None:
+    """The kind the seller approved ``message`` as, where the extension pressed Send but didn't
+    read it back: the seller may have rewritten it past what the app's own draft would match."""
+    record = _of(_STORE.read(workspace, _Outbox()), receipt)
+    if record is None or record.message_id is not None:
+        return None
+    shown = record.shown(now)
+    pressed = shown.state == "sent" or shown.maybe_sent
+    return record.kind if pressed and _says(record, message.text, message.at or now) else None
 
 
 def delivered(workspace: Workspace, receipt: int) -> list[Delivered]:
