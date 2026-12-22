@@ -27,8 +27,6 @@ NOW = datetime(2026, 12, 8, 9, 30).astimezone()
 ORIGIN = "https://studio.tailnet.ts.net"
 CARD = f"{ITEM} · Ivory · L"
 """A custom order's first line: the item with its colour and size from the order card."""
-PHOTO = "🟡 Needs a clearer photo"
-QUESTION = "🟠 Buyer asked a question"
 
 
 def order_push(title: str, body: str, receipt: int, badge: int) -> Push:
@@ -136,7 +134,7 @@ def test_the_first_check_pushes_nothing_already_waiting(shop: Shop) -> None:
     assert shop.check() == []
 
     mei = shop.orders.add("needs_photo", "Mei")
-    assert shop.check() == [order_push("📸 Ask Mei for a new photo", f"{CARD}\n{PHOTO}", mei, 3)]
+    assert shop.check() == [order_push("📸 Ask Mei for a new photo", CARD, mei, 3)]
 
 
 def test_nothing_pushes_while_no_device_is_on(shop: Shop) -> None:
@@ -156,7 +154,7 @@ def test_one_new_order_gets_its_own_push_on_every_device(seeded: Shop) -> None:
 
     seeded.notifier().check()
 
-    pushed = order_push("💬 Answer Sarah's question", f"{CARD}\n{QUESTION}", sarah, 1)
+    pushed = order_push("💬 Answer Sarah's question", CARD, sarah, 1)
     assert sorted(device.name for device, _ in seeded.sender.sent) == ["iPhone", "iPhone"]
     assert {push for _, push in seeded.sender.sent} == {pushed}
 
@@ -221,9 +219,7 @@ def test_a_custom_order_handed_to_its_follow_up_pushes_when_its_message_is_due(
         return order.model_copy(update={"custom": custom, "shipped_at": NOW - timedelta(hours=1)})
 
     OrderStore(seeded.workspace).update(jo, shipped)
-    assert seeded.check() == [
-        order_push("📩 Send Jo the shipped note", f"{CARD}\n🟠 Send shipped note", jo, 1)
-    ]
+    assert seeded.check() == [order_push("📩 Send Jo the shipped note", CARD, jo, 1)]
 
 
 def test_a_ship_by_date_at_risk_pushes_even_when_the_order_already_needed_the_seller(
@@ -242,7 +238,7 @@ def test_a_ship_by_date_at_risk_pushes_even_when_the_order_already_needed_the_se
 
     [push] = seeded.check()
     assert push.title == "⏰ Sarah's order may ship late"
-    assert push.body.startswith(f"It's still on hold in Printify. Ship by 9 Dec.\n{ITEM} · ")
+    assert push.body == f"It's still on hold in Printify. Ship by 9 Dec.\n{ITEM}"
     assert push.path == f"/orders/{receipt}"
     assert seeded.check() == []
 
@@ -535,7 +531,7 @@ def test_a_rollup_due_with_a_new_order_goes_after_it(morning: Shop) -> None:
     morning.now = local(8, 10)
     mei = morning.orders.add("needs_photo", "Mei")
     assert morning.check() == [
-        order_push("📸 Ask Mei for a new photo", f"{CARD}\n{PHOTO}", mei, 2),
+        order_push("📸 Ask Mei for a new photo", CARD, mei, 2),
         rollup("2 orders need you", "Oldest: Sarah's question, since yesterday.", 2),
     ]
 

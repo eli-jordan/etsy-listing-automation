@@ -75,18 +75,17 @@ holding the phone.
 
 | Reason | Title | Body |
 |---|---|---|
-| Buyer asked a question | 💬 Answer Sarah's question | Western Pet Portrait Tee · Ivory · L<br>🟠 Buyer asked a question · Ship by 27 Dec |
-| Photo needed | 📸 Ask Mei for a new photo | Western Pet Portrait Tee · Ivory · L<br>🟡 Needs a clearer photo |
-| Proof ready to send | 🎨 Pick the design for Priya's proof | Metal Pet Portrait Tee · Black · M<br>🟠 Pick a proof · Ship by 30 Dec |
-| Printify approval | ✅ Approve Alex's order in Printify | Hiking Club Tee · Sand · XL<br>🟡 Approve in Printify · Ship by 27 Dec |
-| Ship-by date at risk | ⏰ Sarah's order may ship late | Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · 🟡 Ship-by date at risk |
-| Follow-up due | 📩 Send Tom the shipped note | Hiking Club Tee · Sand · XL<br>🟠 Send shipped note |
+| Buyer asked a question | 💬 Answer Sarah's question | Western Pet Portrait Tee · Ivory · L<br>Ship by 27 Dec |
+| Photo needed | 📸 Ask Mei for a new photo | Western Pet Portrait Tee · Ivory · L<br>Ship by 29 Dec |
+| Proof ready to send | 🎨 Pick the design for Priya's proof | Metal Pet Portrait Tee · Black · M<br>Ship by 30 Dec |
+| Printify approval | ✅ Approve Alex's order in Printify | Hiking Club Tee · Sand · XL<br>Ship by 27 Dec |
+| Ship-by date at risk | ⏰ Sarah's order may ship late | Printify expects to ship it on 26 Dec<br>Western Pet Portrait Tee · Ivory · L |
+| Follow-up due | 📩 Send Tom the shipped note | Hiking Club Tee · Sand · XL |
 | Several | 📋 3 orders need you | Tom's shipped note, Priya's proof and Mei's photo |
 
 A push about one order reads like its order card (amended 2026-12-22): the title leads with an
 emoji for the kind of action and says what to do; then the item with its colour and size; then
-the Orders list's status, with a coloured dot for its tone, and the ship-by day while the order
-still waits to ship. A newer push about the same order, alert, summary or roll-up replaces the
+the ship-by day while the order still waits to ship. A newer push about the same order, alert, summary or roll-up replaces the
 one still showing instead of stacking.
 
 The emoji names the kind of action: ✅ approve in Printify, 📩 send a templated message

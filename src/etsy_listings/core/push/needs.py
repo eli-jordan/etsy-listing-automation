@@ -12,7 +12,6 @@ from etsy_listings.core.application.follow_ups.messages import short_title
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.application.receipts.shown import ReceiptShown
-from etsy_listings.core.orders.presentation import Tone
 from etsy_listings.core.orders.ship_by import day_text, local_day, waits_to_ship
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -62,10 +61,6 @@ class Need:
     """The ship-by day while the order still waits to ship: "Fri, Dec 27"; else empty."""
     image: str | None = None
     """The first item's Etsy listing image, a public URL: the order card's picture."""
-    status: str = ""
-    """The Orders list's status column for the order: "Pick a proof"."""
-    tone: Tone = "accent"
-    """That status's colour: the seller's turn, a warning, an error."""
 
 
 def kind_of(reason: Reason) -> Kind:
@@ -97,8 +92,6 @@ def _need(shown: ReceiptShown, images: dict[int, str]) -> Need:
         variant=variant,
         ship_by=day_text(local_day(due)) if due is not None and waits_to_ship(shared) else "",
         image=images.get(first.listing_id) if first and first.listing_id else None,
-        status=shown.label,
-        tone=shown.tone,
     )
 
 

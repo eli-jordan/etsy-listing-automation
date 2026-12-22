@@ -58,31 +58,27 @@ def test_one_order_leads_with_an_emoji_and_what_to_do(reason: Reason, title: str
     )
 
 
-def test_one_order_shows_the_card_facts_status_and_picture() -> None:
+def test_one_order_shows_the_card_facts_and_picture() -> None:
     need = replace(
         _need("proof_ready"),
         variant="Ivory · L",
         ship_by="27 Dec",
         image="https://i.etsystatic.com/1/il_570xN.jpg",
-        status="Pick a proof",
-        tone="accent",
     )
     push = needs_you_push(need, badge=1)
-    assert push.body == f"{ITEM} · Ivory · L\n🟠 Pick a proof · Ship by 27 Dec"
+    assert push.body == f"{ITEM} · Ivory · L\nShip by 27 Dec"
     assert push.image == "https://i.etsystatic.com/1/il_570xN.jpg"
 
 
-def test_a_late_order_leads_with_why_then_the_item_and_status() -> None:
+def test_a_late_order_leads_with_why_then_the_item() -> None:
     need = replace(
         _need("ship_by_risk"),
         detail="It's still on hold in Printify. Ship by 27 Dec.",
         variant="Ivory · L",
         ship_by="27 Dec",
-        status="Ship-by date at risk",
-        tone="warn",
     )
     assert needs_you_push(need, badge=1).body == (
-        f"It's still on hold in Printify. Ship by 27 Dec.\n{ITEM} · 🟡 Ship-by date at risk"
+        f"It's still on hold in Printify. Ship by 27 Dec.\n{ITEM} · Ivory · L"
     )
 
 

@@ -1,7 +1,7 @@
 """One made-up push of each kind, for the simulator's sample buttons in Admin → Notifications:
 the seller sees how each looks on a device without waiting for an order to need them. Every
-needs-you reason has one, then the summary, the roll-up, an alert and the test. The wording and
-the status labels are the real ones; the buyers, items and dates are invented."""
+needs-you reason has one, then the summary, the roll-up, an alert and the test. The wording is
+the real one; the buyers, items and dates are invented."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Final, Literal, get_args
 
-from etsy_listings.core.orders.presentation import Tone
 from etsy_listings.core.push.alerts import Alert
 from etsy_listings.core.push.needs import Need, Reason, kind_of
 from etsy_listings.core.push.sender import Push
@@ -50,33 +49,29 @@ _RECEIPT: Final = 4270000901
 
 @dataclass(frozen=True)
 class _Order:
-    """A sample order: whose, its status as the Orders list shows it, and whether it shipped."""
+    """A sample order: whose, whether it shipped, and why it may ship late."""
 
     name: str
-    status: str
-    tone: Tone = "accent"
     shipped: bool = False
     detail: str = ""
 
 
 _ORDERS: Final[dict[Reason, _Order]] = {
-    "printify_approval": _Order("Alex", "Approve in Printify"),
-    "on_hold_in_printify": _Order("Jo", "Approve in Printify"),
-    "shipped": _Order("Tom", "Send shipped note", shipped=True),
-    "delivered": _Order("Mei", "Send check-in", shipped=True),
-    "review-request": _Order("Sam", "Ask for a review", shipped=True),
-    "question": _Order("Noor", "Buyer asked a question"),
-    "awaiting_seller": _Order("Priya", "Buyer asked a question"),
-    "needs_photo": _Order("James", "Needs a clearer photo", "warn"),
-    "awaiting_review": _Order("Sarah", "Pick a proof"),
-    "proof_ready": _Order("Lena", "Pick a proof"),
-    "extra_revision_requested": _Order("Omar", "Extra revision requested"),
-    "reply_to_read": _Order("Tom", "Read Tom's reply", shipped=True),
-    "asking": _Order("Mei", "What was this message?", "neutral", shipped=True),
-    "ship_by_risk": _Order(
-        "Priya", "Ship-by date at risk", "warn", detail="It's still on hold in Printify."
-    ),
-    "blocked": _Order("Alex", "Blocked", "error"),
+    "printify_approval": _Order("Alex"),
+    "on_hold_in_printify": _Order("Jo"),
+    "shipped": _Order("Tom", shipped=True),
+    "delivered": _Order("Mei", shipped=True),
+    "review-request": _Order("Sam", shipped=True),
+    "question": _Order("Noor"),
+    "awaiting_seller": _Order("Priya"),
+    "needs_photo": _Order("James"),
+    "awaiting_review": _Order("Sarah"),
+    "proof_ready": _Order("Lena"),
+    "extra_revision_requested": _Order("Omar"),
+    "reply_to_read": _Order("Tom", shipped=True),
+    "asking": _Order("Mei", shipped=True),
+    "ship_by_risk": _Order("Priya", detail="It's still on hold in Printify."),
+    "blocked": _Order("Alex"),
 }
 
 
@@ -108,8 +103,6 @@ def _need(reason: Reason, image: str | None) -> Need:
         variant="Sand · XL",
         ship_by="" if order.shipped else "27 Dec",
         image=image,
-        status=order.status,
-        tone=order.tone,
     )
 
 

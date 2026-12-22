@@ -72,17 +72,3 @@ def test_a_shipped_order_names_no_ship_by_day(workspace_root: Path) -> None:
     [need] = [need for need in needs_you(workspace, now=now) if need.receipt == shipped]
 
     assert need.ship_by == ""
-
-
-def test_a_need_carries_the_orders_list_status(workspace_root: Path) -> None:
-    workspace = push_workspace(workspace_root)
-    now = datetime(2026, 12, 8, 9, 30, tzinfo=UTC)
-    Orders(workspace, now).every_reason()
-    listed = TestClient(create_app(workspace)).get("/api/orders").json()["orders"]
-    labels = {row["receipt"]: row["label"] for row in listed}
-
-    needs = needs_you(workspace, now=now)
-
-    assert {need.receipt: need.status for need in needs} == {
-        need.receipt: labels[need.receipt] for need in needs
-    }

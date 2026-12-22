@@ -8,7 +8,6 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Final
 
-from etsy_listings.core.orders.presentation import Tone
 from etsy_listings.core.push.alerts import Alert
 from etsy_listings.core.push.needs import Need, Reason
 from etsy_listings.core.push.sender import Push
@@ -44,16 +43,6 @@ _WORDS: Final[dict[Reason, tuple[str, str]]] = {
     "review-request": ("📩 Ask {object} for a review", "review request"),
 }
 
-_DOT: Final[dict[Tone, str]] = {
-    "accent": "🟠",
-    "warn": "🟡",
-    "error": "🔴",
-    "ok": "🟢",
-    "neutral": "⚪",
-    "busy": "🔵",
-}
-"""The status tag's colour, as a notification can only show text."""
-
 
 def turned_on(needs_you: int) -> Push:
     """**Send a test**: proves the device is reached, and sets the badge like any push."""
@@ -65,7 +54,7 @@ def turned_on(needs_you: int) -> Push:
 
 def needs_you_push(need: Need, *, badge: int) -> Push:
     """One order that joined Needs you; a tap opens it. The order card's facts under the title:
-    the item with its colour and size, then the status and the ship-by day."""
+    the item with its colour and size, then the ship-by day."""
     return Push(
         title=_fill(_WORDS[need.reason][0], need),
         body="\n".join(line for line in _lines(need) if line),
@@ -77,13 +66,12 @@ def needs_you_push(need: Need, *, badge: int) -> Push:
 
 
 def _lines(need: Need) -> list[str]:
-    """The item with its colour and size, then the status and ship-by day; a late order says
-    why first, as its ship-by day is the news."""
-    status = f"{_DOT[need.tone]} {need.status}" if need.status else ""
+    """The item with its colour and size, then the ship-by day while the order waits to ship;
+    a late order says why first, as its ship-by day is the news."""
+    item = _joined(need.item, need.variant)
     if need.reason == "ship_by_risk":
-        return [need.detail, _joined(need.item, status)]
-    ship_by = f"Ship by {need.ship_by}" if need.ship_by else ""
-    return [_joined(need.item, need.variant), _joined(status, ship_by)]
+        return [need.detail, item]
+    return [item, f"Ship by {need.ship_by}" if need.ship_by else ""]
 
 
 def _joined(*parts: str) -> str:
