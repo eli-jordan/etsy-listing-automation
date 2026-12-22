@@ -178,6 +178,8 @@ def test_the_editor_head_fits_one_row_with_ai_mode_running(
         title = page.get_by_role("heading", name="take-a-hike")
         title.wait_for(state="visible")
         page.locator(".aiflow").wait_for(state="visible")
+        # The title is another width until its own font arrives.
+        page.evaluate("async () => { await document.fonts.ready }")
 
         # Left to right in the sheet under the picture, nothing drawn over its
         # neighbour, and all of it on the screen: the title keeps its letters,
