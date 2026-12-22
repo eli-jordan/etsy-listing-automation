@@ -430,6 +430,25 @@ def test_picking_a_version_makes_it_current_for_the_proof(
     assert store.require_custom(RECEIPT).current_version == "v2"
 
 
+def test_the_page_and_its_row_name_the_version_picked_last(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store, "awaiting_review")
+
+    for version in ("v1", "v2", "v1"):
+        page = client.post(
+            f"/api/orders/{RECEIPT}/current-version", json={"version": version}
+        ).json()
+
+    [row] = client.get("/api/orders").json()["orders"]
+    assert page["next_step"]["primary"]["label"] == "Send Candidate A to Ana"
+    assert row["next_step"]["primary"]["label"] == "Send Candidate A to Ana"
+    assert page["custom"]["presentation"]["send_labels"] == {
+        "v1": "Send Candidate A to Ana",
+        "v2": "Send Candidate B to Ana",
+    }
+
+
 def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
     store: OrderStore, client: TestClient
 ) -> None:

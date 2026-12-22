@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeApi, refusal } from "../test/api";
 import type { NextCard, CustomOrderPage as Page } from "../api/orders";
 import { answerOrder, fakeOrderPage, orderLoads, renderOrderPage } from "../test/orderPage";
-import { nextCard, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
+import {
+  nextCard,
+  orderEvent,
+  orderPage,
+  presentation,
+  timelineEntry,
+  TWO_VERSIONS,
+} from "../test/orders";
 import { renderAt } from "../test/router";
 import { must } from "../test/helpers";
 import { onPhone } from "../test/touch";
@@ -324,25 +331,8 @@ describe("design and versions", () => {
     ).toBeInTheDocument();
   });
 
-  it("makes a picked version current while picking a proof", async () => {
-    const picked = orderPage({ current_version: "v2" });
-    const server = renderOrderPage().on(
-      "POST",
-      "/api/orders/{receipt}/current-version",
-      () => picked,
-    );
-
-    await userEvent.click(await screen.findByRole("radio", { name: /Candidate B/ }));
-
-    expect(server.sent("POST", `/api/orders/${RECEIPT}/current-version`)[0]?.body).toEqual({
-      version: "v2",
-    });
-    expect(await screen.findByRole("img", { name: "Candidate B" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Candidate B/ })).toBeChecked();
-  });
-
   it("warns about a failed check in the strip, and under the design when it is current", async () => {
-    renderOrderPage(orderPage({ current_version: "v2" }));
+    renderOrderPage(orderPage({ versions: TWO_VERSIONS, current_version: "v2" }));
 
     const strip = await screen.findByRole("radiogroup", { name: "Versions" });
     expect(within(strip).getByLabelText("Failed a check")).toBeInTheDocument();
@@ -352,7 +342,7 @@ describe("design and versions", () => {
   it("keeps the strip read-only once the proof is sent", async () => {
     renderOrderPage(
       orderPage(
-        { status: "proof_sent" },
+        { status: "proof_sent", versions: TWO_VERSIONS },
         { presentation: presentation({ tools: { can_pick: false } }) },
       ),
     );

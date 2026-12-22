@@ -158,6 +158,7 @@ export function presentation(
     stage_warning: false,
     next: nextCard(),
     version_labels: { v1: "Candidate A", v2: "Candidate B" },
+    send_labels: {},
     ...rest,
     tools: designTools(tools),
   };
@@ -321,6 +322,51 @@ export function regularPage(
   return { ...page, ...shown(page, nextStep ? { next_step: nextStep } : {}) };
 }
 
+type Version = CustomPart["order"]["versions"][number];
+
+/** A version of the order's design, made minutes after the one before it. */
+export function version(id: `v${number}`, overrides: Partial<Version> = {}): Version {
+  const minute = 8 + 2 * Number(id.slice(1));
+  return {
+    id,
+    model: "nano-banana-2.1",
+    made_at: `2026-12-02T14:${String(minute).padStart(2, "0")}:00Z`,
+    role: "candidate",
+    ...overrides,
+  };
+}
+
+/** Candidate A and Candidate B, which failed a check. */
+export const TWO_VERSIONS = [
+  version("v1", { model: "gpt-image-2" }),
+  version("v2", { warning: "Stray text in the corner" }),
+];
+
+/** Hannah's order with several versions to pick from, `current` of them picked. */
+export function choosingPage(
+  current: string | null = "v1",
+  versions: Version[] = TWO_VERSIONS,
+  rest: { tools?: Partial<DesignTools> } & Partial<Omit<CustomPart, "order">> = {},
+): CustomOrderPage {
+  const { tools, ...custom } = rest;
+  const names = versions.map(({ id }, at) => [id, `Candidate ${"ABCDEFGH"[at]}`]);
+  const sends = names.map(([id, name]) => [id, `Send ${name} to Hannah`]);
+  const labels = Object.fromEntries(sends) as Record<string, string>;
+  const label = labels[current ?? ""] ?? "Send proof for approval";
+  return orderPage(
+    { versions, current_version: current },
+    {
+      presentation: presentation({
+        next: nextCard({ primary: { label, does: "etsy", message: "proof" } }),
+        version_labels: Object.fromEntries(names) as Record<string, string>,
+        send_labels: labels,
+        ...(tools ? { tools } : {}),
+      }),
+      ...custom,
+    },
+  );
+}
+
 /** A custom order's page; `rest` names the page's fields and its custom part's flat. */
 export function orderPage(
   order: OrderOverrides = {},
@@ -362,16 +408,7 @@ export function orderPage(
         ship_by: "2026-12-09T12:00:00Z",
         answers: { photo: "photo/1.jpg", name: "Biscuit" },
         status: "proof_ready",
-        versions: [
-          { id: "v1", model: "gpt-image-2", made_at: "2026-12-02T14:10:00Z", role: "candidate" },
-          {
-            id: "v2",
-            model: "nano-banana-2.1",
-            made_at: "2026-12-02T14:12:00Z",
-            role: "candidate",
-            warning: "Stray text in the corner",
-          },
-        ],
+        versions: [version("v1", { model: "gpt-image-2" })],
         current_version: "v1",
         mockup: null,
         revisions_used: 0,

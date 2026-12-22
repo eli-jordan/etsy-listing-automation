@@ -164,7 +164,7 @@ class DesignTools(_Frozen):
     can_edit: bool
     can_generate: bool
     can_pick: bool
-    """The version strip picks the proof: only while a proof is being chosen."""
+    """The seller picks the proof's version: only while a proof is being chosen."""
     revision_line: str
     """The Design editor's footer: what sending the result costs in revisions."""
 
@@ -181,6 +181,9 @@ class Presentation(_Frozen):
     version_labels: dict[str, str]
     """Version id → its name on the page: Candidate A, B… until the first proof, then the
     version the buyer saw is Revision 0 and each made after it counts up."""
+    send_labels: dict[str, str] = {}
+    """Version id → the Next card's button when that version is the current one: which goes, and
+    to whom. Empty unless the seller has more than one to pick from."""
 
 
 _GENERATING_NOW = NextAction(label="Generating…", does="wait")
@@ -210,6 +213,7 @@ def present(
         next=card,
         tools=_tools(order, settings),
         version_labels=_version_labels(order),
+        send_labels=_send_labels(order, name),
     )
 
 
@@ -294,6 +298,13 @@ def _version_labels(order: CustomPart) -> dict[str, str]:
     return labels
 
 
+def _send_labels(order: CustomPart, name: str) -> dict[str, str]:
+    labels = _version_labels(order)
+    if len(labels) <= 1 or not transitions.allows(order, "version_picked"):
+        return {}
+    return {version: f"Send {label} to {name}" for version, label in labels.items()}
+
+
 def _label(order: CustomPart) -> str:
     if order.status in ("awaiting_review", "proof_ready") and order.proofs_sent:
         return "Review revision"
@@ -337,13 +348,14 @@ def _generating_card(order: CustomPart, _name: str, _settings: CustomDesignsSett
 
 
 def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) -> NextCard:
+    named = _send_labels(order, name).get(order.current_version or "")
     if not order.proofs_sent:
         return NextCard(
             title=f"Pick the design for {_possessive(name)} proof",
             body=f"Pick a version and check the mockup. Sending opens the order on Etsy: open "
             f"{_possessive(name)} conversation from it, and the Etsy extension attaches both "
             "images and fills in the message; you press Send there.",
-            primary=NextAction(label="Send proof for approval", does="etsy"),
+            primary=NextAction(label=named or "Send proof for approval", does="etsy"),
             secondary=[NextTool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
         )
     left = transitions.revisions(order, settings)
@@ -360,7 +372,7 @@ def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) ->
     return NextCard(
         title=f"Check revision {revision}, then send it to {name}",
         body=f"Revision {revision} answers {_possessive(name)} change request. {uses}",
-        primary=NextAction(label=f"Send revision {revision} for approval", does="etsy"),
+        primary=NextAction(label=named or f"Send revision {revision} for approval", does="etsy"),
         secondary=[_EDIT_AGAIN, _ADJUST_MOCKUP],
     )
 

@@ -11223,6 +11223,13 @@ export interface components {
       /** Label */
       label: string;
       next: components["schemas"]["NextCard"];
+      /**
+       * Send Labels
+       * @default {}
+       */
+      send_labels: {
+        [key: string]: string;
+      };
       /** Stage */
       stage: number;
       /** Stage Warning */
