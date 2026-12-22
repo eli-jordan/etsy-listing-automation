@@ -112,8 +112,8 @@ lint = ["format-check", "ruff", "mypy", "imports", "complexity", "dead-code", "d
 # Coverage is measured over the whole default selection, browser layer
 # included. Those tests skip themselves when chromium or src/ui/dist is
 # missing, which costs about a point; the 85% floor (`fail_under`, below) has
-# the headroom to pass either way. The opt-in `capture` style snapshot is
-# deselected by tests/conftest.py, as in CI's browser job.
+# the headroom to pass either way. The opt-in `capture` style snapshot and
+# `speed` check are deselected by tests/conftest.py, as in CI's browser job.
 #
 # Every suite task runs under pytest-xdist: `-n auto` starts one worker per
 # core the machine can spare when the run starts, judged by idle CPU and free
@@ -160,6 +160,7 @@ markers = [
     "e2e: exercises real Printify/Etsy APIs against a throwaway shop; skipped by default",
     "browser: drives the calibrator in a real browser via playwright; skipped when it is unavailable",
     "capture: opt-in computed-style snapshot for proving a stylesheet change; run only when -m names capture",
+    "speed: opt-in timing of the built app in a real browser, for one machine with nothing else running; run only when -m names speed",
     "custom_listing: the core workspace fixture's listing is a custom listing proofed with one model",
     "restic: runs the pinned restic binary (ETSY_LISTINGS_RESTIC_BINARY or backup.restic_binary); skipped when it is absent",
     "layers_node: runs the real Node layer renderer installed under ETSY_LISTINGS_LAYER_RENDERER_HOME (scripts/install_layer_renderer.py); skipped when it is absent",

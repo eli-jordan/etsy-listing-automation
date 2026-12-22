@@ -193,16 +193,21 @@ def update_goldens(request: pytest.FixtureRequest) -> bool:
     return value
 
 
-def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Leave the opt-in `capture` style snapshot out unless `-m` asks for it, then
-    keep only this run's `--shard`, when one is given.
+OPT_IN_MARKERS = ("capture", "speed")
 
-    The snapshot is a browser test by location, so a plain `-m browser` would
-    otherwise run it; but it only records computed styles and asserts nothing
-    a regression could break. Naming the marker -- `-m capture` -- is the one way in.
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Leave each opt-in test out unless `-m` names its marker, then keep only this run's
+    `--shard`, when one is given.
+
+    Both are browser tests by location, so a plain `-m browser` would otherwise run them. The
+    style snapshot only records, and the speed check's times mean something on one quiet
+    machine only.
     """
-    if "capture" not in (config.getoption("markexpr") or ""):
-        _keep(config, items, lambda item: item.get_closest_marker("capture") is None)
+    asked = config.getoption("markexpr") or ""
+    for marker in OPT_IN_MARKERS:
+        if marker not in asked:
+            _keep(config, items, lambda item, m=marker: item.get_closest_marker(m) is None)
     shard_option = config.getoption("--shard")
     if shard_option:
         shard = Shard.parse(shard_option)

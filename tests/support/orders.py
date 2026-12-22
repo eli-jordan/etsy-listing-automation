@@ -8,6 +8,7 @@ import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from pathlib import Path
 from typing import Any, Literal, cast, get_args
 
@@ -166,19 +167,34 @@ BOARD = Pictures(_board_photo, _board_design)
 """The design board's Wikimedia pet photos and spike-7 designs, for review screenshots."""
 
 
-def use_folded_shirt_photos(root: Path) -> None:
-    """The flat-lay template shows the board's folded shirts, with the print on the chest."""
+def _enlarged(image: Image.Image, scale: int) -> Image.Image:
+    return image.resize((image.width * scale, image.height * scale))
+
+
+def print_sized(pictures: Pictures, scale: int = 4) -> Pictures:
+    """``pictures`` with designs as large as a design run saves them, about 2,000 px."""
+
+    @cache
+    def design(receipt: int, n: int) -> bytes:
+        return _png(_enlarged(Image.open(io.BytesIO(pictures.design(receipt, n))), scale))
+
+    return Pictures(pictures.photo, design)
+
+
+def use_folded_shirt_photos(root: Path, *, scale: int = 1) -> None:
+    """The flat-lay template shows the board's folded shirts, with the print on the chest. A
+    seller's own photos are about five times (``scale``) as wide."""
     folder = root / "mockup-templates" / TEMPLATE
     for photo in folder.glob("*.png"):
         photo.unlink()
     for colour in ("ivory", "crimson", "white"):
-        Image.open(DESIGN_ASSETS / "template-cards" / f"folded-{colour}.jpg").save(
-            folder / f"{colour}.png"
-        )
+        photo = Image.open(DESIGN_ASSETS / "template-cards" / f"folded-{colour}.jpg")
+        _enlarged(photo, scale).save(folder / f"{colour}.png")
     config = folder / "template.yaml"
     text = config.read_text(encoding="utf-8").split("renderer:", 1)[1]
     box = "".join(
-        f"- x: {x}\n  y: {y}\n" for x, y in [(190, 160), (330, 160), (330, 340), (190, 340)]
+        f"- x: {x * scale}\n  y: {y * scale}\n"
+        for x, y in [(190, 160), (330, 160), (330, 340), (190, 340)]
     )
     config.write_bytes(f"kind: colour-matrix\nbounding_box:\n{box}renderer:{text}".encode())
     shutil.rmtree(root / ".cache", ignore_errors=True)
