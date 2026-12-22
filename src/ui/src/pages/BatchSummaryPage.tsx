@@ -1,3 +1,5 @@
+import { proto } from "../proto/flags";
+import { BatchReview } from "../proto/BatchReview";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 import { PageHead } from "../components/ui/PageHead";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
@@ -162,6 +164,7 @@ export function BatchSummaryPage() {
   const error = actionError || loadFailure(read);
   const [deleting, setDeleting] = useState(false);
   const isPhone = useIsPhone();
+  const [reviewing, setReviewing] = useState(false);
 
   const rows = batch?.rows ?? [];
   const kinds = rows.map(kindOf);
@@ -241,9 +244,18 @@ export function BatchSummaryPage() {
     />
   );
 
+  const walk = proto("review") && batch && (
+    <button type="button" className="btn btn-primary" onClick={() => setReviewing(true)}>
+      Review {listings.length - reviewed} drafts
+    </button>
+  );
+  const walkthrough = reviewing && batch && (
+    <BatchReview batch={batch} onReview={review} onClose={() => setReviewing(false)} />
+  );
   if (isPhone && batch)
     return (
       <>
+        {walkthrough}
         <BackLink crumb={{ label: "Batches", to: "/batches" }} pinned />
         <BatchGlass
           batch={batch}
@@ -257,7 +269,12 @@ export function BatchSummaryPage() {
               titleClassName="my-[2px] font-heading text-[26px] leading-[1.15] [overflow-wrap:anywhere]"
             />
           }
-          pendingAdd={<PendingAdd batch={batch} />}
+          pendingAdd={
+            <>
+              {walk}
+              <PendingAdd batch={batch} />
+            </>
+          }
           error={error}
           onError={setError}
           listingOf={listingOf}
@@ -278,6 +295,7 @@ export function BatchSummaryPage() {
 
   return (
     <>
+      {walkthrough}
       <PageHead
         crumbs={[{ label: "Batches", to: "/batches" }]}
         title={
@@ -292,9 +310,10 @@ export function BatchSummaryPage() {
             "Batch"
           )
         }
-        {...(batch ? { meta: "Double-click the label to rename it" } : {})}
+        {...(batch && !proto("rename") ? { meta: "Double-click the label to rename it" } : {})}
         actions={
           <>
+            {walk}
             {batch && <AddDesignsLink batch={batch} />}
             {busy ? (
               <button

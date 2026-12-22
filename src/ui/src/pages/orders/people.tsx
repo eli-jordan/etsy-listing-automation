@@ -1,3 +1,4 @@
+import { proto } from "../../proto/flags";
 import { BrandIcon } from "./BrandIcon";
 import { UNKNOWN, type People } from "./orderText";
 
@@ -7,7 +8,9 @@ export function TwoNames({ people }: { people: People }) {
   return (
     <span className="flex flex-col gap-[3px] text-sm leading-[1.35]">
       <Name brand="etsy" is="Etsy buyer" name={people.buyer} />
-      <Name brand="printify" is="Recipient" name={people.recipient} />
+      {!(proto("noise") && !people.recipient) && (
+        <Name brand="printify" is="Recipient" name={people.recipient} />
+      )}
     </span>
   );
 }

@@ -1,3 +1,5 @@
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { proto } from "../proto/flags";
 import { useRef, useState } from "react";
 import { useIsPhone } from "../phone/usePhone";
 import { ErrorText } from "./ui/ErrorText";
@@ -74,6 +76,17 @@ export function EditableName({
         }}
       >
         {value}
+        {!isPhone && proto("rename") && (
+          <button
+            type="button"
+            className="px-pencil"
+            aria-label="Rename"
+            title="Rename"
+            onClick={() => setOpened(true)}
+          >
+            <PencilSimpleIcon weight="bold" />
+          </button>
+        )}
         {isPhone && (
           <span
             className="inline-block size-[14px] ml-[8px] align-[0.05em] bg-ink-45 pencil-mask"

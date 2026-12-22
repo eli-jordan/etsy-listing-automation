@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- throwaway prototype, never merged */
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
@@ -211,7 +212,7 @@ function gestureAction(row: ListingSummary, gesture: Gesture, onPress: () => voi
 
 /** What the listing page's ⋯ offers, as round swipe actions: Etsy, Printify, then its
  * lifecycle gestures, delete (or mark for deletion) last as the red bin. */
-function listingActions(
+export function listingActions(
   row: ListingSummary,
   onGesture: (row: ListingSummary, gesture: Gesture) => void,
 ): SwipeAction[] {

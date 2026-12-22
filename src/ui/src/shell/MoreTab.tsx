@@ -1,4 +1,6 @@
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { ShapesIcon } from "@phosphor-icons/react/dist/csr/Shapes";
+import { proto } from "../proto/flags";
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PinterestLogoIcon } from "@phosphor-icons/react/dist/csr/PinterestLogo";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
@@ -59,6 +61,16 @@ export function MoreTab({ warning }: { warning: boolean }) {
       hint: "Shared listing setups",
       icon: <StackIcon />,
     },
+    ...(proto("more")
+      ? [
+          {
+            to: "/graphic-components",
+            label: "Graphic components",
+            hint: "Badges and stickers for images",
+            icon: <ShapesIcon />,
+          },
+        ]
+      : []),
     {
       to: "/admin",
       label: "Admin",

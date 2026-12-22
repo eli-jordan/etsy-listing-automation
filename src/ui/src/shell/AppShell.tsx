@@ -1,3 +1,7 @@
+import { proto } from "../proto/flags";
+import { SidebarQueue } from "../proto/OrderLayouts";
+import { PaletteButton } from "../proto/Palette";
+import { Toaster } from "../proto/toast";
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
 import { PinterestLogoIcon } from "@phosphor-icons/react/dist/csr/PinterestLogo";
@@ -77,6 +81,7 @@ export function AppShell() {
         }
       >
         <nav className="sidebar__nav">
+          {proto("palette") && !isPhone && <PaletteButton />}
           <NavLink to="/" end className={navClass}>
             <svg
               viewBox="0 0 24 24"
@@ -91,7 +96,7 @@ export function AppShell() {
               <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" />
               <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" />
             </svg>
-            Dashboard
+            {proto("home") ? "Today" : "Dashboard"}
           </NavLink>
           <NavLink to="/listings" className={navClass}>
             <svg
@@ -120,6 +125,7 @@ export function AppShell() {
               </span>
             )}
           </NavLink>
+          <SidebarQueue />
           {/* On a phone Pinterest sits under More (interactions, *Where it sits*). */}
           <NavLink to="/pinterest" className={rareClass}>
             <PinterestLogoIcon />
@@ -148,6 +154,7 @@ export function AppShell() {
       <main className="shell__main">
         <PullToRefresh enabled={refreshable} onRefresh={refreshNow} />
         <SimulatorBanner />
+        <Toaster />
         {warning && !pathname.startsWith("/admin") && (
           <Alert tone="warn" className="mb-4">
             {" "}

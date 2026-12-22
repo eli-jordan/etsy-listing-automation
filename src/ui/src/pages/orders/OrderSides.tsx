@@ -1,3 +1,4 @@
+import { proto } from "../../proto/flags";
 import { type ReactNode, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { OrderPage } from "../../api/orders";
@@ -42,10 +43,12 @@ export function OrderSides({ page }: { page: OrderPage }) {
             </EtsyDate>
           )}
         </Side>
-        <Side brand="printify">
-          <Person name={people.recipient} is="recipient" />
-          {shipBy && <PrintifyDate shipBy={shipBy} />}
-        </Side>
+        {!(proto("noise") && !people.recipient && !shipBy?.printify_ships_at && !shipBy?.risk) && (
+          <Side brand="printify">
+            <Person name={people.recipient} is="recipient" />
+            {shipBy && <PrintifyDate shipBy={shipBy} />}
+          </Side>
+        )}
         {shipBy && (
           <Verdict shipBy={shipBy} onPress={extendable ? () => setExtending(!extending) : null} />
         )}

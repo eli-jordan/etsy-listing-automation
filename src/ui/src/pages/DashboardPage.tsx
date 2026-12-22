@@ -1,3 +1,5 @@
+import { proto } from "../proto/flags";
+import { Today } from "../proto/Today";
 import { PageHead } from "../components/ui/PageHead";
 import { Link, useNavigate } from "react-router-dom";
 import { listingsQuery } from "../api/queries";
@@ -20,6 +22,10 @@ const CARD = "card stat-card flex-1 flex flex-col gap-[4px]";
 const LINK_CARD = `${CARD} relative text-inherit no-underline [-webkit-tap-highlight-color:transparent] active:bg-[color-mix(in_srgb,var(--color-text)_7%,var(--color-surface))] after:absolute after:top-[18px] after:right-[16px] after:w-[7px] after:h-[7px] after:[border-top:2px_solid_color-mix(in_srgb,var(--color-text)_35%,transparent)] after:[border-right:2px_solid_color-mix(in_srgb,var(--color-text)_35%,transparent)] after:[transform:rotate(45deg)]`;
 
 export function DashboardPage() {
+  return proto("home") ? <Today /> : <Dashboard />;
+}
+
+function Dashboard() {
   const navigate = useNavigate();
   const read = useData({ ...listingsQuery, meta: { refresh: "page" } });
   const listings = read.data ?? null;

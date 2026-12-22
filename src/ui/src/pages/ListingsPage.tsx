@@ -1,3 +1,8 @@
+/* eslint-disable sonarjs/no-nested-conditional -- throwaway prototype, never merged */
+import { proto } from "../proto/flags";
+import { Rows } from "../proto/Instant";
+import { Library } from "../proto/Library";
+import { ListingList, StatusTabs } from "../proto/ListingList";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHead } from "../components/ui/PageHead";
@@ -345,7 +350,15 @@ export function ListingsPage() {
         {status}
       </p>
 
-      {isPhone ? (
+      {proto("instant") && listings === null && <Rows n={7} />}
+      {proto("list") && listings !== null && (
+        <StatusTabs group={groups[0]} total={listings.length} />
+      )}
+      {proto("list") ? (
+        <ListingList rows={rows} onGesture={(row, gesture) => void runGesture(row, gesture)} />
+      ) : proto("library") ? (
+        <Library rows={rows} />
+      ) : isPhone ? (
         <ListCards label="Listings">
           {rows.map((row, index) => (
             <ListingCard

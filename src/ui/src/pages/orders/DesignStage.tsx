@@ -2,6 +2,8 @@ import { createPortal } from "react-dom";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState, type ReactNode } from "react";
+import { proto } from "../../proto/flags";
+import { Candidates } from "../../proto/Candidates";
 import { client } from "../../api/client";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ZoomImage } from "../../components/ZoomImage";
@@ -176,7 +178,15 @@ function Removed({ note }: { note: string }) {
 }
 
 /** The pill in an image's upper-left corner that opens its tool. */
-function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
+function EditPill({
+  label,
+  word = "Edit",
+  onClick,
+}: {
+  label: string;
+  word?: string;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
@@ -186,7 +196,7 @@ function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
       onClick={onClick}
     >
       <PencilSimpleIcon weight="bold" aria-hidden="true" />
-      Edit
+      {word}
     </button>
   );
 }
@@ -214,6 +224,11 @@ export function DesignStage({
   const label = labels[current.id] ?? current.id;
   const pills = onTool !== undefined && page.custom.presentation.tools.edit_pills ? onTool : null;
   const working = workingStep(page) !== null;
+  const beside =
+    proto("proof2") &&
+    !compact &&
+    order.versions.length > 1 &&
+    page.custom.presentation.tools.can_pick;
   const designPreview = versionFile(order, current, "editor");
   const mockup = mockupOf(page, current, "editor");
   const fullMockup = mockupOf(page, current, "full");
@@ -239,8 +254,24 @@ export function DesignStage({
   ];
   return (
     <section aria-label="Design">
+      {beside && (
+        <Candidates
+          page={page}
+          onZoom={() => setOpen(1)}
+          pill={(tool) =>
+            pills && (
+              <EditPill
+                label={tool === "design" ? "Refine design" : "Adjust mockup"}
+                word={tool === "design" ? "Refine" : "Adjust"}
+                onClick={() => pills(tool)}
+              />
+            )
+          }
+        />
+      )}
       <div
-        className={`grid grid-cols-[1fr_1fr] ${compact ? "gap-2" : "gap-3 phone-landscape:gap-[6px]"}`}
+        hidden={beside}
+        className={`grid grid-cols-[1fr_1fr] ${beside ? "hidden!" : ""} ${compact ? "gap-2" : "gap-3 phone-landscape:gap-[6px]"}`}
       >
         <figure className={FIGURE}>
           <div
@@ -283,13 +314,15 @@ export function DesignStage({
           </figcaption>
         </figure>
       </div>
-      {current.warning && (
+      {current.warning && !beside && (
         <p className="mx-0 mt-2 mb-0 flex items-center gap-[6px] rounded-sm bg-[color-mix(in_srgb,var(--color-warning)_18%,transparent)] px-[10px] py-[6px] text-md">
           <WarningIcon weight="fill" className={WARN_ICON} aria-hidden="true" />
           {current.warning}
         </p>
       )}
-      {order.versions.length > 1 && <VersionStrip page={page} labels={labels} compact={compact} />}
+      {order.versions.length > 1 && !beside && (
+        <VersionStrip page={page} labels={labels} compact={compact} />
+      )}
       {open !== null &&
         items[open] &&
         createPortal(

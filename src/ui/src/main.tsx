@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import "./proto/flags";
 import { loadAppConfig, recordsTimings } from "./api/appConfig";
 import "./fonts.css";
 import "./index.css";
@@ -12,6 +13,8 @@ import { stopReporting } from "./telemetry/report";
 import { startTelemetry } from "./telemetry/start";
 import "./phone/index.css";
 import "./tailwind.css";
+import "./proto/proto.css";
+import "./proto/round2.css";
 
 void loadAppConfig().then(() => {
   if (!recordsTimings()) stopReporting();

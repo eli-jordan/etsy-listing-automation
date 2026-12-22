@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { proto } from "../proto/flags";
 import { type SwipeAction, SwipeReveal } from "./SwipeReveal";
 
 export type { SwipeAction } from "./SwipeReveal";
@@ -27,7 +28,20 @@ function Heading({
 }) {
   if (typeof open === "string")
     return (
-      <Link className={STRETCHED} to={open} draggable={false} aria-label={label}>
+      <Link
+        className={STRETCHED}
+        to={open}
+        draggable={false}
+        aria-label={label}
+        viewTransition={proto("instant")}
+        onClick={(event) => {
+          if (!proto("instant")) return;
+          let box: Element | null = event.currentTarget;
+          while (box && !box.querySelector("img")) box = box.parentElement;
+          const photo = box?.querySelector("img");
+          if (photo) photo.style.viewTransitionName = "order-photo";
+        }}
+      >
         {children}
       </Link>
     );

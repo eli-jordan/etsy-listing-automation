@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/cognitive-complexity -- throwaway prototype, never merged */
 import {
   type ComponentProps,
   type ReactNode,
@@ -8,6 +9,9 @@ import {
   useCallback,
 } from "react";
 import { createPortal } from "react-dom";
+import { proto } from "../proto/flags";
+import { DesignChip } from "../proto/DesignChip";
+import { StartListing } from "../proto/StartListing";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getListing, getListingDraft } from "../api/listings";
 import type { Sample } from "../api/samples";
@@ -109,6 +113,11 @@ function useEditorReadsBeside(name: string | null, tabsShown: boolean) {
 }
 
 export function ListingEditorPage() {
+  const { name } = useParams();
+  return proto("start") && name === undefined ? <StartListing /> : <Editor />;
+}
+
+function Editor() {
   const { name, entryId, section } = useParams<{
     name?: string;
     entryId?: string;
@@ -706,7 +715,7 @@ export function ListingEditorShell(props: ShellProps) {
   }
 
   const editor = (
-    <div className="editor">
+    <div className={proto("editor") && !isPhone ? "editor px-editor" : "editor"}>
       {aiSeo !== null &&
         aiSeo.run.autoNotice &&
         aiSeo.run.busy &&
@@ -741,7 +750,13 @@ export function ListingEditorShell(props: ShellProps) {
           {head}
           {galleryConflict}
           {issues}
-          {design}
+          {proto("editor") && detail.name !== "" ? (
+            <DesignChip detail={detail} open={openSlot !== null}>
+              {design}
+            </DesignChip>
+          ) : (
+            design
+          )}
           <Tabs
             label="Listing sections"
             className="tabs"

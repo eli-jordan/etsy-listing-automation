@@ -5,6 +5,7 @@ import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import { useRef, useState, type ReactNode } from "react";
+import { proto } from "../../proto/flags";
 import { client } from "../../api/client";
 import {
   orderPath,
@@ -76,12 +77,16 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
 
   const { run, busy, refusal } = useReceiptAction(order.receipt);
   const etsy = primary?.does === "etsy";
+  const picked = page.custom.presentation.version_labels[order.current_version ?? ""];
+  const choosing =
+    proto("proof2") && page.custom.presentation.tools.can_pick && order.versions.length > 1;
   const sending = useEtsyHandOff(
     {
       part: "custom",
       receipt: page.receipt,
       message: primary?.message,
-      label: primary?.label ?? "",
+      label:
+        choosing && picked ? `Send ${picked} to ${order.buyer_first_name}` : (primary?.label ?? ""),
     },
     { conversation: page.conversation_id, step: title },
   );

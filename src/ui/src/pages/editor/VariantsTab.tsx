@@ -1,4 +1,7 @@
+/* eslint-disable sonarjs/cognitive-complexity -- throwaway prototype, never merged */
 import { useId, useState } from "react";
+import { proto } from "../../proto/flags";
+import { Swatches } from "../../proto/Swatches";
 import { listingDesignThumbnailUrl } from "../../api/listings";
 import { designLibraryQuery, NO_DESIGNS } from "../../api/queries";
 import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
@@ -283,7 +286,19 @@ export function VariantsTab({
 
           {shadePicker}
 
-          {colourNames.map((colour) => {
+          {proto("editor") && (
+            <Swatches
+              colours={colourNames}
+              enabled={detail.colors}
+              tones={tones}
+              swatches={swatches}
+              shown={shown}
+              own={(colour) => (detail.design[colour] ?? null) !== null}
+              onPreview={onPreview}
+              onToggle={toggleColour}
+            />
+          )}
+          {(proto("editor") ? [] : colourNames).map((colour) => {
             const enabled = detail.colors.includes(colour);
             const classification = profile?.colors[colour];
             const file = resolvedFile(detail.design, colour, tones);

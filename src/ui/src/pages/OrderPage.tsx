@@ -1,4 +1,12 @@
+/* eslint-disable sonarjs/cognitive-complexity -- throwaway prototype, never merged */
 import { useState } from "react";
+import { proto } from "../proto/flags";
+import { OrderAtOnce } from "../proto/Instant";
+import { OrderQueue } from "../proto/OrderQueue";
+import { QueueStrip } from "../proto/QueueStrip";
+import { layout, OrderLayout } from "../proto/OrderLayouts";
+import { picking, ProofPick } from "../proto/ProofPick";
+import { BackLink } from "../components/ui/PageHead";
 import { useParams } from "react-router-dom";
 import { isCustomOrder, type OrderPage } from "../api/orders";
 import { useIsPhone } from "../phone/usePhone";
@@ -65,7 +73,7 @@ function OrderView({ receipt }: { receipt: number }) {
         {error}
       </p>
     );
-  if (!page) return null;
+  if (!page) return proto("instant") ? <OrderAtOnce receipt={receipt} /> : null;
   const custom = isCustomOrder(page) ? page : null;
   // Once the receipt's follow-ups own it, they take the Next card's place.
   const followed = page.phase === "follow_ups";
@@ -95,12 +103,39 @@ function OrderView({ receipt }: { receipt: number }) {
   const dialog = tool && custom && (
     <ToolDialog tool={tool} page={custom} onClose={() => setTool(null)} />
   );
+  if (proto("proof") && custom && picking(custom))
+    return (
+      <div className="px-pick-page">
+        <BackLink crumb={{ label: "Orders", to: "/orders" }} pinned />
+        <ProofPick page={custom} onTool={setTool} />
+        <div className="px-more">
+          <BuyerPanel page={custom} />
+          {timeline}
+        </div>
+        {dialog}
+      </div>
+    );
   if (phone)
     return (
       <>
         <OrderGlass
           page={page}
           top={<OrderTop page={page} />}
+          next={next}
+          left={left}
+          timeline={timeline}
+        />
+        {dialog}
+      </>
+    );
+  if (layout)
+    return (
+      <>
+        <OrderLayout
+          receipt={receipt}
+          head={<OrderHead page={page} />}
+          sides={<OrderSides page={page} />}
+          stages={<OrderStages stages={page.stages} waiting={page.waiting} />}
           next={next}
           left={left}
           timeline={timeline}
@@ -131,5 +166,12 @@ function OrderView({ receipt }: { receipt: number }) {
 
 export function OrderPage() {
   const receipt = Number(useParams().receipt);
-  return <OrderView key={receipt} receipt={receipt} />;
+  const phone = useIsPhone();
+  return (
+    <div className="px-ordwrap">
+      {proto("queue") && <OrderQueue receipt={receipt} />}
+      <OrderView key={receipt} receipt={receipt} />
+      {layout === "qd" && <QueueStrip receipt={receipt} phone={phone} />}
+    </div>
+  );
 }
