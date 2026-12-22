@@ -307,7 +307,7 @@ def _screens() -> list[Screen]:
             "admin-notifications-home-screen",
             "/admin?section=notifications",
             init=HOME_SCREEN + ASKABLE,
-            ready="text=Off on this iPhone",
+            ready="text=Off on this",
         ),
         Screen(
             "admin-notifications-blocked",
