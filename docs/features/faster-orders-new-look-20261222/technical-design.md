@@ -63,8 +63,11 @@ and it is tested without a page.
 **Neighbours load ahead**, once the order on screen has its own data and pictures:
 
 1. `queryClient.prefetchQuery(orderPageQuery(receipt))` for the next, then the previous. An order
-   that is opened from the cache then follows its event stream from the last event it has, which
-   already brings it up to date.
+   that is opened from the cache then follows its event stream from the last event it has. The
+   buyer's messages are not in that log, so the page also says how many conversation entries it was
+   read with (`conversation_entries`), and the stream, asked with `?heard=`, tells of later ones. A
+   few writes log nothing, such as a Printify id or a ship date, so a page read ahead counts as fresh
+   for 60 seconds; after that, or from any other page, it is shown at once and read again.
 2. Their main pictures: every version's editor-size mockup when they can be picked, else the
    current design and mockup, else the buyer's photo.
 

@@ -8,10 +8,15 @@ export function announceOrdersChanged(): void {
 }
 
 /** The orders, loaded again whenever the app comes back to the front, the page is pulled
- * down, or an order changes here. The shell's nav badge passes `page: false`: it is on
- * every page, so it doesn't make a page pullable. */
+ * down, or an order changes here. The shell's nav badge and the order page's strip pass
+ * `page: false`: the shell holds the list on every page, so it doesn't make a page pullable,
+ * and reading it once more loads nothing. */
 export function useOrderList({ page = true } = {}) {
-  const orders = useData({ ...ordersQuery, meta: { refresh: page ? "page" : "shell" } });
+  const orders = useData({
+    ...ordersQuery,
+    meta: { refresh: page ? "page" : "shell" },
+    refetchOnMount: page,
+  });
   return {
     list: orders.data ?? null,
     /** Shows a list the server answered with, here and in the nav badge. */

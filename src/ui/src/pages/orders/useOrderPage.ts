@@ -7,23 +7,41 @@ import { queryClient, showAnswer, useData } from "../../shell/query";
 import { announceOrdersChanged } from "./useOrderList";
 import { errorMessage } from "../../errors";
 
+/** How long an order read ahead of time counts as current. Its stream replays the log and the
+ * conversation since; the few facts neither holds wait for the next read. */
+export const AHEAD_FRESH_MS = 60_000;
+
+/** An order shown for less than this is only being passed, so five quick steps don't open five
+ * streams: a browser allows a server about six connections. */
+const STREAM_WAIT_MS = 300;
+
 /** One order page, custom or regular, kept current by the order's event stream, which reopens after it drops
  * (the server restarted, the laptop slept), and by the refresh signal. Mount one per receipt
- * (`key`). */
-export function useOrderPage(receipt: number) {
-  const read = useData({ ...orderPageQuery(receipt), meta: { refresh: "page" } });
+ * (`key`). `stepped`: the seller came from another order, which read this one ahead of time;
+ * coming from anywhere else, where its listing may have changed, always reads it again. */
+export function useOrderPage(receipt: number, { stepped = false } = {}) {
+  const read = useData({
+    ...orderPageQuery(receipt),
+    meta: { refresh: "page" },
+    refetchOnMount: (query) => !stepped || query.isStaleByTime(AHEAD_FRESH_MS),
+  });
 
   useEffect(() => {
     let live = true;
     let close = () => {};
-    let retry: ReturnType<typeof setTimeout> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const load = (fresh: boolean) =>
       queryClient.fetchQuery({ ...orderPageQuery(receipt), staleTime: fresh ? 0 : Infinity });
-    const follow = (seen: number) => {
-      if (!live) return;
+    const follow = () => {
+      const page = queryClient.getQueryData<OrderPage>(orderPageQuery(receipt).queryKey);
+      if (!live || !page) return;
       const stream = openOrderEvents(receipt, {
-        lastEventId: seen,
-        onEvent: () => void queryClient.invalidateQueries(orderPageQuery(receipt)),
+        lastEventId: page.timeline.length,
+        heard: page.conversation_entries,
+        onEvent: () => {
+          void queryClient.invalidateQueries(orderPageQuery(receipt));
+          announceOrdersChanged();
+        },
         onDone: () => reopen(),
         onError: () => reopen(),
       });
@@ -31,22 +49,24 @@ export function useOrderPage(receipt: number) {
     };
     const reopen = () => {
       if (!live) return;
-      retry = setTimeout(() => {
+      timer = setTimeout(() => {
         load(true).then(
           // The server ends the stream once nothing more will happen to the order.
-          (loaded) => !loaded.ended && follow(loaded.timeline.length),
+          (loaded) => !loaded.ended && follow(),
           () => reopen(),
         );
       }, STREAM_RETRY_MS);
     };
     // The page's own load says why it failed; the stream waits for one that works.
     load(false).then(
-      (loaded) => follow(loaded.timeline.length),
+      () => {
+        if (live) timer = setTimeout(follow, STREAM_WAIT_MS);
+      },
       () => {},
     );
     return () => {
       live = false;
-      clearTimeout(retry);
+      clearTimeout(timer);
       close();
     };
   }, [receipt]);

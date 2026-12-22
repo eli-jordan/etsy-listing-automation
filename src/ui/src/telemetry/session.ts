@@ -36,8 +36,8 @@ export function nextViewId(): string {
 const background = new Set<string>();
 
 /** `fetch` for something the page may want later, so no page is kept waiting for it. */
-export function backgroundFetch(url: string, init: RequestInit): Promise<Response> {
-  background.add(new URL(url, location.href).href);
+export function backgroundFetch(url: string | Request, init?: RequestInit): Promise<Response> {
+  background.add(typeof url === "string" ? new URL(url, location.href).href : url.url);
   return fetch(url, init);
 }
 
@@ -55,6 +55,7 @@ export const viewHeader = () => ({ [VIEW_HEADER]: viewId });
  * test's fake server answers it. */
 export async function viewFetch(request: Request): Promise<Response> {
   request.headers.set(VIEW_HEADER, viewId);
+  background.delete(request.url);
   const read = request.method === "GET" ? 1 : 0;
   pending += 1;
   reads += read;

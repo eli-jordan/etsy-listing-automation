@@ -1225,7 +1225,8 @@ the queue's own end-of-run path on what it saved. The order's own mockup is a
 plain snapshot update, locked once approved and while blocked. The queue's
 minute tick starts any run these queue. `GET /api/orders/{receipt}/events` is
 `sse.event_stream` over the events log, polled five times a second; a frame's
-id is the event's place in the log, so `Last-Event-ID` replays the rest, and
+id is the event's place in the log, so `Last-Event-ID` replays the rest and
+`?heard=` (the page's `conversation_entries`) tells of messages since, and
 the stream ends once the order is cancelled (`transitions.finished`; a delivered
 custom order's carries on with its follow-up). Each version
 `add-version` saves and each `log` line is also an `app` event with `run` and

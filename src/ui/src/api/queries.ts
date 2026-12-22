@@ -1,8 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ListingDesignSummary } from "../types";
-import { $api, apiQuery, client, dataOf } from "./client";
+import { $api, apiQuery, client, dataOf, type ReadHow } from "./client";
 import { listGraphicComponents } from "./layers";
-import { listEtsySections } from "./listings";
+import { getListing, listEtsySections } from "./listings";
 import { getOrder } from "./orders";
 
 /* The queries more than one component reads, so they share one key and one load. */
@@ -71,5 +71,9 @@ export const ordersQuery = apiQuery($api.queryOptions("get", "/api/orders"));
 
 /** One order's page: the order page reads it, and every write to the receipt shows its answer
  * there. */
-export const orderPageQuery = (receipt: number) =>
-  queryOptions({ queryKey: ["order-page", receipt], queryFn: () => getOrder(receipt) });
+export const orderPageQuery = (receipt: number, how: ReadHow = {}) =>
+  queryOptions({ queryKey: ["order-page", receipt], queryFn: () => getOrder(receipt, how) });
+
+/** The listing a regular order's item was bought from, for its picture. */
+export const orderListingQuery = (name: string, how: ReadHow = {}) =>
+  queryOptions({ queryKey: ["order-listing", name], queryFn: () => getListing(name, how) });
