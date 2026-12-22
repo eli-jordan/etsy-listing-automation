@@ -1,14 +1,18 @@
 /* The order pages' animations, and the page's hold on the shell. Everything else on Orders and
    the order page is utilities. */
 
-/* With its two columns side by side the order page fills what a warning above it leaves of the
-   window, down to the edge, and the columns scroll instead of the page. */
+/* The order page fills what a warning above it leaves of the window, down to the edge, where its
+   strip floats. With its two columns side by side the columns scroll instead of the page. */
+.shell__main:has(> .ox-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding-bottom: 0;
+}
+
 @media (min-width: 1100px) {
   .shell__main:has(> .ox-page) {
-    display: flex;
-    flex-direction: column;
     height: 100vh;
-    padding-bottom: 0;
   }
 }
 

@@ -11,6 +11,15 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
+
+  /* The pill between Back and ⋯ goes while a sheet is open, and takes the simulator's place. */
+  body:has([role="dialog"]) .ox-pill {
+    visibility: hidden;
+  }
+  body:has(.ox-pill) .sim-bubble {
+    top: calc(var(--phone-pin-top) + 48px);
+    right: var(--phone-pin-right);
+  }
 }
 
 /* On its side the picker has room for its list beside the preview. */
