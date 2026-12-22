@@ -20,7 +20,7 @@ from etsy_listings.core.application.orders.agent_api import (
 from etsy_listings.core.application.orders.design_runs import TurnEnd
 from etsy_listings.core.imaging.realesrgan import app_upscaler
 from etsy_listings.core.orders.model import Version
-from etsy_listings.core.orders.runs import RunLogLine
+from etsy_listings.core.orders.runs import RunLogLine, receipt_of
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
@@ -135,9 +135,14 @@ def add_version(  # noqa: PLR0913 -- the form's fields
     """Save a design, upscaled and cut out to print, as the order's next version, or as a proof
     of the ``sample`` a samples run names; a check it fails joins its warning."""
     said = AgentVersion(model=model, verdict=verdict, warning=warning)
-    workspace = app_state.workspace(request)
-    upscaler = app_upscaler(app_state.services(request).clients.cli_host)
-    return agent_api.add_version(workspace, run, image.file.read(), said, upscaler, sample=sample)
+    services = app_state.services(request)
+    upscaler = app_upscaler(services.clients.cli_host)
+    version = agent_api.add_version(
+        services.workspace, run, image.file.read(), said, upscaler, sample=sample
+    )
+    if sample is None:
+        services.scene_warmer.request_order(receipt_of(run))
+    return version
 
 
 @router.post("/{run}/log", status_code=201, responses=refusals(_MISSING | _ENDED))

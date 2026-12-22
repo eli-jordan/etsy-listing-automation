@@ -2659,8 +2659,9 @@ crop, retains it after the template's own evidence and publishes no maps.
 that widen an axis (for every template a listing positions; the Settings
 impact read names the same templates), and a calibration save of a positioned
 template. Narrowing queues nothing. `application.position_fit_pruning` removes
-fits no listing's current position produces against the template's current
-evidence; the scene warmer runs it at startup and whenever its queue drains,
+fits that no position in use produces against the template's current evidence: a
+listing's, its proof mockup's, or the own mockup of an order that hasn't shipped or
+been cancelled. The scene warmer runs it at startup and whenever its queue drains,
 sparing fits being written, leased by `lease_scene`, or stored after the scan
 began.
 
@@ -2707,6 +2708,16 @@ seller's own previews keep the rest; a listing saved again mid-pass stops after 
 requeues, so the next pass reads the listing as saved. A scene the endpoint
 would refuse is skipped. Warming is a head start, not a record: shutdown
 abandons the queue, and the CLI never warms.
+
+The same worker draws custom orders' mockups ahead of the order page. A version
+saved through `POST /api/design-runs/{run}/versions` and a change of the order's
+mockup each request the order, which goes before any listing in the queue and
+composes every version on `proof_mockup` in `colour_slug`. It asks
+`remembered_scene` for the picture `GET /api/mockup-preview` would, and that
+endpoint finds both sizes the page uses. At startup the worker, not the start-up
+itself, requests the orders `waiting_on_seller` names that have versions, which
+covers a stop between the save and the drawing; what is drawn already is found by
+its remembered digests, with no design decoded.
 
 ## Native operational validation
 
