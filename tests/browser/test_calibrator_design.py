@@ -1,4 +1,4 @@
-"""The Organic design system, asserted through computed style.
+"""The design system, asserted through computed style.
 
 A stylesheet can *contain* a token and still not reach the pixel -- a shadowed
 selector, a stale build, an unimported file. Everything here therefore reads
@@ -6,8 +6,8 @@ selector, a stale build, an unimported file. Everything here therefore reads
 same reason the rest of the browser layer asserts on decoded PNGs instead of
 component state.
 
-Colour assertions carry the hex they came from, because a bare `rgb(245, 234,
-216)` in a diff tells the next reader nothing about which token moved.
+Colour assertions carry the hex they came from, because a bare `rgb(251, 246,
+236)` in a diff tells the next reader nothing about which token moved.
 """
 
 from __future__ import annotations
@@ -20,16 +20,16 @@ pytestmark = pytest.mark.browser
 
 PREVIEW_IMAGE = "img.quad-editor__image"
 
-# _ds/organic-…/styles.css. The ground, the ink and the two accents.
-ORGANIC_BG = "#f5ead8"
-ORGANIC_TEXT = "#201e1d"
-ORGANIC_ACCENT = "#c67139"
-ORGANIC_ACCENT_2 = "#7a8a5e"
-ORGANIC_SURFACE = "#ebddc5"
+# src/ui/src/index.css. The ground, the ink and the two accents.
+BG = "#fbf6ec"
+TEXT = "#201e1d"
+ACCENT = "#ad541c"
+ACCENT_2 = "#7a8a5e"
+SURFACE = "#f3e8d5"
 
 
 def _rgb(hex_colour: str) -> str:
-    """`#f5ead8` -> `rgb(245, 234, 216)`, the shape getComputedStyle returns."""
+    """`#fbf6ec` -> `rgb(251, 246, 236)`, the shape getComputedStyle returns."""
     h = hex_colour.lstrip("#")
     r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
     return f"rgb({r}, {g}, {b})"
@@ -42,19 +42,16 @@ def _computed(page, selector: str, prop: str) -> str:
     )
 
 
-def test_the_page_wears_the_organic_design_system(page) -> None:
-    """The token layer is vendored from the design system, so its values are
-    the contract between it and us -- if one drifts, the page has silently
-    stopped being Organic."""
+def test_the_page_wears_the_design_system(page) -> None:
+    """The token values are the look the seller agreed, so one that drifts has
+    changed every page."""
     page.wait_for_selector(PREVIEW_IMAGE)
-    assert css_token(page, "--color-bg") == ORGANIC_BG
-    assert css_token(page, "--color-text") == ORGANIC_TEXT
-    assert css_token(page, "--color-accent") == ORGANIC_ACCENT
-    assert css_token(page, "--color-accent-2") == ORGANIC_ACCENT_2
-    assert css_token(page, "--color-surface") == ORGANIC_SURFACE
-    # Density 1.10x from the vendored Organic; radii are flattened to a
-    # single 4px by the app's :root override (index.css:347) for boxes,
-    # inputs and buttons.
+    assert css_token(page, "--color-bg") == BG
+    assert css_token(page, "--color-text") == TEXT
+    assert css_token(page, "--color-accent") == ACCENT
+    assert css_token(page, "--color-accent-2") == ACCENT_2
+    assert css_token(page, "--color-surface") == SURFACE
+    # One 4px radius for boxes, inputs and buttons.
     assert css_token(page, "--space-3") == "13.2px"
     assert css_token(page, "--radius-md") == "4px"
     assert css_token(page, "--radius-lg") == "4px"
@@ -66,25 +63,26 @@ def test_the_page_wears_the_organic_design_system(page) -> None:
             assert css_token(page, f"--color-{role}-{step}") != "", f"--color-{role}-{step} missing"
 
     # The warm ground, not the old grey, and the two faces.
-    assert _computed(page, "body", "background-color") == _rgb(ORGANIC_BG)
-    assert _computed(page, "body", "color") == _rgb(ORGANIC_TEXT)
+    assert _computed(page, "body", "background-color") == _rgb(BG)
+    assert _computed(page, "body", "color") == _rgb(TEXT)
     assert "Figtree" in _computed(page, "body", "font-family")
-    assert "Caprasimo" in _computed(page, "h1", "font-family")
+    assert "Zilla Slab" in _computed(page, "h1", "font-family")
+    assert _computed(page, "h1", "font-weight") == "700"
+    button = page.get_by_role("button", name="Reset print realism")
+    assert "Figtree" in button.evaluate("el => getComputedStyle(el).fontFamily")
 
     # Buttons use the flat 4px (via --radius-sm override); only tags, chips,
     # switches and circles keep the 999px pill radius.
-    radius = page.get_by_role("button", name="Reset print realism").evaluate(
-        "el => getComputedStyle(el).borderRadius"
-    )
+    radius = button.evaluate("el => getComputedStyle(el).borderRadius")
     assert radius == "4px", f"expected flat 4px, got {radius}"
     assert page.get_by_role("button", name="Save template.yaml").count() == 0
     # The photo frame was a cold #e5e5e5; on a warm ground that reads as a
     # hole in the page.
-    assert _computed(page, ".app__preview", "background-color") == _rgb(ORGANIC_SURFACE)
+    assert _computed(page, ".app__preview", "background-color") == _rgb(SURFACE)
     # The old overlay was hardcoded #3f7dff -- a blue that belongs to no token
     # and fights the warm ground.
     stroke = _computed(page, ".quad-editor__polygon", "stroke")
-    assert stroke == _rgb(ORGANIC_ACCENT), f"overlay still {stroke}"
+    assert stroke == _rgb(ACCENT), f"overlay still {stroke}"
 
     # `.btn` is deliberately transparent -- the design system expects a
     # variant class on every button, and a transparent button is just text: no
@@ -111,4 +109,4 @@ def test_the_page_wears_the_organic_design_system(page) -> None:
     row.click()
     active = page.get_by_role("tab", name="Calibrate")
     active.wait_for()
-    assert active.evaluate("el => getComputedStyle(el).backgroundColor") == _rgb(ORGANIC_ACCENT)
+    assert active.evaluate("el => getComputedStyle(el).backgroundColor") == _rgb(ACCENT)

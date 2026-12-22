@@ -74,10 +74,10 @@ export function InferenceSettings({
             <SheetGrabber sheetRef={dialog} onDismiss={close} />
             <header className="flex items-start gap-[16px] border-b border-b-divider p-[24px] max-[600px]:p-[18px] phone:px-[18px] phone:pt-0 phone:pb-[14px]">
               <div>
-                <span className="text-2xs tracking-[0.12em] text-neutral-600">{templateName}</span>
+                <span className="text-2xs tracking-[0.12em] text-ink-faint">{templateName}</span>
                 <h2
                   id="mi-heading"
-                  className="mx-0 my-[8px] [font:24px_var(--font-heading,var(--font-body))] phone:text-lg"
+                  className="mx-0 my-[8px] text-[24px] leading-[normal] phone:text-lg"
                 >
                   Advanced Marigold Settings
                 </h2>
@@ -129,7 +129,7 @@ export function InferenceSettings({
                         value={draft[key]}
                         onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
                       />
-                      <span className="mt-[4px] block text-2xs text-neutral-600">
+                      <span className="mt-[4px] block text-2xs text-ink-faint">
                         Default: {defaults[key]}
                       </span>
                     </div>

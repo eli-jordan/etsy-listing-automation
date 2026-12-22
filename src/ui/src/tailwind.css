@@ -54,6 +54,7 @@
   --color-accent-2-900: var(--color-accent-2-900);
 
   --font-heading: var(--font-heading);
+  --font-heading--font-feature-settings: var(--font-heading-figures);
   --font-body: var(--font-body);
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
@@ -79,12 +80,9 @@
 /* No shadow-* utilities: Tailwind's stack several shadows, so none computes like a
    stylesheet's box-shadow. Write [box-shadow:var(--shadow-md)]. */
 
-/* Ink at a strength: text-ink-60 is the text colour at 60% over whatever is behind it. Mixed
-   in sRGB like the stylesheets, where Tailwind's text-text/60 mixes in OKLab. */
-@utility text-ink-* {
-  color: color-mix(in srgb, var(--color-text) calc(--value(integer) * 1%), transparent);
-}
-
+/* Ink at a strength: bg-ink-10 is the text colour at 10% over whatever is behind it. Mixed
+   in sRGB like the stylesheets, where Tailwind's bg-text/10 mixes in OKLab. Text takes one of
+   the inks above instead, which keep their contrast. */
 @utility bg-ink-* {
   background-color: color-mix(in srgb, var(--color-text) calc(--value(integer) * 1%), transparent);
 }

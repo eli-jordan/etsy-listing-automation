@@ -297,6 +297,7 @@
 .pp-panel__title {
   margin: 0 0 6px;
   font-family: var(--font-heading);
+  font-feature-settings: var(--font-heading-figures);
   font-size: var(--text-lg);
 }
 
@@ -1383,6 +1384,7 @@
 .pp-section__title {
   margin: 0 0 var(--space-2);
   font-family: var(--font-heading);
+  font-feature-settings: var(--font-heading-figures);
   font-size: var(--text-lg);
 }
 .ps-row {
@@ -1466,6 +1468,7 @@
 }
 .ps-sec__name {
   font-family: var(--font-heading);
+  font-feature-settings: var(--font-heading-figures);
   font-size: var(--text-base);
 }
 .ps-field {
@@ -1505,6 +1508,7 @@
 }
 .ps-mix b {
   font-family: var(--font-heading);
+  font-feature-settings: var(--font-heading-figures);
   font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
 }
@@ -1885,6 +1889,7 @@
 }
 .ps-tile b {
   font-family: var(--font-heading);
+  font-feature-settings: var(--font-heading-figures);
   font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
   color: var(--color-text);

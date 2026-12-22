@@ -1,32 +1,21 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   The "Organic" design system, vendored.
+   The design system.
 
-   Everything between here and the "calibrator layer" marker below is a COPY of
-   `_ds/organic-1148f1b2-ec2a-48e4-90d2-bab73bfda90a/styles.css` from the
-   Claude Design project this UI was designed in (wireframe 2a, "Mockup
-   Calibrator Wireframes.dc.html"). It is a copy on purpose: the calibrator is
-   a localhost tool that has to work with no network, so it cannot link the
-   design system's stylesheet or pull its webfonts at runtime.
-
-   The cost of that is drift -- change the design system upstream and nothing
-   here notices. If you re-sync, replace this whole block rather than editing
-   values in place, and keep the ramps together: they are generated in OKLCH on
-   one shared lightness scale, so the same step of any role has the same visual
-   weight. Hand-tuning one step breaks that.
-
-   The system's own rule, from its readme: take every colour, font, spacing and
-   radius from a variable. Never hard-code a hex, a font name, or a px value
-   the tokens already carry.
+   Take every colour, font, spacing and radius from a variable. Never
+   hard-code a hex, a font name, or a px value the tokens already carry.
+   themeContrast.test.ts holds the inks, the accent and the filled buttons to a
+   contrast of 4.5:1. index.html, manifest.webmanifest and the Etsy extension's
+   panel.css repeat some of these values.
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* The faces are bundled: fonts.css, which main.tsx imports first. */
 
 :root {
   --shell-sidebar-width: 240px;
-  --color-bg: #f5ead8;
-  --color-surface: #ebddc5;
+  --color-bg: #fbf6ec;
+  --color-surface: #f3e8d5;
   --color-text: #201e1d;
-  --color-accent: #c67139;
+  --color-accent: #ad541c;
   --color-accent-2: #7a8a5e;
   /* A warning has to read as a warning at a glance, and nothing in the
      brand palette does: accent-2 is olive, which renders as grey. Amber is
@@ -37,9 +26,9 @@
   --color-divider: color-mix(in srgb, #201e1d 16%, transparent);
 
   /* Text: three inks for secondary text, darkest first, and seven sizes. */
-  --ink-muted: color-mix(in srgb, var(--color-text) 70%, transparent);
-  --ink-soft: color-mix(in srgb, var(--color-text) 60%, transparent);
-  --ink-faint: color-mix(in srgb, var(--color-text) 45%, transparent);
+  --ink-muted: #4f4943;
+  --ink-soft: #645d55;
+  --ink-faint: #6d655c;
   --text-2xs: 10.5px;
   --text-xs: 11.5px;
   --text-sm: 12.5px;
@@ -48,10 +37,9 @@
   --text-lg: 20px;
   --text-xl: 25px;
 
-  /* Tonal ramps -- generated in OKLCH on one shared lightness scale, so the
-     same step of any role matches the others in visual value. */
-  --color-neutral-100: #f9f4ed;
-  --color-neutral-200: #eee7db;
+  /* Tonal ramps: the same step of any role is about as light as the others'. */
+  --color-neutral-100: #fffefb;
+  --color-neutral-200: #f3ecdf;
   --color-neutral-300: #dcd3c4;
   --color-neutral-400: #c0b6a5;
   --color-neutral-500: #a19786;
@@ -64,9 +52,9 @@
   --color-accent-200: #ffe1d0;
   --color-accent-300: #ffc6a5;
   --color-accent-400: #f6a06b;
-  --color-accent-500: #d67f48;
-  --color-accent-600: #b2622d;
-  --color-accent-700: #8c491a;
+  --color-accent-500: #c46227;
+  --color-accent-600: #96450f;
+  --color-accent-700: #7d3a0d;
   --color-accent-800: #643312;
   --color-accent-900: #402310;
 
@@ -80,8 +68,11 @@
   --color-accent-2-800: #3d472b;
   --color-accent-2-900: #272e1b;
 
-  --font-heading: "Caprasimo", system-ui, sans-serif;
-  --font-heading-weight: 400;
+  --font-heading: "Zilla Slab", "Zilla Slab Fallback", system-ui, sans-serif;
+  --font-heading-weight: 700;
+  /* Zilla Slab's own figures are old style. A feature setting rather than font-variant-numeric,
+     which a tabular-nums on the same element would replace. */
+  --font-heading-figures: "lnum", "tnum";
   --font-body: "Figtree", system-ui, sans-serif;
 
   --space-1: 4.4px;
@@ -95,9 +86,9 @@
   --radius-md: 16px;
   --radius-lg: 28px;
 
-  /* Elevation -- derived from the ground: soft ink-tinted shadows. */
-  --shadow-sm: 0 1px 2px color-mix(in srgb, #2e2b25 14%, transparent);
-  --shadow-md: 0 3px 10px color-mix(in srgb, #2e2b25 16%, transparent);
+  /* Elevation: a tight shadow under a wide soft one, in the ground's brown. */
+  --shadow-sm: 0 1px 2px rgb(64 35 16 / 8%), 0 3px 10px rgb(64 35 16 / 7%);
+  --shadow-md: 0 4px 10px rgb(64 35 16 / 9%), 0 14px 34px rgb(64 35 16 / 14%);
   --shadow-lg: 0 12px 32px color-mix(in srgb, #2e2b25 22%, transparent);
 }
 
@@ -125,6 +116,7 @@ h5,
 h6 {
   font-family: var(--font-heading);
   font-weight: var(--font-heading-weight);
+  font-feature-settings: var(--font-heading-figures);
   line-height: 1.12;
   letter-spacing: -0.015em;
   margin: 0 0 var(--space-2);
@@ -179,8 +171,8 @@ button {
   gap: 6px;
   cursor: pointer;
   text-decoration: none;
-  font-family: var(--font-heading);
-  font-weight: var(--font-heading-weight);
+  font-family: var(--font-body);
+  font-weight: 400;
   font-size: var(--text-md);
   line-height: 1.2;
   color: var(--color-text);
@@ -189,6 +181,10 @@ button {
   padding: var(--space-2) calc(var(--space-3) * 1.2);
   border-radius: var(--radius-sm);
 }
+.btn,
+button:not([class]) {
+  font-weight: 700;
+}
 .btn:disabled,
 button:disabled {
   opacity: 0.45;
@@ -196,7 +192,7 @@ button:disabled {
 }
 .btn-primary {
   background: var(--color-accent);
-  color: var(--color-bg);
+  color: #fff;
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--color-accent-600);
@@ -214,7 +210,7 @@ button:disabled {
   background: color-mix(in srgb, var(--color-text) 14%, transparent);
 }
 .btn-ghost {
-  color: var(--color-accent);
+  color: var(--color-accent-700);
   padding-inline: var(--space-1);
 }
 .btn-ghost:hover:not(:disabled) {
@@ -398,7 +394,8 @@ table.listings thead th,
   gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--color-neutral-100);
+  box-shadow: var(--shadow-sm);
 }
 
 /* — tags — */
@@ -412,11 +409,11 @@ table.listings thead th,
   border-radius: 999px;
 }
 .tag-accent {
-  background: var(--color-accent-100);
+  background: var(--color-accent-200);
   color: var(--color-accent-800);
 }
 .tag-accent-2 {
-  background: var(--color-accent-2-100);
+  background: var(--color-accent-2-200);
   color: var(--color-accent-2-800);
 }
 .tag-neutral {
@@ -485,7 +482,7 @@ table.listings thead th,
 .seg-opt--on,
 .seg-opt:has(input:checked) {
   background: var(--color-accent);
-  color: var(--color-bg);
+  color: #fff;
 }
 .seg-opt:disabled {
   cursor: not-allowed;
@@ -497,7 +494,7 @@ table.listings thead th,
   outline-offset: -2px;
 }
 .seg-opt--on:focus-visible {
-  outline-color: var(--color-bg);
+  outline-color: #fff;
 }
 /* Quieter: the chosen option a raised pill on a tinted track, no rules between. `.seg` in each
    selector, as the build reorders rules and merges `.seg-opt--on, .seg-opt:has(input:checked)`
@@ -531,17 +528,9 @@ table.listings thead th,
    values change. The layout moves in Phase 2.
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* The vendored ramps are warm: an orange accent and a green second accent,
-   and no red at all. The calibrator needs one -- a preview that is no longer
-   of the boxes on screen is the one state worth interrupting for -- so it is
-   defined here rather than invented inside the copied block, which is
-   replaced wholesale on a re-sync. Kept warm and muted so it reads as part of
-   the same palette and not as a browser default.
-
-   Radii too: Organic's 8/16/28 is a three-step scale this UI never used as a
-   scale. The listing-images template list settled on 4px corners, and that
-   is the one radius on boxes, inputs and buttons now. Tags, chips, switches
-   and true circles stay pills. */
+/* The ramps above are warm and have no red, and a preview that no longer matches
+   the boxes on screen has to interrupt. One 4px radius for boxes, inputs and
+   buttons; tags, chips, switches and circles are pills. */
 :root {
   --color-danger: #b23a2d;
   --color-danger-600: #99301f;
@@ -553,7 +542,7 @@ table.listings thead th,
 
 .btn-danger {
   background: var(--color-danger);
-  color: var(--color-bg);
+  color: #fff;
 }
 .btn-danger:hover:not(:disabled) {
   background: var(--color-danger-600);
@@ -1102,15 +1091,6 @@ table.listings tbody tr:last-child td {
   align-items: start;
 }
 
-/* The design-select strip's "Find a design…" button: `.btn` is
-   Caprasimo (a decorative display face) everywhere else, which reads fine at
-   heading sizes but not at this one -- scoped to `.add-panel`, the only
-   place this button lives, rather than every pill button in the app. */
-.add-panel .btn {
-  font-family: var(--font-body);
-  font-weight: 600;
-}
-
 .color-row {
   display: flex;
   align-items: center;
@@ -1521,7 +1501,7 @@ button.chip:disabled {
 button.chip--on:hover:not(:disabled) {
   border-color: var(--color-accent);
   background: var(--color-accent);
-  color: var(--color-bg);
+  color: #fff;
 }
 .chip:has(.chip__x) {
   padding-right: 4px;
@@ -1542,6 +1522,9 @@ button.chip--on:hover:not(:disabled) {
 .chip__x:hover {
   color: var(--color-accent-700);
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+.chip--on .chip__x {
+  color: inherit;
 }
 
 /* — Listing Details AI Mode (design/scenes/listing-seo-v3, adapted to this
@@ -2838,11 +2821,7 @@ button.chip--on:hover:not(:disabled) {
   object-fit: contain;
 }
 
-/* The same body-face override `.add-panel .btn` applies: Caprasimo is
-   for headings, not 12px row actions. */
 .color-prints__btn {
-  font-family: var(--font-body);
-  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -3021,8 +3000,8 @@ button.chip--on:hover:not(:disabled) {
   right: 0;
   bottom: 0;
   padding: 3px 5px;
-  background: color-mix(in srgb, var(--color-accent) 88%, transparent);
-  color: var(--color-bg);
+  background: color-mix(in srgb, var(--color-accent-600) 88%, transparent);
+  color: #fff;
   font-size: var(--text-2xs);
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -3033,7 +3012,7 @@ button.chip--on:hover:not(:disabled) {
 
 /* Where Etsy pins the first video, second after the thumbnail. */
 .rtile__first--featured {
-  background: color-mix(in srgb, var(--color-accent-2) 88%, transparent);
+  background: color-mix(in srgb, var(--color-accent-2-700) 88%, transparent);
   /* Sentence case, so the label fits one line of a 104px tile. */
   text-transform: none;
   letter-spacing: 0;

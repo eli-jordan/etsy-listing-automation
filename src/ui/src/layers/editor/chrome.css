@@ -34,6 +34,7 @@
   --ink-soft: var(--editor-secondary);
   --ink-faint: var(--editor-muted);
   --font-heading: var(--editor-font);
+  --font-heading-figures: normal;
   --font-body: var(--editor-font);
   --font-heading-weight: 600;
   --space-1: 4px;

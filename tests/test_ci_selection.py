@@ -177,7 +177,7 @@ def test_required_browser_selection_excludes_only_the_opt_in_tests(tmp_path: Pat
     captured = _collected(root, tmp_path, "-m", "capture")
     timed = _collected(root, tmp_path, "-m", "speed")
     assert required == default
-    assert "test_the_page_wears_the_organic_design_system" in _names(required)
+    assert "test_the_page_wears_the_design_system" in _names(required)
     assert _names(captured) == {STYLE_SNAPSHOT}
     assert timed
     assert {node.split("::")[0] for node in timed} == {"tests/browser/test_speed.py"}

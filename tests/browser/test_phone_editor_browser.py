@@ -538,7 +538,7 @@ def test_image_rows_read_as_words_with_their_chips_on_one_short_line(phone_page)
     first = _rows(page).first
     first.get_by_role("button", name="Open Flat Lay 01 · Black", exact=True).wait_for()
     name = first.get_by_text("Flat Lay 01 · Black", exact=True)
-    assert "Caprasimo" not in name.evaluate("el => getComputedStyle(el).fontFamily")
+    assert "Zilla Slab" not in name.evaluate("el => getComputedStyle(el).fontFamily")
     chips = first.locator(".chip")
     tops = {round(chip.bounding_box()["y"]) for chip in chips.all()}
     assert len(tops) == 1

@@ -32,6 +32,7 @@ const NODE_TESTS = [
   "src/hooks/writeLoop.test.ts",
   "src/media.test.ts",
   "src/pixels.test.ts",
+  "src/themeContrast.test.ts",
   "src/components/quadGeometry.test.ts",
   "src/pages/batchDeploy/batchDeployPresentation.test.ts",
   "src/pages/batchDeploy/batchDeployState.test.ts",
