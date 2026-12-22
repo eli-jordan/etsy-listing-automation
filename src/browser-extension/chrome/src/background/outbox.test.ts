@@ -2,7 +2,7 @@
 // report and close; and a tab that never reports given up at a later poll.
 import { describe, expect, it } from "vitest";
 import { CLAIM, RECEIPT, approvedSend, fakeApp, seller } from "./fake-app";
-import { GAVE_UP, NEVER_LOADED, OUTBOX_TAB_MS, jobFor, outboxDone, outboxRunning, outboxUrl, startOutbox, type OutboxDeps } from "./outbox";
+import { GAVE_UP, NEVER_LOADED, OUTBOX_TAB_MS, STOPPED, jobFor, outboxDone, outboxPressing, outboxRunning, startOutbox, type OutboxDeps } from "./outbox";
 import { memoryStore } from "./store";
 
 const TEXT = "Hi Hannah, your shirt is on its way!";
@@ -31,16 +31,6 @@ function setup(overrides: Parameters<typeof fakeApp>[0] = {}) {
   return { deps, calls, opened, closed, captured, later };
 }
 
-describe("the outbox's address", () => {
-  it("opens the conversation when the app knows it, else the order", () => {
-    expect(outboxUrl(send())).toBe(`https://www.etsy.com/messages/1489203317#studio-assist-outbox=${RECEIPT}`);
-    expect(outboxUrl(send({ conversation_id: null }))).toBe(
-      `https://www.etsy.com/your/orders/sold?order_id=${RECEIPT}#studio-assist-outbox=${RECEIPT}`,
-    );
-    expect(outboxUrl(send({ kind: "ship-by-extended", ship_by_to: 1798498740 }))).toContain("/your/orders/sold?order_id=");
-  });
-});
-
 describe("an approved send", () => {
   it("is claimed before its tab opens, and the tab alone gets the job", async () => {
     const { deps, calls, opened } = setup();
@@ -48,8 +38,8 @@ describe("an approved send", () => {
     expect(await startOutbox(deps, [send()])).toBe(RECEIPT);
 
     expect(calls).toEqual([["claim", RECEIPT]]);
-    expect(opened).toHaveLength(1);
-    expect((await jobFor(deps, 7))?.send).toEqual(send());
+    expect(opened).toEqual([`https://www.etsy.com/messages/1489203317#studio-assist-outbox=${RECEIPT}`]);
+    expect(await jobFor(deps, 7)).toMatchObject({ send: send(), claim: CLAIM, from: "conversation", pressed: false });
     expect(await jobFor(deps, 8)).toBeNull();
     expect(await jobFor(deps, undefined)).toBeNull();
   });
@@ -74,6 +64,7 @@ describe("an approved send", () => {
     expect(await startOutbox(sim, [send({ receipt: 9000000001, conversation_id: null })])).toBe(9000000001);
 
     expect(simulator.opened).toEqual(["http://localhost:8100/your/orders/sold?order_id=9000000001#studio-assist-outbox=9000000001"]);
+    expect((await jobFor(sim, 7))?.from).toBe("drawer");
     expect((await jobFor(etsy.deps, 7))?.send.receipt).toBe(RECEIPT);
     expect((await jobFor(sim, 7))?.send.receipt).toBe(9000000001);
   });
@@ -137,16 +128,28 @@ describe("an approved send", () => {
     expect(closed).toEqual([]);
   });
 
-  it("is given up at a later poll when its tab never reports, as maybe sent", async () => {
+  it("is given up at a later poll when its tab pressed and never reported, as maybe sent", async () => {
     const { deps, calls, closed, later } = setup();
     await startOutbox(deps, [send()]);
     await jobFor(deps, 7);
+    expect(await outboxPressing(deps, 7, CLAIM)).toBe(true);
     later(OUTBOX_TAB_MS);
 
     expect(await startOutbox(deps, [send({ receipt: 2 })])).toBe(2);
 
     expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, claim: CLAIM, error: GAVE_UP, maybe_sent: true }]);
     expect(closed).toEqual([7]);
+  });
+
+  it("is given up as not sent when its page took the job but never pressed", async () => {
+    const { deps, calls, later } = setup();
+    await startOutbox(deps, [send()]);
+    await jobFor(deps, 7);
+    later(OUTBOX_TAB_MS);
+
+    await startOutbox(deps, []);
+
+    expect(calls).toContainEqual(["outboxFailed", { receipt: RECEIPT, claim: CLAIM, error: STOPPED, maybe_sent: false }]);
   });
 
   it("is given up as not sent when its page never asked for the job: nothing was pressed", async () => {
@@ -201,6 +204,26 @@ describe("an approved send", () => {
 
     expect(calls).toEqual([["claim", RECEIPT]]);
     expect(opened).toHaveLength(1);
+  });
+
+  it("hands a reloaded tab its job again, marked as pressed once the press was noted", async () => {
+    const { deps } = setup();
+    await startOutbox(deps, [send()]);
+    await jobFor(deps, 7);
+
+    expect(await outboxPressing(deps, 7, CLAIM)).toBe(true);
+
+    expect(await jobFor(deps, 7)).toMatchObject({ claim: CLAIM, pressed: true });
+  });
+
+  it("lets no other tab, claim or late page note a press", async () => {
+    const { deps, later } = setup();
+    await startOutbox(deps, [send()]);
+
+    expect(await outboxPressing(deps, 8, CLAIM)).toBe(false);
+    expect(await outboxPressing(deps, 7, "claim-0")).toBe(false);
+    later(OUTBOX_TAB_MS);
+    expect(await outboxPressing(deps, 7, CLAIM)).toBe(false);
   });
 
   it("gives no job to a page that loads after the send is given up", async () => {

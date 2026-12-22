@@ -1,11 +1,12 @@
-// Sending an approved message (ADR-0079) against the synthetic conversation and order pages,
-// with Etsy's side faked: Send posts the reply box into the thread, the ship-by menu opens
-// its dialog and the dialog's button closes it.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import conversation from "./fixtures/conversation.html?raw";
-import orderPage from "./fixtures/order-ship-by.html?raw";
+// The send run (ADR-0079) on each of its three pages, over the synthetic fixtures with Etsy's
+// side faked: Send posts the reply box into the thread, the ship-by menu opens its dialog and
+// the dialog's button closes it, the drawer's Send empties the drawer.
+import { afterEach, describe, expect, it } from "vitest";
+import { approvedSend } from "../background/fake-app";
+import { fakeConversation, fakeOrderPage, postInThread, type Answer, type FakeEtsy } from "./fake-etsy";
 import { outboxReceipt, readThread } from "./page";
-import { sendInConversation, sendShipBy, sendFromOrder } from "./send";
+import { NOT_RECORDED, PRESSED_BEFORE, TOO_LATE, runSend, sendPlace, type RunOptions, type SendFrom, type SendPage } from "./send";
+import { inConversation, inOrderDrawer, inShipByDialog, sendPage } from "./send-pages";
 
 const RECEIPT = 4271093384;
 const NOW = new Date(2026, 11, 3, 12, 0);
@@ -13,47 +14,110 @@ const fast = { timeoutMs: 200, stepMs: 5, readBackMs: 200, settleMs: 100, now: (
 const TEXT = "Hi Hannah, your shirt is on its way!\n\nThanks so much.";
 const DEC_28 = 1798498740;
 
-type Etsy = "posts" | "refuses" | "ignores" | "refuses-then-posts" | "marks-unsent";
-let pressedSend: number;
+let etsy: FakeEtsy;
+afterEach(() => etsy?.stop());
 
-const replyBox = () => document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Type your reply"]')!;
+const run = (page: SendPage, over: Partial<RunOptions> = {}) =>
+  runSend(document, page, { ...fast, pressedBefore: false, recordPress: async () => true, ...over });
 
-/** A seller message in the thread, as Etsy renders one, with whatever Etsy shows beside it. */
-function postInThread(words: string, beside = "") {
-  const row = document.createElement("div");
-  row.className = "wt-display-flex-xs wt-justify-content-flex-end";
-  row.innerHTML = `<div class="wt-rounded"><span class="screen-reader-only">Message:</span><div class="wt-text-body-01"></div></div>${beside}<p class="timestamp-color">11:58 AM</p>`;
-  row.querySelector(".wt-text-body-01")!.textContent = words;
-  document.querySelector(".scrolling-message-list")!.append(row);
-}
+const conversation = (over: { receipt?: number; since?: Date } = {}) =>
+  inConversation(document, { receipt: RECEIPT, text: TEXT, files: [], ...over }, fast);
+const shipBy = (to = DEC_28, note: string | null = "New date: Dec 28") =>
+  inShipByDialog(document, { receipt: RECEIPT, to, note }, fast);
+const drawer = (receipt = RECEIPT) => inOrderDrawer(document, { receipt, text: TEXT, files: [] }, fast);
 
-const refusal = () => document.body.insertAdjacentHTML("beforeend", '<div role="alert">Message could not be sent</div>');
+/** When the last seller message in the conversation was written. */
+const lastAt = () => Date.parse(readThread(document, NOW)!.at(-1)!.at!);
 
-/** Etsy's Send: posts the reply box into the thread as the seller's message, refuses with its
- * alert banner, does nothing, shows a banner and posts it anyway, or posts it marked as not
- * sent. */
-function conversationPage(etsy: Etsy = "posts") {
-  document.body.innerHTML = conversation;
-  pressedSend = 0;
-  const send = [...document.querySelectorAll("button")].find((b) => b.textContent === "Send")!;
-  send.addEventListener("click", () => {
-    pressedSend++;
-    const words = replyBox().value;
-    if (etsy === "refuses" || etsy === "refuses-then-posts") refusal();
-    if (etsy === "posts") postInThread(words);
-    if (etsy === "refuses-then-posts") setTimeout(() => postInThread(words), 20);
-    if (etsy === "marks-unsent") postInThread(words, "<span>Not sent. Try again</span>");
-    if (etsy !== "ignores" && etsy !== "refuses") replyBox().value = "";
+describe("where a send goes from", () => {
+  it("is the conversation when the app knows it, else the order's drawer, and a ship-by date the order's dialog", () => {
+    expect(sendPlace(approvedSend())).toEqual({
+      from: "conversation",
+      url: `https://www.etsy.com/messages/1489203317#studio-assist-outbox=${approvedSend().receipt}`,
+    });
+    expect(sendPlace(approvedSend({ conversation_id: null }), "http://localhost:8100")).toEqual({
+      from: "drawer",
+      url: `http://localhost:8100/your/orders/sold?order_id=${approvedSend().receipt}#studio-assist-outbox=${approvedSend().receipt}`,
+    });
+    expect(sendPlace(approvedSend({ kind: "ship-by-extended", ship_by_to: DEC_28 })).from).toBe("ship-by");
   });
-}
+
+  it("gives each place its own page", () => {
+    const of = (from: SendFrom) =>
+      sendPage(document, { from, send: approvedSend({ receipt: RECEIPT, ship_by_to: DEC_28 }), files: [] }, fast).unconfirmed;
+
+    expect(of("conversation")).toMatch(/conversation didn't show/);
+    expect(of("ship-by")).toMatch(/dialog stayed open/);
+    expect(of("drawer")).toMatch(/reply box stayed open/);
+  });
+});
+
+describe("the run's one press", () => {
+  it("is noted before the button is pressed", async () => {
+    etsy = fakeConversation();
+    const pressesWhenNoted: number[] = [];
+
+    const outcome = await run(conversation(), { recordPress: async () => (pressesWhenNoted.push(etsy.presses), true) });
+
+    expect(pressesWhenNoted).toEqual([0]);
+    expect(etsy.presses).toBe(1);
+    expect(outcome.ok).toBe(true);
+  });
+
+  it("doesn't happen when it can't be noted", async () => {
+    etsy = fakeConversation();
+
+    const outcome = await run(conversation(), { recordPress: async () => false });
+
+    expect(etsy.presses).toBe(0);
+    expect(outcome).toEqual({ ok: false, error: NOT_RECORDED, maybeSent: false });
+  });
+
+  it("doesn't happen once the app has given the send up", async () => {
+    etsy = fakeConversation();
+
+    const outcome = await run(conversation(), { until: Date.now() - 1 });
+
+    expect(etsy.presses).toBe(0);
+    expect(outcome).toEqual({ ok: false, error: TOO_LATE, maybeSent: false });
+  });
+
+  it("isn't made again on a conversation that shows the earlier press went", async () => {
+    etsy = fakeConversation();
+    postInThread(TEXT);
+
+    const outcome = await run(conversation({ since: new Date(lastAt()) }), { pressedBefore: true });
+
+    expect(etsy.presses).toBe(0);
+    expect(outcome).toMatchObject({ ok: true, message: { sender: "seller", text: TEXT } });
+  });
+
+  const pages: [string, () => FakeEtsy, () => SendPage][] = [
+    ["the conversation", () => fakeConversation(), () => conversation({ since: NOW })],
+    ["the ship-by dialog", () => fakeOrderPage(), () => shipBy()],
+    ["the order's drawer", () => fakeOrderPage(), () => drawer()],
+  ];
+
+  it.each(pages)("isn't made again on %s, which can't tell whether the earlier one went", async (_name, page, adapter) => {
+    etsy = page();
+
+    const outcome = await run(adapter(), { pressedBefore: true });
+
+    expect(etsy.presses).toBe(0);
+    expect(outcome).toEqual({ ok: false, error: PRESSED_BEFORE, maybeSent: true });
+  });
+});
 
 describe("sending in the conversation", () => {
+  const sendAnswered = (answer: Answer) => {
+    etsy = fakeConversation(answer);
+    return run(conversation());
+  };
+
   it("presses Send and takes the message the thread then shows", async () => {
-    conversationPage();
+    const outcome = await sendAnswered("posts");
 
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
-
-    expect(pressedSend).toBe(1);
+    expect(etsy.presses).toBe(1);
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.message).toMatchObject({ sender: "seller", text: TEXT });
@@ -61,11 +125,11 @@ describe("sending in the conversation", () => {
   });
 
   it("sends nothing on another order's conversation", async () => {
-    conversationPage();
+    etsy = fakeConversation();
 
-    const outcome = await sendInConversation(document, { receipt: 4100000001, text: TEXT, files: [] }, fast);
+    const outcome = await run(conversation({ receipt: 4100000001 }));
 
-    expect(pressedSend).toBe(0);
+    expect(etsy.presses).toBe(0);
     expect(outcome).toEqual({
       ok: false,
       error: "This conversation is order #4271093384's, not #4100000001's.",
@@ -74,157 +138,125 @@ describe("sending in the conversation", () => {
   });
 
   it("sends nothing on a conversation that names no order", async () => {
-    conversationPage();
+    etsy = fakeConversation();
     document.querySelector(".buyer-info")!.remove();
 
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+    const outcome = await run(conversation());
 
-    expect(pressedSend).toBe(0);
+    expect(etsy.presses).toBe(0);
     expect(outcome.ok).toBe(false);
   });
 
   it("sends nothing over words already in the reply box", async () => {
-    conversationPage();
-    replyBox().value = "Half a reply the seller typed";
+    etsy = fakeConversation();
+    document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Type your reply"]')!.value = "Half a reply the seller typed";
 
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+    const outcome = await run(conversation());
 
-    expect(pressedSend).toBe(0);
+    expect(etsy.presses).toBe(0);
     expect(outcome).toMatchObject({ ok: false, maybeSent: false });
   });
 
   it("says Etsy's words when it refuses, as not sent", async () => {
-    conversationPage("refuses");
-
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
-
-    expect(outcome).toEqual({ ok: false, error: "Etsy said: Message could not be sent", maybeSent: false });
+    expect(await sendAnswered("refuses")).toEqual({ ok: false, error: "Etsy said: Message could not be sent", maybeSent: false });
   });
 
   it("can't confirm a press the thread never shows", async () => {
-    conversationPage("ignores");
+    const outcome = await sendAnswered("ignores");
 
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
-
-    expect(pressedSend).toBe(1);
+    expect(etsy.presses).toBe(1);
     expect(outcome).toMatchObject({ ok: false, maybeSent: true });
   });
 
   it("presses nothing when an earlier try's message already shows since the approval", async () => {
-    conversationPage();
+    etsy = fakeConversation();
     postInThread(TEXT);
-    const at = Date.parse(readThread(document, NOW)!.at(-1)!.at!);
 
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [], since: new Date(at + 40_000) }, fast);
+    const outcome = await run(conversation({ since: new Date(lastAt() + 40_000) }));
 
-    expect(pressedSend).toBe(0);
+    expect(etsy.presses).toBe(0);
     expect(outcome).toMatchObject({ ok: true, message: { sender: "seller", text: TEXT } });
   });
 
   it("sends again when the same words were sent before the approval", async () => {
-    conversationPage();
+    etsy = fakeConversation();
     postInThread(TEXT);
-    const at = Date.parse(readThread(document, NOW)!.at(-1)!.at!);
 
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [], since: new Date(at + 60_000) }, fast);
+    const outcome = await run(conversation({ since: new Date(lastAt() + 60_000) }));
 
-    expect(pressedSend).toBe(1);
+    expect(etsy.presses).toBe(1);
     expect(outcome.ok).toBe(true);
   });
 
   it("sends again over an earlier try Etsy marked as not sent", async () => {
-    conversationPage();
+    etsy = fakeConversation();
     postInThread(TEXT, "<span>Not sent. Try again</span>");
-    const at = Date.parse(readThread(document, NOW)!.at(-1)!.at!);
 
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [], since: new Date(at) }, fast);
+    const outcome = await run(conversation({ since: new Date(lastAt()) }));
 
-    expect(pressedSend).toBe(1);
+    expect(etsy.presses).toBe(1);
     expect(outcome.ok).toBe(true);
   });
 
   it("counts the message once the thread shows it, though a banner came first", async () => {
-    conversationPage("refuses-then-posts");
-
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
-
-    expect(outcome).toMatchObject({ ok: true, message: { sender: "seller", text: TEXT } });
+    expect(await sendAnswered("refuses-then-posts")).toMatchObject({ ok: true, message: { sender: "seller", text: TEXT } });
   });
 
   it("takes a message Etsy marks as not sent as a refusal", async () => {
-    conversationPage("marks-unsent");
-
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
-
-    expect(outcome).toEqual({ ok: false, error: "Etsy marked the message as not sent.", maybeSent: false });
-  });
-
-  it("presses nothing once the app has given the send up", async () => {
-    conversationPage();
-
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, { ...fast, until: Date.now() - 1 });
-
-    expect(pressedSend).toBe(0);
-    expect(outcome).toMatchObject({ ok: false, maybeSent: false });
+    expect(await sendAnswered("marks-unsent")).toEqual({ ok: false, error: "Etsy marked the message as not sent.", maybeSent: false });
   });
 
   it("doesn't take an alert already on the page as Etsy refusing the press", async () => {
-    conversationPage("ignores");
+    etsy = fakeConversation("ignores");
     document.body.insertAdjacentHTML("beforeend", '<div role="alert">Etsy is updating its policies</div>');
 
-    const outcome = await sendInConversation(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+    const outcome = await run(conversation());
 
-    expect(pressedSend).toBe(1);
+    expect(etsy.presses).toBe(1);
     expect(outcome).toMatchObject({ ok: false, maybeSent: true });
   });
 });
 
 describe("moving the ship-by date", () => {
-  let submitted: string[];
-  let etsy: AbortController;
-
-  afterEach(() => etsy.abort());
-
-  beforeEach(() => {
-    etsy = new AbortController();
-    const { signal } = etsy;
-    document.body.innerHTML = orderPage;
-    submitted = [];
-    const clone = (id: string) => document.querySelector<HTMLTemplateElement>(`#${id}`)!.content.cloneNode(true);
-    document.body.addEventListener("click", (event) => {
-      const el = event.target as HTMLElement;
-      if (el.getAttribute("aria-label") === "Order actions") {
-        document.querySelector("#drawer-menu")!.replaceChildren(clone("drawer-items"));
-      } else if (el.getAttribute("role") === "menuitem") {
-        document.querySelector("#wt-modal-container")!.replaceChildren(clone("dialog"));
-      }
-    }, { signal });
-    document.body.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const form = event.target as HTMLFormElement;
-      submitted.push(`${form.querySelector("select")!.value}|${form.querySelector("textarea")!.value}`);
-      document.querySelector("#wt-modal-container")!.replaceChildren();
-    }, { signal });
-  });
-
   it("picks the date, fills the note and presses Etsy's button", async () => {
-    const outcome = await sendShipBy(document, { receipt: RECEIPT, to: DEC_28, note: "New date: Dec 28" }, fast);
+    etsy = fakeOrderPage();
 
-    expect(submitted).toEqual([`${DEC_28}|New date: Dec 28`]);
+    const outcome = await run(shipBy());
+
+    expect(etsy.sent).toEqual([`${DEC_28}|New date: Dec 28`]);
     expect(outcome).toEqual({ ok: true, message: null, messages: [] });
   });
 
   it("leaves Etsy's own note when the app has none", async () => {
-    await sendShipBy(document, { receipt: RECEIPT, to: DEC_28, note: null }, fast);
+    etsy = fakeOrderPage();
 
-    expect(submitted).toEqual([`${DEC_28}|Etsy's own note.`]);
+    await run(shipBy(DEC_28, null));
+
+    expect(etsy.sent).toEqual([`${DEC_28}|Etsy's own note.`]);
   });
 
   it("presses nothing for a date Etsy doesn't offer", async () => {
-    const outcome = await sendShipBy(document, { receipt: RECEIPT, to: DEC_28 + 3 * 86_400, note: null }, fast);
+    etsy = fakeOrderPage();
 
-    expect(submitted).toEqual([]);
+    const outcome = await run(shipBy(DEC_28 + 3 * 86_400));
+
+    expect(etsy.presses).toBe(0);
     expect(outcome).toMatchObject({ ok: false, maybeSent: false });
+  });
+
+  it("presses nothing without a date", async () => {
+    etsy = fakeOrderPage();
+
+    const outcome = await run(inShipByDialog(document, { receipt: RECEIPT, to: null, note: null }, fast));
+
+    expect(etsy.presses).toBe(0);
+    expect(outcome).toEqual({ ok: false, error: "The app sent no ship-by date.", maybeSent: false });
+  });
+
+  it("can't confirm a press the dialog outlives", async () => {
+    etsy = fakeOrderPage("ignores");
+
+    expect(await run(shipBy())).toMatchObject({ ok: false, maybeSent: true });
   });
 });
 
@@ -244,84 +276,33 @@ describe("the tab's job", () => {
 });
 
 describe("a buyer's first message", () => {
-  let sent: string[];
-  let etsy: AbortController;
-
-  afterEach(() => etsy.abort());
-
-  beforeEach(() => {
-    etsy = new AbortController();
-    document.body.innerHTML = orderPage;
-    sent = [];
-    const drawer = document.querySelector("#drawer-messages")!;
-    document.body.addEventListener(
-      "click",
-      (event) => {
-        const el = event.target as HTMLElement;
-        if (el.textContent === "Message buyer") {
-          const compose = document.querySelector<HTMLTemplateElement>("#drawer-compose")!;
-          drawer.replaceChildren(compose.content.cloneNode(true));
-        } else if (el.textContent === "Send") {
-          sent.push(drawer.querySelector("textarea")!.value);
-          drawer.replaceChildren();
-        }
-      },
-      { signal: etsy.signal },
-    );
-  });
-
   it("goes from this order's drawer, in the seller's words over Etsy's link", async () => {
-    const outcome = await sendFromOrder(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
+    etsy = fakeOrderPage();
 
-    expect(sent).toEqual([TEXT]);
+    const outcome = await run(drawer());
+
+    expect(etsy.sent).toEqual([TEXT]);
     expect(outcome).toEqual({ ok: true, message: null, messages: [] });
   });
 
   it("sends nothing for an order the page doesn't show", async () => {
-    const outcome = await sendFromOrder(document, { receipt: 4100000009, text: TEXT, files: [] }, fast);
+    etsy = fakeOrderPage();
 
-    expect(sent).toEqual([]);
+    const outcome = await run(drawer(4100000009));
+
+    expect(etsy.presses).toBe(0);
     expect(outcome).toMatchObject({ ok: false, maybeSent: false });
   });
 
   it("can't confirm a press the reply box outlives", async () => {
-    etsy.abort();
-    etsy = new AbortController();
-    document.body.addEventListener(
-      "click",
-      (event) => {
-        if ((event.target as HTMLElement).textContent !== "Message buyer") return;
-        const compose = document.querySelector<HTMLTemplateElement>("#drawer-compose")!;
-        document.querySelector("#drawer-messages")!.replaceChildren(compose.content.cloneNode(true));
-      },
-      { signal: etsy.signal },
-    );
+    etsy = fakeOrderPage("ignores");
 
-    const outcome = await sendFromOrder(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
-
-    expect(outcome).toMatchObject({ ok: false, maybeSent: true });
+    expect(await run(drawer())).toMatchObject({ ok: false, maybeSent: true });
   });
 
   it("counts a send whose alert came just before the reply box went", async () => {
-    etsy.abort();
-    etsy = new AbortController();
-    const drawer = document.querySelector("#drawer-messages")!;
-    document.body.addEventListener(
-      "click",
-      (event) => {
-        const el = event.target as HTMLElement;
-        if (el.textContent === "Message buyer") {
-          drawer.replaceChildren(document.querySelector<HTMLTemplateElement>("#drawer-compose")!.content.cloneNode(true));
-        } else if (el.textContent === "Send") {
-          document.body.insertAdjacentHTML("beforeend", '<div role="alert">Your message was sent</div>');
-          setTimeout(() => drawer.replaceChildren(), 20);
-        }
-      },
-      { signal: etsy.signal },
-    );
+    etsy = fakeOrderPage("refuses-then-posts");
 
-    const outcome = await sendFromOrder(document, { receipt: RECEIPT, text: TEXT, files: [] }, fast);
-
-    expect(outcome).toEqual({ ok: true, message: null, messages: [] });
+    expect(await run(drawer())).toEqual({ ok: true, message: null, messages: [] });
   });
 });

@@ -1,0 +1,154 @@
+// The three Etsy pages an approved message goes from, as the send run's adapters: each finds
+// the order, fills the message in and reads Etsy's answer. None of them presses the button that
+// sends; etsy/send.ts does, once.
+import type { CapturedMessage, OutboxSend } from "../api";
+import {
+  composeBox, fill as typeInto, insertProof, press, readThread, receiptOnPage, sellerPosts, sendButton, threadLoaded, waitFor,
+  type Attach, type Timing,
+} from "./page";
+import { SEL } from "./selectors";
+import { SENT_UNREAD, failed, type SendFrom, type SendPage } from "./send";
+import { fillShipBy, orderScope } from "./ship-by";
+
+export interface PageOptions extends Timing {
+  now?: () => Date;
+  attach?: Attach;
+}
+
+/** The page for a send from `from`, with the files it attaches. */
+export function sendPage(
+  doc: Document, { from, send, files }: { from: SendFrom; send: OutboxSend; files: File[] }, options: PageOptions = {},
+): SendPage {
+  const { receipt, text } = send;
+  if (from === "ship-by") return inShipByDialog(doc, { receipt, to: send.ship_by_to, note: text || null }, options);
+  if (from === "drawer") return inOrderDrawer(doc, { receipt, text, files }, options);
+  return inConversation(doc, { receipt, text, files, since: new Date(send.since * 1000) }, options);
+}
+
+/** Etsy shows a message's time to the minute. */
+const MINUTE = 60_000;
+const NO_SEND = "Etsy's Send button wasn't found.";
+const NO_DATE = "The app sent no ship-by date.";
+
+/** The message an earlier try, or the seller by hand, already sent: these words since `since`,
+ * with no sign on it that it didn't go. */
+function alreadySent(doc: Document, now: Date, text: string, since: Date | undefined): CapturedMessage | null {
+  if (!since) return null;
+  const from = since.getTime() - (since.getTime() % MINUTE);
+  const posted = sellerPosts(doc, now, text).find(({ message, unsent }) => !unsent && message.at && Date.parse(message.at) >= from);
+  return posted?.message ?? null;
+}
+
+/**
+ * The buyer's conversation, which must be order `receipt`'s: one whose sidebar names another
+ * order, or none, gets nothing. The words already there since the approval (`since`) count as
+ * sent. After the press it waits for a new seller message with those words.
+ */
+export function inConversation(
+  doc: Document,
+  { receipt, text, files, since }: { receipt: number; text: string; files: File[]; since?: Date },
+  { now = () => new Date(), attach, ...timing }: PageOptions = {},
+): SendPage {
+  let known = new Set<string>();
+  const thread = () => readThread(doc, now()) ?? [];
+  return {
+    unconfirmed: "Send was pressed, but the conversation didn't show the message.",
+    async find() {
+      const onPage = await waitFor(() => receiptOnPage(doc), { timeoutMs: 10_000, ...timing });
+      if (onPage !== receipt) {
+        return onPage ? `This conversation is order #${onPage}'s, not #${receipt}'s.` : "The conversation doesn't name its order, so nothing was sent.";
+      }
+      return (await threadLoaded(doc, { timeoutMs: 10_000, ...timing })) ? null : "Etsy's conversation didn't load.";
+    },
+    shown() {
+      const message = alreadySent(doc, now(), text, since);
+      return message && { ok: true, message, messages: thread() };
+    },
+    async fill() {
+      known = new Set(thread().map((m) => m.id));
+      const stillHere = () => receiptOnPage(doc) === receipt;
+      const inserted = await insertProof(doc, { files, text }, { stillHere, ...(attach && { attach }), ...timing });
+      if (!inserted.ok) return inserted;
+      const box = composeBox(doc);
+      const button = box && sendButton(box);
+      return button ? { ok: true, button } : { ok: false, error: NO_SEND };
+    },
+    answer() {
+      const found = sellerPosts(doc, now(), text).find(({ message }) => !known.has(message.id));
+      if (!found) return null;
+      return found.unsent ? failed("Etsy marked the message as not sent.") : { ok: true, message: found.message, messages: thread() };
+    },
+  };
+}
+
+/**
+ * Order `receipt`'s *Update ship by date* dialog: moves the date to `to` (epoch seconds) with
+ * `note` (null leaves Etsy's own), for *Update and message buyer*. It went once the dialog
+ * closes.
+ */
+export function inShipByDialog(
+  doc: Document, { receipt, to, note }: { receipt: number; to: number | null; note: string | null }, timing: Timing = {},
+): SendPage {
+  let dialog: HTMLElement | null = null;
+  return {
+    unconfirmed: "The dialog's button was pressed, but the dialog stayed open.",
+    async find() {
+      if (!to) return NO_DATE;
+      const order = await waitFor(() => orderScope(doc, receipt), { timeoutMs: 20_000, ...timing });
+      return order ? null : `Etsy's page didn't show order #${receipt}, so nothing was sent.`;
+    },
+    shown: () => null,
+    async fill() {
+      if (!to) return { ok: false, error: NO_DATE };
+      const filled = await fillShipBy(doc, { receipt, to, note }, timing);
+      if (!filled.ok) return filled;
+      dialog = filled.dialog.dialog;
+      return { ok: true, button: filled.dialog.confirm };
+    },
+    answer: () => (dialog && !dialog.isConnected ? SENT_UNREAD : null),
+  };
+}
+
+const NO_MESSAGE_BUYER = "The order on Etsy had no Message buyer, so nothing was sent.";
+
+/**
+ * A buyer's first message, from order `receipt`'s drawer: its *Message buyer* opens a reply box
+ * there, which Etsy fills with a link to the order and the seller's words replace. The drawer
+ * shows no conversation to read back, so it went once the box empties or goes, and the app
+ * reads the conversation at its next check.
+ */
+export function inOrderDrawer(
+  doc: Document, { receipt, text, files }: { receipt: number; text: string; files: File[] }, { attach, ...timing }: PageOptions = {},
+): SendPage {
+  let scope: HTMLElement | null = null;
+  let box: HTMLTextAreaElement | null = null;
+  return {
+    unconfirmed: "Send was pressed, but Etsy's reply box stayed open.",
+    async find() {
+      scope = await waitFor(() => orderScope(doc, receipt), { timeoutMs: 20_000, ...timing });
+      return scope && messageBuyer(scope) ? null : NO_MESSAGE_BUYER;
+    },
+    shown: () => null,
+    async fill() {
+      const order = scope;
+      const start = order && messageBuyer(order);
+      if (!order || !start) return { ok: false, error: NO_MESSAGE_BUYER };
+      press(start);
+      box = await waitFor(() => composeBox(order), { timeoutMs: 10_000, ...timing });
+      if (!box) return { ok: false, error: "Message buyer didn't open a reply box, so nothing was sent." };
+      typeInto(box, "");
+      const inserted = await insertProof(order, { files, text }, { ...(attach && { attach }), ...timing });
+      if (!inserted.ok) return inserted;
+      const button = sendButton(box);
+      return button ? { ok: true, button } : { ok: false, error: NO_SEND };
+    },
+    answer: () => (box && (!box.isConnected || !box.value.trim()) ? SENT_UNREAD : null),
+  };
+}
+
+/** The order's own *Message buyer*, in its scope. */
+function messageBuyer(scope: HTMLElement): HTMLElement | null {
+  const named = (el: HTMLElement) =>
+    [el.textContent, el.getAttribute("aria-label")].some((name) => SEL.messageBuyer.test(name?.trim() ?? ""));
+  return [...scope.querySelectorAll<HTMLElement>("a, button")].find(named) ?? null;
+}

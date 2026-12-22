@@ -3,7 +3,7 @@
 import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient, type AppClient, type ExtensionOrder, type OutboxSend } from "../api";
 import type { Replies, Request, Status } from "../messages";
 import { runHourly, runSendWatch, type HourlyDeps, type TabResults } from "./hourly";
-import { jobFor, outboxDone, outboxRunning, startOutbox, type OutboxDeps } from "./outbox";
+import { jobFor, outboxDone, outboxPressing, outboxRunning, startOutbox, type OutboxDeps } from "./outbox";
 import { sendFlow } from "./send-flow";
 import { chromeStore as store } from "./store";
 import { ownSimulator, recentSimulator, simulatorApp, type SeenSimulator } from "../simulator";
@@ -313,6 +313,11 @@ const handlers: Handlers = {
     } catch (error) {
       return { ok: false, error: describe(error) };
     }
+  },
+  async outboxPressing({ claim }, sender) {
+    const simulator = simulatorApp(sender.tab?.url);
+    const taskDeps = { store, now: Date.now, ...(simulator && { etsyUrl: simulator }) };
+    return { ok: await outboxPressing(taskDeps, sender.tab?.id, claim) };
   },
   async outboxDone({ outcome, conversation }, sender) {
     const client = await app(sender);

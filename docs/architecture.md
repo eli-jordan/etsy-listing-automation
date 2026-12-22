@@ -1265,12 +1265,24 @@ is in `src/etsy/selectors.ts`. The content script renders the panel in a shadow 
 conversation; *Insert proof* attaches through Etsy's file input and fills the reply box,
 and the seller presses Send. A message the seller approved on the order's timeline is sent by
 the extension itself (ADR-0079): the per-minute send-watch poll lists the app's outbox, the
-worker claims one and opens its conversation (or the order) in a background tab, and the
-content script there (`content/outbox.ts`, `etsy/send.ts`) checks the page names the order,
-attaches, presses Send and reports the message it reads back, with the claim's token, to
-`/outbox/{receipt}/sent`, which moves the order as the approved kind. Before the buyer has a conversation it sends from
-the order's drawer, whose *Message buyer* opens a reply box there; the conversation's next
-read places that message. A buyer simulator whose page Chrome showed in the last twelve hours
+worker claims one, decides once which Etsy page it goes from (`sendPlace` in `etsy/send.ts`:
+the buyer's conversation, the order's *Update ship by date* dialog, or before the buyer has a
+conversation the order drawer's *Message buyer*, which opens a reply box there) and opens that
+page in a background tab. The content script there (`content/outbox.ts`) hands the job to the
+**send run** (`runSend` in `etsy/send.ts`), which owns the order of steps on every page: the
+page must name the order; nothing is pressed when the page already shows the words went since
+the approval, or when this claim was pressed before; the worker notes the press, then the run
+presses once and waits for Etsy's answer. The three pages are adapters (`etsy/send-pages.ts`)
+that find the order, fill the message in and read the answer; only the run presses. The press
+is noted in the worker's outbox task, keyed by the claim (`chrome.storage.local`), not in the
+tab's `sessionStorage`: Etsy's own scripts share and can clear the page's storage, the
+worker's write lands before the tab is told it may press, and the same record tells a tab that
+went quiet after a press (maybe sent) from one that never pressed (not sent). A reload hands
+the tab its job again, marked pressed: the conversation counts it sent when the thread shows
+the words, and the dialog and the drawer, which can't tell, report *maybe sent*. The tab
+reports the message it reads back, with the claim's token, to `/outbox/{receipt}/sent`, which
+moves the order as the approved kind; the conversation's next read places a message sent from
+the drawer. A buyer simulator whose page Chrome showed in the last twelve hours
 is polled too: its approved messages go through its own Etsy-shaped pages (the drawer, the
 reply box and the *Update ship by date* dialog), each Etsy with its own outbox task. The next capture reports a seller message the worker hasn't
 seen to `/sent`, with the inserted kind, before posting the thread to `/messages`. The

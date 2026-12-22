@@ -86,7 +86,11 @@ reads *Sent, checking Etsy* until then. One still not there after the hour reads
 confirm* and waits for the seller, who can open the conversation, try again or put it aside. A failure is reported with
 Etsy's words: only an alert Etsy shows after the press counts as its answer, and only when the
 conversation doesn't show the message a moment later; a message the conversation shows marked
-as not sent is a refusal too. A tab whose page never loaded sent nothing. Before pressing Send in
+as not sent is a refusal too. A tab that went quiet before it pressed sent nothing.
+Whichever page it sends from, the extension presses Etsy's button at most once for a claim: it
+notes the press before it makes it, and a page that reloads afterwards presses nothing. The
+conversation then counts the message sent if it shows it; the ship-by dialog and the order's
+drawer can't tell, so the send reads *Couldn't confirm*. Before pressing Send in
 a conversation, the extension looks for a seller message with the approved words, written since
 the approval and with no failure marked on it. One there counts as sent, with no press, so a
 retry of a message that went never sends it twice. A failure before Send was pressed goes back to the extension after 1, 2, 4, 8

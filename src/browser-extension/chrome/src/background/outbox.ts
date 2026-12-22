@@ -2,28 +2,31 @@
 // between any two steps, so nothing waits in memory: the minute poll claims one approved
 // message and opens its page in a background tab, the tab's content script asks for its job
 // and reports how it went, and the report closes the tab. A tab that never reports is given
-// up at a later poll: as *couldn't confirm* once its page took the job, never as sent.
+// up at a later poll: as *couldn't confirm* once its page noted a press, never as sent.
 import type { AppClient, CapturedMessage, OutboxSend } from "../api";
-import { OUTBOX_PARAM } from "../etsy/page";
-import { failed, type SendOutcome } from "../etsy/send";
+import { failed, sendPlace, type SendFrom, type SendOutcome } from "../etsy/send";
 import type { Store } from "./store";
 
-const ETSY = "https://www.etsy.com";
 const TASK = "outboxTask";
 /** A send's tab that hasn't reported by then is given up: under the app's five-minute claim. */
 export const OUTBOX_TAB_MS = 3 * 60_000;
 export const GAVE_UP = "The send didn't finish in Chrome: the tab closed or the PC slept.";
 export const NEVER_LOADED = "Etsy's page never loaded in Chrome, so nothing was sent.";
+export const STOPPED = "The send stopped in Chrome before Send was pressed, so nothing was sent.";
 
 export interface OutboxTask {
   send: OutboxSend;
   /** The app's name for the claim, which the report repeats. */
   claim: string;
+  /** The Etsy page it goes from, decided once at the claim. */
+  from: SendFrom;
   /** The background tab; null between the claim and the tab opening, and once it reported. */
   tab: number | null;
   at: number;
-  /** The tab's page asked for its job, so it may have pressed Send. */
+  /** The tab's page asked for its job. */
   started?: boolean;
+  /** The tab is about to press, or pressed, Etsy's button for this claim: it may have gone. */
+  pressed?: boolean;
   /** How it went, kept until the app has heard it. */
   ended?: Ended;
 }
@@ -44,17 +47,6 @@ export interface OutboxDeps {
   etsyUrl?: string;
 }
 
-/** The page a send starts on: the buyer's conversation, else the order, whose own *Message
- * buyer* starts one; a new ship-by date is moved on the order. Etsy sends the bare orders
- * address on to the order's tab, open or completed, with this hash kept (seen 2026-12-21). */
-export function outboxUrl(send: OutboxSend, etsy = ETSY): string {
-  const hash = `#${OUTBOX_PARAM}=${send.receipt}`;
-  if (send.conversation_id !== null && send.kind !== "ship-by-extended") {
-    return `${etsy}/messages/${send.conversation_id}${hash}`;
-  }
-  return `${etsy}/your/orders/sold?order_id=${send.receipt}${hash}`;
-}
-
 /** Etsy's sends and a buyer simulator's each keep their own task. */
 type TaskDeps = Pick<OutboxDeps, "store" | "etsyUrl">;
 const key = ({ etsyUrl }: TaskDeps) => (etsyUrl ? `${TASK}:${etsyUrl}` : TASK);
@@ -67,13 +59,18 @@ export const outboxRunning = async (store: Store, now: number) => now < ((await 
 
 let last: Promise<unknown> = Promise.resolve();
 
+/** One step on the task at a time: each reads the task and writes it back. */
+function serially<T>(step: () => Promise<T>): Promise<T> {
+  const done = last.then(step);
+  last = done.catch(() => {});
+  return done;
+}
+
 /** At each poll: gives up a tab that never reported, then starts the oldest approved message
  * while no other send runs. Returns the receipt it started, else null. One at a time: the
  * minute's poll and the end of a send both start the next, and would claim one each. */
 export function startOutbox(deps: OutboxDeps, sends: OutboxSend[]): Promise<number | null> {
-  const started = last.then(() => start(deps, sends));
-  last = started.catch(() => {});
-  return started;
+  return serially(() => start(deps, sends));
 }
 
 async function start(deps: OutboxDeps, sends: OutboxSend[]): Promise<number | null> {
@@ -83,11 +80,12 @@ async function start(deps: OutboxDeps, sends: OutboxSend[]): Promise<number | nu
   if (await current(deps)) return null; // the app still can't be told
   const claimed = await claimFirst(deps.app, sends);
   if (!claimed) return null;
-  const task: OutboxTask = { ...claimed, tab: null, at: deps.now() };
+  const { from, url } = sendPlace(claimed.send, deps.etsyUrl);
+  const task: OutboxTask = { ...claimed, from, tab: null, at: deps.now() };
   await deps.store.set(key(deps), task);
   await deps.store.set(SENDING_UNTIL, task.at + OUTBOX_TAB_MS);
   try {
-    const tab = await deps.tabs.open(outboxUrl(task.send, deps.etsyUrl));
+    const tab = await deps.tabs.open(url);
     await deps.store.set(key(deps), { ...task, tab });
   } catch (error) {
     const why = `Chrome didn't open Etsy: ${error instanceof Error ? error.message : String(error)}`;
@@ -96,8 +94,9 @@ async function start(deps: OutboxDeps, sends: OutboxSend[]): Promise<number | nu
   return task.send.receipt;
 }
 
-function givenUp({ started }: OutboxTask): Ended {
-  return { outcome: started ? failed(GAVE_UP, true) : failed(NEVER_LOADED), conversation: null };
+function givenUp({ started, pressed }: OutboxTask): Ended {
+  if (pressed) return { outcome: failed(GAVE_UP, true), conversation: null };
+  return { outcome: failed(started ? STOPPED : NEVER_LOADED), conversation: null };
 }
 
 /** The first the app lets this Chrome send: another Chrome may have claimed one since the
@@ -112,30 +111,54 @@ async function claimFirst(app: AppClient, sends: OutboxSend[]) {
 
 export interface OutboxJob {
   send: OutboxSend;
+  claim: string;
+  from: SendFrom;
+  /** This claim was pressed on an earlier load of the tab: nothing may be pressed again. */
+  pressed: boolean;
   /** When the send is given up, so nothing may be pressed any more. */
   until: number;
 }
 
-/** The job for the tab that asks: null when this tab sends nothing, or its page came too
- * late (the PC slept). From then on the tab may press Send, so a tab that goes quiet is given
- * up as maybe sent. */
-export async function jobFor(deps: TaskDeps & Pick<OutboxDeps, "now">, tab: number | undefined): Promise<OutboxJob | null> {
+type JobDeps = TaskDeps & Pick<OutboxDeps, "now">;
+
+/** The task of the tab that asks, while it may still send; null when this tab sends nothing,
+ * or the send is given up (the PC slept). */
+async function taskOf(deps: JobDeps, tab: number | undefined): Promise<OutboxTask | null> {
   const task = await current(deps);
-  if (!task || tab === undefined || task.tab !== tab) return null;
-  const until = task.at + OUTBOX_TAB_MS;
-  if (deps.now() >= until) return null;
+  if (!task || tab === undefined || task.tab !== tab || task.ended) return null;
+  return deps.now() < task.at + OUTBOX_TAB_MS ? task : null;
+}
+
+/** The job for the tab that asks, again after the tab reloads. */
+export async function jobFor(deps: JobDeps, tab: number | undefined): Promise<OutboxJob | null> {
+  const task = await taskOf(deps, tab);
+  if (!task) return null;
   if (!task.started) await deps.store.set(key(deps), { ...task, started: true });
-  return { send: task.send, until };
+  const { send, claim, from, pressed = false } = task;
+  return { send, claim, from, pressed, until: task.at + OUTBOX_TAB_MS };
+}
+
+/** The tab is about to press for `claim`: noted before the press, so a reload presses nothing
+ * and a tab that goes quiet is given up as maybe sent. False when this tab may not press. */
+export function outboxPressing(deps: JobDeps, tab: number | undefined, claim: string): Promise<boolean> {
+  return serially(async () => {
+    const task = await taskOf(deps, tab);
+    if (!task || task.claim !== claim) return false;
+    await deps.store.set(key(deps), { ...task, pressed: true });
+    return true;
+  });
 }
 
 /** The tab's report: the app hears it, then the tab closes. `conversation` is the address's
  * id when the tab ended on a conversation. */
-export async function outboxDone(
+export function outboxDone(
   deps: OutboxDeps, tab: number | undefined, outcome: SendOutcome, conversation: string | null = null,
 ): Promise<void> {
-  const task = await current(deps);
-  if (!task || tab === undefined || task.tab !== tab) return;
-  await finish(deps, task, { outcome, conversation });
+  return serially(async () => {
+    const task = await current(deps);
+    if (!task || tab === undefined || task.tab !== tab) return;
+    await finish(deps, task, { outcome, conversation });
+  });
 }
 
 /** Tells the app and closes the tab. An app that can't be reached (it is restarting) hears it

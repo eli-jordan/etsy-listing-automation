@@ -36,6 +36,8 @@ export interface Replies {
   refreshResult: { ok: true };
   /** The approved message this tab sends, with its files; null when it sends none. */
   outboxJob: { ok: true; job: (OutboxJob & { files: { name: string; dataUrl: string }[] }) | null } | Failure;
+  /** Whether the tab may press now: the worker noted the press first. */
+  outboxPressing: { ok: boolean };
   outboxDone: { ok: true };
 }
 
@@ -57,6 +59,7 @@ export type Request =
   | { type: "openApp"; path?: string }
   // A background tab sending a message the seller approved
   | { type: "outboxJob" }
+  | { type: "outboxPressing"; claim: string }
   | { type: "outboxDone"; outcome: SendOutcome; conversation: string | null }
   | { [K in keyof TabResults]: { type: "refreshResult"; kind: K; data: TabResults[K] } }[keyof TabResults];
 
