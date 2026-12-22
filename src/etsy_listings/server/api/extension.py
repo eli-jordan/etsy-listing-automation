@@ -78,8 +78,12 @@ checked = APIRouter(
 
 @router.get("/version")
 def extension_version(request: Request) -> ExtensionVersion:
-    """The built extension's stamp, which the extension reloads itself to match."""
-    return ExtensionVersion(version=built_version(app_state.services(request).extension_dir))
+    """The built extension's stamp, which the extension reloads itself to match, and whether
+    this app is a buyer simulator, whose pages the extension uses in place of Etsy's."""
+    services = app_state.services(request)
+    return ExtensionVersion(
+        version=built_version(services.extension_dir), simulator=services.simulator is not None
+    )
 
 
 @checked.post("/health")

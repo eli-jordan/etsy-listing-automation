@@ -127,12 +127,13 @@ def client(workspace: Workspace, extension_dir: Path) -> TestClient:
 def test_the_version_is_the_built_extensions_not_the_apps(
     client: TestClient, extension_dir: Path
 ) -> None:
-    assert client.get("/api/extension/version").json() == {"version": BUILD}
+    assert client.get("/api/extension/version").json() == {"version": BUILD, "simulator": False}
 
     _built(extension_dir, "8ca9eb41-dirty-20261203090000")
 
     assert client.get("/api/extension/version").json() == {
-        "version": "8ca9eb41-dirty-20261203090000"
+        "version": "8ca9eb41-dirty-20261203090000",
+        "simulator": False,
     }
 
 
@@ -146,8 +147,8 @@ def test_the_version_falls_back_to_build_json_and_is_null_before_any_build(
     half = TestClient(create_app(workspace, extension_dir=folder))
     none = TestClient(create_app(workspace, extension_dir=missing))
 
-    assert half.get("/api/extension/version").json() == {"version": BUILD}
-    assert none.get("/api/extension/version").json() == {"version": None}
+    assert half.get("/api/extension/version").json() == {"version": BUILD, "simulator": False}
+    assert none.get("/api/extension/version").json() == {"version": None, "simulator": False}
 
 
 def _health(**report: object) -> dict[str, object]:

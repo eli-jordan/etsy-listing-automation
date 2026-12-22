@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSimulatorPage, recentSimulator, simulatorApp } from "./simulator";
+import { isSimulatorPage, ownSimulator, recentSimulator, simulatorApp } from "./simulator";
 
 describe("simulatorApp", () => {
   it("is the page's own origin on this computer", () => {
@@ -36,5 +36,13 @@ describe("recentSimulator", () => {
     expect(recentSimulator(seen, 23 * HOUR, "http://localhost:8000")).toBeNull();
     expect(recentSimulator(seen, 11 * HOUR, "http://localhost:8100")).toBeNull();
     expect(recentSimulator(null, 11 * HOUR, "http://localhost:8000")).toBeNull();
+  });
+});
+
+describe("ownSimulator", () => {
+  it("is the seller's app itself when that app says it is a simulator", () => {
+    expect(ownSimulator("http://localhost:8100/", true)).toBe("http://localhost:8100");
+    expect(ownSimulator("http://localhost:8000", false)).toBeNull();
+    expect(ownSimulator("http://localhost:8000", undefined)).toBeNull();
   });
 });

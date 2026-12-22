@@ -1324,6 +1324,8 @@ class StartRunRequest(ApiModel):
 class ExtensionVersion(ApiModel):
     version: str | None
     """The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build."""
+    simulator: bool = False
+    """A buyer simulator: its own pages stand in for Etsy's."""
 
 
 class StaleBuild(ApiModel):

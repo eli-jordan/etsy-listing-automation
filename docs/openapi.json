@@ -6945,6 +6945,12 @@
       },
       "ExtensionVersion": {
         "properties": {
+          "simulator": {
+            "default": false,
+            "description": "A buyer simulator: its own pages stand in for Etsy's.",
+            "title": "Simulator",
+            "type": "boolean"
+          },
           "version": {
             "anyOf": [
               {
@@ -23258,7 +23264,7 @@
     },
     "/api/extension/version": {
       "get": {
-        "description": "The built extension's stamp, which the extension reloads itself to match.",
+        "description": "The built extension's stamp, which the extension reloads itself to match, and whether\nthis app is a buyer simulator, whose pages the extension uses in place of Etsy's.",
         "operationId": "extension_version_api_extension_version_get",
         "responses": {
           "200": {

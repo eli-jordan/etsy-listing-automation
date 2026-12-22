@@ -1272,7 +1272,8 @@ export interface paths {
     };
     /**
      * Extension Version
-     * @description The built extension's stamp, which the extension reloads itself to match.
+     * @description The built extension's stamp, which the extension reloads itself to match, and whether
+     *     this app is a buyer simulator, whose pages the extension uses in place of Etsy's.
      */
     get: operations["extension_version_api_extension_version_get"];
     put?: never;
@@ -7117,6 +7118,12 @@ export interface components {
     };
     /** ExtensionVersion */
     ExtensionVersion: {
+      /**
+       * Simulator
+       * @description A buyer simulator: its own pages stand in for Etsy's.
+       * @default false
+       */
+      simulator: boolean;
       /**
        * Version
        * @description The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build.

@@ -9,7 +9,7 @@ export const seller = (id: string, text = "ok"): CapturedMessage => ({ id, sende
 export function fakeApp(overrides: Partial<AppClient> = {}) {
   const calls: [string, unknown][] = [];
   const app: AppClient = {
-    version: async () => ({ version: "b2" }),
+    version: async () => ({ version: "b2", simulator: false }),
     order: async () => {
       throw new Error("unused");
     },

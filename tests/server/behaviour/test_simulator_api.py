@@ -102,6 +102,12 @@ def test_the_app_points_its_etsy_links_at_the_simulator_where_it_was_opened(
     }
 
 
+def test_the_extension_hears_this_app_is_a_simulator_whose_pages_stand_in_for_etsy(
+    client: TestClient,
+) -> None:
+    assert client.get("/api/extension/version").json()["simulator"] is True
+
+
 def test_lists_the_deployed_custom_listings_a_buyer_can_buy(client: TestClient) -> None:
     [listing] = client.get("/api/simulator/listings").json()
 

@@ -127,7 +127,7 @@ describe("staying on the app's build", () => {
   });
 
   it("does nothing before any build, or when the app can't be reached", async () => {
-    const none = fakeApp({ version: async () => ({ version: null }) });
+    const none = fakeApp({ version: async () => ({ version: null, simulator: false }) });
     expect(await checkForUpdate(deps({ app: none.app }))).toBe("current");
     const down = fakeApp({
       version: async () => {

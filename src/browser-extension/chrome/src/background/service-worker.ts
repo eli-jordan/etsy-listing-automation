@@ -6,7 +6,7 @@ import { runHourly, runSendWatch, type HourlyDeps, type TabResults } from "./hou
 import { jobFor, outboxDone, startOutbox, type OutboxDeps } from "./outbox";
 import { sendFlow } from "./send-flow";
 import { chromeStore as store } from "./store";
-import { recentSimulator, simulatorApp, type SeenSimulator } from "../simulator";
+import { ownSimulator, recentSimulator, simulatorApp, type SeenSimulator } from "../simulator";
 import { checkForUpdate } from "./updates";
 
 const LOADED = chrome.runtime.getManifest().version_name ?? "dev";
@@ -122,10 +122,16 @@ function checkDeps(client: AppClient, simulator: string | null): HourlyDeps {
   };
 }
 
+/** The app's own pages when it is a buyer simulator, else null for Etsy's. */
+async function etsyOf(client: AppClient): Promise<string | null> {
+  const answer = await client.version().catch(() => null);
+  return ownSimulator(await appUrl(), answer?.simulator);
+}
+
 /** ``simulator``: run against a buyer simulator's inbox and app instead of Etsy's. */
 async function hourly(simulator: string | null = null) {
   const client = simulator ? appClient(simulator, LOADED) : await app();
-  return runHourly(checkDeps(client, simulator));
+  return runHourly(checkDeps(client, simulator ?? (await etsyOf(client))));
 }
 
 /** A send's background tab: opened and closed by background/outbox.ts. `simulator`: the send
@@ -161,8 +167,9 @@ async function sendWatch() {
   const client = await app();
   const watch = await client.sendWatch().catch(() => null);
   if (watch) {
-    await startSending(client, watch.outbox ?? []);
-    await runSendWatch(checkDeps(client, null), watch);
+    const own = await etsyOf(client);
+    await startSending(client, watch.outbox ?? [], own);
+    await runSendWatch(checkDeps(client, own), watch);
   }
   const seen = await store.get<SeenSimulator>(SIMULATOR_SEEN);
   const simulator = recentSimulator(seen ?? null, Date.now(), await appUrl());

@@ -13,6 +13,17 @@ export function simulatorApp(pageUrl: string | undefined): string | null {
   }
 }
 
+/** The seller's app itself when it says it is a buyer simulator: its own pages stand in for
+ * Etsy's, so nothing it asks for is done on the real shop. */
+export function ownSimulator(appUrl: string, simulator: boolean | undefined): string | null {
+  if (!simulator) return null;
+  try {
+    return new URL(appUrl).origin;
+  } catch {
+    return null;
+  }
+}
+
 /** A buyer simulator whose page Chrome showed, and when. */
 export interface SeenSimulator {
   origin: string;
