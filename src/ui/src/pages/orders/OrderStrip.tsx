@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -87,19 +88,31 @@ function shipping({ ship_by: due, shipped_at: gone }: OrderRow, now: number): st
   return `${late ? "was due" : "ship"} ${relativeDay(due, now).toLowerCase()}`;
 }
 
-/** Everyone who needs the seller, up to six to a row. */
+/** Everyone who needs the seller, up to six to a row. Rows that don't fit scroll, and while the
+ * panel is open the order on screen is the one in the middle. */
 function People({
   rows,
   receipt,
+  open,
   onChosen,
 }: {
   rows: OrderRow[];
   receipt: number;
+  open: boolean;
   onChosen: () => void;
 }) {
   const now = useNow();
+  const list = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const here = list.current?.querySelector("[aria-current]");
+    if (!open || !list.current || !here) return;
+    // Not scrollIntoView, which would scroll the page as well.
+    const [panel, person] = [list.current.getBoundingClientRect(), here.getBoundingClientRect()];
+    list.current.scrollTop += person.top - panel.top - (panel.height - person.height) / 2;
+  }, [open, receipt]);
   return (
     <ol
+      ref={list}
       aria-label="Everyone who needs you"
       style={{ "--across": Math.min(rows.length, 6) } as CSSProperties}
       className={`mx-auto my-0 grid w-fit max-w-full min-w-[min(372px,100%)] max-h-[min(330px,60vh)] list-none grid-cols-[repeat(var(--across),minmax(0,96px))] justify-center gap-[4px] overflow-y-auto rounded-[20px] p-[8px] [box-shadow:0_12px_36px_rgb(32_30_29/34%)] ${DARK}`}
@@ -238,7 +251,9 @@ function Bar({
         <div
           className={`absolute bottom-full w-[min(604px,100%)] pb-[8px] motion-reduce:[transition:none] ${open ? "pointer-events-auto [transition:opacity_120ms,transform_160ms_cubic-bezier(0.2,0.8,0.3,1)]" : "invisible opacity-0 [transform:translateY(8px)] [transition:opacity_120ms,transform_160ms_cubic-bezier(0.2,0.8,0.3,1),visibility_0s_120ms]"}`}
         >
-          {(open || loaded) && <People rows={queue.rows} receipt={receipt} onChosen={shut} />}
+          {(open || loaded) && (
+            <People rows={queue.rows} receipt={receipt} open={open} onChosen={shut} />
+          )}
         </div>
       </nav>
     </div>
