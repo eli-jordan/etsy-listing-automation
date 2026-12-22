@@ -1237,10 +1237,15 @@ pictures under the order's `photo/`, `versions/` and `print/` only (`Workspace.o
 (`OrderPage`, parts in `src/ui/src/pages/orders/`) read the orders API. The
 order page follows its order's stream from the last event it loaded and loads
 the page again on each event, numbering loads so a slow answer never replaces
-a newer one. A status event, or an action the page took, announces that the
-orders changed, and the list and the nav's needs-you badge (`useOrderList`)
-load again then and whenever the window regains focus. Send buttons open the
-receipt on Etsy; nothing on the page sends there.
+a newer one. An event, or an action the page took, announces that the orders
+changed, and the list and the nav's needs-you badge (`useOrderList`) load again
+then, whenever the window regains focus, and every ten seconds while an
+approved message is on its way, since the extension reports to the server
+alone. An event stream (`api/sse.ts`) closes when the browser puts its page in
+the back/forward cache and resumes from its last event when the page returns:
+held open, six such pages would take every connection Chrome allows the app.
+**Send** approves the message at the timeline's end for the extension
+(ADR-0079).
 
 **The mockup picker**. `src/ui/src/mockups/` holds what the Listing Images
 tab shares with the custom-design screens: `TemplateLocator` and
