@@ -152,8 +152,25 @@ export function readThread(doc: Document, now: Date): CapturedMessage[] | null {
   return list ? readRows(list, now).map(({ message }) => message) : null;
 }
 
-/** Words compared as Etsy shows them, with its line breaks and runs of spaces collapsed. */
-export const sameWords = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+/** How much of two messages' words must match for them to be one message: the app's own
+ * `SAME_MESSAGE` (core/conversations/conversation.py). */
+const SAME_MESSAGE = 0.85;
+
+/** Etsy shows a link without its scheme (seen 2026-12-22), and its line breaks don't count. */
+const wordsShown = (message: string) => message.replace(/https?:\/\//gi, "").split(/\s+/).filter(Boolean);
+
+/** Whether Etsy's `shown` is the message `sent`. Not letter for letter: Etsy may show a part of
+ * it its own way, and a message that went but isn't recognised would be sent twice. */
+export function sameMessage(shown: string, sent: string): boolean {
+  const [a, b] = [wordsShown(shown), wordsShown(sent)];
+  const left = [...b];
+  const shared = a.filter((word) => {
+    const at = left.indexOf(word);
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  });
+  return a.length > 0 && (2 * shared.length) / (a.length + b.length) >= SAME_MESSAGE;
+}
 
 export interface Posted {
   message: CapturedMessage;
@@ -161,12 +178,12 @@ export interface Posted {
   unsent: boolean;
 }
 
-/** The thread's seller messages with `words`, oldest first. */
+/** The thread's seller messages that are `words`, oldest first. */
 export function sellerPosts(doc: Document, now: Date, words: string): Posted[] {
   const list = doc.querySelector(SEL.messageList);
   if (!list) return [];
   return readRows(list, now)
-    .filter(({ message }) => message.sender === "seller" && sameWords(message.text, words))
+    .filter(({ message }) => message.sender === "seller" && sameMessage(message.text, words))
     .map(({ row, message }) => ({ message, unsent: markedUnsent(row) }));
 }
 

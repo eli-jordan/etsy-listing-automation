@@ -29,12 +29,17 @@ const refusal = () => document.body.insertAdjacentHTML("beforeend", '<div role="
 const pressed = (event: Event, name: string) => (event.target as HTMLElement).closest("button")?.textContent === name;
 const conversationBox = () => the<HTMLTextAreaElement>('textarea[placeholder="Type your reply"]');
 
+/** Etsy turns an address into a link and shows it without its scheme (seen 2026-12-22). */
+const linked = (html: string) => html.replace(/https?:\/\/(\S+)/g, '<a href="$&" target="_blank">$1</a>');
+
 /** A seller message in the conversation, as Etsy renders one, with whatever Etsy shows beside it. */
 export function postInThread(words: string, beside = "") {
   const row = document.createElement("div");
   row.className = "wt-display-flex-xs wt-justify-content-flex-end";
   row.innerHTML = `<div class="wt-rounded"><span class="screen-reader-only">Message:</span><div class="wt-text-body-01"></div></div>${beside}<p class="timestamp-color">11:58 AM</p>`;
-  the(".wt-text-body-01", row).textContent = words;
+  const body = the(".wt-text-body-01", row);
+  body.textContent = words;
+  body.innerHTML = linked(body.innerHTML);
   the(".scrolling-message-list").append(row);
 }
 

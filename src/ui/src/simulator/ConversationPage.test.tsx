@@ -94,6 +94,20 @@ describe("the conversation, in the markup the extension reads", () => {
     expect(api.markConversations).toHaveBeenCalledWith([RECEIPT], false);
   });
 
+  it("shows a link as Etsy does, without its scheme", async () => {
+    const text = "Leave a review: https://www.etsy.com/your/purchases\n\nThank you";
+    vi.spyOn(api, "getConversation").mockResolvedValue({
+      ...conversation,
+      messages: [...conversation.messages, { id: "3", sender: "seller", text, at: AT, files: [] }],
+    });
+
+    await opened();
+
+    const link = await screen.findByRole("link", { name: "www.etsy.com/your/purchases" });
+    expect(link).toHaveAttribute("href", "https://www.etsy.com/your/purchases");
+    expect(link.parentElement?.textContent).toBe(text.replace("https://", ""));
+  });
+
   it("attaches a file through the hidden input as a chip Etsy names Remove <file>, and sends both", async () => {
     const send = vi
       .spyOn(api, "sendMessage")

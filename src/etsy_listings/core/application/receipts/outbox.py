@@ -343,7 +343,8 @@ def report_failed(  # noqa: PLR0913 -- the claim, and what became of it
 ) -> Outgoing:
     """The extension couldn't send it, in Etsy's words where it had some: it goes back to the
     extension after doubling gaps for :data:`RETRY_FOR`, then waits for the seller. ``maybe_sent``
-    when it pressed Send but read nothing back, which is never retried: Etsy may have it."""
+    when it pressed Send but read nothing back, which is never retried: Etsy may have it, so the
+    conversation is checked each minute, and settles it once it shows the message."""
 
     def fail(box: _Outbox) -> _Outbox:
         current = _claimed(box, receipt, claim, _RUNNING)
@@ -363,6 +364,8 @@ def report_failed(  # noqa: PLR0913 -- the claim, and what became of it
 
     failed = _of(_change(workspace, receipt, fail, now), receipt)
     assert failed is not None, "the report just stored it"
+    if maybe_sent:
+        send_watch.watch_send(workspace, receipt, now=now, watch_for=CONFIRM_WITHIN)
     return failed
 
 

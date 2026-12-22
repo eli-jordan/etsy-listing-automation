@@ -12,6 +12,7 @@ const RECEIPT = 4271093384;
 const NOW = new Date(2026, 11, 3, 12, 0);
 const fast = { timeoutMs: 200, stepMs: 5, readBackMs: 200, settleMs: 100, now: () => NOW };
 const TEXT = "Hi Hannah, your shirt is on its way!\n\nThanks so much.";
+const WITH_LINK = "Hi Hannah,\n\nYou can leave a review here: https://www.etsy.com/your/purchases\n\nThank you!";
 const DEC_28 = 1798498740;
 
 let etsy: FakeEtsy;
@@ -20,7 +21,7 @@ afterEach(() => etsy?.stop());
 const run = (page: SendPage, over: Partial<RunOptions> = {}) =>
   runSend(document, page, { ...fast, pressedBefore: false, recordPress: async () => true, ...over });
 
-const conversation = (over: { receipt?: number; since?: Date } = {}) =>
+const conversation = (over: { receipt?: number; since?: Date; text?: string } = {}) =>
   inConversation(document, { receipt: RECEIPT, text: TEXT, files: [], ...over }, fast);
 const shipBy = (to = DEC_28, note: string | null = "New date: Dec 28") =>
   inShipByDialog(document, { receipt: RECEIPT, to, note }, fast);
@@ -122,6 +123,46 @@ describe("sending in the conversation", () => {
     if (!outcome.ok) return;
     expect(outcome.message).toMatchObject({ sender: "seller", text: TEXT });
     expect(outcome.messages).toHaveLength(4);
+  });
+
+  it("recognises its message though Etsy shows the link in it without https://", async () => {
+    etsy = fakeConversation();
+
+    const outcome = await run(conversation({ text: WITH_LINK }));
+
+    expect(etsy.sent).toEqual([WITH_LINK]);
+    expect(outcome).toMatchObject({ ok: true, message: { text: WITH_LINK.replace("https://", "") } });
+  });
+
+  it("presses nothing over an earlier try with a link that went", async () => {
+    etsy = fakeConversation();
+    postInThread(WITH_LINK);
+
+    const outcome = await run(conversation({ text: WITH_LINK, since: new Date(lastAt()) }));
+
+    expect(etsy.presses).toBe(0);
+    expect(outcome.ok).toBe(true);
+  });
+
+  it("recognises its message when Etsy shows a word or two of it differently", async () => {
+    etsy = fakeConversation();
+    const words = `${TEXT} See https://www.etsy.com/listing/1234567890/a-very-long-title?ref=shop for the matching mug.`;
+    postInThread(words.replace(/https:\S+/, "www.etsy.com/listing/1234567890/a-ve…"));
+
+    const outcome = await run(conversation({ text: words, since: new Date(lastAt()) }));
+
+    expect(etsy.presses).toBe(0);
+    expect(outcome.ok).toBe(true);
+  });
+
+  it("doesn't take another message sent since the approval for its own", async () => {
+    etsy = fakeConversation();
+    postInThread("Hi Hannah, your parcel should arrive on Friday. Thanks so much.");
+
+    const outcome = await run(conversation({ since: new Date(lastAt()) }));
+
+    expect(etsy.sent).toEqual([TEXT]);
+    expect(outcome.ok).toBe(true);
   });
 
   it("sends nothing on another order's conversation", async () => {

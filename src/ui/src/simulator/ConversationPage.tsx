@@ -2,7 +2,7 @@
 // markup, so the extension reads and fills them as it does on Etsy
 // (src/browser-extension/chrome/src/etsy/fixtures/conversation.html). The "Sending as" switch,
 // the buyer's composer and the order's card are the simulator's own.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   getConversation,
   markConversations,
@@ -206,6 +206,19 @@ function Thread({ conversation }: { conversation: Conversation }) {
   );
 }
 
+/** Etsy turns an address into a link and shows it without its scheme (seen 2026-12-22). */
+function linked(text: string): ReactNode[] {
+  return text.split(/(https?:\/\/\S+)/).map((part, index) =>
+    index % 2 === 1 ? (
+      <a key={index} href={part} target="_blank" rel="noreferrer">
+        {part.replace(/^https?:\/\//, "")}
+      </a>
+    ) : (
+      part
+    ),
+  );
+}
+
 function BuyerRow({ message, initial }: { message: Message; initial: string }) {
   return (
     <div className="sim-msg sim-msg--buyer">
@@ -224,7 +237,7 @@ function BuyerRow({ message, initial }: { message: Message; initial: string }) {
           {message.text && (
             <>
               <span className="screen-reader-only">Message:</span>
-              <div className="sim-bubble__text">{message.text}</div>
+              <div className="sim-bubble__text">{linked(message.text)}</div>
             </>
           )}
         </div>
@@ -252,7 +265,7 @@ function SellerRow({ message }: { message: Message }) {
             </div>
           )}
           <span className="screen-reader-only">Message:</span>
-          <div className="sim-bubble__text">{message.text}</div>
+          <div className="sim-bubble__text">{linked(message.text)}</div>
         </div>
         <p className="timestamp-color sim-time">{timeLabel(message.at)}</p>
       </div>
