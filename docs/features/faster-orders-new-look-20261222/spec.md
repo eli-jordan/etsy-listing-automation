@@ -136,6 +136,11 @@ Each number is the time from the press to the painted result, as a median.
 | S10 | Layout shift while an order loads or is stepped to | not measured | 0.02 at most |
 | S11 | Longest task while the strip opens, or while the colour list scrolls | not measured | 50 ms at most |
 
+The *Today* column was measured in the design round, on its copy of the simulator's workspace. Later
+changes compare with [speed-baseline.md](speed-baseline.md), measured on the test workspace. S9's
+916 KB counts the `main` file alone; its limit applies to the record, which counts every file the
+page names.
+
 The slowest run of S1, S3 and S5 may be twice its number. Nothing may get slower to
 make something else faster: every page's record from PR 1 is checked again at the end.
 
