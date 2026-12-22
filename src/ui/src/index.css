@@ -2744,9 +2744,11 @@ button.chip--on:hover:not(:disabled) {
 }
 
 /* Variants: the "what this colour prints" card sits under the stage, and the
-   two are read together -- so the photo leaves room for it on a laptop. */
+   two are read together -- so the photo leaves room for it on a laptop. The
+   whole column has to fit the window, or the end of the colour list pushes the
+   top of the shirt out of it. */
 .variants-preview .preview-stage--large img {
-  max-height: min(1024px, calc(100vh - 380px));
+  max-height: min(1024px, max(calc(100vh - 380px), min(420px, calc(100vh - 260px))));
 }
 
 /* A button only so the keyboard can open the carousel -- it must look like
@@ -2770,6 +2772,11 @@ button.chip--on:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+/* The notice that the images changed elsewhere sticks too, two lines tall. */
+.editor:has(> .gallery-conflict) .variants-preview {
+  top: 84px;
 }
 
 /* The two bulk shade buttons, above the colour switches they act on. */
