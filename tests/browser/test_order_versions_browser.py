@@ -246,6 +246,36 @@ def test_an_undrawn_mockup_shows_its_design_and_moves_nothing_when_it_comes(
     assert tile.bounding_box() == before
 
 
+def test_a_phone_s_large_picture_is_never_of_a_version_not_picked(
+    phone_page, calibrator_server: str
+) -> None:
+    page = phone_page
+    held = _Held(page, re.compile(r"/api/mockup-preview\?.*v2\.png"))
+    _open(page, calibrator_server)
+    _large_picture(page, "/api/mockup-preview", "v1.png")
+
+    _radio(page, B).tap()
+
+    page.evaluate("() => window.scrollTo(0, 0)")
+    _large_picture(page, "/api/files/", "v2.png")
+    for route in held.routes:
+        route.continue_()
+    _large_picture(page, "/api/mockup-preview", "v2.png")
+
+
+def _large_picture(page, address: str, version: str) -> None:
+    """Waits until the topmost loaded picture across the top of a phone's page is this one."""
+    page.wait_for_function(
+        """([address, version]) => {
+            const { src } = document.elementsFromPoint(window.innerWidth / 2, 200)
+                .find(e => e.tagName === 'IMG' && e.complete && e.naturalWidth > 0) ?? {};
+            return src?.includes(address) && decodeURIComponent(src).includes(version);
+        }""",
+        arg=[address, version],
+        timeout=10_000,
+    )
+
+
 def test_arrow_keys_pick_and_keep_the_version_clear_of_the_strip(
     page, calibrator_server: str, workspace_root: Path
 ) -> None:

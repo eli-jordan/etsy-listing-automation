@@ -12,13 +12,13 @@ import { printifyOrderLink } from "./nextPress";
 import { ItemPicture } from "./RegularOrder";
 
 const PHOTO = "size-full object-cover";
-const ART =
-  "max-h-[78%] max-w-[78%] object-contain [filter:drop-shadow(0_12px_24px_rgb(32_30_29/25%))]";
+const ART = "size-[78%] object-contain [filter:drop-shadow(0_12px_24px_rgb(32_30_29/25%))]";
 const CHECKER =
   "place-items-center pt-[env(safe-area-inset-top,0px)] [background:repeating-conic-gradient(var(--color-neutral-200)_0_25%,var(--color-neutral-100)_0_50%)_0_0/18px_18px]";
 
 /** The picture across the top: a regular order's item; a custom order's current proof on its
- * mockup, or the bare design on a checkerboard before there's a mockup. */
+ * mockup, over the bare design on a checkerboard until the mockup has loaded or where there's
+ * none. */
 function hero(page: OrderPage): { picture: ReactNode; className: string } {
   if (!isCustomOrder(page)) {
     const item = page.follow_up.items[0];
@@ -35,10 +35,15 @@ function hero(page: OrderPage): { picture: ReactNode; className: string } {
   }
   const [shown] = designShown(page).versions;
   if (!shown) return { picture: null, className: "bg-surface" };
-  if (shown.mockup)
-    return { picture: <img className={PHOTO} src={shown.mockup} alt="" />, className: "" };
-  const picture = <img className={ART} src={shown.design} alt="" />;
-  return { picture, className: CHECKER };
+  const { mockup, design, thumbnail } = shown;
+  const picture = (
+    <>
+      <img className={ART} src={mockup ? thumbnail : design} alt="" />
+      {/* An image keeps its last picture until its next has loaded, so each mockup has its own. */}
+      {mockup && <img key={mockup} className={`absolute inset-0 ${PHOTO}`} src={mockup} alt="" />}
+    </>
+  );
+  return { picture, className: `relative ${CHECKER}` };
 }
 
 /** ⋯'s links out of the app: the order and its conversation on Etsy, the order in Printify's
