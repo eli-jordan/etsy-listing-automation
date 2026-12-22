@@ -8,10 +8,12 @@ those of the same machine.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +99,12 @@ FIRST_PAINT = {
 
 STEADY = Limit(slowest=0.02)
 """How far a page may move while it loads, in every run."""
+
+
+CODE_KB = 1279.1
+"""The JavaScript every page loaded in the feature's speed record."""
+
+HIGHLIGHTED_FOR_MS = 300
 
 
 def _first_paint_limit(page: str, link: Link) -> Limit:
@@ -354,9 +362,98 @@ def test_reloading_a_page(
     report.record(*rows, Row("S10", moved, shifts, link.name, unit="shift", limit=STEADY))
 
 
+JUMP_READY = "document.activeElement?.getAttribute('role') === 'combobox'"
+JUMP_RESULTS = "document.querySelector('[role=listbox]')?.textContent"
+JUMP_LOADED = "performance.getEntriesByType('resource').some((e) => e.name.includes('/JumpBox-'))"
+
+
+def listing_shown(name: str) -> str:
+    return (
+        f"document.querySelector('.page-head--editor')?.textContent.includes('{name}')"
+        " && document.querySelector('.tabs .line-tab')"
+    )
+
+
+def _open_jump(timed: TimedPage) -> float:
+    took = timed.press(lambda: timed.page.keyboard.press("Control+k"), ready=JUMP_READY)["ready"]
+    timed.quiet()
+    return took
+
+
+def test_opening_the_search_box(
+    browser_type, warm_server: str, link: Link, report: SpeedReport
+) -> None:
+    first: list[float] = []
+    again: list[float] = []
+    while len(first) < RUNS:
+        with timed_page(browser_type, warm_server, link) as timed:
+            timed.open(*PAGES["Dashboard"])
+            timed.wait(JUMP_LOADED)
+            for times in (first, again):
+                times.append(_open_jump(timed))
+                timed.page.keyboard.press("Escape")
+                timed.quiet()
+    pressed = "Ctrl K, the box ready for typing"
+    report.record(
+        Row("S5", f"{pressed}: first", first, link.name, limit=Limit(median=150, slowest=300)),
+        Row("S5", f"{pressed}: again", again, link.name, limit=Limit(median=50, slowest=100)),
+    )
+
+
+def test_typing_in_the_search_box(
+    browser_type, warm_server: str, link: Link, report: SpeedReport
+) -> None:
+    letters: list[float] = []
+    while len(letters) < 2 * RUNS:
+        with timed_page(browser_type, warm_server, link) as timed:
+            timed.open(*PAGES["Dashboard"])
+            _open_jump(timed)
+            # Every number is in other listings' names, and some in orders'.
+            for key in ("1", "2", "Backspace", "3"):
+                before = json.dumps(timed.page.evaluate(JUMP_RESULTS))
+                press = partial(timed.page.keyboard.press, key)
+                took = timed.press(press, changed=f"{JUMP_RESULTS} !== {before}")
+                letters.append(took["changed"])
+                timed.quiet()
+    what = f"A letter typed, the results changed, {LISTINGS} listings"
+    report.record(Row("S6", what, letters, link.name, limit=Limit(median=32)))
+
+
+def test_opening_a_result(browser_type, warm_server: str, report: SpeedReport) -> None:
+    """Each page is new to its browser."""
+
+    def opened(timed: TimedPage, query: str, readable: str) -> float:
+        _open_jump(timed)
+        timed.page.keyboard.type(query)
+        timed.page.wait_for_timeout(HIGHLIGHTED_FOR_MS)
+        enter = partial(timed.page.keyboard.press, "Enter")
+        took = timed.press(enter, readable=readable)["readable"]
+        timed.quiet()
+        return took
+
+    found_orders: list[float] = []
+    found_listings: list[float] = []
+    for turn in range(2):
+        with timed_page(browser_type, warm_server) as timed:
+            timed.open(*PAGES["Dashboard"])
+            for n, receipt in enumerate(NEXT_ORDERS):
+                found_orders.append(opened(timed, str(receipt), order_shown(receipt)))
+                name = f"trail-tee-{turn}{n}0"
+                found_listings.append(opened(timed, name, listing_shown(name)))
+    enter = "Enter on a result highlighted for 300 ms, the page readable"
+    limit = Limit(median=100)
+    report.record(
+        Row("S7", f"{enter}: an order", found_orders, limit=limit),
+        Row("S7", f"{enter}: a listing", found_listings, limit=limit),
+    )
+
+
 def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) -> None:
     page = httpx.get(calibrator_server).text
     for kind, suffix in (("JavaScript", "js"), ("CSS", "css")):
         files = re.findall(rf'(?:src|href)="(/assets/[^"]+\.{suffix})"', page)
         decoded = sum(len(httpx.get(f"{calibrator_server}{file}").content) for file in files)
-        report.record(Row("S9", f"{kind} every page loads", [decoded / 1000], unit="KB"))
+        limit = Limit(median=CODE_KB + 12) if suffix == "js" else Limit()
+        report.record(
+            Row("S9", f"{kind} every page loads", [decoded / 1000], unit="KB", limit=limit)
+        )
