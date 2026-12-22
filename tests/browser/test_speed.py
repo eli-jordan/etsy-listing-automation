@@ -17,16 +17,18 @@ from typing import Any
 
 import httpx
 import pytest
-from PIL import Image
 
 from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.orders.runs import save_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
 from tests.support.builders import copy_listing
 from tests.support.clients import FakeClients
+from tests.support.marigold import wait_until
 from tests.support.page_timer import FRAMES_AT_ONCE, LOCAL, SLOW, Link, TimedPage, timed_page
 from tests.support.speed import Limit, Row, SpeedReport
+from tests.support.t3 import key_design
 
 pytestmark = pytest.mark.speed
 
@@ -251,12 +253,35 @@ def test_picking_a_version(browser_type, warm_server: str, link: Link, report: S
     report.record(Row("S3", "Pick a version, ring changed", picks, link.name))
 
 
+def _drawn_mockups(workspace: Workspace) -> int:
+    previews = workspace.cache("scene-previews").glob("*.webp")
+    return sum(not path.name.endswith(".tile.webp") for path in previews)
+
+
+def _save_drawn_version(server: str, workspace: Workspace, run: str, n: int) -> str:
+    """Saves a design no run has made, as the design agent does, and waits for its mockup."""
+    drawn = _drawn_mockups(workspace)
+    saved = httpx.post(
+        f"{server}/api/design-runs/{run}/versions",
+        files={"image": ("design.png", key_design(art=f"#{40 + n:02x}5aa0"), "image/png")},
+        data={"model": "nano-banana-2.1", "verdict": "Likeness ok"},
+        timeout=60,
+    )
+    assert saved.status_code == 201, saved.text
+    wait_until(lambda: _drawn_mockups(workspace) > drawn, "the version's mockup", timeout=30)
+    version: str = saved.json()["id"]
+    return version
+
+
 def test_a_new_versions_mockup(
     browser_type, warm_server: str, workspace_root: Path, report: SpeedReport
 ) -> None:
-    """Each run is a design the server has never seen, on a template it has drawn before."""
+    """Each run is a new version, opened for the first time once the app has drawn it."""
     workspace = Workspace.discover(root_override=workspace_root)
-    versions = workspace.order_dir(orders.PICK) / "versions"
+    now = datetime.now(UTC)
+    run = orders.order_run(workspace, orders.PICK, job="edit", at=now, state="running")
+    caps = run.caps.model_copy(update={"max_versions": None})
+    save_run(workspace, run.model_copy(update={"caps": caps}))
     first: list[float] = []
     second: list[float] = []
     with timed_page(browser_type, warm_server) as timed:
@@ -264,14 +289,12 @@ def test_a_new_versions_mockup(
         mockup = timed.page.locator("img[src*='mockup-preview']").get_attribute("src")
         assert "v1.png" in mockup
         for n in range(RUNS):
-            with Image.open(versions / "v1.png") as design:
-                design.paste((40 + n, 90, 160, 255), (0, 0, 80, 80))
-                design.save(versions / f"new{n}.png")
-            address = mockup.replace("v1.png", f"new{n}.png")
+            version = _save_drawn_version(warm_server, workspace, run.id, n)
+            address = mockup.replace("v1.png", f"{version}.png")
             first.append(timed.request(address))
             second.append(timed.request(address))
     report.record(
-        Row("S4", "A new version's mockup, first request", first),
+        Row("S4", "A new version's mockup, first request", first, limit=Limit(median=100)),
         Row("S4", "The same mockup, second request", second),
     )
 
