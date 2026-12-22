@@ -238,8 +238,13 @@ def test_the_last_line_scrolls_clear_of_the_strip(
 
 def test_the_next_order_starts_at_its_top(page, calibrator_server: str) -> None:
     _open(page, calibrator_server, orders.PICK, 1000, 600)
+    # The wheel's glide has to end, or it carries on over the next order.
+    page.evaluate(
+        "() => { window.rested = new Promise(done => addEventListener('scrollend', done)); }"
+    )
     page.mouse.wheel(0, 5000)
-    page.wait_for_function("() => window.scrollY > 200")
+    page.evaluate("() => window.rested")
+    assert page.evaluate("() => window.scrollY") > 200
 
     page.keyboard.press("j")
     _shown(page, orders.NEEDS_PHOTO)
