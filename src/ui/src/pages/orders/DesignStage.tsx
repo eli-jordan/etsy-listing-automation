@@ -7,6 +7,7 @@ import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ZoomImage } from "../../components/ZoomImage";
 import { orderImageUrl, orderPath, type CustomOrderPage } from "../../api/orders";
 import { buyerPhoto, modelName, removedNote } from "./orderText";
+import { designShown } from "./mainPictures";
 import { mockupOf, type Order, versionFile } from "./versionUrls";
 import { workingStep } from "./tools";
 import { type OpenTool, useReceiptAction } from "./useOrderPage";
@@ -128,7 +129,8 @@ function VersionStrip({
   );
 }
 
-function NoDesign({ order }: { order: Order }) {
+/** `shown`: where the page shows the buyer's photo from. */
+function NoDesign({ order, shown }: { order: Order; shown: string | null }) {
   const photo = buyerPhoto(order);
   const reason = order.blocked_reason;
   let caption = "The design agent is working on the first versions.";
@@ -142,14 +144,14 @@ function NoDesign({ order }: { order: Order }) {
     <section aria-label="Buyer's photo">
       <figure className={FIGURE}>
         <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-neutral-200 [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:object-cover">
-          {photo && (
+          {photo && shown && (
             <ZoomImage
               full={orderImageUrl(order.receipt, photo)}
-              preview={orderImageUrl(order.receipt, photo, "editor")}
+              preview={shown}
               label="the buyer's photo"
               fill
             >
-              <img src={orderImageUrl(order.receipt, photo, "editor")} alt="The buyer's photo" />
+              <img src={shown} alt="The buyer's photo" />
             </ZoomImage>
           )}
         </div>
@@ -208,14 +210,14 @@ export function DesignStage({
   const [actualSize, setActualSize] = useState(false);
   const removed = removedNote(order);
   if (removed) return <Removed note={removed} />;
-  const current = order.versions.find((version) => version.id === order.current_version);
-  if (!current) return <NoDesign order={order} />;
+  const { versions, photo } = designShown(page);
+  const [shown] = versions;
+  if (!shown) return <NoDesign order={order} shown={photo} />;
+  const { version: current, design: designPreview, mockup } = shown;
   const labels = page.custom.presentation.version_labels;
   const label = labels[current.id] ?? current.id;
   const pills = onTool !== undefined && page.custom.presentation.tools.edit_pills ? onTool : null;
   const working = workingStep(page) !== null;
-  const designPreview = versionFile(order, current, "editor");
-  const mockup = mockupOf(page, current, "editor");
   const fullMockup = mockupOf(page, current, "full");
   const items: LightboxItem[] = [
     {

@@ -1,0 +1,82 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MOST_HELD, useHeldPictures } from "./useHeldPictures";
+
+/** Pictures whose decoding the test settles by hand. */
+let asked: string[];
+let decoding: Map<string, { done: () => void; fail: () => void }>;
+
+class FakePicture {
+  fetchPriority = "auto";
+  private address = "";
+  get src() {
+    return this.address;
+  }
+  set src(address: string) {
+    if (this.address) decoding.get(this.address)?.fail();
+    this.address = address;
+    if (address) asked.push(address);
+  }
+  decode() {
+    return new Promise<void>((resolve, reject) => {
+      decoding.set(this.address, { done: resolve, fail: () => reject(new Error("let go")) });
+    });
+  }
+}
+
+const settle = (url: string, how: "done" | "fail" = "done") =>
+  act(async () => decoding.get(url)?.[how]());
+
+function hold(urls: string[]) {
+  return renderHook((props) => useHeldPictures(props.urls), { initialProps: { urls } });
+}
+
+beforeEach(() => {
+  asked = [];
+  decoding = new Map();
+  vi.stubGlobal("Image", FakePicture);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("useHeldPictures", () => {
+  it("loads them in order, two at a time, past one that fails", async () => {
+    hold(["/a", "/b", "/c", "/d"]);
+    expect(asked).toEqual(["/a", "/b"]);
+
+    await settle("/b", "fail");
+    expect(asked).toEqual(["/a", "/b", "/c"]);
+    await settle("/a");
+    expect(asked).toEqual(["/a", "/b", "/c", "/d"]);
+  });
+
+  it("keeps the ones still wanted and lets go of the rest", async () => {
+    const { rerender } = hold(["/a", "/b"]);
+    await settle("/a");
+    await settle("/b");
+
+    rerender({ urls: ["/b", "/c"] });
+    expect(asked).toEqual(["/a", "/b", "/c"]);
+
+    rerender({ urls: ["/a", "/b"] });
+    await settle("/c", "fail");
+    expect(asked).toEqual(["/a", "/b", "/c", "/a"]);
+  });
+
+  it("stops the loads nobody wants any more, so the next ones start at once", async () => {
+    const { rerender } = hold(["/a", "/b", "/c"]);
+
+    rerender({ urls: ["/x", "/y"] });
+    await act(async () => {});
+
+    expect(asked).toEqual(["/a", "/b", "/x", "/y"]);
+  });
+
+  it("holds a few at most", async () => {
+    const urls = Array.from({ length: MOST_HELD + 3 }, (_, n) => `/${n}`);
+    hold(urls);
+
+    for (const url of urls) await settle(url);
+
+    expect(asked).toEqual(urls.slice(0, MOST_HELD));
+  });
+});

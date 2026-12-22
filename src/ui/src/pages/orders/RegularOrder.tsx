@@ -3,45 +3,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
 import type { OrderPage } from "../../api/orders";
-import { getListing } from "../../api/listings";
-import { galleryPicture, isMockup, mediaKind } from "../../media";
+import { orderListingQuery } from "../../api/queries";
 import { useData } from "../../shell/query";
-import type { MediaEntry, TemplateMediaEntry } from "../../types";
+import { itemPictures } from "./mainPictures";
 import { monthDay } from "./orderText";
 import { BUYER, BUYER_WRAP, CAPTION, FACTS, FIGURE, LINK } from "./ui";
-
-function useListingGallery(listing: string | null) {
-  const detail = useData({
-    queryKey: ["order-listing", listing],
-    queryFn: () => getListing(listing ?? ""),
-    enabled: Boolean(listing),
-  }).data;
-  return listing && detail ? { listing, detail } : null;
-}
-
-function orderImages(
-  gallery: ReturnType<typeof useListingGallery>,
-  variant: string | null,
-  etsyImage: string | null | undefined,
-  size: "tile" | "editor",
-) {
-  if (!gallery) return [etsyImage];
-  const { detail } = gallery;
-  const choices = (variant ?? "").split(" · ").map((choice) =>
-    choice
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, ""),
-  );
-  const matching = detail.media.filter(
-    (entry): entry is TemplateMediaEntry =>
-      isMockup(entry) && entry.colour != null && choices.includes(entry.colour),
-  );
-  const swatch = matching.find((entry) => entry.template === detail.etsy.variation_images);
-  const cover = detail.media.find((entry) => mediaKind(entry) === "image");
-  const picture = (entry: MediaEntry) => galleryPicture(detail, entry, { size, layers: false });
-  return [swatch && picture(swatch), ...matching.map(picture), etsyImage, cover && picture(cover)];
-}
 
 export function ItemPicture({
   listing,
@@ -57,9 +23,9 @@ export function ItemPicture({
   size?: "tile" | "editor";
 }) {
   const [failed, setFailed] = useState<string[]>([]);
-  const gallery = useListingGallery(listing);
-  const source = orderImages(gallery, variant, imageUrl, size).find(
-    (url) => url && !failed.includes(url),
+  const detail = useData({ ...orderListingQuery(listing ?? ""), enabled: Boolean(listing) }).data;
+  const source = itemPictures(detail, { variant, listing_image_url: imageUrl ?? null }, size).find(
+    (url) => !failed.includes(url),
   );
   return source ? (
     <img

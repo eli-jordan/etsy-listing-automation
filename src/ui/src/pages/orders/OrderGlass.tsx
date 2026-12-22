@@ -6,7 +6,7 @@ import { useAppConfig } from "../../api/appConfig";
 import { isCustomOrder, type OrderPage } from "../../api/orders";
 import { HeadMore } from "../../components/ui/HeadMore";
 import { GlassDetail, PANEL } from "../../phone/GlassDetail";
-import { mockupOf, versionFile } from "./versionUrls";
+import { designShown } from "./mainPictures";
 import { etsyConversationUrl, etsyOrderUrl } from "./links";
 import { printifyOrderLink } from "./nextPress";
 import { ItemPicture } from "./RegularOrder";
@@ -33,12 +33,11 @@ function hero(page: OrderPage): { picture: ReactNode; className: string } {
     );
     return { picture, className: "bg-surface" };
   }
-  const { order } = page.custom;
-  const current = order.versions.find((version) => version.id === order.current_version);
-  const mockup = current ? mockupOf(page, current) : null;
-  if (mockup) return { picture: <img className={PHOTO} src={mockup} alt="" />, className: "" };
-  if (!current) return { picture: null, className: "bg-surface" };
-  const picture = <img className={ART} src={versionFile(order, current, "editor")} alt="" />;
+  const [shown] = designShown(page).versions;
+  if (!shown) return { picture: null, className: "bg-surface" };
+  if (shown.mockup)
+    return { picture: <img className={PHOTO} src={shown.mockup} alt="" />, className: "" };
+  const picture = <img className={ART} src={shown.design} alt="" />;
   return { picture, className: CHECKER };
 }
 
