@@ -143,7 +143,7 @@ def test_a_change_request_within_the_free_revisions_starts_the_edit(
     assert (read.by, read.messages, read.action, read.change_notes) == (
         "ai",
         ["m1"],
-        "Revision 1 of 2 free: the design agent edits it",
+        "Uses 1 of 2 free revisions: the design agent edits it",
         "Make the collar red.",
     )
     assert _reading(workspace, "m1") == Reading("changes", read.action, by_seller=False)

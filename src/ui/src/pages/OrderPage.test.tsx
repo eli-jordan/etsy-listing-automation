@@ -11,6 +11,7 @@ import {
   presentation,
   timelineEntry,
   TWO_VERSIONS,
+  choosingPage,
 } from "../test/orders";
 import { renderAt } from "../test/router";
 import { must } from "../test/helpers";
@@ -62,7 +63,7 @@ describe("the Next card", () => {
     ["Proof sent", { label: "Send a reminder now", does: "etsy" as const }, []],
     [
       "Review revision",
-      { label: "Send revision 1 for approval", does: "etsy" as const },
+      { label: "Send the revision for approval", does: "etsy" as const },
       ["Edit again"],
     ],
     [
@@ -627,7 +628,7 @@ describe("the timeline", () => {
         message: "Could his collar be red?",
         reading: {
           classification: "changes",
-          action: "Revision 1 of 2 free: the design agent edits it",
+          action: "Uses 1 of 2 free revisions: the design agent edits it",
         },
       },
       "2026-12-02T14:30:00Z",
@@ -636,7 +637,7 @@ describe("the timeline", () => {
 
     expect(await screen.findByText("Changes requested")).toBeInTheDocument();
     expect(
-      screen.getByText("→ Revision 1 of 2 free: the design agent edits it"),
+      screen.getByText("→ Uses 1 of 2 free revisions: the design agent edits it"),
     ).toBeInTheDocument();
   });
 
@@ -653,6 +654,22 @@ describe("the timeline", () => {
       "src",
       expect.stringContaining("versions%2Fv1.png"),
     );
+  });
+
+  it("calls the versions beside an entry what the design calls them", async () => {
+    const run = timelineEntry(
+      "agent_run",
+      { title: "Design agent run · 2 versions", versions: ["v1", "v2"] },
+      "2026-12-02T14:17:00Z",
+    );
+    renderOrderPage({ ...choosingPage(), entries: [run] });
+
+    const entry = must((await screen.findByText("Design agent run · 2 versions")).closest("li"));
+    const pictures = within(entry).getAllByRole("button");
+    expect(pictures.map((picture) => picture.getAttribute("aria-label"))).toEqual([
+      "View Candidate A full size",
+      "View Candidate B full size",
+    ]);
   });
 
   it("links to the Etsy order when the conversation is unknown", async () => {

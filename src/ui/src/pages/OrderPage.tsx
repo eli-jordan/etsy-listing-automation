@@ -109,6 +109,7 @@ function OrderView({ receipt, stepped }: { receipt: number; stepped: boolean }) 
       receipt={receipt}
       conversationId={page.conversation_id}
       rerun={custom !== null}
+      versionLabels={custom?.custom.presentation.version_labels ?? {}}
       place={phone ? "phone" : "desktop"}
     />
   );

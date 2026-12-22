@@ -4,6 +4,7 @@ transition table allows. The words each status reads with are
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -64,10 +65,14 @@ def _blocked(cause: BlockCause, resume: Status, problems: list[str] | None = Non
     return custom_part("blocked", blocked_reason=reason)
 
 
+def _version(version: str, *, hours: float) -> Version:
+    return Version(id=version, model="gpt-image-2", made_at=PRESENTED_AT + timedelta(hours=hours))
+
+
 _SENT_V1 = {
     "versions": [
         Version(id="v1", model="gpt-image-2", made_at=PRESENTED_AT, role="sent"),
-        Version(id="v2", model="gpt-image-2", made_at=PRESENTED_AT + timedelta(hours=1)),
+        _version("v2", hours=1),
     ],
     "current_version": "v2",
     "proofs_sent": [ProofSent(at=PRESENTED_AT, version="v1")],
@@ -132,6 +137,17 @@ def test_the_button_names_the_revision_that_goes() -> None:
         "v2": "Send Revision 1 to Hannah",
     }
     assert _button(shown) == "Send Revision 1 to Hannah"
+
+
+@pytest.mark.parametrize("sent", range(4))
+def test_a_revision_goes_by_its_own_name_alone(sent: int) -> None:
+    """One change request can get two versions, so the revisions sent count something else."""
+    versions = [*_SENT_V1["versions"], _version("v3", hours=2)]
+    changed = _SENT_V1 | {"versions": versions, "current_version": "v3", "revisions_used": sent}
+    shown = _choosing(custom_part("awaiting_review", **changed))
+
+    said = [shown.next.title, shown.next.body, _button(shown), shown.tools.revision_line]
+    assert re.findall(r"[Rr]evision \d+", " ".join(map(str, said))) == ["Revision 2"]
 
 
 def test_the_button_of_a_buyer_with_no_known_name_still_says_who() -> None:

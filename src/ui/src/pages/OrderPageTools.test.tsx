@@ -98,7 +98,7 @@ function revision(over: Parameters<typeof orderPage>[0] = {}, tools: Tools = {})
       presentation: presentation({
         label: "Review revision",
         version_labels: { v1: "Revision 0", v2: "Revision 1", v3: "Revision 2" },
-        tools: { revision_line: "Sending the result uses revision 1 of 2 free.", ...tools },
+        tools: { revision_line: "Sending the result uses 1 of 2 free revisions.", ...tools },
       }),
     },
   );
@@ -352,7 +352,7 @@ describe("the Design editor", () => {
   });
 
   it("counts revisions in its footer as the server words it", async () => {
-    const line = "Sending the result uses revision 3, the first past the 2 free, at no extra cost.";
+    const line = "Sending the result goes past the 2 free revisions, at no extra cost.";
     const { editor } = await openDesignEditor(
       revision({ revisions_used: 2 }, { revision_line: line }),
     );

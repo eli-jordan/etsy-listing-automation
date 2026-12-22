@@ -95,17 +95,19 @@ function TimelineItem({
   entry,
   receipt,
   rerun,
+  versionLabels,
 }: {
   entry: TimelineEntry;
   receipt: number;
   rerun: boolean;
+  versionLabels: Record<string, string>;
 }) {
   const versions = entry.versions ?? [];
   const photos = entry.photos ?? [];
   const [open, setOpen] = useState<number | null>(null);
   const [actualSize, setActualSize] = useState(false);
   const pictures: (LightboxItem & { thumbnail: string; alt: string })[] = [
-    ...versions.map((id) => ({ path: `versions/${id}.png`, alt: id })),
+    ...versions.map((id) => ({ path: `versions/${id}.png`, alt: versionLabels[id] ?? id })),
     ...photos,
   ].map(({ path, alt }) => {
     const thumbnail = orderImageUrl(receipt, path, "thumbnail");
@@ -272,12 +274,15 @@ export function Timeline({
   receipt,
   conversationId,
   rerun,
+  versionLabels,
   place,
 }: {
   entries: TimelineEntry[];
   receipt: number;
   conversationId: number | null | undefined;
   rerun: boolean;
+  /** Version id → its name on the page. */
+  versionLabels: Record<string, string>;
   place: TimelinePlace;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -341,7 +346,13 @@ export function Timeline({
               <span className="ox-tl__date eyebrow mx-0 mt-0 mb-2 ml-[38px] block">{day}</span>
               <ol className="m-0 list-none p-0">
                 {entries.map((entry) => (
-                  <TimelineItem key={entry.id} entry={entry} receipt={receipt} rerun={rerun} />
+                  <TimelineItem
+                    key={entry.id}
+                    entry={entry}
+                    receipt={receipt}
+                    rerun={rerun}
+                    versionLabels={versionLabels}
+                  />
                 ))}
               </ol>
             </li>

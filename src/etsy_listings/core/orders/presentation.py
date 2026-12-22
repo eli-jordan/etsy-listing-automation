@@ -272,15 +272,15 @@ def _revision_line(order: CustomPart, settings: CustomDesignsSettings) -> str:
     if not order.proofs_sent:
         return "Free until the first proof is sent."
     left = transitions.revisions(order, settings)
-    uses = f"Sending the result uses revision {left.next}"
     if left.next_is_free:
-        return f"{uses} of {left.free} free."
-    if left.next_is_first_extra:
-        return f"{uses}, the first past the {left.free} free, at no extra cost."
-    return f"{uses}, past the {left.free} free."
+        return f"Sending the result uses {left.next} of {left.free} free revisions."
+    past = f"Sending the result goes past the {left.free} free revisions"
+    return f"{past}, at no extra cost." if left.next_is_first_extra else f"{past}."
 
 
 def _version_labels(order: CustomPart) -> dict[str, str]:
+    """A version's number is its own: it counts the versions made, not the revisions sent, which
+    a card counts in words that name no version."""
     first = order.proofs_sent[0] if order.proofs_sent else None
     labels: dict[str, str] = {}
     candidates = revisions = 0
@@ -359,10 +359,10 @@ def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) ->
             secondary=[NextTool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
         )
     left = transitions.revisions(order, settings)
-    revision, free, first_extra = left.next, left.free, left.next_is_first_extra
+    free = left.free
     if left.next_is_free:
-        uses = f"Sending it uses {revision} of {_possessive(name)} {free} free revisions."
-    elif first_extra:
+        uses = f"Sending it uses {left.next} of {_possessive(name)} {free} free revisions."
+    elif left.next_is_first_extra:
         uses = (
             f"{name} has used the {free} free revisions. The message says this one comes at no "
             "additional cost, but further revisions will cost extra."
@@ -370,9 +370,9 @@ def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) ->
     else:
         uses = f"{name} has used the {free} free revisions, so this one is extra."
     return NextCard(
-        title=f"Check revision {revision}, then send it to {name}",
-        body=f"Revision {revision} answers {_possessive(name)} change request. {uses}",
-        primary=NextAction(label=named or f"Send revision {revision} for approval", does="etsy"),
+        title=f"Check the revision, then send it to {name}",
+        body=f"It answers {_possessive(name)} change request. {uses}",
+        primary=NextAction(label=named or "Send the revision for approval", does="etsy"),
         secondary=[_EDIT_AGAIN, _ADJUST_MOCKUP],
     )
 
