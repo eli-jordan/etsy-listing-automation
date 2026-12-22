@@ -154,3 +154,50 @@ def test_a_retry_may_be_cancelled_and_try_again_starts_the_count_afresh(
     assert fresh is not None
     assert (fresh.state, fresh.attempts, fresh.first_failed_at) == ("approved", 0, None)
     assert outbox.outgoing(workspace, RECEIPT, now=NOW + timedelta(seconds=40)) is None
+
+
+def _sent_unseen(workspace: Workspace) -> None:
+    """A send the tab couldn't read back, such as a buyer's first message."""
+    outbox.approve(workspace, RECEIPT, "shipped", TEXT, now=NOW)
+    outbox.claim(workspace, RECEIPT, now=NOW)
+    outbox.report_sent(workspace, RECEIPT, None, now=NOW)
+
+
+def test_a_send_never_read_back_asks_the_seller_to_check_it_after_an_hour(
+    workspace: Workspace,
+) -> None:
+    _sent_unseen(workspace)
+    hour = NOW + outbox.CONFIRM_WITHIN
+
+    waiting = outbox.outgoing(workspace, RECEIPT, now=hour - timedelta(seconds=1))
+    unseen = outbox.outgoing(workspace, RECEIPT, now=hour)
+
+    assert waiting is not None
+    assert waiting.state == "sent"
+    assert outbox.on_its_way(workspace, now=hour - timedelta(seconds=1)).keys() == {RECEIPT}
+    assert unseen is not None
+    assert (unseen.state, unseen.maybe_sent, unseen.error) == ("failed", True, outbox.UNSEEN)
+    assert outbox.given_up(workspace, now=hour) == {RECEIPT}
+    assert outbox.on_its_way(workspace, now=hour) == {}
+
+
+def test_a_send_never_read_back_may_be_put_aside(workspace: Workspace) -> None:
+    _sent_unseen(workspace)
+    hour = NOW + outbox.CONFIRM_WITHIN
+
+    outbox.cancel(workspace, RECEIPT, now=hour)
+
+    assert outbox.outgoing(workspace, RECEIPT, now=hour) is None
+    assert outbox.given_up(workspace, now=hour) == frozenset()
+
+
+def test_trying_a_send_never_read_back_again_approves_it_anew(workspace: Workspace) -> None:
+    _sent_unseen(workspace)
+    hour = NOW + outbox.CONFIRM_WITHIN
+
+    outbox.approve(workspace, RECEIPT, "shipped", TEXT, now=hour)
+
+    again = outbox.outgoing(workspace, RECEIPT, now=hour)
+    assert again is not None
+    assert again.state == "approved"
+    assert outbox.given_up(workspace, now=hour) == frozenset()

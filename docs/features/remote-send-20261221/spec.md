@@ -77,8 +77,10 @@ buyer*) in a background tab, checks the page is that order's, attaches and fills
 reads the conversation back and reports the message it found, then takes the next approved
 message straight away. The read-back is what marks the follow-up sent or moves the custom order,
 as the seller's own send would. When the tab couldn't read it back (a ship-by note, a first
-message), the extension checks the conversation every minute, for up to ten minutes, until the
-message is there; the order reads *Sent, checking Etsy* until then. A failure is reported with
+message), the extension checks the conversation every minute, for up to an hour (a PC that
+sleeps through part of it still gets its checks after), until the message is there; the order
+reads *Sent, checking Etsy* until then. One still not there after the hour reads as *Couldn't
+confirm* and waits for the seller, who can open the conversation, try again or put it aside. A failure is reported with
 Etsy's words: only an alert Etsy shows after the press counts as its answer, and only when the
 conversation doesn't show the message a moment later; a message the conversation shows marked
 as not sent is a refusal too. A tab whose page never loaded sent nothing. Before pressing Send in

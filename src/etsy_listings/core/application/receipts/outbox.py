@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Final, Literal
 
 from pydantic import BaseModel
@@ -41,6 +42,10 @@ RETRY_FIRST: Final = timedelta(minutes=1)
 """The first retry's wait; each one after waits twice as long as the last."""
 RETRY_FOR: Final = timedelta(minutes=30)
 """From the first failure: the last retry goes then, and a failure after it is given up."""
+CONFIRM_WITHIN: Final = timedelta(hours=1)
+"""A send the tab couldn't read back is watched for this long; one the conversation still
+doesn't show then waits for the seller to check it."""
+UNSEEN: Final = "Sent, but Etsy's conversation doesn't show it: check it before trying again."
 
 
 class Outgoing(BaseModel):
@@ -67,6 +72,8 @@ class Outgoing(BaseModel):
     first_failed_at: datetime | None = None
     retry_at: datetime | None = None
     """When a ``retrying`` message goes back to the extension."""
+    put_aside: bool = False
+    """A send never read back that the seller settled themselves."""
 
     def shown(self, now: datetime) -> Outgoing:
         """A claim past :data:`CLAIM_TIMEOUT` with no report reads as failed, maybe sent."""
@@ -157,13 +164,21 @@ def cancel(workspace: Workspace, receipt: int, *, now: datetime) -> None:
 
     def drop(box: _Outbox) -> _Outbox:
         current = _of(box, receipt)
-        if current is None or current.state == "sent":
-            return box
-        if current.shown(now).state == "sending":
+        if current is not None and current.shown(now).state == "sending":
             raise ConflictError("The extension is sending this order's message now.")
-        return _without(box, receipt)
+        return _settled(box, receipt)
 
     _change(workspace, receipt, drop, now)
+
+
+def _settled(box: _Outbox, receipt: int) -> _Outbox:
+    """The receipt's message on its way dropped; a send never read back is put aside, so what
+    was sent stays on record."""
+    current = _of(box, receipt)
+    if current is None or current.state != "sent":
+        return _without(box, receipt)
+    aside = current.model_copy(update={"put_aside": True})
+    return _Outbox(outgoing=[aside if o is current else o for o in box.outgoing])
 
 
 def approved(workspace: Workspace, *, now: datetime) -> list[Outgoing]:
@@ -216,12 +231,14 @@ def withdraw(workspace: Workspace, receipt: int, kind: PanelKind, *, now: dateti
 
     if settled(_STORE.read(workspace, _Outbox())):
         _change(
-            workspace, receipt, lambda box: _without(box, receipt) if settled(box) else box, now
+            workspace, receipt, lambda box: _settled(box, receipt) if settled(box) else box, now
         )
 
 
 def _waiting(record: Outgoing, now: datetime) -> bool:
-    return record.shown(now).state in ("approved", "retrying", "failed")
+    """Not being sent: approved, retrying or failed, or sent and not put aside."""
+    state = record.shown(now).state
+    return state != "sending" and not (state == "sent" and record.put_aside)
 
 
 def report_sent(
@@ -242,7 +259,7 @@ def report_sent(
             workspace, receipt, message, inserted=current.kind, reported=True, at=now, approved=True
         )
     if message is None:
-        send_watch.watch_send(workspace, receipt, now=now)
+        send_watch.watch_send(workspace, receipt, now=now, watch_for=CONFIRM_WITHIN)
     done = current.model_copy(
         update={
             "state": "sent",
@@ -306,10 +323,28 @@ def outgoing(workspace: Workspace, receipt: int, *, now: datetime) -> Outgoing |
     current = _of(_STORE.read(workspace, _Outbox()), receipt)
     if current is None:
         return None
-    if current.state != "sent":
-        return current.shown(now)
-    found = load(workspace, receipt)
-    return current if found is not None and not _read_back(found.conversation, current) else None
+    return _as_now(current, lambda: ConversationStore(workspace).load(receipt), now)
+
+
+def _as_now(
+    record: Outgoing, conversation: Callable[[], Conversation], now: datetime
+) -> Outgoing | None:
+    """``record`` as the seller sees it now; ``None`` once it's read into the conversation or
+    put aside. A send unread after :data:`CONFIRM_WITHIN` waits for the seller."""
+    if record.state != "sent":
+        return record.shown(now)
+    if record.put_aside or _read_back(conversation(), record):
+        return None
+    if record.sent_at is None or now - record.sent_at < CONFIRM_WITHIN:
+        return record
+    return record.model_copy(
+        update={
+            "state": "failed",
+            "failed_at": record.sent_at + CONFIRM_WITHIN,
+            "error": UNSEEN,
+            "maybe_sent": True,
+        }
+    )
 
 
 def _read_back(conversation: Conversation, record: Outgoing) -> bool:
@@ -343,20 +378,22 @@ def on_its_way(workspace: Workspace, *, now: datetime) -> dict[int, Outgoing]:
 
 
 def _current(workspace: Workspace, now: datetime) -> dict[int, Outgoing]:
+    """Each order's latest message, as the seller sees it now."""
     box = _STORE.read(workspace, _Outbox())
     conversations = ConversationStore(workspace)
-    return {
-        o.receipt: shown
-        for o in box.outgoing
-        if (shown := o.shown(now)).state != "sent"
-        or not _read_back(conversations.load(o.receipt), o)
-    }
+    shown: dict[int, Outgoing] = {}
+    for receipt in dict.fromkeys(o.receipt for o in box.outgoing):
+        record = _of(box, receipt)
+        assert record is not None, "the box holds one for this receipt"
+        found = _as_now(record, partial(conversations.load, receipt), now)
+        if found is not None:
+            shown[receipt] = found
+    return shown
 
 
 def given_up(workspace: Workspace, *, now: datetime) -> frozenset[int]:
     """The orders whose message failed for good: the seller decides what happens to it."""
-    box = _STORE.read(workspace, _Outbox())
-    return frozenset(o.receipt for o in box.outgoing if o.shown(now).state == "failed")
+    return frozenset(r for r, o in _current(workspace, now).items() if o.state == "failed")
 
 
 def delivered(workspace: Workspace, receipt: int) -> list[Delivered]:

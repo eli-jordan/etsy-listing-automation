@@ -42,11 +42,13 @@ class Watching:
     """A watched order has none known yet: the seller's send starts it, at the inbox's top."""
 
 
-def watch_send(workspace: Workspace, receipt: int, *, now: datetime) -> None:
-    """Watch the order's conversation from ``now`` until a new seller message is read; a second
-    press restarts the window."""
+def watch_send(
+    workspace: Workspace, receipt: int, *, now: datetime, watch_for: timedelta = WATCH_FOR
+) -> None:
+    """Watch the order's conversation from ``now`` until a new seller message is read, for at
+    most ``watch_for``; a second press restarts the window."""
     watch = _Watch(
-        receipt=receipt, until=now + WATCH_FOR, seller_messages=_sent(workspace, receipt)
+        receipt=receipt, until=now + watch_for, seller_messages=_sent(workspace, receipt)
     )
 
     def _add(record: _Watches) -> _Watches:
