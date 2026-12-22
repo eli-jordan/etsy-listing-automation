@@ -6,6 +6,7 @@ import { orderPageQuery } from "../api/queries";
 import { DEFERRED_PAGES } from "./deferredPages";
 import { queryClient } from "./query";
 
+const AHEAD = { ahead: true };
 const FRESH_MS = 5_000;
 /** An editor starts from its document as it was read, so an old one must not wait for it. */
 const KEEP_EDITOR_DOC_MS = 10_000;
@@ -24,12 +25,12 @@ export function prefetchPage(to: string): void {
   const [, kind, id = "", below] = to.split("/");
   if (!id || id === "new" || below) return;
   const name = decodeURIComponent(id);
-  if (kind === "orders") prefetch(orderPageQuery(Number(name)));
-  if (kind === "batches") prefetch(batchQuery(name));
+  if (kind === "orders") prefetch(orderPageQuery(Number(name), AHEAD));
+  if (kind === "batches") prefetch(batchQuery(name, AHEAD));
   if (kind === "listings" && !(to in code))
     prefetch({
       queryKey: ["listing-editor", name],
-      queryFn: () => getListing(name),
+      queryFn: () => getListing(name, AHEAD),
       gcTime: KEEP_EDITOR_DOC_MS,
     });
 }

@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fakeApi } from "../test/api";
 import { fakeListings, listingDetail } from "../test/listings";
+import { viewHeader } from "../telemetry/session";
 import { DEFERRED_PAGES } from "./deferredPages";
 import { prefetchPage, usePagePrefetch } from "./pagePrefetch";
 import { useEditorDoc } from "./query";
@@ -20,12 +21,17 @@ it.each([
   ["/listings/moon-phases", "/api/listings/moon-phases"],
   ["/orders/4271093384", "/api/orders/4271093384"],
   ["/batches/b1", "/api/batches/b1"],
-])("loads what the page at %s shows, once while it is fresh", async (to, path) => {
-  prefetchPage(to);
-  await waitFor(() => expect(asked()).toEqual([path]));
-  prefetchPage(to);
-  expect(asked()).toEqual([path]);
-});
+])(
+  "loads what the page at %s shows, once while it is fresh and timed for no page",
+  async (to, path) => {
+    prefetchPage(to);
+    await waitFor(() => expect(asked()).toEqual([path]));
+    prefetchPage(to);
+    expect(asked()).toEqual([path]);
+    const [header = ""] = Object.keys(viewHeader());
+    expect(fakeApi().taken[0]?.headers.has(header)).toBe(false);
+  },
+);
 
 it("asks for nothing a page without data of its own shows", () => {
   for (const to of ["/", "/listings", "/listings/new", "/batches/new", "/batches/staging/s1"])

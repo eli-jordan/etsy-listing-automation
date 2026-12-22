@@ -1,5 +1,14 @@
 import { fileUrl } from "./files";
-import { $api, ApiError, apiQuery, client, dataOf, formBody } from "./client";
+import {
+  $api,
+  ApiError,
+  apiQuery,
+  client,
+  dataOf,
+  formBody,
+  type ReadHow,
+  readHow,
+} from "./client";
 import type { components } from "./schema";
 
 export type StagingDetail = components["schemas"]["StagingDetail"];
@@ -52,8 +61,12 @@ export const rowPath = (id: string, row: string) => ({
 });
 
 /** One batch, shared by every page that shows it. */
-export const batchQuery = (id: string) =>
-  apiQuery($api.queryOptions("get", "/api/batches/{batch_id}", batchPath(id)));
+export const batchQuery = (id: string, how: ReadHow = {}) =>
+  apiQuery({
+    ...$api.queryOptions("get", "/api/batches/{batch_id}", batchPath(id)),
+    queryFn: ({ signal }) =>
+      dataOf(client.GET("/api/batches/{batch_id}", { ...batchPath(id), ...readHow(how), signal })),
+  });
 
 export function patchStaging(id: string, edit: Partial<StagingPatch>): Promise<StagingDetail> {
   return dataOf(
