@@ -9,9 +9,10 @@ from datetime import datetime
 from typing import Final, Literal, get_args
 
 from etsy_listings.core.application.follow_ups.messages import short_title
+from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.application.receipts.shown import ReceiptShown
-from etsy_listings.core.orders.ship_by import day_text, local_day
+from etsy_listings.core.orders.ship_by import PASSED, day_text, days_late, local_day, waits_to_ship
 from etsy_listings.core.workspace.workspace import Workspace
 
 Kind = Literal["orders", "follow_ups"]
@@ -55,6 +56,14 @@ class Need:
     kind: Kind
     detail: str = ""
     """Why, for a reason that has more to say than its name."""
+    variant: str = ""
+    """Colour and size as the order card shows them: "Ivory · L"; empty when unknown."""
+    ship_by: str = ""
+    """The ship-by day while the order still waits to ship: "27 Dec"; else empty."""
+    days_late: int = 0
+    """For a ship-by date at risk: how many days late it will ship, 0 if not known to be."""
+    image: str | None = None
+    """The first item's Etsy listing image, a public URL: the order card's picture."""
 
 
 def kind_of(reason: Reason) -> Kind:
@@ -62,19 +71,33 @@ def kind_of(reason: Reason) -> Kind:
 
 
 def needs_you(workspace: Workspace, *, now: datetime) -> list[Need]:
-    return [_need(shown) for shown in receipts.waiting_on_seller(workspace, now=now)]
+    images = sync_state(workspace).listing_images
+    shown = receipts.waiting_on_seller(workspace, now=now)
+    return [_need(one, images, now) for one in shown]
 
 
-def _need(shown: ReceiptShown) -> Need:
+def _need(shown: ReceiptShown, images: dict[int, str], now: datetime) -> Need:
     reason = _reason(shown)
     found = shown.receipt
+    shared = found.follow_up
+    first = shared.items[0] if shared.items else None
+    if found.order is not None:
+        variant = f"{found.order.variant.colour} · {found.order.variant.size}"
+    else:
+        variant = (first.variant if first else None) or ""
+    due = shared.due_to_ship
+    late = days_late(shared, now) if reason == "ship_by_risk" else 0
     return Need(
         receipt=found.receipt,
         first_name=found.buyer_first_name,
         item=_item(shown),
         reason=reason,
         kind=kind_of(reason),
-        detail=_late_detail(shown) if reason == "ship_by_risk" else "",
+        detail=_late_detail(shown, late) if reason == "ship_by_risk" else "",
+        variant=variant,
+        ship_by=day_text(local_day(due)) if due is not None and waits_to_ship(shared) else "",
+        image=images.get(first.listing_id) if first and first.listing_id else None,
+        days_late=late,
     )
 
 
@@ -102,10 +125,11 @@ def _reason(shown: ReceiptShown) -> Reason:
     return reason
 
 
-def _late_detail(shown: ReceiptShown) -> str:
-    due = shown.receipt.follow_up.due_to_ship
-    by = f" Ship by {day_text(local_day(due))}." if due is not None else ""
-    return f"{shown.ship_by_risk}.{by}"
+def _late_detail(shown: ReceiptShown, late: int) -> str:
+    """Why it may ship late; nothing when that is only that the day has passed, as the count of
+    days late says so."""
+    why = shown.ship_by_risk or ""
+    return "" if late and why == PASSED else why
 
 
 def _item(shown: ReceiptShown) -> str:

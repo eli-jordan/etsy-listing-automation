@@ -1,6 +1,6 @@
 ---
 name: verify-etsy-listings
-description: Drive the etsy-listings app the way the seller does (web UI, the `etsy-listings` CLI, the Studio assist Chrome extension) in a throwaway workspace against the real shop, T3 Code, Kittl, Kie and Marigold behind guards (or every service faked with --fake), and capture evidence. The seller starts it with /verify-etsy-listings to prove a change works in the real app, or to verify or screenshot a user-facing feature.
+description: Drive the etsy-listings app the way the seller does (web UI, the `etsy-listings` CLI, the Listings Chrome extension) in a throwaway workspace against the real shop, T3 Code, Kittl, Kie and Marigold behind guards (or every service faked with --fake), and capture evidence. The seller starts it with /verify-etsy-listings to prove a change works in the real app, or to verify or screenshot a user-facing feature.
 disable-model-invocation: true
 ---
 
@@ -62,7 +62,7 @@ It goes through these steps in order:
 1. It rebuilds `src/ui/dist` when it is missing or older than `src/ui`, and stamps the build.
 2. It copies `tests/fixtures/workspace` to `<runs>/<run>/workspace` and seeds it (`scripts/seed.py`). [features/README.md](features/README.md) lists the seed.
 3. A real run takes the run lock, copies the live config and sign-in, gives `take-a-hike-classic` a print-size synthetic design and `take-a-hike` a print-size sample (`s1`, "Biscuit", answered with a pet photo and a name) so both can deploy as drafts and a real Generate has a subject, and adds a T3 project titled `verify-etsy-listings <run> (safe to remove)`.
-4. With `--extension`, it builds Studio assist into `<runs>/<run>/extension` and points the build at the run's app.
+4. With `--extension`, it builds the Listings extension into `<runs>/<run>/extension` and points the build at the run's app.
 5. It starts the server detached and waits until `/api/health` names the throwaway workspace and `/api/listings` lists both seeded listings, then starts headless Chromium with a DevTools port. A real run leaves its T3 project for Admin's Set up: run `journeys/real_t3_setup.py` before any journey that starts a design run (the others call it when needed).
 
 `<runs>` is Python's temp folder plus `verify-etsy-listings`; under cygwin that is `C:\cygwin64\tmp\verify-etsy-listings`. Launch prints the app URL, workspace, evidence folder and PIDs, ending with `export VERIFY_RUN=<run>`. Later commands act on `--run NAME`, else `$VERIFY_RUN`, else the newest live run. Shell state does not carry between agent tool calls, so pass `--run` each time. A launch that fails cleans up what it started.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client, dataOf } from "../api/client";
+import type { operations } from "../api/schema";
 import {
   devicePath,
   lookupDevice,
@@ -11,6 +12,7 @@ import {
 import {
   announcePushChanged,
   currentSubscription,
+  deviceName,
   keyBytes,
   pushSupport,
   readyRegistration,
@@ -18,10 +20,18 @@ import {
 } from "./support";
 import { errorMessage } from "../errors";
 
+/** The simulator's sample notifications, one of each kind (`core/push/samples.py`). */
+export type SampleKind =
+  operations["send_sample_api_push_devices__device_id__sample__kind__post"]["parameters"]["path"]["kind"];
+
 export type PushState = "loading" | "unsupported" | "browser" | "denied" | "off" | "on";
 
-/** What the server calls a device turned on from here (interactions, *Admin → Notifications*). */
-const DEVICE_NAME = "iPhone";
+/** What the server calls a device turned on from here (interactions, *Admin → Notifications*):
+ * "iPhone", "Mac", "PC" and so on. */
+function serverName(): string {
+  const name = deviceName();
+  return name === "device" ? "Device" : name;
+}
 
 /** This device's subscription as the server knows it: its id, or null after dropping a
  * subscription the server has forgotten (technical design, *Push module*). */
@@ -40,7 +50,7 @@ async function subscribeAndSave(publicKey: Promise<string>): Promise<PushDevice>
     userVisibleOnly: true,
     applicationServerKey: keyBytes(await publicKey),
   });
-  const body = { subscription: subscription.toJSON() as PushSubscriptionBody, name: DEVICE_NAME };
+  const body = { subscription: subscription.toJSON() as PushSubscriptionBody, name: serverName() };
   return dataOf(client.POST("/api/push/devices", { body }));
 }
 
@@ -163,6 +173,19 @@ export function usePush({ devices: listDevices = true } = {}) {
     return delivery;
   }, [thisDevice, forget]);
 
+  /** A buyer simulator's made-up push of one kind, to this device alone. */
+  const sample = useCallback(
+    async (kind: SampleKind): Promise<PushDelivery | null> => {
+      if (!thisDevice) return null;
+      return dataOf(
+        client.POST("/api/push/devices/{device_id}/sample/{kind}", {
+          params: { path: { device_id: thisDevice, kind } },
+        }),
+      );
+    },
+    [thisDevice],
+  );
+
   const remove = useCallback(
     async (id: string) => {
       await removeDevice(id);
@@ -171,5 +194,17 @@ export function usePush({ devices: listDevices = true } = {}) {
     [forget],
   );
 
-  return { state, devices, thisDevice, error, busy, turnOn, turnOff, checkAgain, test, remove };
+  return {
+    state,
+    devices,
+    thisDevice,
+    error,
+    busy,
+    turnOn,
+    turnOff,
+    checkAgain,
+    test,
+    sample,
+    remove,
+  };
 }

@@ -1,4 +1,4 @@
-// The message the order sends next, last in its timeline (ADR-0079): the draft to edit and
+// The message the order sends next, last in its timeline (ADR-0080): the draft to edit and
 // send, then the approved message on its way through the extension, until the conversation
 // shows it.
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
@@ -34,7 +34,7 @@ import {
 import "./send.css";
 import { useReceiptAction } from "./useOrderPage";
 
-const EXTENSION = "Studio assist";
+const EXTENSION = "The Listings extension";
 
 const FOLLOW_UPS: readonly MessageKind[] = [
   "ship-by-extended",

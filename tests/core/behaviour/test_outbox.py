@@ -1,4 +1,4 @@
-"""The outbox's clock (ADR-0079): a claim nobody reports on reads as *couldn't confirm* after
+"""The outbox's clock (ADR-0080): a claim nobody reports on reads as *couldn't confirm* after
 five minutes, and the extension reads as online while its last poll is under three minutes
 old."""
 

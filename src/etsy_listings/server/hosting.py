@@ -45,6 +45,12 @@ from etsy_listings.server.simulator_dev import serve_development
 SIMULATOR_HOST = "127.0.0.1"
 TELEMETRY_VAR = "ETSY_LISTINGS_TELEMETRY"
 """``off`` records no timings (ADR-0076)."""
+SHUTDOWN_GRACE_SECONDS = 3
+"""How long Ctrl-C waits for open requests before closing them. An open page's
+live-update stream never ends by itself, so without a limit the lifespan
+shutdown never ran and the service manager killed the server mid-stop
+(a backup started in that window could not even launch restic). Pages
+reconnect their streams once the server is back."""
 _WARM_BATCH_LIMIT = 5
 _WARM_HERO_PER_BATCH = 3
 logger = logging.getLogger(__name__)
@@ -128,16 +134,17 @@ def serve(
     _start_workspace_warmup(workspace)
     app = create_app(workspace, timed_jobs=server_jobs, push_sender=WebPushSender(workspace))
     with timings(workspace, "server"):
-        uvicorn.run(app, host=host, port=port)
+        uvicorn.run(app, host=host, port=port, timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS)
 
 
-def serve_simulator(
+def serve_simulator(  # noqa: PLR0913 -- each argument is one of the command's options
     workspace: Workspace,
     *,
     port: int,
     host: str = SIMULATOR_HOST,
     push: bool = False,
     static: bool = False,
+    pin_agent: bool = False,
 ) -> None:
     """The buyer simulator: this machine only unless ``host`` says otherwise (``0.0.0.0`` for
     a phone on the network), fake Etsy and Printify kept in ``workspace``, the real timed jobs,
@@ -152,7 +159,12 @@ def serve_simulator(
         clients=simulator_clients(workspace.root, base_url),
         context_factory=local_only_context,
         timed_jobs=server_jobs,
-        simulator=SimulatorMode(base_url=base_url, page=SIMULATOR_PAGE),
+        simulator=SimulatorMode(
+            base_url=base_url,
+            page=SIMULATOR_PAGE,
+            seed_pin_week=not pin_agent,
+            pin_agent=pin_agent,
+        ),
         push_sender=WebPushSender(workspace) if push else NoSender(),
     )
     ui = SIMULATOR_PAGE.parents[1]
@@ -163,7 +175,15 @@ def serve_simulator(
             and (ui / "scripts/simulator/start.mjs").is_file()
         ):
             serve_development(
-                uvicorn.Config(app, host=SIMULATOR_HOST, port=0), ui, port, LOCAL_CLI_HOST
+                uvicorn.Config(
+                    app,
+                    host=SIMULATOR_HOST,
+                    port=0,
+                    timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
+                ),
+                ui,
+                port,
+                LOCAL_CLI_HOST,
             )
         else:
-            uvicorn.run(app, host=host, port=port)
+            uvicorn.run(app, host=host, port=port, timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS)

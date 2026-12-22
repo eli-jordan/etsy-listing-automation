@@ -539,7 +539,7 @@ def test_state_db_applies_full_sync_wal_pragmas_and_meta_table(workspace_root: P
     assert sync == 2  # FULL
     assert fk == 1
     assert temp == 2  # MEMORY
-    assert version == len(STATE_MIGRATIONS) == 4
+    assert version == len(STATE_MIGRATIONS) == 5
     assert row == ("pr4",)
     assert {
         "meta",
@@ -646,7 +646,7 @@ def test_state_db_migrates_v1_database_to_v2_and_enforces_constraints(tmp_path: 
 
     upgraded = state_db_at(path)
     with upgraded.read() as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == len(STATE_MIGRATIONS)
         assert conn.execute("SELECT value FROM meta WHERE key = 'kept'").fetchone() == ("v1",)
 
     with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
@@ -775,7 +775,7 @@ def test_state_db_migrates_v2_database_to_v3_with_cascade_and_index(tmp_path: Pa
 
     upgraded = state_db_at(path)
     with upgraded.read() as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == len(STATE_MIGRATIONS)
         assert kv_get(conn, KV_SCHEDULE) == '{"kept": true}'
         indexes = {
             row[0]
@@ -914,7 +914,7 @@ def test_state_db_migrates_v3_database_to_v4_with_orders_events_and_conversation
 
     upgraded = state_db_at(path)
     with upgraded.read() as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == len(STATE_MIGRATIONS)
         assert conn.execute(
             "SELECT payload_json FROM proposals WHERE listing_name = ?", ("cedar",)
         ).fetchone() == ("{}",)
@@ -965,6 +965,86 @@ def test_state_db_migrates_v3_database_to_v4_with_orders_events_and_conversation
         export_state_tables(path, tmp_path / "out.db", ("order_events",))
     with pytest.raises(ValueError, match="not exportable"):
         export_state_tables(path, tmp_path / "out.db", ("conversations",))
+
+
+def test_state_db_migrates_v4_database_to_v5_with_the_pinterest_tables(tmp_path: Path) -> None:
+    path = tmp_path / "state.db"
+    v4_db = WorkspaceDb(
+        path,
+        role="state",
+        synchronous="FULL",
+        migrations=STATE_MIGRATIONS[:4],
+        recover_on_corrupt=False,
+    )
+    with v4_db.write() as conn:
+        conn.execute(
+            "INSERT INTO batches (id, created_at, label, status, payload_json) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("b1", "2026-12-20T00:00:00+00:00", "Christmas", "open", "{}"),
+        )
+    close_all_dbs()
+
+    upgraded = state_db_at(path)
+    with upgraded.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert conn.execute("SELECT label FROM batches WHERE id = 'b1'").fetchone() == (
+            "Christmas",
+        )
+        tables = {
+            row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
+        indexes = {
+            row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
+        }
+    assert {"pinterest_weeks", "pinterest_pins", "pinterest_boards", "pinterest_seo"} <= tables
+    assert {"idx_pinterest_pins_week", "idx_pinterest_pins_listing_status"} <= indexes
+
+    with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
+        conn.execute(
+            "INSERT INTO pinterest_pins (id, week_id, slot_at, listing_name, status, "
+            "payload_json) VALUES (?, ?, ?, ?, ?, ?)",
+            ("2026-12-28-1", "2026-12-28", None, "moss", "pending", "{}"),
+        )
+
+
+def test_the_pinterest_tables_export_without_buyer_data(tmp_path: Path) -> None:
+    source = tmp_path / "state.db"
+    with state_db_at(source).write() as conn:
+        conn.execute(
+            "INSERT INTO pinterest_weeks (id, status, thread_id, created_at, payload_json) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("2026-12-28", "ready", "t-1", "2026-12-26T09:00:00", "{}"),
+        )
+        conn.execute(
+            "INSERT INTO pinterest_boards (name, payload_json) VALUES (?, ?)",
+            ("Christmas shirts", "{}"),
+        )
+    close_all_dbs()
+
+    tables = ("pinterest_weeks", "pinterest_pins", "pinterest_boards", "pinterest_seo")
+    export_state_tables(source, tmp_path / "out.db", tables)
+
+    with state_db_at(tmp_path / "out.db").read() as conn:
+        assert conn.execute("SELECT id, status FROM pinterest_weeks").fetchall() == [
+            ("2026-12-28", "ready")
+        ]
+        assert conn.execute("SELECT name FROM pinterest_boards").fetchall() == [
+            ("Christmas shirts",)
+        ]
+
+
+def test_the_cache_keeps_pinterest_signals(tmp_path: Path) -> None:
+    db = cache_db_at(tmp_path / "cache.db")
+    with db.write() as conn:
+        conn.execute(
+            "INSERT INTO pinterest_signals (listing_id, created_at, views, favourites, "
+            "fetched_at) VALUES (?, ?, ?, ?, ?)",
+            (4630158848, 1796000000, 120, 9, 1798000000),
+        )
+    with db.read() as conn:
+        assert conn.execute("SELECT views, favourites FROM pinterest_signals").fetchall() == [
+            (120, 9)
+        ]
 
 
 def test_close_all_dbs_serializes_against_active_worker_queries(tmp_path: Path) -> None:

@@ -1,4 +1,4 @@
-# ADR-0079: Send the messages the seller approves from the extension
+# ADR-0080: Send the messages the seller approves from the extension
 
 Status: accepted. First recorded 2026-12-21 for
 [sending from the order's timeline](../features/remote-send-20261221/spec.md). Supersedes

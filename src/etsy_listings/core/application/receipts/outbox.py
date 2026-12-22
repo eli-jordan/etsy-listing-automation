@@ -1,5 +1,5 @@
 """The messages the seller approved on the order's timeline, one per receipt, for the extension
-to send on Etsy: ``approved → sending → sent | retrying | failed`` (ADR-0079).
+to send on Etsy: ``approved → sending → sent | retrying | failed`` (ADR-0080).
 
 Only an approved message the order still sends can be claimed, the extension claims before it
 presses Send, and only that claim's holder reports on it, so a message never goes twice."""

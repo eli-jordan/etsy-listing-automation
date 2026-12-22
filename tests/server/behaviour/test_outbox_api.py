@@ -1,4 +1,4 @@
-"""Sending from the order's timeline (ADR-0079): the seller approves the drafted message on the
+"""Sending from the order's timeline (ADR-0080): the seller approves the drafted message on the
 order page, the extension's poll picks it up, claims it once, sends it on Etsy and reports what
 it read back. Nothing here talks to Etsy: the tests play the extension."""
 

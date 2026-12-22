@@ -31,6 +31,7 @@ function renderAt(path: string) {
       <Route path="/batches/*" element={<p>batches content</p>} />
       <Route path="/admin" element={<p>admin content</p>} />
       <Route path="/orders/*" element={<p>orders content</p>} />
+      <Route path="/pinterest/*" element={<p>pinterest content</p>} />
     </Route>,
   );
   return render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
@@ -101,13 +102,14 @@ describe("AppShell", () => {
     expect(screen.getByText("editor content")).toBeInTheDocument();
   });
 
-  it("puts Batches after Listings, then the two template pages and Graphic components", () => {
+  it("puts Pinterest after Orders, then Batches, the two template pages and Graphic components", () => {
     renderAt("/");
     const names = screen.getAllByRole("link").map((link) => link.textContent);
     expect(names).toEqual([
       "Dashboard",
       "Listings",
       "Orders",
+      "Pinterest",
       "Batches",
       "Listing Templates",
       "Mockup Templates",
@@ -334,6 +336,10 @@ describe("the phone's tab bar", () => {
     );
     fireEvent.click(more);
     const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: /Pinterest/ })).toHaveAttribute(
+      "href",
+      "/pinterest",
+    );
     expect(within(menu).getByRole("menuitem", { name: /Mockups/ })).toHaveAttribute(
       "href",
       "/templates",
@@ -352,6 +358,16 @@ describe("the phone's tab bar", () => {
     const { container } = renderAt("/listings/night-hike");
     await screen.findByText("editor content");
     expect(container.querySelector(".shell")).toHaveClass("shell--detail");
+  });
+
+  it("keeps the tab bar on Pinterest's tabs, and hides it on a pin's page", async () => {
+    const { container, unmount } = renderAt("/pinterest/year");
+    await screen.findByText("pinterest content");
+    expect(container.querySelector(".shell")).not.toHaveClass("shell--detail");
+    unmount();
+    const pin = renderAt("/pinterest/pin/p1");
+    await screen.findByText("pinterest content");
+    expect(pin.container.querySelector(".shell")).toHaveClass("shell--detail");
   });
 
   it("stays on a section's own page", async () => {

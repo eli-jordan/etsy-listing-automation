@@ -167,7 +167,7 @@ def place(  # noqa: PLR0913 -- the message, and how the app heard of it
     """Classify the seller's ``message`` and apply its kind. ``inserted`` is what the panel
     put in, ``reported`` whether the extension saw the seller press Send (a conversation read
     didn't). ``approved`` when the seller approved ``inserted`` with these words and the
-    extension sent them (ADR-0079): the kind holds while the order could send it, whatever the
+    extension sent them (ADR-0080): the kind holds while the order could send it, whatever the
     seller's edits did to the words. ``None`` when the workspace has no order for the
     receipt."""
     store = OrderStore(workspace)

@@ -527,7 +527,7 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
 def test_an_approved_proof_goes_with_its_images_in_the_sellers_words(
     client: TestClient, store: OrderStore
 ) -> None:
-    """ADR-0079: the order page drafts the proof with both images; the seller rewrites it and
+    """ADR-0080: the order page drafts the proof with both images; the seller rewrites it and
     approves it; the extension attaches the images, sends it and reports what it read back."""
     _order(store, "proof_ready")
     _version_files(store)

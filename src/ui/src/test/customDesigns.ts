@@ -33,6 +33,7 @@ export const NOTIFICATIONS: WorkspaceSettings["notifications"] = {
   orders: true,
   follow_ups: true,
   alerts: true,
+  pinterest: true,
   rollup: true,
   rollup_time: "10:00",
 };

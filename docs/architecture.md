@@ -1245,7 +1245,7 @@ alone. An event stream (`api/sse.ts`) closes when the browser puts its page in
 the back/forward cache and resumes from its last event when the page returns:
 held open, six such pages would take every connection Chrome allows the app.
 **Send** approves the message at the timeline's end for the extension
-(ADR-0079).
+(ADR-0080).
 
 **The mockup picker**. `src/ui/src/mockups/` holds what the Listing Images
 tab shares with the custom-design screens: `TemplateLocator` and
@@ -1269,7 +1269,7 @@ generated OpenAPI schema so a changed endpoint breaks its type check. Every Etsy
 is in `src/etsy/selectors.ts`. The content script renders the panel in a shadow root on a
 conversation; *Insert proof* attaches through Etsy's file input and fills the reply box,
 and the seller presses Send. A message the seller approved on the order's timeline is sent by
-the extension itself (ADR-0079): the per-minute send-watch poll lists the app's outbox, the
+the extension itself (ADR-0080): the per-minute send-watch poll lists the app's outbox, the
 worker claims one, decides once which Etsy page it goes from (`sendPlace` in `etsy/send.ts`:
 the buyer's conversation, the order's *Update ship by date* dialog, or before the buyer has a
 conversation the order drawer's *Message buyer*, which opens a reply box there) and opens that

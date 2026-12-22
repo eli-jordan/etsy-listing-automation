@@ -97,7 +97,7 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
      through the order drawer's message-date link all worked.
    - Never exercised on the live page: the popup, **Check now**, the hourly check and
      Mark Unread. Exercise each once here.
-   - [ ] **Send an approved message from the timeline** (ADR-0079). On a test order with
+   - [ ] **Send an approved message from the timeline** (ADR-0080). On a test order with
      the extension online, press **Send** on the drafted message at the timeline's end;
      within a minute a background tab opens the conversation, attaches any proof images,
      presses Send and closes, and the entry shows *Sent*. Then a ship-by date with

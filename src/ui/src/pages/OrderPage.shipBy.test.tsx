@@ -175,7 +175,7 @@ describe("the ship-by date", () => {
     await userEvent.click(within(await card()).getByRole("button", { name: "Review the note ↓" }));
 
     const note = await outgoing();
-    expect(note).toHaveTextContent("Studio assist hasn't checked in yet");
+    expect(note).toHaveTextContent("The Listings extension hasn't checked in yet");
     const etsy = within(note).getByRole("link", { name: /Copy & open in Etsy/ });
     expect(etsy).toHaveAttribute(
       "href",

@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Protocol
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,14 +32,19 @@ from etsy_listings.core.application.dependencies import (
 from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.application.job_gate import JobGate
+from etsy_listings.core.application.pinterest.jobs import PinterestPushes, pin_week_jobs
+from etsy_listings.core.application.pinterest.renders import PinRenders
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.push_jobs import push_jobs
 from etsy_listings.core.application.scene_warming import SceneWarmer, warm_scene
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
+from etsy_listings.core.application.simulator.pin_week import RecordingT3, seed_pin_week
+from etsy_listings.core.application.simulator.state import SimulatorState
 from etsy_listings.core.application.state_import import ensure_state_imported
 from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
+from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
@@ -68,6 +74,9 @@ from etsy_listings.server.api.message_files import router as message_files_route
 from etsy_listings.server.api.mockup_previews import router as mockup_previews_router
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
+from etsy_listings.server.api.pinterest import router as pinterest_router
+from etsy_listings.server.api.pinterest_review import router as pinterest_review_router
+from etsy_listings.server.api.pinterest_weeks import router as pinterest_weeks_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
@@ -109,6 +118,10 @@ def _warm_scene_with_webp(
         warm_rendered_webp(rendered, workspace.cache("scene-previews"))
 
 
+class _Starts(Protocol):
+    def start(self) -> None: ...
+
+
 def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test seam with a default
     workspace: Workspace,
     *,
@@ -121,6 +134,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     extension_dir: Path | None = None,
     simulator: SimulatorMode | None = None,
     push_sender: PushSender | None = None,
+    pin_renders: PinRenders | None = None,
 ) -> FastAPI:
     """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple. An app
     given both ``timed_jobs`` and a ``push_sender`` also runs the ``push`` job with them: the
@@ -151,23 +165,30 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         if push_sender is None
         else push_jobs(workspace, push_devices, push_sender, backup=backups.overview)
     )
-    jobs = _timed_jobs(workspace, clients, timed_jobs, notifying)
-    scheduler = Scheduler(workspace, jobs, gate=job_gate)
+    pin_t3, pin_weeks = _pin_weeks(
+        workspace, clients, PinterestPushes(push_devices, sender), simulator
+    )
+    scheduler = Scheduler(
+        workspace,
+        _timed_jobs(workspace, clients, timed_jobs, (*notifying, *pin_weeks)),
+        gate=job_gate,
+    )
+    renders = PinRenders(workspace) if pin_renders is None else pin_renders
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(ensure_state_imported, workspace)
         await run_in_threadpool(preparations.start)
         staging_store.sweep(now=datetime.now(UTC))
-        deployments.start()
-        ai.start()
-        scene_warmer.start()
-        backups.start()
-        scheduler.start()
+        await run_in_threadpool(_seed_simulator, workspace, simulator, renders)
+        started: tuple[_Starts, ...] = (deployments, ai, scene_warmer, backups, scheduler, renders)
+        for worker in started:
+            worker.start()
         try:
             yield
         finally:
             job_gate.stop()
+            await run_in_threadpool(renders.stop)
             await run_in_threadpool(scheduler.stop)
             await run_in_threadpool(backups.stop)
             scene_warmer.stop()
@@ -198,6 +219,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         push_devices=push_devices,
         push_sender=sender,
         unclaimed_requests=unclaimed_requests,
+        pin_renders=renders,
+        pin_t3=pin_t3,
     )
 
     register_refusals(app)
@@ -226,16 +249,37 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     return app
 
 
+def _pin_weeks(
+    workspace: Workspace,
+    clients: ClientFactories,
+    pushes: PinterestPushes,
+    simulator: SimulatorMode | None,
+) -> tuple[T3Client, tuple[TimedJob, ...]]:
+    """The pin weeks' T3 Code, for their jobs and the remake route; the simulator's records
+    their turns instead of starting T3 threads (plan, P5), unless it runs the real agent."""
+    simulated = simulator is not None and not simulator.pin_agent
+    t3 = RecordingT3(SimulatorState(workspace.root)) if simulated else T3Client(clients.cli_host)
+    return t3, pin_week_jobs(workspace, clients, pushes, t3=t3)
+
+
+def _seed_simulator(
+    workspace: Workspace, simulator: SimulatorMode | None, renders: PinRenders
+) -> None:
+    if simulator is not None and simulator.seed_pin_week:
+        seed_pin_week(workspace, renders, now=datetime.now(UTC))
+
+
 def _timed_jobs(
     workspace: Workspace,
     clients: ClientFactories,
     timed_jobs: TimedJobFactory | None,
-    notifying: tuple[TimedJob, ...],
+    app_jobs: tuple[TimedJob, ...],
 ) -> tuple[TimedJob, ...]:
-    """The host's jobs and the ``push`` job, or none when the host runs no timed jobs."""
+    """The host's jobs and those that push with the app's sender (``push``, the pin weeks'),
+    or none when the host runs no timed jobs."""
     if timed_jobs is None:
         return ()
-    return (*timed_jobs(workspace, clients), *notifying)
+    return (*timed_jobs(workspace, clients), *app_jobs)
 
 
 API_ROUTERS = (
@@ -261,6 +305,9 @@ API_ROUTERS = (
     seo_router,
     shop_router,
     workspace_settings_router,
+    pinterest_router,
+    pinterest_weeks_router,
+    pinterest_review_router,
     backup_router,
     design_runs_router,
     order_list_router,

@@ -78,6 +78,14 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
             "Off by default, so a copy of the live workspace never reaches the seller's phone.",
         ),
     ] = False,
+    pin_agent: Annotated[
+        bool,
+        typer.Option(
+            "--pin-agent",
+            help="Build pin weeks with the real T3 agent (it makes real AI scenes, using Kittl "
+            "credits) instead of recording its turns and seeding a sample week.",
+        ),
+    ] = False,
 ) -> None:
     """Serve a buyer simulator: fake Etsy and Printify for testing orders and follow-ups by hand.
 
@@ -85,7 +93,7 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
     leaving out orders, follow-ups, buyer conversations, the server's state, the Etsy sign-in
     and backups; later runs reuse that copy.
     Purchases, Etsy and Printify are faked and kept there; design runs are real. Open the
-    printed URL in the Chrome with Studio assist installed, and buy as a fake buyer.
+    printed URL in the Chrome with the Listings extension installed, and buy as a fake buyer.
     """
     from etsy_listings.server.hosting import (  # noqa: PLC0415 -- only the servers pay the server's import cost (ADR-0052)
         serve_simulator,
@@ -117,6 +125,7 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
             host=host,
             push=push,
             static=static,
+            pin_agent=pin_agent,
         )
     except UserFacingError as exc:
         typer.echo(str(exc), err=True)

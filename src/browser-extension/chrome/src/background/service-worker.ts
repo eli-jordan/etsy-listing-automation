@@ -153,7 +153,7 @@ async function hourly(shop: () => Promise<Shop>) {
 
 async function startSending(shop: Shop, sends: OutboxSend[]) {
   await startOutbox(shop.outbox, sends).catch((error: unknown) => {
-    console.warn("studio assist: an approved message didn't start", error);
+    console.warn("Listings: an approved message didn't start", error);
   });
 }
 

@@ -2,7 +2,7 @@
 
 Status: agreed with the seller 2026-12-21. The seller approves a message on the order's
 timeline, on the phone or the PC, and the Chrome extension on the PC sends it on Etsy
-(ADR-0079).
+(ADR-0080).
 
 Design: the marver board *Send from your phone* (`src/ui/design/scenes/remote-send/`). Its
 brief and note hold the same decisions in short; earlier rounds are on the Archive board.
@@ -26,7 +26,7 @@ tagged with its kind (*Shipped note*, *Proof 1*), with the proof's images attach
 
 | State | The message | The line under it |
 |---|---|---|
-| Draft | dashed border | Send · Edit · *Studio assist is online* |
+| Draft | dashed border | Send · Edit · *The Listings extension is online* |
 | Approved | dotted, muted | *Approved 3:05 pm · waiting for Chrome* · Cancel |
 | Sending | dotted, muted | *Approved 3:05 pm · sending* |
 | Sent | an ordinary message | ✓ *Approved 3:05 pm · Sent 3:07 pm* |

@@ -274,7 +274,7 @@ creating the folder for a regular order. It lists the renames in
 ## Not done
 
 - No automatic send: Etsy has no messaging API, and the extension never presses Send.
-  *Superseded 2026-12-21 by ADR-0079: the extension sends a message the seller approved on
+  *Superseded 2026-12-21 by ADR-0080: the extension sends a message the seller approved on
   the order's timeline.*
 - The common-issue templates (delivered but not received, damaged, bad reviews, wrong size)
   stay manual.

@@ -11,6 +11,7 @@ import logging
 import os
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path, PureWindowsPath
 from typing import Literal, NamedTuple
 
@@ -521,6 +522,11 @@ class Workspace:
     state_db_file = _at(layout.STATE_DIR, layout.STATE_DB_FILE)
     state_snapshot_file = _at(layout.STATE_DIR, layout.STATE_SNAPSHOT_FILE)
     push_dir = _at(layout.STATE_DIR, layout.PUSH_DIR)
+    pinterest_dir = _at(layout.STATE_DIR, layout.PINTEREST_DIR)
+
+    def pinterest_media_file(self, week: date, pin_id: str) -> Path:
+        return self.pinterest_dir() / week.isoformat() / "media" / f"{_segment(pin_id)}.jpg"
+
     follow_ups_sync_file = _at(layout.STATE_DIR, layout.FOLLOW_UPS_SYNC_FILE)
     schedule_file = _at(layout.STATE_DIR, layout.SCHEDULE_FILE)
     receipts_file = _at(layout.STATE_DIR, layout.RECEIPTS_FILE)
@@ -734,6 +740,7 @@ class Workspace:
         return sorted(p for p in _listed(self.pricing_plans_dir(), "**/*.yaml") if p.is_file())
 
     settings_file = _at(layout.SETTINGS_FILE)
+    pinterest_file = _at(layout.PINTEREST_FILE)
     exceptions_file = _at(layout.EXCEPTIONS_FILE)
     templates_dir = _at(layout.MOCKUP_TEMPLATES_DIR)
 

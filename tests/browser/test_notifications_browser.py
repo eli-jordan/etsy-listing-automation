@@ -21,7 +21,9 @@ from tests.support.clients import FakeClients
 pytestmark = pytest.mark.browser
 
 DESKTOP_STATE = (
-    "Notifications go to iPhones. Turn them on from the Listings app on your iPhone's Home Screen."
+    "Notifications go to the installed Listings app. Install it from your browser (the install"
+    " icon in Chrome's address bar), or add it to an iPhone's Home Screen, then turn them on"
+    " from there."
 )
 
 
@@ -46,7 +48,7 @@ def test_the_desktop_section_saves_a_switch_and_the_roll_up_time_and_shows_no_ca
     page.get_by_role("link", name="Notifications").click()
     section = page.get_by_role("region", name="Notifications")
     expect(section.get_by_text(DESKTOP_STATE)).to_be_visible()
-    expect(section.get_by_text("No iPhone has notifications on yet.")).to_be_visible()
+    expect(section.get_by_text("No device has notifications on yet.")).to_be_visible()
     expect(section.get_by_role("button", name="Turn on notifications")).to_have_count(0)
 
     with page.expect_response(is_save):

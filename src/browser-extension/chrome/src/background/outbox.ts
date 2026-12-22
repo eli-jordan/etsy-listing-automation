@@ -1,4 +1,4 @@
-// Sending the messages the seller approved in the app (ADR-0079). Chrome can stop the worker
+// Sending the messages the seller approved in the app (ADR-0080). Chrome can stop the worker
 // between any two steps, so nothing waits in memory: the minute poll claims one approved
 // message and opens its page in a background tab, the tab's content script asks for its job
 // and reports how it went, and the report closes the tab. A tab that never reports is given
@@ -174,7 +174,7 @@ async function finish(deps: OutboxDeps, task: OutboxTask, ended: Ended) {
     await deps.store.set(key(deps), null);
   } catch (error) {
     if (!unreachable(error)) await deps.store.set(key(deps), null);
-    console.warn("studio assist: the app didn't take the send's report", task.send.receipt, error);
+    console.warn("Listings: the app didn't take the send's report", task.send.receipt, error);
   } finally {
     if (task.tab !== null) await deps.tabs.close(task.tab).catch(() => {});
   }

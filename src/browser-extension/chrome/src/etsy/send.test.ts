@@ -1,4 +1,4 @@
-// The send run (ADR-0079) on each of its three pages, over the synthetic fixtures with Etsy's
+// The send run (ADR-0080) on each of its three pages, over the synthetic fixtures with Etsy's
 // side faked: Send posts the reply box into the thread, the ship-by menu opens its dialog and
 // the dialog's button closes it, the drawer's Send empties the drawer.
 import { afterEach, describe, expect, it } from "vitest";

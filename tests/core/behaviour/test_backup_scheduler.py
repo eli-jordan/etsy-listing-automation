@@ -22,7 +22,7 @@ from etsy_listings.core.application.backup_overview import RETRY_AFTER
 from etsy_listings.core.application.backup_provisioning import BackupsSetUpError
 from etsy_listings.core.application.backup_setup import BackupSetUp
 from etsy_listings.core.application.job_gate import JobGate
-from etsy_listings.core.backup.repository import RepositoryLockedError
+from etsy_listings.core.backup.repository import RepositoryLockedError, ResticError
 from etsy_listings.core.backup.state import BackupState, BackupStateStore
 from etsy_listings.core.config.settings import RetentionSettings
 from etsy_listings.core.errors import ConflictError
@@ -175,6 +175,23 @@ def test_a_failed_run_is_tried_again_an_hour_later_not_at_every_check(
     assert not coordinator.start_if_due()
 
     clock.now = NOW + RETRY_AFTER
+    assert coordinator.start_if_due()
+    coordinator.join(timeout=10)
+    assert restic.ran("back_up") == 2
+
+
+def test_an_unreadable_snapshot_list_falls_back_to_the_last_recorded_success(
+    coordinator: BackupCoordinator, restic: InMemoryRestic, clock: Clock
+) -> None:
+    """A restic that cannot start (a service being stopped kills its
+    console: 0xC0000142) must not read as "never backed up"."""
+    assert _ran(coordinator, restic)
+    restic.fail("snapshots", ResticError("restic: exit code 3221225794", exit_code=3221225794))
+
+    clock.now = NOW + timedelta(hours=1)
+    assert not coordinator.start_if_due()
+
+    clock.now = NOW + timedelta(hours=12)
     assert coordinator.start_if_due()
     coordinator.join(timeout=10)
     assert restic.ran("back_up") == 2

@@ -62,7 +62,9 @@ describe("the message to send", () => {
     const entry = await outgoing();
     expect(entry).toHaveTextContent("Shipped note");
     expect(entry).toHaveTextContent("Your shirt is on its way!");
-    expect(entry).toHaveTextContent("Studio assist is online and sends it within a minute");
+    expect(entry).toHaveTextContent(
+      "The Listings extension is online and sends it within a minute",
+    );
   });
 
   it("leads the Next card to a message that didn't send, and says why", async () => {
@@ -132,7 +134,7 @@ describe("the message to send", () => {
 
     const entry = await outgoing();
     expect(entry).toHaveTextContent(
-      /Studio assist last checked in at .*it sends once Chrome is open/,
+      /The Listings extension last checked in at .*it sends once Chrome is open/,
     );
     await userEvent.click(within(entry).getByRole("button", { name: /Send on Etsy/ }));
 

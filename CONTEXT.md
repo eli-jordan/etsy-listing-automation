@@ -261,7 +261,7 @@ check-in and the review request. It is part of the **order**: whether each messa
 or skipped, the review, and which messages of the **conversation** are replies to the
 check-in, with the turns sent to read them. Their words and readings are the
 conversation's. Only one message is due at a time. It goes when the seller sends it on Etsy,
-or approves it in the app and the extension sends it (ADR-0079); nothing goes without one or
+or approves it in the app and the extension sends it (ADR-0080); nothing goes without one or
 the other. A regular order is listed by its follow-up on the Orders page; a custom order is,
 once it ships.
 _Avoid_: aftercare, campaign, automation (nothing sends without the seller)

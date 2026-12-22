@@ -37,7 +37,7 @@ export function Simulator() {
   }, [refresh]);
 
   const checkNow = () => {
-    say({ text: "Asked Studio assist to run its hourly check here…" });
+    say({ text: "Asked the Listings extension to run its hourly check here…" });
     window.dispatchEvent(new CustomEvent(CHECK_NOW_EVENT));
   };
 

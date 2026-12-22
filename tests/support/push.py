@@ -125,12 +125,12 @@ class Orders:
 
     def follow_up(self, name: str | None = "Sarah", **fields: Any) -> int:
         receipt = self._receipt()
+        fields.setdefault("items", [Item(transaction_id=receipt, title=TITLE)])
         FollowUps(self.workspace).save(
             FollowUp(
                 receipt=receipt,
                 ordered_at=self.now - timedelta(days=10),
                 buyer_first_name=name,
-                items=[Item(transaction_id=receipt, title=TITLE)],
                 **fields,
             )
         )

@@ -306,12 +306,14 @@ describe("a regular order", () => {
     expect(orderLoads(server, RECEIPT)).toBe(1);
   });
 
-  it("sends on Etsy through Studio assist and says what happens next", async () => {
+  it("sends on Etsy through the Listings extension and says what happens next", async () => {
     renderOrderPage(followUp());
 
     await userEvent.click(await screen.findByRole("button", { name: "Send on Etsy" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent("use Studio assist to insert the message");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "use the Listings extension to insert the message",
+    );
   });
 
   it("prepares the next message and opens the buyer's conversation for sending", async () => {
@@ -338,7 +340,7 @@ describe("a regular order", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Send on Etsy" }));
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Opened the conversation with Meagan. Use Studio assist to insert the message",
+      "Opened the conversation with Meagan. Use the Listings extension to insert the message",
     );
   });
 

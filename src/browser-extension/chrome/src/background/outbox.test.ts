@@ -1,4 +1,4 @@
-// The worker's side of an approved send (ADR-0079): claim, open the tab, hand the tab its job,
+// The worker's side of an approved send (ADR-0080): claim, open the tab, hand the tab its job,
 // report and close; and a tab that never reports given up at a later poll.
 import { describe, expect, it } from "vitest";
 import { CLAIM, RECEIPT, approvedSend, fakeApp, seller } from "./fake-app";

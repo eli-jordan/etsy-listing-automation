@@ -41,7 +41,7 @@ const WHEN: Record<FollowUpKind, string> = {
 
 const DETAIL: Record<FollowUpKind, string> = {
   "ship-by-extended":
-    "Etsy sends it with the new date: Studio assist fills it into Etsy's Update ship by date dialog.",
+    "Etsy sends it with the new date: the Listings extension fills it into Etsy's Update ship by date dialog.",
   shipped: "Offered with its tracking as soon as Etsy marks the order shipped.",
   delivered: "Offered once Printify reports the parcel delivered.",
   "review-request":

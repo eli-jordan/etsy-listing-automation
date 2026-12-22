@@ -88,17 +88,22 @@ stays.
 A new Admin section, `notifications`: on the phone its chip sits between Connected shops and
 Listing defaults; on the desktop it is the first Settings item. Its title is
 **Notifications** with the lede "A notification when an order or follow-up needs you, and the
-count on the Listings icon. Each iPhone turns them on for itself."
+count on the Listings icon. Each device turns them on for itself."
 
-What the top of the section shows depends on the device:
+What the top of the section shows depends on the device. *<device>* is what the user agent
+says this device is (`deviceName()` in `push/support.ts`): iPhone, iPad, Mac, PC, Chromebook,
+Android phone, or "device". It is also the name the server keeps for a device turned on here.
+The installed app counts as the Home Screen app wherever it runs, including Chrome's
+installed app on a Mac or PC.
 
 | Device | Shows |
 |---|---|
-| Home Screen app, not subscribed, permission not denied | **Off on this iPhone** (bell-slash icon) and **Turn on notifications** (primary) |
-| Home Screen app, subscribed | **On for this iPhone** (ringing bell) with **Send a test** (secondary) and **Turn off on this iPhone** (ghost) |
-| Home Screen app, permission denied | The `adm-warn` "Notifications are blocked for Listings on this iPhone, and only Settings can allow them now.", the three Settings steps and **Check again** (primary) |
+| Home Screen app, not subscribed, permission not denied | **Off on this <device>** (bell-slash icon) and **Turn on notifications** (primary) |
+| Home Screen app, subscribed | **On for this <device>** (ringing bell) with **Send a test** (secondary) and **Turn off on this <device>** (ghost). On a Mac, a hint above them: "Nothing showing up? Turn on Google Chrome in System Settings → Notifications, and check Focus is off." ("Listings" in place of Google Chrome outside Chrome) |
+| Home Screen app on an iPhone or iPad, permission denied | The `adm-warn` "Notifications are blocked for Listings on this <device>, and only Settings can allow them now.", the three Settings steps and **Check again** (primary) |
+| Installed app elsewhere, permission denied | The `adm-warn` "Notifications are blocked for Listings in this browser, and only its settings can allow them now.", three steps through the browser's site settings and **Check again** (primary) |
 | Safari on the iPhone, not added to the Home Screen | "Add Listings to your Home Screen to get notifications: Share → Add to Home Screen, then open it from there." No buttons |
-| Desktop, or any browser without push | "Notifications go to iPhones. Turn them on from the Listings app on your iPhone's Home Screen." No buttons |
+| A desktop browser tab, or any browser without push | "Notifications go to the installed Listings app. Install it from your browser (the install icon in Chrome's address bar), or add it to an iPhone's Home Screen, then turn them on from there." No buttons |
 
 The rest of the section shows on every device:
 
@@ -112,11 +117,11 @@ The rest of the section shows on every device:
 - **Roll-up time**: a time input (`type="time"`, 15-minute steps), hint "Every day". Disabled
   while *Morning roll-up* is off.
 - A muted hint under them: "The badge counts every order that needs you, even kinds switched
-  off here. Use Focus on the iPhone for quiet hours."
-- **Devices**: one row per subscribed device, newest first: its name ("iPhone"), "Turned on
+  off here. Use Focus on each device for quiet hours."
+- **Devices**: one row per subscribed device, newest first: its name ("iPhone", "Mac"), "Turned on
   <date>", and "last reached <date>" once a push has succeeded. The device you're on says
-  **This iPhone** and has no Remove (use **Turn off on this iPhone**). Others have **Remove**
-  (secondary, small). With no devices: "No iPhone has notifications on yet."
+  **This <device>** and has no Remove (use **Turn off on this <device>**). Others have **Remove**
+  (secondary, small). With no devices: "No device has notifications on yet."
 
 Switches and the time save like other Admin settings: a switch saves when flipped, the time
 when the field is left, through the Admin save toast. While the workspace is locked (a backup
@@ -128,13 +133,19 @@ or restore), they are disabled like the rest of Admin.
   "Orders that need you: 4" (the current count, or "Nothing needs you right now"), opening
   Orders. It sets the badge like any push. The button shows "Sent" for 3 seconds; if Apple
   refuses the push, an `adm-warn` line gives the reason.
-- **Turn off on this iPhone** unsubscribes (`subscription.unsubscribe()`), tells the server to
+- **Turn off on this <device>** unsubscribes (`subscription.unsubscribe()`), tells the server to
   forget this device, clears the badge (`navigator.clearAppBadge()`) and shows the off state.
   It doesn't ask to confirm: turning on again is one tap.
 - **Remove** on another device asks to confirm in the app's confirm dialog ("Stop
-  notifications on this iPhone? It can turn them on again from its Home Screen app."). It
+  notifications on this <its name>? It can turn them on again from its Listings app."). It
   removes that device on the server; that phone stops receiving pushes and keeps its old badge
   until the app is opened there.
+- **Sample notifications** (buyer simulator only): a folded section under **Send a test**
+  with a button per kind: one for every needs-you reason (each led by its title's emoji, such
+  as "✅ Printify approval" or "📩 Shipped note"), then several orders, the morning roll-up, a
+  shop alert and the test. Each sends one made-up push of that
+  kind to this device alone (`POST /api/push/devices/{id}/sample/{kind}`, 404 off the
+  simulator), in the real wording; the button shows "Sent" for 3 seconds.
 - **Check again** re-reads `Notification.permission`. If it is now `granted`, it runs Turning
   on from step 2. If still `denied`, the steps stay.
 

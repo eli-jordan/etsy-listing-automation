@@ -1,7 +1,7 @@
 """The Chrome extension's endpoints (technical design, *Chrome extension*; ADR-0066;
 extension-updates.md). The extension's service worker reports what it sees on Etsy
 Messages; the app applies it through the transition table. The extension sends on Etsy only
-the messages the seller approved in the app (ADR-0079): ``/outbox/...`` claims and reports
+the messages the seller approved in the app (ADR-0080): ``/outbox/...`` claims and reports
 them.
 
 Every request but ``/version`` and a send's report must carry the app's build in

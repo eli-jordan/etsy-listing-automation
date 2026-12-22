@@ -1,4 +1,4 @@
-// The send run: every message the seller approved in the app (ADR-0079) goes through these
+// The send run: every message the seller approved in the app (ADR-0080) goes through these
 // steps, in this order, whichever Etsy page sends it, so one claim presses Etsy's button at
 // most once. No chrome.* here, so it runs in Vitest against the fixtures.
 import type { CapturedMessage, OutboxSend } from "../api";
