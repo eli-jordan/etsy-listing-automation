@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { HourlyResult } from "../background/hourly";
+import { addFaces } from "../faces";
 import { ask, type Status } from "../messages";
 import "../panel.css";
 import { AppMark, Icon, minutes } from "../shared";
@@ -129,4 +130,5 @@ function Popup() {
   );
 }
 
+addFaces(document.fonts);
 createRoot(document.getElementById("root") as HTMLElement).render(<Popup />);
