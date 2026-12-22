@@ -2709,10 +2709,11 @@ requeues, so the next pass reads the listing as saved. A scene the endpoint
 would refuse is skipped. Warming is a head start, not a record: shutdown
 abandons the queue, and the CLI never warms.
 
-The same worker draws custom orders' mockups ahead of the order page. A version
-saved through `POST /api/design-runs/{run}/versions` and a change of the order's
-mockup each request the order, which goes before any listing in the queue and
-composes every version on `proof_mockup` in `colour_slug`. It asks
+The same worker draws custom orders' mockups ahead of the order page.
+`OrderStore.update_custom` tells it (`orders.mockup_watch`) once a version is stored
+or the order's mockup changes, whoever saved it: a design run, the simulator's
+stand-in or the seller. That requests the order, which goes before any listing in
+the queue and composes every version on `proof_mockup` in `colour_slug`. It asks
 `remembered_scene` for the picture `GET /api/mockup-preview` would, and that
 endpoint finds both sizes the page uses. At startup the worker, not the start-up
 itself, requests the orders `waiting_on_seller` names that have versions, which

@@ -154,7 +154,6 @@ def set_mockup(request: Request, receipt: int, body: OrderMockup) -> OrderPage:
     """The Mockup dialog: this order's own template and position."""
     store = OrderStore(app_state.workspace(request))
     seller_actions.set_mockup(store, receipt, body, at=utc_now())
-    app_state.services(request).scene_warmer.request_order(receipt)
     return order_page(store.workspace, receipt)
 
 
@@ -166,7 +165,6 @@ def reset_mockup(request: Request, receipt: int) -> OrderPage:
     """*Reset to listing*: the order uses the listing's proof mockup again."""
     store = OrderStore(app_state.workspace(request))
     seller_actions.set_mockup(store, receipt, None, at=utc_now())
-    app_state.services(request).scene_warmer.request_order(receipt)
     return order_page(store.workspace, receipt)
 
 

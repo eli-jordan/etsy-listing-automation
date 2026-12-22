@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.scene_warming import SceneWarmer
+from etsy_listings.core.application.simulator.clients import simulator_clients
 from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.template_state import template_state
@@ -20,11 +21,14 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import scene_responses
 from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.app_state import Services
+from etsy_listings.server.api.simulator import SimulatorMode
 
 from tests.support import orders
+from tests.support.builders import FIXTURE_LISTING
 from tests.support.clients import FakeClients
 from tests.support.marigold import PreparationRuntime, marigold_template, prepare_template
 from tests.support.scenes import expected_scene
+from tests.support.simulator import deployed_custom_listing
 from tests.support.t3 import key_design
 
 DRAWN = 60.0
@@ -156,6 +160,33 @@ def test_saving_a_version_does_not_wait_for_its_drawing(
     _drawn(client)
 
     assert len(_answered_as_drawn(client, orders.PICK, monkeypatch)) == 3
+
+
+def test_the_simulators_stand_in_design_is_drawn_ahead_like_an_agents(
+    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A purchase that skips its design is answered while the drawing waits behind a backup."""
+    address = "http://localhost:8100"
+    app = create_app(
+        deployed_custom_listing(workspace_root),
+        clients=simulator_clients(workspace_root, address),
+        simulator=SimulatorMode(base_url=address, page=workspace_root / "simulator.html"),
+    )
+    form = {"listing": FIXTURE_LISTING, "buyer": "Sam", "country": "US", "size": "M"}
+    with TestClient(app) as client:
+        _drawn(client)
+        gate = _services(client).job_gate
+        gate.pause()
+        bought = client.post(
+            "/api/simulator/purchases", data={**form, "colour": "Black", "skip_design": "true"}
+        )
+        assert bought.status_code == 200, bought.text
+        assert not _services(client).scene_warmer.wait_idle(timeout=0.2)
+
+        gate.resume()
+        _drawn(client)
+
+        assert len(_answered_as_drawn(client, bought.json()["receipt"], monkeypatch)) == 1
 
 
 def test_a_moved_mockup_is_drawn_again_where_it_was_moved_to(

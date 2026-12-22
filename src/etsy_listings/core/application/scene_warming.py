@@ -25,6 +25,7 @@ from etsy_listings.core.config.template_positions import layer_boxes
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.imaging.cutout import printable
 from etsy_listings.core.orders import OrderStore, transitions
+from etsy_listings.core.orders.mockup_watch import watch_mockups
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import ORDER_DESIGN_REF, Workspace
 
@@ -126,10 +127,16 @@ class SceneWarmer(Worker):
         self._waiting = waiting
         self._prune = prune
         self._queued: OrderedDict[Subject, None] = OrderedDict()
+        self._unwatch: Callable[[], None] = lambda: None
 
     def start(self) -> None:
         self._idle.clear()  # until the startup prune is done
+        self._unwatch = watch_mockups(self._workspace, self.request_order)
         self._start_thread()
+
+    def stop(self, *, timeout: float = 10.0) -> None:
+        self._unwatch()
+        super().stop(timeout=timeout)
 
     def _drop_queued_locked(self) -> None:
         self._queued.clear()
@@ -138,7 +145,8 @@ class SceneWarmer(Worker):
         self._enqueue(name)
 
     def request_order(self, receipt: int) -> None:
-        """Every version of the order on its mockup, ahead of any listing."""
+        """Every version of the order on its mockup, ahead of any listing. Asked by whatever
+        stores a version or changes the mockup, through ``watch_mockups``."""
         self._enqueue(receipt)
 
     def _enqueue(self, subject: Subject) -> None:
