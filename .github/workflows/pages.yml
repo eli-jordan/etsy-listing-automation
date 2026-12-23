@@ -1,5 +1,5 @@
 # Publishes the product website in site/ to GitHub Pages:
-# https://eli-jordan.github.io/etsy-listing-automation/
+# https://eli-jordan.github.io/naturally-inked-workbench/
 #
 # The site is plain HTML, CSS and JavaScript with no build step, so the folder is uploaded as it is.
 name: Pages
