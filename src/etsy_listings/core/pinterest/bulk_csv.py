@@ -12,10 +12,9 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import PurePosixPath
 from typing import Final
-from zoneinfo import ZoneInfo
 
 from etsy_listings.core.config.pinterest import PostingSettings
 from etsy_listings.core.pinterest.model import Pin
@@ -38,12 +37,17 @@ def pages_path(media_file: str, week: date) -> str:
     return f"media/{week.isoformat()}/{name}"
 
 
+def _publish_date(slot_at: datetime) -> str:
+    """Pinterest reads a zone-less publish date as UTC, whatever the account's country: a
+    `19:00:00` row published at 19:07 UTC (spike S3, 2026-12-21)."""
+    return slot_at.astimezone(UTC).replace(tzinfo=None).isoformat(timespec="seconds")
+
+
 def bulk_csv(
     pins: Sequence[Pin], keywords: Mapping[str, Sequence[str]], posting: PostingSettings
 ) -> str:
     """One row per pin; ``keywords`` by pin id, from each pin's SEO variant."""
     base = posting.pages_url.rstrip("/") + "/"
-    zone = ZoneInfo(posting.account_time_zone)
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(COLUMNS)
@@ -59,7 +63,7 @@ def bulk_csv(
                 "" if cover is None else base + pages_path(cover, pin.week_id),
                 pin.description,
                 pin.link or "",
-                pin.slot_at.astimezone(zone).replace(tzinfo=None).isoformat(timespec="seconds"),
+                _publish_date(pin.slot_at),
                 ",".join(keywords.get(pin.id, ())),
             )
         )
