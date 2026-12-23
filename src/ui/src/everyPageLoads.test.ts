@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { build, type Rollup } from "vite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+// Vite names modules with forward slashes on Windows too.
+const root = fileURLToPath(new URL("..", import.meta.url)).replaceAll("\\", "/");
 
 /** Each file of the built app, with the source modules in it. */
 let chunks: Map<string, Rollup.OutputChunk>;
@@ -43,6 +44,7 @@ describe("the files every page loads", () => {
     ["a phone's layer values and boxes", /^src\/pages\/editor\/phone\/Layer(Values|Boxes)/],
     ["the image editor", /^src\/pages\/editor\/(ImageEditorDialog|image(Layers|Document))/],
     ["the canvas", /^node_modules\/(konva|react-konva|react-reconciler)\//],
+    ["the search box", /^src\/jump\/(JumpBox|entries)\.tsx?$/],
     ["the pin week's cards and forms", /^src\/pages\/pinterest\/pieces\.tsx$/],
   ])("leave out %s", (_, moved) => {
     const inMoved = (id: string) => moved.test(id);
