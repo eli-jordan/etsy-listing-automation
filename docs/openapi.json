@@ -12396,6 +12396,10 @@
               }
             ]
           },
+          "conversation_entries": {
+            "title": "Conversation Entries",
+            "type": "integer"
+          },
           "conversation_id": {
             "anyOf": [
               {
@@ -12525,6 +12529,7 @@
           "next_step",
           "stages",
           "timeline",
+          "conversation_entries",
           "ended",
           "entries",
           "asking",
@@ -15305,6 +15310,14 @@
           },
           "next": {
             "$ref": "#/components/schemas/NextCard"
+          },
+          "send_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Send Labels",
+            "type": "object"
           },
           "stage": {
             "title": "Stage",
@@ -30107,7 +30120,7 @@
     },
     "/api/orders/{receipt}/events": {
       "get": {
-        "description": "``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one\nas it is appended (status changes, agent runs, messages), until the order is cancelled\n(technical design, *UI \u203a Live updates*). A regular order's log holds its facts,\nso its page hears them too (ADR-0070).",
+        "description": "``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one\nas it is appended (status changes, agent runs, messages), until the order is cancelled.\n``heard`` is the page's ``conversation_entries``: a message since then is told of at once\n(technical design, *UI \u203a Live updates*). A regular order's log holds its facts,\nso its page hears them too (ADR-0070).",
         "operationId": "stream_events_api_orders__receipt__events_get",
         "parameters": [
           {
@@ -30117,6 +30130,22 @@
             "schema": {
               "title": "Receipt",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heard",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Heard"
             }
           }
         ],

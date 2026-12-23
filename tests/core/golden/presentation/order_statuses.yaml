@@ -499,10 +499,10 @@ review revision:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 1, then send it to Lena
-    body: Revision 1 answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
     primary:
-      label: Send revision 1 for approval
+      label: Send Candidate B to Lena
       does: etsy
       message: revised-proof
     secondary:
@@ -517,10 +517,13 @@ review revision:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 1 of 2 free.
+    revision_line: Sending the result uses 1 of 2 free revisions.
   version_labels:
     a: Revision 0
     b: Candidate B
+  send_labels:
+    a: Send Revision 0 to Lena
+    b: Send Candidate B to Lena
 the first revision past the free ones:
   label: Review revision
   tone: accent
@@ -528,11 +531,11 @@ the first revision past the free ones:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 3, then send it to Lena
-    body: Revision 3 answers Lena's change request. Lena has used the 2 free revisions. The message says
-      this one comes at no additional cost, but further revisions will cost extra.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Lena has used the 2 free revisions. The message says this
+      one comes at no additional cost, but further revisions will cost extra.
     primary:
-      label: Send revision 3 for approval
+      label: Send the revision for approval
       does: etsy
       message: extra-revised-proof
     secondary:
@@ -547,7 +550,7 @@ the first revision past the free ones:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 3, the first past the 2 free, at no extra cost.
+    revision_line: Sending the result goes past the 2 free revisions, at no extra cost.
   version_labels:
     a: Revision 0
 a later extra revision:
@@ -557,11 +560,10 @@ a later extra revision:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 4, then send it to Lena
-    body: Revision 4 answers Lena's change request. Lena has used the 2 free revisions, so this one is
-      extra.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Lena has used the 2 free revisions, so this one is extra.
     primary:
-      label: Send revision 4 for approval
+      label: Send the revision for approval
       does: etsy
       message: revised-proof
     secondary:
@@ -576,7 +578,7 @@ a later extra revision:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 4, past the 2 free.
+    revision_line: Sending the result goes past the 2 free revisions.
   version_labels:
     a: Revision 0
 one free revision set:
@@ -586,11 +588,11 @@ one free revision set:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 2, then send it to Lena
-    body: Revision 2 answers Lena's change request. Lena has used the 1 free revisions. The message says
-      this one comes at no additional cost, but further revisions will cost extra.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Lena has used the 1 free revisions. The message says this
+      one comes at no additional cost, but further revisions will cost extra.
     primary:
-      label: Send revision 2 for approval
+      label: Send the revision for approval
       does: etsy
       message: extra-revised-proof
     secondary:
@@ -605,7 +607,7 @@ one free revision set:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 2, the first past the 1 free, at no extra cost.
+    revision_line: Sending the result goes past the 1 free revisions, at no extra cost.
   version_labels:
     a: Revision 0
 no version picked:
@@ -791,7 +793,7 @@ proof sent with its deadlines from settings:
     can_edit: false
     can_generate: false
     can_pick: false
-    revision_line: Sending the result uses revision 1 of 2 free.
+    revision_line: Sending the result uses 1 of 2 free revisions.
   version_labels:
     a: Revision 0
 a photo too dark to use:
@@ -841,7 +843,7 @@ generating a revision:
     can_edit: false
     can_generate: false
     can_pick: false
-    revision_line: Sending the result uses revision 1 of 2 free.
+    revision_line: Sending the result uses 1 of 2 free revisions.
   version_labels:
     a: Revision 0
 blocked on the print file while finishing:
@@ -1068,7 +1070,7 @@ free until the first proof:
     body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
       from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
     primary:
-      label: Send proof for approval
+      label: Send Candidate B to Lena
       does: etsy
       message: proof
     secondary:
@@ -1087,6 +1089,9 @@ free until the first proof:
   version_labels:
     v1: Candidate A
     v2: Candidate B
+  send_labels:
+    v1: Send Candidate A to Lena
+    v2: Send Candidate B to Lena
 0 revisions used:
   label: Review revision
   tone: accent
@@ -1094,10 +1099,10 @@ free until the first proof:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 1, then send it to Lena
-    body: Revision 1 answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
     primary:
-      label: Send revision 1 for approval
+      label: Send Revision 1 to Lena
       does: etsy
       message: revised-proof
     secondary:
@@ -1112,10 +1117,13 @@ free until the first proof:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 1 of 2 free.
+    revision_line: Sending the result uses 1 of 2 free revisions.
   version_labels:
     v1: Revision 0
     v2: Revision 1
+  send_labels:
+    v1: Send Revision 0 to Lena
+    v2: Send Revision 1 to Lena
 1 revisions used:
   label: Review revision
   tone: accent
@@ -1123,10 +1131,10 @@ free until the first proof:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 2, then send it to Lena
-    body: Revision 2 answers Lena's change request. Sending it uses 2 of Lena's 2 free revisions.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Sending it uses 2 of Lena's 2 free revisions.
     primary:
-      label: Send revision 2 for approval
+      label: Send Revision 1 to Lena
       does: etsy
       message: revised-proof
     secondary:
@@ -1141,10 +1149,13 @@ free until the first proof:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 2 of 2 free.
+    revision_line: Sending the result uses 2 of 2 free revisions.
   version_labels:
     v1: Revision 0
     v2: Revision 1
+  send_labels:
+    v1: Send Revision 0 to Lena
+    v2: Send Revision 1 to Lena
 2 revisions used:
   label: Review revision
   tone: accent
@@ -1152,11 +1163,11 @@ free until the first proof:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 3, then send it to Lena
-    body: Revision 3 answers Lena's change request. Lena has used the 2 free revisions. The message says
-      this one comes at no additional cost, but further revisions will cost extra.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Lena has used the 2 free revisions. The message says this
+      one comes at no additional cost, but further revisions will cost extra.
     primary:
-      label: Send revision 3 for approval
+      label: Send Revision 1 to Lena
       does: etsy
       message: extra-revised-proof
     secondary:
@@ -1171,10 +1182,13 @@ free until the first proof:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 3, the first past the 2 free, at no extra cost.
+    revision_line: Sending the result goes past the 2 free revisions, at no extra cost.
   version_labels:
     v1: Revision 0
     v2: Revision 1
+  send_labels:
+    v1: Send Revision 0 to Lena
+    v2: Send Revision 1 to Lena
 3 revisions used:
   label: Review revision
   tone: accent
@@ -1182,11 +1196,10 @@ free until the first proof:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 4, then send it to Lena
-    body: Revision 4 answers Lena's change request. Lena has used the 2 free revisions, so this one is
-      extra.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Lena has used the 2 free revisions, so this one is extra.
     primary:
-      label: Send revision 4 for approval
+      label: Send Revision 1 to Lena
       does: etsy
       message: revised-proof
     secondary:
@@ -1201,10 +1214,13 @@ free until the first proof:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 4, past the 2 free.
+    revision_line: Sending the result goes past the 2 free revisions.
   version_labels:
     v1: Revision 0
     v2: Revision 1
+  send_labels:
+    v1: Send Revision 0 to Lena
+    v2: Send Revision 1 to Lena
 no version to edit:
   label: Pick a proof
   tone: accent
@@ -1243,7 +1259,7 @@ candidates before the first proof:
     body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
       from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
     primary:
-      label: Send proof for approval
+      label: Send Candidate C to Lena
       does: etsy
       message: proof
     secondary:
@@ -1263,6 +1279,10 @@ candidates before the first proof:
     v1: Candidate A
     v2: Candidate B
     v3: Candidate C
+  send_labels:
+    v1: Send Candidate A to Lena
+    v2: Send Candidate B to Lena
+    v3: Send Candidate C to Lena
 revisions after the first proof:
   label: Review revision
   tone: accent
@@ -1270,10 +1290,10 @@ revisions after the first proof:
   stage: 1
   stage_warning: false
   next:
-    title: Check revision 1, then send it to Lena
-    body: Revision 1 answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
+    title: Check the revision, then send it to Lena
+    body: It answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
     primary:
-      label: Send revision 1 for approval
+      label: Send Revision 1 to Lena
       does: etsy
       message: revised-proof
     secondary:
@@ -1288,8 +1308,12 @@ revisions after the first proof:
     can_edit: true
     can_generate: true
     can_pick: true
-    revision_line: Sending the result uses revision 1 of 2 free.
+    revision_line: Sending the result uses 1 of 2 free revisions.
   version_labels:
     v1: Candidate A
     v2: Revision 0
     v3: Revision 1
+  send_labels:
+    v1: Send Candidate A to Lena
+    v2: Send Revision 0 to Lena
+    v3: Send Revision 1 to Lena

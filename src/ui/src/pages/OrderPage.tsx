@@ -1,5 +1,5 @@
-import { type ReactNode, useState } from "react";
-import { useParams } from "react-router-dom";
+import { type ReactNode, useLayoutEffect, useState } from "react";
+import { useNavigationType, useParams } from "react-router-dom";
 import { isCustomOrder, type OrderPage } from "../api/orders";
 import { useIsPhone } from "../phone/usePhone";
 import { FollowUpNext } from "./followUps/FollowUpNext";
@@ -9,8 +9,10 @@ import { AskingCard } from "./orders/MessageKind";
 import { NextCard } from "./orders/NextCard";
 import { OrderHead, OrderStages } from "./orders/OrderHead";
 import { ItemStage, OrderFacts } from "./orders/RegularOrder";
+import { useNeedsYouQueue } from "./orders/needsYouQueue";
 import { OrderGlass } from "./orders/OrderGlass";
 import { OrderSides } from "./orders/OrderSides";
+import { OrderStrip } from "./orders/OrderStrip";
 import { ShipByCard } from "./orders/ShipBy";
 import { Timeline } from "./orders/Timeline";
 import { ToolDialog } from "./orders/ToolDialog";
@@ -52,7 +54,7 @@ function OrderTop({ page }: { page: OrderPage }) {
 // The padding a column's negative margin takes back keeps focus rings and the cards' shadows
 // clear of the edges it scrolls under.
 const LEFT_COLUMN =
-  "two-columns:-mt-1 two-columns:-mr-5 two-columns:-ml-1 two-columns:h-[calc(100%+var(--space-1))] two-columns:overflow-y-auto two-columns:pt-1 two-columns:pb-4 two-columns:pl-1";
+  "two-columns:-mt-1 two-columns:-mr-5 two-columns:-ml-1 two-columns:h-[calc(100%+var(--space-1))] two-columns:overflow-y-auto two-columns:pt-1 two-columns:pb-(--foot) two-columns:pl-1";
 const RIGHT_COLUMN =
   "flex flex-col gap-3 two-columns:-mx-3 two-columns:-mt-1 two-columns:overflow-y-auto two-columns:px-3 two-columns:pt-1";
 
@@ -73,8 +75,8 @@ function LeftColumn({ children }: { children: ReactNode }) {
  * scrolls by itself, and a narrow window stacks them. A custom order's proof steps own the Next
  * card until it ships, then its follow-ups do, as they do a regular order's from the start. A
  * phone stacks them under the order's picture (interactions, *Phone*). */
-function OrderView({ receipt }: { receipt: number }) {
-  const { page, error } = useOrderPage(receipt);
+function OrderView({ receipt, stepped }: { receipt: number; stepped: boolean }) {
+  const { page, error } = useOrderPage(receipt, { stepped });
   usePageUsable(Boolean(page));
   const [tool, setTool] = useState<Tool | null>(null);
   const phone = useIsPhone();
@@ -107,6 +109,7 @@ function OrderView({ receipt }: { receipt: number }) {
       receipt={receipt}
       conversationId={page.conversation_id}
       rerun={custom !== null}
+      versionLabels={custom?.custom.presentation.version_labels ?? {}}
       place={phone ? "phone" : "desktop"}
     />
   );
@@ -128,7 +131,7 @@ function OrderView({ receipt }: { receipt: number }) {
       </>
     );
   return (
-    <div className="ox-page flex flex-col gap-4 two-columns:grid two-columns:min-h-0 two-columns:flex-1 two-columns:grid-cols-[minmax(0,1fr)_minmax(380px,44%)] two-columns:grid-rows-[minmax(0,1fr)] two-columns:gap-6">
+    <div className="flex flex-col gap-4 pb-(--foot) two-columns:pb-0 two-columns:grid two-columns:min-h-0 two-columns:flex-1 two-columns:grid-cols-[var(--left-column)_minmax(0,1fr)] two-columns:grid-rows-[minmax(0,1fr)] two-columns:gap-6">
       <LeftColumn>
         <div className="flex flex-col gap-2">
           <OrderTop page={page} />
@@ -144,7 +147,42 @@ function OrderView({ receipt }: { receipt: number }) {
   );
 }
 
+/** Whether the order on screen was reached from another one, rather than from another page. */
+function useStepped(receipt: number): boolean {
+  const [seen, setSeen] = useState({ receipt, stepped: false });
+  if (seen.receipt !== receipt) setSeen({ receipt, stepped: true });
+  const back = useNavigationType() === "POP";
+  useLayoutEffect(() => {
+    // Going back, the browser returns to where the order was scrolled to.
+    if (seen.stepped && !back) window.scrollTo(0, 0);
+  }, [seen, back]);
+  return seen.stepped;
+}
+
+const COLUMNS =
+  "[--left-column:calc(100%_-_max(380px,44%)_-_var(--space-6))] ox-page relative flex flex-1 flex-col two-columns:min-h-0";
+/** What the page keeps clear below its last line: the strip's height and room around it. */
+const FOOT = { strip: "[--foot:calc(52px_+_2*var(--space-6))]", none: "[--foot:var(--space-6)]" };
+
+/** Each order is a page of its own; the strip stays while the seller goes from one to the next. */
 export function OrderPage() {
   const receipt = Number(useParams().receipt);
-  return <OrderView key={receipt} receipt={receipt} />;
+  const stepped = useStepped(receipt);
+  const queue = useNeedsYouQueue(receipt);
+  const phone = useIsPhone();
+  const order = <OrderView key={receipt} receipt={receipt} stepped={stepped} />;
+  const strip = queue && <OrderStrip receipt={receipt} queue={queue} />;
+  if (phone)
+    return (
+      <>
+        {order}
+        {strip}
+      </>
+    );
+  return (
+    <div className={`${COLUMNS} ${queue ? FOOT.strip : FOOT.none}`}>
+      {order}
+      {strip}
+    </div>
+  );
 }

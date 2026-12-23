@@ -255,8 +255,12 @@ def _follow_up(  # noqa: PLR0913 -- the order, its reading and the runs it may a
         runs.edit(order.receipt, notes=notes, at=at)
         left = transitions.revisions(order, settings)
         free = left.free
-        cost = f"of {free} free" if left.next_is_free else f"past the {free} free, at no extra cost"
-        return f"Revision {left.next} {cost}: the design agent edits it"
+        cost = (
+            f"Uses {left.next} of {free} free revisions"
+            if left.next_is_free
+            else f"Past the {free} free revisions, at no extra cost"
+        )
+        return f"{cost}: the design agent edits it"
     return {
         "approval": "Approved: the proof the buyer last saw goes to print",
         "changes": "An extra revision: waiting on you to reply with the price or make it",

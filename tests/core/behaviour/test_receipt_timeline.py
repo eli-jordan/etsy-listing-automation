@@ -261,7 +261,7 @@ def test_a_custom_order_shows_its_log_and_its_conversation_in_time_order(
     )
     assert (reply.id, reply.who, reply.message) == ("m1", "Lena", "Could his collar be red?")
     assert reply.reading == BuyerReading(
-        classification="changes", action="Revision 1 of 2 free: the design agent edits it"
+        classification="changes", action="Uses 1 of 2 free revisions: the design agent edits it"
     )
     assert [e.at for e in shown] == sorted(e.at for e in shown)
     assert store.require_custom(RECEIPT).status == "changes_requested"

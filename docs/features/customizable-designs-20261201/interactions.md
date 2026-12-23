@@ -165,7 +165,7 @@ a tool.
 |---|---|---|
 | Pick a proof | **Send proof for approval**: opens the order on Etsy in Chrome (the Etsy API gives no conversation link); from its conversation the extension attaches both images and fills the message | Refine design, Adjust mockup |
 | Proof sent | **Send a reminder now** (same hand-off). The body gives the reminder time (the stated reply time, 24 hours by default) and the print-anyway time (48 hours) | — |
-| Review revision | **Send revision 1 for approval** (same hand-off) | Edit again, Adjust mockup |
+| Review revision | **Send the revision for approval** (same hand-off) | Edit again, Adjust mockup |
 | Needs a clearer photo | **Ask for a new photo** (same hand-off, no images) | Generate anyway |
 | Extra revision requested | **Reply with price** (same hand-off): fills a message saying another revision is $5.50 ("a small fee" when the price is cleared), and that the seller will send a custom order on Etsy to pay for it. The body lists the steps: create a custom order in the conversation (Etsy prices it in the shop's currency, about NOK 55, with free shipping), wait until the buyer has paid, then press Make it anyway | **Make it anyway**: runs the edit on the change notes kept for the request, as an automatic revision does |
 | Approve in Printify | **Approve in Printify**: opens the on-hold order in Printify | — |
@@ -245,7 +245,7 @@ A dialog that covers most of the screen and tells the design agent what to do.
   doesn't cover; versions it saves appear in the strip like any other. It
   starts nothing itself.
 - The footer line counts revisions: "Free until the first proof is sent", then
-  "Sending the result uses revision N of 2 free".
+  "Sending the result uses N of 2 free revisions".
 - **Versions** on the right show the current design, its mockup and the strip.
 
 The editor is locked, with the reason shown, after approval and while Blocked.

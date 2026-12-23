@@ -28,6 +28,7 @@ from etsy_listings.core.config.custom_listing import (
     QuestionType,
 )
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, FollowUpKind
+from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.conversations.model import ReadBy
 from etsy_listings.core.follow_ups.model import Reading
 from etsy_listings.core.follow_ups.progress import Group, ReplyAction, Standing, StepSkip, StepState
@@ -320,6 +321,9 @@ class OrderPage(BaseModel):
     the follow-up owns the receipt; a regular order's are the follow-up's."""
     timeline: list[OrderEvent]
     """The log as stored: the event stream's ``seq`` counts it (ADR-0070)."""
+    conversation_entries: int
+    """How many entries the receipt's conversation had, for the event stream to tell of any
+    since (``heard``)."""
     ended: bool
     """Nothing more happens to the order: it was cancelled, so the event stream ends. A
     delivered custom order has not ended, because its follow-up carries on."""
@@ -340,17 +344,21 @@ class OrderPage(BaseModel):
 
 def order_page(workspace: Workspace, receipt: int) -> OrderPage:
     now = datetime.now(UTC)
+    store = OrderStore(workspace)
+    # Counted before the rest is read: what comes in between is told of again, never missed.
+    log = store.events(receipt)
+    said = ConversationStore(workspace).size(receipt)
     shown = receipt_shown(workspace, receipt, now=now)
     if shown is None:
         raise OrderNotFoundError(receipt, custom=False)
-    store = OrderStore(workspace)
     found = shown.receipt
     return from_object(
         OrderPage,
         shown,
         receipt=receipt,
         conversation_id=found.conversation_id,
-        timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
+        timeline=[OrderEvent.model_validate(e.model_dump()) for e in log],
+        conversation_entries=said,
         ended=transitions.finished(store.require(receipt)),
         custom=_custom(workspace, shown),
         follow_up=_follow_up(workspace, shown),

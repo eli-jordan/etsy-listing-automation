@@ -63,8 +63,11 @@ and it is tested without a page.
 **Neighbours load ahead**, once the order on screen has its own data and pictures:
 
 1. `queryClient.prefetchQuery(orderPageQuery(receipt))` for the next, then the previous. An order
-   that is opened from the cache then follows its event stream from the last event it has, which
-   already brings it up to date.
+   that is opened from the cache then follows its event stream from the last event it has. The
+   buyer's messages are not in that log, so the page also says how many conversation entries it was
+   read with (`conversation_entries`), and the stream, asked with `?heard=`, tells of later ones. A
+   few writes log nothing, such as a Printify id or a ship date, so a page read ahead counts as fresh
+   for 60 seconds; after that, or from any other page, it is shown at once and read again.
 2. Their main pictures: every version's editor-size mockup when they can be picked, else the
    current design and mockup, else the buyer's photo.
 
@@ -74,8 +77,8 @@ is checked with the server when it is shown. At 200 ms latency showing a second 
 with nothing ahead of time, 249 ms after `usePreloadedPictures` had fetched it, and 4 ms when an
 `Image` in the same document held it decoded. A new hook, `useHeldPictures(urls)`, keeps those
 `Image` objects while they are neighbours and drops them after. An editor-size picture is 900 px,
-about 3 MB decoded; the hook holds at most eight. It loads two at a time, like
-`usePreloadedPictures`, and goes through `backgroundFetch`'s telemetry rule: work nobody waits for
+about 3 MB decoded; the hook holds at most eight. The orders either side share them equally, each
+with its picked version first. It loads two at a time, like `usePreloadedPictures`, and goes through `backgroundFetch`'s telemetry rule: work nobody waits for
 isn't timed as a wait.
 
 **Fast stepping.** `useOrderPage` opens an event stream per order, and browsers allow about six
@@ -90,14 +93,15 @@ ADR-0074 says the server decides the next step for the page and the list, so it 
 takes the label for the version just pressed from the same map, so it never builds the words
 itself.
 
-`useReceiptAction` gets an optional `optimistic` step: a function from the cached order page to the
-page as it will be. It writes that to the query cache before the request, puts the old page back on
-a refusal, and is replaced by the server's answer. The pick is its only user for now.
+`useReceiptAction` gets an optional `optimistic` step: a function from the order page to the page as
+it will be. It doesn't write to the query cache. While the write is out, the page is shown through
+the function, whatever the cache gets meanwhile, so a page loaded by the event stream can't bring
+back an older pick. Once the write settles the function is gone: after a refusal the page is again
+what the server last said, with nothing to put back. The pick is its only user for now.
 
 Today a write pressed while another is being saved is dropped (`useReceiptAction`). For a pick that
-would undo what the seller just saw happen, so the last pick pressed waits and is sent when the
-first ends. While a pick is being saved or waits, a page loaded by the event stream doesn't
-replace what is shown; the page loads once more when the picks are done.
+would undo what the seller just saw happen, so picks wait for their turn. Only the last one waiting
+is sent, and the page shows that one throughout.
 
 ## Drawing mockups ahead
 
@@ -107,9 +111,13 @@ order)` in `colour_slug(...)`, at the size and scale the order page asks for. Or
 listings in its queue.
 
 An order is requested when a version is saved (`POST /api/design-runs/{run}/versions`), and when the
-seller changes the order's mockup. The drawing goes through the same `saved_scene` call and cache key
-as `GET /api/mockup-preview`, so the later request finds it. A test compares the two, because a key
+seller changes the order's mockup. The drawing goes through the same `remembered_scene` call and cache
+key as `GET /api/mockup-preview`, so the later request finds it. A test compares the two, because a key
 that differs in one field would warm nothing and fail silently.
+
+An open order asks for a new version's mockup while the warmer is drawing it. The warmer draws the
+picture the page shows first and the full-size one after it, and whoever asks second waits for the
+first one's drawing. Waiting for the full-size picture instead would take about three times as long.
 
 At server start, orders in *Needs you* with versions are requested once, which covers a restart
 between the run and the drawing.
@@ -140,7 +148,8 @@ env -u ETSY_LISTINGS_ROOT uv run pytest -m speed
 
 Time is taken in the page, from the event to the second animation frame after the result is in
 the document, so painting counts. `SPEED_REPORT=<file>` also writes JSON; the record from PR 1 is
-kept in `speed-baseline.md` in this folder, with the machine it ran on. Compare numbers only from
+kept in `speed-baseline.md` in this folder, with the machine it ran on. S8 is timed on several fresh
+pages, in a browser that doesn't wait for the display; that file says why. Compare numbers only from
 the same machine with nothing else running.
 
 **Tests that can't be flaky**, in the ordinary suites, for what makes the numbers true: no request

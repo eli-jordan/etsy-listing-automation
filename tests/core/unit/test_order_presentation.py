@@ -4,6 +4,7 @@ transition table allows. The words each status reads with are
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -64,10 +65,14 @@ def _blocked(cause: BlockCause, resume: Status, problems: list[str] | None = Non
     return custom_part("blocked", blocked_reason=reason)
 
 
+def _version(version: str, *, hours: float) -> Version:
+    return Version(id=version, model="gpt-image-2", made_at=PRESENTED_AT + timedelta(hours=hours))
+
+
 _SENT_V1 = {
     "versions": [
         Version(id="v1", model="gpt-image-2", made_at=PRESENTED_AT, role="sent"),
-        Version(id="v2", model="gpt-image-2", made_at=PRESENTED_AT + timedelta(hours=1)),
+        _version("v2", hours=1),
     ],
     "current_version": "v2",
     "proofs_sent": [ProofSent(at=PRESENTED_AT, version="v1")],
@@ -100,3 +105,77 @@ def test_every_action_present_offers_is_one_the_transition_table_allows(order: C
     assert all(
         tool.tool != "mockup" or shown.tools.mockup_lock is None for tool in shown.next.secondary
     )
+
+
+def _choosing(order: CustomPart, buyer: str | None = "Hannah") -> Presentation:
+    shared = LENA.model_copy(update={"buyer_first_name": buyer})
+    return present(order, SETTINGS, shop_currency="USD", shared=shared)
+
+
+_CANDIDATES = {**_SENT_V1, "proofs_sent": []}
+
+
+def _button(shown: Presentation) -> str | None:
+    return shown.next.primary.label if shown.next.primary else None
+
+
+def test_the_button_names_the_candidate_that_goes_and_who_it_goes_to() -> None:
+    shown = _choosing(custom_part("awaiting_review", **_CANDIDATES))
+
+    assert shown.send_labels == {
+        "v1": "Send Candidate A to Hannah",
+        "v2": "Send Candidate B to Hannah",
+    }
+    assert _button(shown) == "Send Candidate B to Hannah"
+
+
+def test_the_button_names_the_revision_that_goes() -> None:
+    shown = _choosing(custom_part("proof_ready", **_SENT_V1))
+
+    assert shown.send_labels == {
+        "v1": "Send Revision 0 to Hannah",
+        "v2": "Send Revision 1 to Hannah",
+    }
+    assert _button(shown) == "Send Revision 1 to Hannah"
+
+
+@pytest.mark.parametrize("sent", range(4))
+def test_a_revision_goes_by_its_own_name_alone(sent: int) -> None:
+    """One change request can get two versions, so the revisions sent count something else."""
+    versions = [*_SENT_V1["versions"], _version("v3", hours=2)]
+    changed = _SENT_V1 | {"versions": versions, "current_version": "v3", "revisions_used": sent}
+    shown = _choosing(custom_part("awaiting_review", **changed))
+
+    said = [shown.next.title, shown.next.body, _button(shown), shown.tools.revision_line]
+    assert re.findall(r"[Rr]evision \d+", " ".join(map(str, said))) == ["Revision 2"]
+
+
+def test_the_button_of_a_buyer_with_no_known_name_still_says_who() -> None:
+    shown = _choosing(custom_part("awaiting_review", **_CANDIDATES), buyer=None)
+
+    assert _button(shown) == "Send Candidate B to the buyer"
+
+
+def test_one_version_leaves_nothing_to_choose() -> None:
+    shown = _choosing(
+        custom_part("awaiting_review", **(_CANDIDATES | {"versions": _SENT_V1["versions"][1:]}))
+    )
+
+    assert shown.send_labels == {}
+    assert _button(shown) == "Send proof for approval"
+
+
+def test_no_version_picked_names_none() -> None:
+    shown = _choosing(custom_part("awaiting_review", **(_CANDIDATES | {"current_version": None})))
+
+    assert set(shown.send_labels) == {"v1", "v2"}
+    assert _button(shown) == "Send proof for approval"
+
+
+@pytest.mark.parametrize("order", _EVERY_ORDER, ids=lambda o: o.status)
+def test_only_an_order_whose_version_can_be_picked_names_them(order: CustomPart) -> None:
+    several = order.model_copy(update={"versions": _SENT_V1["versions"]})
+
+    shown = _choosing(several)
+
+    assert bool(shown.send_labels) == shown.tools.can_pick

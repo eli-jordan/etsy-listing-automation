@@ -1,5 +1,13 @@
 import { fileUrl, SHOP } from "./files";
-import { client, dataOf, formBody, type Widened, withTuples } from "./client";
+import {
+  client,
+  dataOf,
+  formBody,
+  type ReadHow,
+  readHow,
+  type Widened,
+  withTuples,
+} from "./client";
 import type {
   CommonCopySummary,
   CreateListingRequest,
@@ -17,8 +25,8 @@ export const listingPath = (name: string) => ({ params: { path: { name } } });
 const detail = async (call: Promise<{ data?: Widened<ListingDetail> }>) =>
   withTuples<ListingDetail>(await dataOf(call));
 
-export function getListing(name: string): Promise<ListingDetail> {
-  return detail(client.GET("/api/listings/{name}", listingPath(name)));
+export function getListing(name: string, how: ReadHow = {}): Promise<ListingDetail> {
+  return detail(client.GET("/api/listings/{name}", { ...listingPath(name), ...readHow(how) }));
 }
 
 /** `gallery`: the `media_version` that `body`'s `media` was edited from; a `412` when it is old. */

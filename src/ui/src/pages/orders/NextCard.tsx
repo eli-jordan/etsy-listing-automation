@@ -19,6 +19,7 @@ import { useEtsyHandOff } from "./etsyHandOff";
 import { nextUrl, retryOrder } from "./nextPress";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import { type OpenTool, type RunOnReceipt, useReceiptAction } from "./useOrderPage";
+import { Steady } from "./Steady";
 import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE } from "./ui";
 import { ErrorText } from "../../components/ui/ErrorText";
 
@@ -82,6 +83,7 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
       receipt: page.receipt,
       message: primary?.message,
       label: primary?.label ?? "",
+      labels: Object.values(page.custom.presentation.send_labels),
     },
     { conversation: page.conversation_id, step: title },
   );
@@ -103,7 +105,9 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
       </div>
       {(primary || secondary.length > 0 || makeAnyway) && (
         <div className={NEXT_ACTIONS}>
-          {primary && etsy && <EtsyHandOffButton sending={sending} className="btn btn-primary" />}
+          {primary && etsy && (
+            <EtsyHandOffButton sending={sending} className="btn btn-primary" disabled={busy} />
+          )}
           {primary && !etsy && (
             <PrimaryAction action={primary} receipt={order.receipt} onPress={press} />
           )}
@@ -121,17 +125,22 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
               Make it anyway
             </button>
           )}
-          {secondary.map((tool) => (
-            <button
-              key={tool.label}
-              type="button"
-              className="btn btn-ghost"
-              disabled={!onTool}
-              onClick={() => onTool?.(tool.tool)}
-            >
-              {tool.label}
-            </button>
-          ))}
+          {secondary.length > 0 && (
+            // Together, so they share a line under a button that leaves them too little room.
+            <div className="-ml-1 flex flex-wrap gap-x-[10px] gap-y-1">
+              {secondary.map((tool) => (
+                <button
+                  key={tool.label}
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={!onTool}
+                  onClick={() => onTool?.(tool.tool)}
+                >
+                  {tool.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {etsy && sending.told && !sending.pressed && (
@@ -139,7 +148,8 @@ export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: Ope
       )}
       {etsy && sending.pressed && (
         <p className={DONE}>
-          <CheckIcon weight="bold" aria-hidden="true" /> {sending.told}
+          <CheckIcon weight="bold" aria-hidden="true" />{" "}
+          <Steady text={sending.told ?? ""} others={sending.others.map(({ told }) => told)} />
         </p>
       )}
       {note && (

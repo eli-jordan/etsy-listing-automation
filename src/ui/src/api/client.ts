@@ -1,7 +1,7 @@
 import { type QueryFunction, type QueryKey, queryOptions } from "@tanstack/react-query";
 import createClient, { type Middleware } from "openapi-fetch";
 import createQueryHooks from "openapi-react-query";
-import { viewFetch } from "../telemetry/session";
+import { backgroundFetch, viewFetch } from "../telemetry/session";
 import type { paths } from "./schema";
 
 /** What a refusal carries beside its sentence. */
@@ -121,6 +121,15 @@ const throwFailures: Middleware = {
  */
 export const client = createClient<paths>({ baseUrl: "", fetch: (request) => viewFetch(request) });
 client.use(throwFailures);
+
+export interface ReadHow {
+  /** Read for a page the person may open later, so no page is timed as waiting for it. */
+  ahead?: boolean;
+}
+
+/** What a read passes `client` for {@link ReadHow}. */
+export const readHow = ({ ahead = false }: ReadHow) =>
+  ahead ? { fetch: (request: Request) => backgroundFetch(request) } : {};
 
 /** Typed TanStack Query options for `client`'s calls, keyed `[method, path, init]`. */
 export const $api = createQueryHooks(client);

@@ -1,5 +1,5 @@
-"""Orders through the built SPA: the list opens an order, and the version strip picks
-the proof."""
+"""Orders through the built SPA: the list opens an order, and a press on a version
+makes it the proof."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_a_row_opens_its_order_and_a_candidate_becomes_the_proof(
 
     page.get_by_role("heading", name="#4271093384").wait_for()
     page.get_by_role("radio", name="Candidate B").click()
-    page.get_by_role("img", name="Candidate B", exact=True).wait_for()
+    page.get_by_role("button", name="Send Candidate B to Hannah").click(trial=True)
     store = OrderStore(Workspace.discover(root_override=workspace_root))
     assert store.require_custom(orders.PICK).current_version == "v2"
     assert page.get_by_text("Stray lettering in the lower corner").is_visible()

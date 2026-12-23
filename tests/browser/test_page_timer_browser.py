@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests.support.page_timer import SLOW, TimedPage, timed_page
+from tests.support.page_timer import LOCAL, SLOW, TimedPage, timed_page, timed_runs
 
 pytestmark = pytest.mark.browser
 
@@ -23,6 +23,12 @@ BUTTON = f"""<button onclick="setTimeout(() => {{
   said.textContent = 'Done';
   document.body.prepend(said);
 }}, {LATE})">Press</button><p>Below</p>"""
+SLOW_TO_DRAW = f"""<p>Text</p><script>
+  new ResizeObserver(() => {{
+    const until = performance.now() + {LATE};
+    while (performance.now() < until);
+  }}).observe(document.body);
+</script>"""
 DONE = "document.querySelector('p').textContent === 'Done'"
 
 
@@ -43,19 +49,21 @@ def test_a_press_is_timed_until_what_it_brings_is_painted(timed: TimedPage) -> N
     assert 0 < times["pressed"] < times["done"]
 
 
+def test_what_the_page_does_with_the_key_is_timed(timed: TimedPage) -> None:
+    timed.page.evaluate(
+        f"""() => window.addEventListener('keydown', () => {{
+          const until = performance.now() + {LATE};
+          while (performance.now() < until);
+          document.querySelector('p').textContent = 'Done';
+        }}, true)"""
+    )
+    assert timed.press(lambda: timed.page.keyboard.press("a"), done=DONE)["done"] > LATE
+
+
 def test_a_shift_counts_from_the_press_that_moved_the_page(timed: TimedPage) -> None:
     timed.press(timed.page.get_by_role("button").click, done=DONE)
     timed.quiet()
     assert timed.layout_shift() > 0
-
-
-def test_the_longest_task_is_the_one_that_held_the_page_up(timed: TimedPage) -> None:
-    def hold_up(ms: int) -> None:
-        busy = "const from = performance.now(); while (performance.now() - from < %d);"
-        timed.page.evaluate("code => new Promise(d => setTimeout(() => d(eval(code))))", busy % ms)
-
-    assert timed.longest_task(lambda: [hold_up(LATE), hold_up(2 * LATE)]) >= 2 * LATE
-    assert LATE <= timed.longest_task(lambda: hold_up(LATE)) < 2 * LATE
 
 
 class _StutteringBrowser:
@@ -83,6 +91,52 @@ def test_a_page_that_draws_too_few_frames_is_replaced(browser_type, calibrator_s
     assert browser.left == 0
 
 
+TURNS_SLOW = f"""() => {{
+  const frame = requestAnimationFrame;
+  window.requestAnimationFrame = (f) => setTimeout(() => frame(f), {STUTTER_MS});
+}}"""
+
+
+def test_a_page_that_turns_slow_to_draw_is_thrown_away(
+    browser_type, calibrator_server: str
+) -> None:
+    pages: list[TimedPage] = []
+
+    def measure(timed: TimedPage) -> Iterator[str]:
+        pages.append(timed)
+        for run in range(2):
+            if len(pages) == 1 and run == 1:
+                timed.page.evaluate(TURNS_SLOW)
+            yield f"page {len(pages)}, run {run}"
+
+    runs = timed_runs(
+        browser_type, calibrator_server, LOCAL, measure, slowest_frame_ms=STUTTER_MS / 2
+    )
+    assert runs == ["page 2, run 0", "page 2, run 1"]
+
+
+def test_a_slow_result_is_kept(browser_type, calibrator_server: str) -> None:
+    def measure(timed: TimedPage) -> Iterator[float]:
+        timed.page.route(
+            "**/button", lambda route: route.fulfill(body=BUTTON, content_type="text/html")
+        )
+        timed.open("/button", "document.querySelector('button')")
+        yield timed.press(timed.page.get_by_role("button").click, done=DONE)["done"]
+
+    limit = STUTTER_MS / 2
+    (took,) = timed_runs(browser_type, calibrator_server, LOCAL, measure, slowest_frame_ms=limit)
+    assert took > LATE
+
+
+def test_an_app_that_slows_every_page_down_fails(browser_type, calibrator_server: str) -> None:
+    def measure(timed: TimedPage) -> Iterator[None]:
+        timed.page.evaluate(TURNS_SLOW)
+        yield
+
+    with pytest.raises(AssertionError, match="every page turned slow"):
+        timed_runs(browser_type, calibrator_server, LOCAL, measure, slowest_frame_ms=STUTTER_MS / 2)
+
+
 def test_a_reload_is_timed_until_its_first_paint(timed: TimedPage) -> None:
     def answer_late(route) -> None:
         time.sleep(LATE / 1000)
@@ -91,6 +145,37 @@ def test_a_reload_is_timed_until_its_first_paint(timed: TimedPage) -> None:
     timed.page.route("**/button", answer_late)
     took = timed.reload("document.querySelector('button')")
     assert LATE < took < TOO_LONG
+
+
+def test_drawing_the_first_frame_is_part_of_its_paint(timed: TimedPage) -> None:
+    timed.page.route(
+        "**/drawing", lambda route: route.fulfill(body=SLOW_TO_DRAW, content_type="text/html")
+    )
+    timed.open("/drawing", "document.querySelector('p')")
+    assert timed.reload("document.querySelector('p')") > LATE
+
+
+def test_the_page_being_left_is_not_drawn_again(browser_type, timed: TimedPage) -> None:
+    """The next page would wait for that, on a long page for several frames."""
+    browser_type.start_tracing(
+        page=timed.page, categories=["disabled-by-default-devtools.timeline.invalidationTracking"]
+    )
+    timed.reload("document.querySelector('button')")
+    trace = browser_type.stop_tracing()
+    assert b"StyleRecalcInvalidationTracking" in trace
+    assert b"PlatformColorChange" not in trace
+
+
+def test_the_longest_task_is_the_one_the_act_brought(timed: TimedPage) -> None:
+    def busy(ms: int) -> None:
+        timed.page.evaluate(
+            "ms => { setTimeout(() => {"
+            " const from = performance.now(); while (performance.now() - from < ms); }) }",
+            ms,
+        )
+
+    assert timed.longest_task(lambda: busy(TOO_LONG // 10)) >= TOO_LONG // 10
+    assert LATE <= timed.longest_task(lambda: busy(LATE)) < TOO_LONG // 10
 
 
 def test_a_result_already_there_cannot_be_timed(timed: TimedPage) -> None:

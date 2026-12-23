@@ -8,38 +8,54 @@ those of the same machine.
 
 from __future__ import annotations
 
+import json
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
-from PIL import Image
 
 from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.orders.runs import save_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
 from tests.support.builders import FIXTURE_LISTING, copy_listing, sell_many_colours
 from tests.support.clients import FakeClients
-from tests.support.page_timer import LOCAL, SLOW, Link, TimedPage, timed_page
+from tests.support.marigold import wait_until
+from tests.support.page_timer import (
+    FRAMES_AT_ONCE,
+    LOCAL,
+    SLOW,
+    SMALL_FILE,
+    Link,
+    TimedPage,
+    timed_page,
+    timed_runs,
+)
 from tests.support.speed import Limit, Row, SpeedReport
+from tests.support.t3 import key_design
 
 pytestmark = pytest.mark.speed
 
 RUNS = 10
+FRESH_PAGES = {LOCAL.name: 8, SLOW.name: 3}
+RELOADS = 4
+OPEN_FOR_MS = 3_000
 LISTINGS = 500
 
-NEXT_ORDERS = (
-    orders.NEEDS_PHOTO,
-    orders.PICK,
-    orders.REVISION,
-    orders.PRINTIFY,
-    orders.BLOCKED,
-)
-"""Orders that need the seller and have a picture; a delivered regular order is the sixth."""
+DESIGNED = (orders.PRINTIFY, orders.REVISION, orders.PICK)
+"""Orders that show a design and its mockup."""
+PHOTO_ONLY = (orders.NEEDS_PHOTO, orders.BLOCKED)
+"""Orders with the buyer's photo and no design yet."""
+NEXT_ORDERS = (*DESIGNED, *PHOTO_ONLY)
+"""Orders that need the seller and have a picture, in the strip's order; a delivered regular
+order is the sixth."""
 
 ORDER_LIST = "document.querySelector('.co-row')"
 A_LISTING = "document.querySelector('.listing-row__link')"
@@ -59,8 +75,12 @@ def pictures_shown(receipt: int) -> str:
 
 
 def version_picked(name: str) -> str:
-    picked = "document.querySelector('[role=radio][aria-checked=true]')"
-    return f"{picked}?.textContent.includes('{name}')"
+    return (
+        "document.querySelector('[aria-label=Versions] [role=radio][aria-checked=true]')"
+        f"?.getAttribute('aria-label') === '{name}'"
+        " && [...document.querySelectorAll('[aria-label=\"Next step\"] button')]"
+        f".some(button => button.innerText.includes('Send {name} to'))"
+    )
 
 
 PAGES = {
@@ -71,10 +91,10 @@ PAGES = {
 }
 
 FIRST_PAINT = {
-    "Dashboard": {LOCAL.name: 46.0, SLOW.name: 267.7},
-    "Orders": {LOCAL.name: 42.0, SLOW.name: 268.0},
-    "an order": {LOCAL.name: 41.0, SLOW.name: 274.5},
-    "Listings": {LOCAL.name: 49.9, SLOW.name: 333.0},
+    "Dashboard": {LOCAL.name: 28.3, SLOW.name: 250.0},
+    "Orders": {LOCAL.name: 30.1, SLOW.name: 245.1},
+    "an order": {LOCAL.name: 28.1, SLOW.name: 243.9},
+    "Listings": {LOCAL.name: 37.2, SLOW.name: 257.8},
 }
 """Each page's median first paint in the feature's speed record (speed-baseline.md)."""
 
@@ -84,6 +104,11 @@ STEADY = Limit(slowest=0.02)
 
 SMOOTH = Limit(slowest=50)
 """The longest a page may be busy while it scrolls or opens something, in every run, in ms."""
+
+CODE_KB = 1279.1
+"""The JavaScript every page loaded in the feature's speed record."""
+
+HIGHLIGHTED_FOR_MS = 300
 
 
 def _first_paint_limit(page: str, link: Link) -> Limit:
@@ -99,6 +124,14 @@ def report(request: pytest.FixtureRequest, browser_type) -> Iterator[SpeedReport
     if named := os.environ.get("SPEED_REPORT"):
         browser = f"Chromium {browser_type.version}"
         Path(named).write_text(report.as_json(browser=browser), encoding="utf-8", newline="\n")
+
+
+@pytest.fixture(scope="module")
+def prompt_browser(_playwright, browser_type) -> Iterator[Any]:
+    """Doesn't wait for the display, so a page's own time shows in less than whole frames."""
+    browser = _playwright.chromium.launch(args=FRAMES_AT_ONCE)
+    yield browser
+    browser.close()
 
 
 @pytest.fixture(params=[LOCAL, SLOW], ids=lambda link: link.name)
@@ -135,11 +168,34 @@ def warm_server(browser_type, calibrator_server: str) -> str:
     return calibrator_server
 
 
-def _open_from_list(timed: TimedPage, receipt: int) -> dict[str, float]:
-    row = timed.page.locator(".co-row", has_text=f"#{receipt}")
-    times = timed.press(row.click, readable=order_shown(receipt), pictures=pictures_shown(receipt))
+Step = tuple[int, dict[str, float]]
+"""The order stepped to, and what the step took."""
+
+
+def _step(timed: TimedPage, act: Callable[[], object], receipt: int) -> Step:
+    times = timed.press(act, readable=order_shown(receipt), pictures=pictures_shown(receipt))
     timed.quiet()
-    return times
+    return receipt, times | {"shift": timed.layout_shift()}
+
+
+def _step_rows(
+    came: str, steps: list[Step], link: Link, readable: Limit = Limit(), pictures: Limit = Limit()
+) -> list[Row]:
+    def took(mark: str, of: tuple[int, ...] = NEXT_ORDERS) -> list[float]:
+        return [times[mark] for receipt, times in steps if receipt in of]
+
+    shown = took("pictures", DESIGNED), took("pictures", PHOTO_ONLY)
+    return [
+        Row("S1", f"{came}: page readable", took("readable"), link.name, limit=readable),
+        Row("S2", f"{came}: its design and mockup showing", shown[0], link.name, limit=pictures),
+        Row("S2", f"{came}: its photo showing", shown[1], link.name, limit=pictures),
+        Row("S10", f"{came}: layout shift", took("shift"), link.name, unit="shift", limit=STEADY),
+    ]
+
+
+def _open_from_list(timed: TimedPage, receipt: int) -> Step:
+    row = timed.page.locator(".co-row", has_text=f"#{receipt}")
+    return _step(timed, row.click, receipt)
 
 
 def _back_to_list(timed: TimedPage) -> None:
@@ -150,29 +206,66 @@ def _back_to_list(timed: TimedPage) -> None:
 def test_opening_the_next_order_from_the_list(
     browser_type, warm_server: str, link: Link, report: SpeedReport
 ) -> None:
-    """Each order is new to its browser, which has opened another one before."""
-    steps: list[dict[str, float]] = []
-    shifts: list[float] = []
+    """No order has been opened in its browser before, though the one opened before it may have
+    read it ahead."""
+
+    def measure(timed: TimedPage) -> Iterator[Step]:
+        timed.open("/orders", ORDER_LIST)
+        _open_from_list(timed, orders.PROOF_SENT)
+        for receipt in NEXT_ORDERS:
+            _back_to_list(timed)
+            yield _open_from_list(timed, receipt)
+
+    steps: list[Step] = []
     while len(steps) < RUNS:
-        with timed_page(browser_type, warm_server, link) as timed:
-            timed.open("/orders", ORDER_LIST)
-            _open_from_list(timed, orders.PROOF_SENT)
-            for receipt in NEXT_ORDERS:
-                _back_to_list(timed)
-                steps.append(_open_from_list(timed, receipt))
-                shifts.append(timed.layout_shift())
-    readable, pictures = ([step[mark] for step in steps] for mark in ("readable", "pictures"))
-    came = "Next order, pressed in the list"
+        steps += timed_runs(browser_type, warm_server, link, measure)
+    report.record(*_step_rows("Next order, pressed in the list", steps, link))
+
+
+def test_stepping_from_the_strip(
+    browser_type, warm_server: str, link: Link, report: SpeedReport
+) -> None:
+    """Each order is new to its browser, and each step waits until the page has been open for the
+    three seconds that the order after it is given to load."""
+
+    def measure(timed: TimedPage) -> Iterator[Step]:
+        timed.open(f"/orders/{orders.PROOF_SENT}", pictures_shown(orders.PROOF_SENT))
+        following = timed.page.get_by_role("link", name="Next: ")
+        following.hover()
+        for receipt in NEXT_ORDERS:
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            yield _step(timed, following.click, receipt)
+
+    steps: list[Step] = []
+    while len(steps) < 2 * RUNS:
+        steps += timed_runs(browser_type, warm_server, link, measure)
     report.record(
-        Row("S1", f"{came}: page readable", readable, link.name),
-        Row("S2", f"{came}: its main pictures showing", pictures, link.name),
-        Row("S10", f"{came}: layout shift", shifts, link.name, unit="shift", limit=STEADY),
+        *_step_rows(
+            "Next order, pressed in the strip",
+            steps,
+            link,
+            readable=Limit(median=50, slowest=100),
+            pictures=Limit(slowest=100),
+        )
     )
 
 
+def test_opening_the_strips_panel(browser_type, warm_server: str, report: SpeedReport) -> None:
+    tasks: list[float] = []
+    with timed_page(browser_type, warm_server) as timed:
+        timed.open(f"/orders/{orders.PICK}", pictures_shown(orders.PICK))
+        strip = timed.page.get_by_role("navigation", name="Orders that need you")
+        while len(tasks) < RUNS:
+            timed.page.mouse.move(0, 0)
+            timed.quiet()
+            tasks.append(timed.longest_task(strip.get_by_role("link", name="Next: ").hover))
+            strip.get_by_role("list").wait_for()
+    what = "The strip's panel opens: longest task, 0 when under 50 ms"
+    report.record(Row("S11", what, tasks, limit=SMOOTH))
+
+
 def test_picking_a_version(browser_type, warm_server: str, link: Link, report: SpeedReport) -> None:
-    picks: list[float] = []
-    with timed_page(browser_type, warm_server, link) as timed:
+    def measure(timed: TimedPage) -> Iterator[float]:
         timed.open(f"/orders/{orders.PICK}", pictures_shown(orders.PICK))
 
         def pick(name: str) -> float:
@@ -184,57 +277,192 @@ def test_picking_a_version(browser_type, warm_server: str, link: Link, report: S
         # The first pick moves the order on; the later ones only change the version.
         for name in ("Candidate B", "Candidate A"):
             pick(name)
-        while len(picks) < RUNS:
-            picks += [pick("Candidate B"), pick("Candidate A")]
-    report.record(Row("S3", "Pick a version, ring changed", picks, link.name))
+        for _ in range(RUNS // 2):
+            yield pick("Candidate B")
+            yield pick("Candidate A")
+
+    picks = timed_runs(browser_type, warm_server, link, measure)
+    limit = Limit(median=50, slowest=100)
+    report.record(
+        Row("S3", "Pick a version, ring and button changed", picks, link.name, limit=limit)
+    )
+
+
+def _drawn_mockups(workspace: Workspace) -> int:
+    previews = workspace.cache("scene-previews").glob("*.webp")
+    return sum(not path.name.endswith(".tile.webp") for path in previews)
+
+
+def _save_drawn_version(server: str, workspace: Workspace, run: str, n: int) -> str:
+    """Saves a design no run has made, as the design agent does, and waits for its mockup."""
+    drawn = _drawn_mockups(workspace)
+    saved = httpx.post(
+        f"{server}/api/design-runs/{run}/versions",
+        files={"image": ("design.png", key_design(art=f"#{40 + n:02x}5aa0"), "image/png")},
+        data={"model": "nano-banana-2.1", "verdict": "Likeness ok"},
+        timeout=60,
+    )
+    assert saved.status_code == 201, saved.text
+    wait_until(lambda: _drawn_mockups(workspace) > drawn, "the version's mockup", timeout=30)
+    version: str = saved.json()["id"]
+    return version
 
 
 def test_a_new_versions_mockup(
     browser_type, warm_server: str, workspace_root: Path, report: SpeedReport
 ) -> None:
-    """Each run is a design the server has never seen, on a template it has drawn before."""
+    """Each run is a new version, opened for the first time once the app has drawn it."""
     workspace = Workspace.discover(root_override=workspace_root)
-    versions = workspace.order_dir(orders.PICK) / "versions"
+    now = datetime.now(UTC)
+    run = orders.order_run(workspace, orders.PICK, job="edit", at=now, state="running")
+    caps = run.caps.model_copy(update={"max_versions": None})
+    save_run(workspace, run.model_copy(update={"caps": caps}))
     first: list[float] = []
     second: list[float] = []
     with timed_page(browser_type, warm_server) as timed:
         timed.open(f"/orders/{orders.PICK}", pictures_shown(orders.PICK))
-        mockup = timed.page.locator("img[src*='mockup-preview']").get_attribute("src")
+        mockup = timed.page.locator("img[src*='mockup-preview']").first.get_attribute("src")
         assert "v1.png" in mockup
+        # Left open, the order would ask for each version as it is saved and draw it too.
+        timed.page.goto(f"{warm_server}{SMALL_FILE}")
         for n in range(RUNS):
-            with Image.open(versions / "v1.png") as design:
-                design.paste((40 + n, 90, 160, 255), (0, 0, 80, 80))
-                design.save(versions / f"new{n}.png")
-            address = mockup.replace("v1.png", f"new{n}.png")
+            version = _save_drawn_version(warm_server, workspace, run.id, n)
+            address = mockup.replace("v1.png", f"{version}.png")
             first.append(timed.request(address))
             second.append(timed.request(address))
     report.record(
-        Row("S4", "A new version's mockup, first request", first),
+        Row("S4", "A new version's mockup, first request", first, limit=Limit(median=100)),
         Row("S4", "The same mockup, second request", second),
     )
 
 
-def test_reloading_a_page(browser_type, warm_server: str, link: Link, report: SpeedReport) -> None:
-    rows: list[Row] = []
-    for name, (path, shown) in PAGES.items():
-        paints: list[float] = []
-        shifts: list[float] = []
-        with timed_page(browser_type, warm_server, link) as timed:
-            timed.open(path, shown)
-            # Chromium keeps the compiled code of a script only once it has run it twice.
-            for _ in range(2):
-                timed.reload(shown)
-            for _ in range(RUNS):
-                paints.append(timed.reload(shown))
-                shifts.append(timed.layout_shift())
-        what = f"Reload {name}"
-        limit = _first_paint_limit(name, link)
-        rows.append(Row("S8", f"{what}: first paint", paints, link.name, limit=limit))
-        if name == "an order":
-            shift = f"{what}: layout shift"
-            rows.append(Row("S10", shift, shifts, link.name, unit="shift", limit=STEADY))
+def _reload_fresh(browser: Any, server: str, link: Link, page: str) -> tuple[float, float]:
+    """A new page's quickest first paint and its largest layout shift, over ``RELOADS`` reloads."""
+    path, shown = PAGES[page]
+    with timed_page(browser, server, link) as timed:
+        timed.open(path, shown)
+        # Chromium keeps the compiled code of a script only once it has run it twice.
+        for _ in range(2):
+            timed.reload(shown)
+        reloads = [(timed.reload(shown), timed.layout_shift()) for _ in range(RELOADS)]
+    return min(paint for paint, _ in reloads), max(shift for _, shift in reloads)
+
+
+def test_reloading_a_page(
+    prompt_browser, warm_server: str, link: Link, report: SpeedReport
+) -> None:
+    """Each run is a fresh page's quickest reload: what else the computer does only adds time. The
+    pages take turns, so a slow minute falls on a few runs of each."""
+    rounds = [
+        {page: _reload_fresh(prompt_browser, warm_server, link, page) for page in PAGES}
+        for _ in range(FRESH_PAGES[link.name])
+    ]
+    paints = {page: [turn[page][0] for turn in rounds] for page in PAGES}
+    shifts = [turn["an order"][1] for turn in rounds]
+    rows = [
+        Row(
+            "S8",
+            f"Reload {page}: first paint",
+            runs,
+            link.name,
+            limit=_first_paint_limit(page, link),
+        )
+        for page, runs in paints.items()
+    ]
+    moved = "Reload an order: layout shift"
     # Together at the end, so one page over its limit doesn't leave the others unmeasured.
-    report.record(*rows)
+    report.record(*rows, Row("S10", moved, shifts, link.name, unit="shift", limit=STEADY))
+
+
+JUMP_READY = "document.activeElement?.getAttribute('role') === 'combobox'"
+JUMP_RESULTS = "document.querySelector('[role=listbox]')?.textContent"
+JUMP_LOADED = "performance.getEntriesByType('resource').some((e) => e.name.includes('/JumpBox-'))"
+
+
+def listing_shown(name: str) -> str:
+    return (
+        f"document.querySelector('.page-head--editor')?.textContent.includes('{name}')"
+        " && document.querySelector('.tabs .line-tab')"
+    )
+
+
+def _open_jump(timed: TimedPage) -> float:
+    took = timed.press(lambda: timed.page.keyboard.press("Control+k"), ready=JUMP_READY)["ready"]
+    timed.quiet()
+    return took
+
+
+def test_opening_the_search_box(
+    browser_type, warm_server: str, link: Link, report: SpeedReport
+) -> None:
+    def measure(timed: TimedPage) -> Iterator[float]:
+        timed.open(*PAGES["Dashboard"])
+        timed.wait(JUMP_LOADED)
+        for _ in range(2):
+            took = _open_jump(timed)
+            timed.page.keyboard.press("Escape")
+            timed.quiet()
+            yield took
+
+    pages = [timed_runs(browser_type, warm_server, link, measure) for _ in range(RUNS)]
+    first, again = ([page[n] for page in pages] for n in range(2))
+    pressed = "Ctrl K, the box ready for typing"
+    report.record(
+        Row("S5", f"{pressed}: first", first, link.name, limit=Limit(median=150, slowest=300)),
+        Row("S5", f"{pressed}: again", again, link.name, limit=Limit(median=50, slowest=100)),
+    )
+
+
+def test_typing_in_the_search_box(
+    browser_type, warm_server: str, link: Link, report: SpeedReport
+) -> None:
+    def measure(timed: TimedPage) -> Iterator[float]:
+        timed.open(*PAGES["Dashboard"])
+        _open_jump(timed)
+        # Every number is in other listings' names, and some in orders'.
+        for key in ("1", "2", "Backspace", "3"):
+            before = json.dumps(timed.page.evaluate(JUMP_RESULTS))
+            press = partial(timed.page.keyboard.press, key)
+            took = timed.press(press, changed=f"{JUMP_RESULTS} !== {before}")
+            timed.quiet()
+            yield took["changed"]
+
+    letters: list[float] = []
+    while len(letters) < 2 * RUNS:
+        letters += timed_runs(browser_type, warm_server, link, measure)
+    what = f"A letter typed, the results changed, {LISTINGS} listings"
+    report.record(Row("S6", what, letters, link.name, limit=Limit(median=32)))
+
+
+def test_opening_a_result(browser_type, warm_server: str, report: SpeedReport) -> None:
+    """Each page is new to its browser, and each listing to the server."""
+    names = (f"trail-tee-{n:03}" for n in range(LISTINGS))
+
+    def opened(timed: TimedPage, query: str, readable: str) -> float:
+        _open_jump(timed)
+        timed.page.keyboard.type(query)
+        timed.page.wait_for_timeout(HIGHLIGHTED_FOR_MS)
+        enter = partial(timed.page.keyboard.press, "Enter")
+        took = timed.press(enter, readable=readable)["readable"]
+        timed.quiet()
+        return took
+
+    def measure(timed: TimedPage) -> Iterator[float]:
+        timed.open(*PAGES["Dashboard"])
+        for receipt in NEXT_ORDERS:
+            yield opened(timed, str(receipt), order_shown(receipt))
+            name = next(names)
+            yield opened(timed, name, listing_shown(name))
+
+    runs: list[float] = []
+    while len(runs) < 2 * RUNS:
+        runs += timed_runs(browser_type, warm_server, LOCAL, measure)
+    enter = "Enter on a result highlighted for 300 ms, the page readable"
+    limit = Limit(median=100)
+    report.record(
+        Row("S7", f"{enter}: an order", runs[::2], limit=limit),
+        Row("S7", f"{enter}: a listing", runs[1::2], limit=limit),
+    )
 
 
 COLOUR_LIST_ENDED = """() => {
@@ -276,4 +504,7 @@ def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) 
     for kind, suffix in (("JavaScript", "js"), ("CSS", "css")):
         files = re.findall(rf'(?:src|href)="(/assets/[^"]+\.{suffix})"', page)
         decoded = sum(len(httpx.get(f"{calibrator_server}{file}").content) for file in files)
-        report.record(Row("S9", f"{kind} every page loads", [decoded / 1000], unit="KB"))
+        limit = Limit(median=CODE_KB + 12) if suffix == "js" else Limit()
+        report.record(
+            Row("S9", f"{kind} every page loads", [decoded / 1000], unit="KB", limit=limit)
+        )

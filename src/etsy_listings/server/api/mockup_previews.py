@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pydantic import TypeAdapter, ValidationError
 
 from etsy_listings.core.application.scene_previews import SceneFrame, SceneLayers
+from etsy_listings.core.application.scene_warming import version_scene
 from etsy_listings.core.config.template_positions import (
     BoxPosition,
     PlacementPositions,
@@ -108,6 +109,16 @@ def mockup_preview(
         if_none_match=request.headers.get("if-none-match"),
         remembered=True,
     )
+
+
+def draw_order_version(workspace: Workspace, receipt: int, version: str) -> None:
+    """Both pictures the order page asks :func:`mockup_preview` for, ahead of it. The one on the
+    page is first: an open order asks for it as soon as the version is saved, and then waits
+    only for the rest of that drawing."""
+    scene = version_scene(workspace, receipt, version)
+    if scene is not None:
+        serve_saved_scene(workspace, *scene, scale="editor")
+        serve_saved_scene(workspace, *scene)
 
 
 @dataclass(frozen=True)

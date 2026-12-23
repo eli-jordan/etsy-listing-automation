@@ -1225,7 +1225,8 @@ the queue's own end-of-run path on what it saved. The order's own mockup is a
 plain snapshot update, locked once approved and while blocked. The queue's
 minute tick starts any run these queue. `GET /api/orders/{receipt}/events` is
 `sse.event_stream` over the events log, polled five times a second; a frame's
-id is the event's place in the log, so `Last-Event-ID` replays the rest, and
+id is the event's place in the log, so `Last-Event-ID` replays the rest and
+`?heard=` (the page's `conversation_entries`) tells of messages since, and
 the stream ends once the order is cancelled (`transitions.finished`; a delivered
 custom order's carries on with its follow-up). Each version
 `add-version` saves and each `log` line is also an `app` event with `run` and
@@ -2658,8 +2659,9 @@ crop, retains it after the template's own evidence and publishes no maps.
 that widen an axis (for every template a listing positions; the Settings
 impact read names the same templates), and a calibration save of a positioned
 template. Narrowing queues nothing. `application.position_fit_pruning` removes
-fits no listing's current position produces against the template's current
-evidence; the scene warmer runs it at startup and whenever its queue drains,
+fits that no position in use produces against the template's current evidence: a
+listing's, its proof mockup's, or the own mockup of an order that hasn't shipped or
+been cancelled. The scene warmer runs it at startup and whenever its queue drains,
 sparing fits being written, leased by `lease_scene`, or stored after the scan
 began.
 
@@ -2706,6 +2708,20 @@ seller's own previews keep the rest; a listing saved again mid-pass stops after 
 requeues, so the next pass reads the listing as saved. A scene the endpoint
 would refuse is skipped. Warming is a head start, not a record: shutdown
 abandons the queue, and the CLI never warms.
+
+The same worker draws custom orders' mockups ahead of the order page.
+`OrderStore.update_custom` tells it (`orders.mockup_watch`) once a version is stored
+or the order's mockup changes, whoever saved it: a design run, the simulator's
+stand-in or the seller. That requests the order, which goes before any listing in
+the queue and composes every version on `proof_mockup` in `colour_slug`. It asks
+`serve_saved_scene` for what the page asks `GET /api/mockup-preview` for: the
+editor-size picture first, then the full one. An open order asks for a new version
+while it is being drawn, so an editor-size photo-warp picture is composed under a lock
+of its own: whoever comes second waits for it and reads the stored WebP, and draws it
+itself if the first one failed. At startup the worker, not the start-up
+itself, requests the orders `waiting_on_seller` names that have versions, which
+covers a stop between the save and the drawing; what is drawn already is found by
+its remembered digests, with no design decoded.
 
 ## Native operational validation
 

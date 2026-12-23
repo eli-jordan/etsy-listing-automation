@@ -1,5 +1,13 @@
 import { fileUrl } from "./files";
-import { client, dataOf, formBody, type Widened, withTuples } from "./client";
+import {
+  client,
+  dataOf,
+  formBody,
+  type ReadHow,
+  readHow,
+  type Widened,
+  withTuples,
+} from "./client";
 import type { components } from "./schema";
 import { type EventStreamHandle, type EventStreamOptions, openEventStream } from "./sse";
 
@@ -48,9 +56,9 @@ export function watchSend(receipt: number): Promise<unknown> {
  * server's reason. */
 export type OrderAnswer = Promise<{ data?: Widened<OrderPage> } | { data: undefined }>;
 
-export async function getOrder(receipt: number): Promise<OrderPage> {
+export async function getOrder(receipt: number, how: ReadHow = {}): Promise<OrderPage> {
   return withTuples<OrderPage>(
-    await dataOf(client.GET("/api/orders/{receipt}", orderPath(receipt))),
+    await dataOf(client.GET("/api/orders/{receipt}", { ...orderPath(receipt), ...readHow(how) })),
   );
 }
 
@@ -96,12 +104,13 @@ export function orderEventsUrl(receipt: number): string {
   return `/api/orders/${encodeURIComponent(String(receipt))}/events`;
 }
 
-/** The order's live updates: every event past `lastEventId`, then each new one. */
+/** The order's live updates: every event past `lastEventId` and word of any message past the
+ * `heard` entries of the conversation, then each new one. */
 export function openOrderEvents(
   receipt: number,
-  options: EventStreamOptions<OrderStreamEvent>,
+  { heard, ...options }: EventStreamOptions<OrderStreamEvent> & { heard: number },
 ): EventStreamHandle {
-  return openEventStream<OrderStreamEvent>(orderEventsUrl(receipt), options);
+  return openEventStream<OrderStreamEvent>(`${orderEventsUrl(receipt)}?heard=${heard}`, options);
 }
 
 /** A picture in the order folder, by the path the order names it with: an answer's

@@ -71,6 +71,7 @@ from etsy_listings.server.api.listings import router as listings_router
 from etsy_listings.server.api.listings import support_router as listings_support_router
 from etsy_listings.server.api.media_files import router as media_files_router
 from etsy_listings.server.api.message_files import router as message_files_router
+from etsy_listings.server.api.mockup_previews import draw_order_version
 from etsy_listings.server.api.mockup_previews import router as mockup_previews_router
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
@@ -156,7 +157,9 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         gate=job_gate,
     )
     deployments = Deployments(workspace, context_factory, ai=ai, gate=job_gate)
-    scene_warmer = SceneWarmer(workspace, warm=_warm_scene_with_webp, gate=job_gate)
+    scene_warmer = SceneWarmer(
+        workspace, warm=_warm_scene_with_webp, warm_version=draw_order_version, gate=job_gate
+    )
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
     push_devices = DeviceStore(workspace)
     sender = NoSender() if push_sender is None else push_sender

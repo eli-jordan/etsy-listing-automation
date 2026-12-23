@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { FilterSearch } from "../components/FilterSearch";
 import { useAddressFilters } from "../hooks/useAddressFilters";
 import { type BatchIndexEntry, batchQuery } from "../api/batches";
-import { $api, apiQuery } from "../api/client";
+import { batchesQuery } from "../api/queries";
 import { useIsPhone } from "../phone/usePhone";
 import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
@@ -186,7 +186,7 @@ function NoBatches() {
 
 function useBatchIndex() {
   const index = useData({
-    ...apiQuery($api.queryOptions("get", "/api/batches")),
+    ...batchesQuery,
     meta: { refresh: "page" },
   });
   return { entries: index.data ?? null, error: index.error ? "Batches could not be loaded." : "" };

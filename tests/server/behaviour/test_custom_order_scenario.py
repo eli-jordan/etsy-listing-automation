@@ -580,6 +580,6 @@ def _assert_conversation(conversation: Conversation) -> None:
     ]
     readings = [(r.messages, r.value, r.action) for r in conversation.custom_readings()]
     assert readings == [
-        (["13021991552"], "changes", "Revision 1 of 2 free: the design agent edits it"),
+        (["13021991552"], "changes", "Uses 1 of 2 free revisions: the design agent edits it"),
         (["13021991553"], "approval", "Approved: the proof the buyer last saw goes to print"),
     ]

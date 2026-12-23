@@ -26,6 +26,7 @@ from pydantic import ValidationError
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.orders.events import StatusChanged
 from etsy_listings.core.orders.facts import facts
+from etsy_listings.core.orders.mockup_watch import tell_if_changed
 from etsy_listings.core.orders.model import SCHEMA, CustomPart, Event, Order, ReceiptFields
 from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.sqlite import state_db
@@ -225,7 +226,9 @@ class OrderStore:
                     f"transition"
                 )
             _save_custom_in_tx(conn, after, shared)
-            return after
+        # Past the transaction, so whoever is told reads the order as saved.
+        tell_if_changed(self._workspace, before, after)
+        return after
 
     def create_custom(
         self,

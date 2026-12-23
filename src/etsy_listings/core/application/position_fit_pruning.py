@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 
+from etsy_listings.core.config.custom_listing import ProofMockup
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.template_positions import TemplatePositions, layer_boxes
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.orders import OrderMockup, OrderStore, transitions
 from etsy_listings.core.preparation.artifacts import Artifacts, PreparationInputs
 from etsy_listings.core.preparation.position_fits import (
     PositionFits,
@@ -34,14 +37,34 @@ def prune_position_fits(workspace: Workspace) -> list[str]:
 def _referenced(workspace: Workspace, fits: PositionFits) -> set[str]:
     templates = _Templates(workspace)
     keep: set[str] = set()
-    for name in workspace.listing_names():
-        try:
-            positions = workspace.load_listing(name).template_positions or {}
-        except ConfigLoadError:
-            continue
+    for positions in (*_listing_positions(workspace), *_order_positions(workspace)):
         for template in positions:
             keep.update(_keys(fits, templates, positions, template))
     return keep
+
+
+def _listing_positions(workspace: Workspace) -> Iterator[TemplatePositions]:
+    for name in workspace.listing_names():
+        try:
+            listing = workspace.load_listing(name)
+        except ConfigLoadError:
+            continue
+        yield listing.template_positions or {}
+        if listing.custom is not None:
+            yield _mockup_positions(listing.custom.proof_mockup)
+
+
+def _order_positions(workspace: Workspace) -> Iterator[TemplatePositions]:
+    """The own mockup of each order still being made; a finished one's page fits its again."""
+    for order in OrderStore(workspace).all_custom():
+        if not (transitions.was_cancelled(order) or transitions.after_shipping(order)):
+            yield _mockup_positions(order.mockup)
+
+
+def _mockup_positions(mockup: ProofMockup | OrderMockup | None) -> TemplatePositions:
+    if mockup is None or mockup.position is None:
+        return {}
+    return {mockup.template: mockup.position}
 
 
 def _keys(
