@@ -27,6 +27,9 @@ COPY = {"id": "inst_1", "type": "component", "component": "round-badge", "x": 24
 IMAGE = f"/listings/{FIXTURE_LISTING}/images/{ENTRY}"
 CANVAS = re.compile(r"/assets/ImageEditorDialog-[^/]+\.js$")
 VALUES = re.compile(r"/assets/layerEditing-[^/]+\.js$")
+APP = re.compile(r"/assets/main-[^/]+\.js$")
+COMPONENTS_PAGE = re.compile(r"/assets/GraphicComponentsPage-[^/]+\.js$")
+COMPONENTS = re.compile(r"/api/graphic-components$")
 ANY_CODE = re.compile(r"/assets/[^/]+\.js$")
 LISTING = re.compile(rf"/api/listings/{FIXTURE_LISTING}$")
 PHONE_LABEL = "Flat Lay 01 · Ivory"
@@ -103,20 +106,49 @@ def test_an_image_opened_first_waits_in_its_layers_card(phone_page) -> None:
     _layers(page).get_by_role("textbox", name="Top line").wait_for()
 
 
-@pytest.mark.parametrize(
-    ("device", "code"), [("page", CANVAS), ("phone_page", VALUES)], ids=["desktop", "phone"]
-)
-def test_the_images_own_address_waits_for_no_second_round_trip(
-    request: pytest.FixtureRequest, device: str, code: re.Pattern[str]
-) -> None:
-    page = request.getfixturevalue(device)
+def test_the_images_own_address_waits_for_no_second_round_trip(page) -> None:
     listing = _hold(page, LISTING)
-    with page.expect_response(code):
+    with page.expect_response(CANVAS):
         page.goto(f"{origin(page)}{IMAGE}")
     assert len(listing) == 1, "the code came while the listing was still on its way"
     listing[0].continue_()
-    shown = _badge_row(page) if code is VALUES else page.get_by_role("dialog", name="Image editor")
-    shown.wait_for()
+    page.get_by_role("dialog", name="Image editor").wait_for()
+
+
+def test_a_phone_asks_for_it_beside_the_app_at_an_images_address(phone_page) -> None:
+    page = phone_page
+    app = _hold(page, APP)
+    with page.expect_response(VALUES):
+        page.goto(f"{origin(page)}{IMAGE}", wait_until="commit")
+    assert len(app) == 1, "it came while the app's own code was still on its way"
+    app[0].continue_()
+    _badge_row(page).wait_for()
+
+
+@pytest.mark.parametrize(
+    ("device", "address"),
+    [("phone_page", f"/listings/{FIXTURE_LISTING}/images"), ("page", IMAGE)],
+    ids=["a phone's list of images", "a desktop"],
+)
+def test_nothing_else_asks_for_it_beside_the_app(
+    request: pytest.FixtureRequest, device: str, address: str
+) -> None:
+    page = request.getfixturevalue(device)
+    _hold(page, APP)
+    page.goto(f"{origin(page)}{address}", wait_until="commit")
+    page.locator("#root").wait_for(state="attached")
+    assert page.locator("link[rel=modulepreload][href*=layerEditing]").count() == 0
+
+
+def test_the_components_list_is_asked_for_with_the_pages_code(page) -> None:
+    code = _hold(page, COMPONENTS_PAGE)
+    page.goto(f"{origin(page)}/")
+    with page.expect_response(COMPONENTS) as answered:
+        page.get_by_role("link", name="Graphic components").click()
+    assert answered.value.ok
+    assert len(code) == 1, "the list came while the page's code was still on its way"
+    code[0].continue_()
+    page.get_by_role("article", name="Round badge").wait_for()
 
 
 def test_the_desktops_canvas_is_there_before_an_image_is_opened(page) -> None:

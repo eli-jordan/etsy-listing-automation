@@ -1919,7 +1919,9 @@ types and never touches `fetch`, URLs or the generated schema.
 `index.html` names the files every page loads, and the main pages are in them, so a
 reload takes one round trip. The image editor with its canvas, a phone's layer
 editing and the search box are in files of their own (`src/ui/src/lazyChunk.tsx`),
-loaded once the first page that may need them is quiet. `everyPageLoads.test.ts` builds
+loaded once the first page that may need them is quiet; at a phone image's own address
+the built page asks for the layer code beside the app's (`preloadLayers.ts`). The build
+keeps only the icon weights the app draws (`iconWeights.ts`). `everyPageLoads.test.ts` builds
 the app and fails when one of them is pulled back in.
 
 `hatch_build.py` is a wheel-only hook configured in `pyproject.toml`. For a
