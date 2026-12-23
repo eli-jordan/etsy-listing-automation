@@ -74,9 +74,11 @@ def order_versions(workspace: Workspace, receipt: int) -> list[str]:
     return sorted((v.id for v in order.versions), key=lambda name: name != order.current_version)
 
 
-def warm_version(workspace: Workspace, receipt: int, version: str) -> RenderedScene | None:
-    """``GET /api/mockup-preview``'s picture for the address the order page gives it, stored
-    under the identity that endpoint looks up."""
+def version_scene(
+    workspace: Workspace, receipt: int, version: str
+) -> tuple[str, SceneLayers] | None:
+    """The template and layers ``GET /api/mockup-preview`` finds at the address the order page
+    gives it for ``version``; ``None`` for an order with no mockup."""
     order = OrderStore(workspace).require_custom(receipt)
     mockup = proof_mockup(workspace, order)
     if mockup is None:
@@ -87,17 +89,18 @@ def warm_version(workspace: Workspace, receipt: int, version: str) -> RenderedSc
         workspace.mockup_cutouts_dir(),
     )
     positions = {} if mockup.position is None else {mockup.template: mockup.position}
-    picture = remembered_scene(
-        workspace,
-        mockup.template,
-        SceneLayers(
-            colour_slug(workspace, order.variant.colour),
-            lambda _colour: design,
-            layer_boxes(positions, mockup.template),
-        ),
-        images=DISK_IMAGES,
+    return mockup.template, SceneLayers(
+        colour_slug(workspace, order.variant.colour),
+        lambda _colour: design,
+        layer_boxes(positions, mockup.template),
     )
-    return picture if isinstance(picture, RenderedScene) else None
+
+
+def warm_version(workspace: Workspace, receipt: int, version: str) -> None:
+    """The version's mockup at full size, stored under the identity previews look up."""
+    scene = version_scene(workspace, receipt, version)
+    if scene is not None:
+        remembered_scene(workspace, *scene, images=DISK_IMAGES)
 
 
 def orders_waiting(workspace: Workspace) -> list[int]:

@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Concatenate, Protocol
+from typing import Protocol
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -37,8 +37,7 @@ from etsy_listings.core.application.pinterest.renders import PinRenders
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.push_jobs import push_jobs
-from etsy_listings.core.application.scene_previews import RenderedScene
-from etsy_listings.core.application.scene_warming import SceneWarmer, warm_scene, warm_version
+from etsy_listings.core.application.scene_warming import SceneWarmer, warm_scene
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
 from etsy_listings.core.application.simulator.pin_week import RecordingT3, seed_pin_week
 from etsy_listings.core.application.simulator.state import SimulatorState
@@ -46,6 +45,7 @@ from etsy_listings.core.application.state_import import ensure_state_imported
 from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
 from etsy_listings.core.workspace.sqlite import close_all_dbs
@@ -71,6 +71,7 @@ from etsy_listings.server.api.listings import router as listings_router
 from etsy_listings.server.api.listings import support_router as listings_support_router
 from etsy_listings.server.api.media_files import router as media_files_router
 from etsy_listings.server.api.message_files import router as message_files_router
+from etsy_listings.server.api.mockup_previews import draw_order_version
 from etsy_listings.server.api.mockup_previews import router as mockup_previews_router
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
@@ -106,17 +107,16 @@ FRONTEND_DIST = _frontend_dist()
 SIMULATOR_PAGE = FRONTEND_DIST / "simulator.html"
 
 
-def _with_webp[**P](
-    warm: Callable[Concatenate[Workspace, P], RenderedScene | None],
-) -> Callable[Concatenate[Workspace, P], None]:
-    """``warm``, then the smaller pictures the previews send."""
-
-    def drawn(workspace: Workspace, /, *args: P.args, **options: P.kwargs) -> None:
-        rendered = warm(workspace, *args, **options)
-        if rendered is not None:
-            warm_rendered_webp(rendered, workspace.cache("scene-previews"))
-
-    return drawn
+def _warm_scene_with_webp(
+    workspace: Workspace,
+    name: str,
+    template: str,
+    colour: str | None,
+    sample: SampleChoice | None,
+) -> None:
+    rendered = warm_scene(workspace, name, template, colour, sample)
+    if rendered is not None:
+        warm_rendered_webp(rendered, workspace.cache("scene-previews"))
 
 
 class _Starts(Protocol):
@@ -158,10 +158,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     )
     deployments = Deployments(workspace, context_factory, ai=ai, gate=job_gate)
     scene_warmer = SceneWarmer(
-        workspace,
-        warm=_with_webp(warm_scene),
-        warm_version=_with_webp(warm_version),
-        gate=job_gate,
+        workspace, warm=_warm_scene_with_webp, warm_version=draw_order_version, gate=job_gate
     )
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
     push_devices = DeviceStore(workspace)

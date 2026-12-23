@@ -2714,8 +2714,11 @@ The same worker draws custom orders' mockups ahead of the order page.
 or the order's mockup changes, whoever saved it: a design run, the simulator's
 stand-in or the seller. That requests the order, which goes before any listing in
 the queue and composes every version on `proof_mockup` in `colour_slug`. It asks
-`remembered_scene` for the picture `GET /api/mockup-preview` would, and that
-endpoint finds both sizes the page uses. At startup the worker, not the start-up
+`serve_saved_scene` for what the page asks `GET /api/mockup-preview` for: the
+editor-size picture first, then the full one. An open order asks for a new version
+while it is being drawn, so an editor-size photo-warp picture is composed under a lock
+of its own: whoever comes second waits for it and reads the stored WebP, and draws it
+itself if the first one failed. At startup the worker, not the start-up
 itself, requests the orders `waiting_on_seller` names that have versions, which
 covers a stop between the save and the drawing; what is drawn already is found by
 its remembered digests, with no design decoded.

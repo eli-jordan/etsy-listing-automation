@@ -4,16 +4,21 @@ are answered without composing anything."""
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
+from etsy_listings.core.application import scene_previews
 from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.simulator.clients import simulator_clients
+from etsy_listings.core.preparation import scenes
 from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.template_state import template_state
@@ -281,3 +286,202 @@ def test_a_start_reads_no_design_it_has_already_drawn(
         _drawn(client)
 
     assert [path for path in read if path.parent.parent.name == str(orders.PICK)] == []
+
+
+@pytest.fixture
+def large_photo(workspace: Workspace) -> None:
+    """A shirt's photo larger than the page shows it, as a seller's are."""
+    path = workspace.scene_photo(orders.TEMPLATE, "ivory").path
+    with Image.open(path) as photo:
+        larger = photo.resize((photo.width * 3, photo.height * 3))
+    larger.save(path)
+
+
+class Drawings:
+    """Every mockup composed, by its design and size. The first after ``hold_the_next``
+    stays unfinished until ``release``."""
+
+    def __init__(self, patch: pytest.MonkeyPatch) -> None:
+        self.made: list[tuple[str, str]] = []
+        self.held = threading.Event()
+        self.another = threading.Event()
+        self.release = threading.Event()
+        self._hold = self._then_fail = False
+        self._compose = scene_previews.compose_preview
+        patch.setattr(scene_previews, "compose_preview", self._draw)
+
+    def hold_the_next(self, *, then_fail: bool = False) -> None:
+        self.made.clear()
+        self._hold, self._then_fail = True, then_fail
+
+    def of(self, version: str) -> list[str]:
+        return [size for name, size in self.made if name == version]
+
+    def _draw(self, scene: Any, *, scale: float, **parts: Any) -> Any:
+        self.made.append((scene.designs[0].stem, "page" if scale < 1 else "full"))
+        if self._hold:
+            self._hold = False
+            self.held.set()
+            assert self.release.wait(DRAWN)
+            if self._then_fail:
+                raise OSError("the first drawing broke")
+        elif self.held.is_set():
+            self.another.set()
+        return self._compose(scene, scale=scale, **parts)
+
+
+@pytest.fixture
+def drawings(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[Drawings]:
+    drawings = Drawings(monkeypatch)
+    yield drawings
+    drawings.release.set()
+
+
+@pytest.fixture
+def page() -> Iterator[ThreadPoolExecutor]:
+    """The open order's own requests, beside the test's."""
+    with ThreadPoolExecutor() as pool:
+        yield pool
+
+
+def _on_page(client: TestClient, version: str) -> dict[str, str]:
+    """The address of the version's picture as the open order shows it."""
+    design = f"orders/{orders.PICK}/versions/{version}.png"
+    addresses = _mockup_addresses(client, orders.PICK)
+    return next(a for a in addresses if a["design"] == design and "scale" in a)
+
+
+def _asked(page: ThreadPoolExecutor, client: TestClient, address: dict[str, str]) -> Future[Any]:
+    return page.submit(client.get, "/api/mockup-preview", params=address)
+
+
+A_MOMENT = 0.5
+"""Long enough for a second drawing to begin, if one is going to."""
+
+
+@pytest.mark.usefixtures("large_photo")
+@pytest.mark.parametrize("first", ["the app", "the page"])
+def test_a_page_and_the_app_drawing_the_same_mockup_at_once_draw_it_once(
+    client: TestClient,
+    workspace: Workspace,
+    drawings: Drawings,
+    page: ThreadPoolExecutor,
+    first: str,
+) -> None:
+    gate = _services(client).job_gate
+    gate.pause()
+    version = _save_version(client, workspace)
+    address = _on_page(client, version)
+    drawings.hold_the_next()
+
+    if first == "the app":
+        gate.resume()
+        assert drawings.held.wait(DRAWN)
+        asked = _asked(page, client, address)
+    else:
+        asked = _asked(page, client, address)
+        assert drawings.held.wait(DRAWN)
+        gate.resume()
+    drawings.another.wait(A_MOMENT)
+    assert drawings.of(version) == ["page"]
+    assert not asked.done()
+    drawings.release.set()
+
+    assert asked.result(DRAWN).status_code == 200
+    _drawn(client)
+    assert drawings.of(version) == ["page", "full"]
+    assert client.get("/api/mockup-preview", params=address).content == asked.result().content
+
+
+@pytest.mark.usefixtures("large_photo")
+def test_a_page_waiting_for_a_drawing_that_breaks_draws_its_own(
+    client: TestClient, workspace: Workspace, drawings: Drawings, page: ThreadPoolExecutor
+) -> None:
+    gate = _services(client).job_gate
+    gate.pause()
+    version = _save_version(client, workspace)
+    address = _on_page(client, version)
+    drawings.hold_the_next(then_fail=True)
+    gate.resume()
+    assert drawings.held.wait(DRAWN)
+
+    asked = _asked(page, client, address)
+    drawings.another.wait(A_MOMENT)
+    assert not asked.done()
+    drawings.release.set()
+
+    assert asked.result(DRAWN).status_code == 200
+    assert drawings.of(version) == ["page", "page"]
+
+
+@pytest.mark.usefixtures("large_photo")
+def test_a_page_does_not_wait_for_the_other_mockups_the_app_has_to_draw(
+    client: TestClient, workspace: Workspace, drawings: Drawings, page: ThreadPoolExecutor
+) -> None:
+    gate = _services(client).job_gate
+    gate.pause()
+    first, second = (_save_version(client, workspace) for _ in range(2))
+    address = _on_page(client, second)
+    drawings.hold_the_next()
+    gate.resume()
+    assert drawings.held.wait(DRAWN)
+    assert drawings.made == [(first, "page")]
+
+    assert _asked(page, client, address).result(DRAWN).status_code == 200
+
+    assert drawings.made == [(first, "page"), (second, "page")]
+
+
+@pytest.mark.usefixtures("large_photo")
+def test_a_page_does_not_wait_for_the_large_picture_of_its_own_mockup(
+    client: TestClient, workspace: Workspace, drawings: Drawings, page: ThreadPoolExecutor
+) -> None:
+    """The app draws the one the lightbox opens after the one on the page."""
+    gate = _services(client).job_gate
+    gate.pause()
+    version = _save_version(client, workspace)
+    address = _on_page(client, version)
+    shown = client.get("/api/mockup-preview", params=address)
+    drawings.hold_the_next()
+    gate.resume()
+    assert drawings.held.wait(DRAWN)
+
+    again = _asked(page, client, address).result(DRAWN)
+
+    assert again.content == shown.content
+    assert drawings.of(version) == ["full"]
+
+
+def test_a_page_and_the_app_draw_a_mockup_on_a_prepared_template_once(
+    workspace: Workspace, page: ThreadPoolExecutor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """There the picture on the page is made from the full one."""
+    marigold_template(workspace.root)
+    prepare_template(workspace)
+    render = scenes.render_marigold_scene
+    held, another, release = threading.Event(), threading.Event(), threading.Event()
+    drawn: list[int] = []
+
+    def drawing(*args: Any, **options: Any) -> Any:
+        drawn.append(1)
+        (another if held.is_set() else held).set()
+        assert release.wait(DRAWN)
+        return render(*args, **options)
+
+    with _app(workspace) as client:
+        _set_mockup(client, orders.PICK, {"template": "shirt"})
+        _drawn(client)
+        gate = _services(client).job_gate
+        gate.pause()
+        address = _on_page(client, _save_version(client, workspace))
+        monkeypatch.setattr(scenes, "render_marigold_scene", drawing)
+        gate.resume()
+        assert held.wait(DRAWN)
+        asked = _asked(page, client, address)
+        another.wait(A_MOMENT)
+        release.set()
+
+        assert asked.result(DRAWN).status_code == 200
+        _drawn(client)
+
+    assert len(drawn) == 1
