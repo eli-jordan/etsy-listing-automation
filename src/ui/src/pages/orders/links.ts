@@ -1,4 +1,4 @@
-import { currentEtsyUrl } from "../../api/appConfig";
+import { currentEtsyUrl, onSimulator } from "../../api/appConfig";
 import type { FollowUpKind } from "../../api/followUps";
 import type { NextAction, CustomOrderPage } from "../../api/orders";
 
@@ -24,6 +24,13 @@ export function etsyConversationUrl(conversation: number): string {
 }
 
 export const PRINTIFY_ORDERS_URL = "https://printify.com/app/orders";
+
+/** The order in Printify; on a buyer simulator, its fake Printify's controls, on the buyer's
+ * conversation page. */
+export function printifyUrl(url: string | null | undefined, receipt: number): string {
+  if (onSimulator()) return `${currentEtsyUrl()}/messages/${receipt}`;
+  return url ?? PRINTIFY_ORDERS_URL;
+}
 
 /** Keyed by the carrier names the app gives Etsy. */
 const TRACKERS: Record<string, (number: string) => string> = {

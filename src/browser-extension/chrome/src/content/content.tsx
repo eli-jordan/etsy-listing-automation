@@ -1,7 +1,7 @@
 // The content script, on Etsy Messages and on the order page the app's send buttons open.
 // Etsy Messages is a single-page app, so it follows the URL. In the seller's tabs it shows the
 // assist in the reply box; in the hourly check's background tab it reports each page to the
-// service worker.
+// service worker; in a send's background tab it sends the message the seller approved.
 import { createRoot, type Root } from "react-dom/client";
 import { restoreIds } from "../background/hourly";
 import { chromeStore } from "../background/store";
@@ -10,6 +10,7 @@ import {
   listInbox,
   markUnread,
   nextInboxPage,
+  outboxReceipt,
   placeFloating,
   placeInReplyBox,
   readOrderHistory,
@@ -27,6 +28,7 @@ import { ask } from "../messages";
 import css from "../panel.css?inline";
 import { CHECKED_EVENT, CHECK_NOW_EVENT, isSimulatorPage, simulatorApp } from "../simulator";
 import { Assist } from "./Assist";
+import { runOutboxJob } from "./outbox";
 import { ShipByNotice } from "./ShipByNotice";
 
 const HOST_ID = "studio-assist";
@@ -107,7 +109,9 @@ function unmount() {
 }
 
 async function show(r: Route) {
-  if (r.page === "order" && r.shipBy) {
+  if (outboxReceipt(new URL(location.href), sessionStorage) !== null) {
+    await runOutboxJob();
+  } else if (r.page === "order" && r.shipBy) {
     extendShipBy(r.receipt, r.shipBy);
   } else if (r.page === "order" && r.handoff) {
     await ask({ type: "handoff", receipt: r.receipt, kind: r.handoff });

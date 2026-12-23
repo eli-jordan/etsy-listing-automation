@@ -97,3 +97,4 @@ so the trade-off remains visible.
 | 0077 | [Show the timings in a pinned Grafana that runs on demand](0077-show-the-timings-in-a-pinned-grafana.md) | 2026-12-17 |
 | 0078 | [Store workspace state and metadata caches in SQLite](0078-store-workspace-state-and-caches-in-sqlite.md) | 2026-12-17 |
 | 0079 | [Build Pinterest pin weeks with an agent and post them by bulk CSV](0079-build-pinterest-pin-weeks-with-an-agent-and-post-by-bulk-csv.md) | 2026-12-21 |
+| 0080 | [Send the messages the seller approves from the extension](0080-send-the-messages-the-seller-approves-from-the-extension.md) | 2026-12-21 |

@@ -1,6 +1,6 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
@@ -8,13 +8,11 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { markSent, prepareReviewRequest, readAs, type FollowUpKind } from "../../api/followUps";
 import type { NextStep, OrderRow } from "../../api/orders";
-import { copyText } from "../../clipboard";
 import { EXTEND } from "./extension";
 import { nextLine } from "./orderText";
-import { EtsyHandOffButton } from "./EtsyHandOffButton";
-import { useEtsyHandOff } from "./etsyHandOff";
+import { reviewPath } from "./review";
 import { useReceiptAction } from "./useOrderPage";
-import { PRINTIFY_ORDERS_URL } from "./links";
+import { printifyUrl } from "./links";
 import { ErrorText } from "../../components/ui/ErrorText";
 
 const KIND =
@@ -79,38 +77,34 @@ function Mini({
   );
 }
 
-function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step: NextStep }) {
-  const message = step.body;
-  const { busy, refusal: error, run } = useReceiptAction(row.receipt);
-  const [copied, setCopied] = useState(false);
-  const sending = useEtsyHandOff(
-    {
-      part: "follow_up",
-      receipt: row.receipt,
-      message: kind,
-      words: message,
-      name: row.buyer_first_name ?? `Order #${row.receipt}`,
-    },
-    { conversation: row.follow_up?.conversation_id ?? null, step: step.title },
-  );
-  return (
-    <Mini title={step.title} body={message} error={error}>
-      <EtsyHandOffButton
-        sending={sending}
-        className="btn btn-primary btn-sm"
-        disabled={busy}
-        compact
-        title="Open Etsy and use the Listings extension to insert the message"
-      />
-      <button
-        type="button"
-        className="btn btn-secondary btn-sm"
-        disabled={busy}
-        onClick={stopping(() => void copyText(message).then(setCopied))}
+/** The step's message: one to send opens the order at it, at the end of its timeline, where
+ * the seller reads the conversation before pressing Send; an approved one says how it's going. */
+function MessageLine({ row, look = "btn btn-primary btn-sm" }: { row: OrderRow; look?: string }) {
+  const message = row.next_step.message;
+  if (!message) return null;
+  if (message.does === "review" || message.does === "hand_off")
+    return (
+      <Link
+        className={look}
+        to={reviewPath(row.receipt)}
+        onClick={(event) => event.stopPropagation()}
       >
-        {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-        {copied ? "Copied" : "Copy"}
-      </button>
+        <PaperPlaneTiltIcon aria-hidden="true" />
+        Review & send
+      </Link>
+    );
+  return (
+    <span className={message.does === "settle" ? "text-sm text-danger" : "text-sm text-ink-muted"}>
+      {message.says}
+    </span>
+  );
+}
+
+function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step: NextStep }) {
+  const { busy, refusal: error, run } = useReceiptAction(row.receipt);
+  return (
+    <Mini title={step.title} body={step.body} error={error}>
+      <MessageLine row={row} />
       <button
         type="button"
         className="btn btn-ghost btn-sm"
@@ -127,13 +121,17 @@ function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step:
 function ShipByMini({ row }: { row: OrderRow }) {
   return (
     <Mini title={row.next} body={null}>
-      <Link
-        className="btn btn-primary btn-sm"
-        to={`/orders/${row.receipt}?${EXTEND}`}
-        onClick={(event) => event.stopPropagation()}
-      >
-        Extend ship-by date
-      </Link>
+      {row.next_step.message ? (
+        <MessageLine row={row} />
+      ) : (
+        <Link
+          className="btn btn-primary btn-sm"
+          to={`/orders/${row.receipt}?${EXTEND}`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          Extend ship-by date
+        </Link>
+      )}
     </Mini>
   );
 }
@@ -150,6 +148,7 @@ function PrepareReviewMini({ row }: { row: OrderRow }) {
       >
         Prepare review request
       </button>
+      <MessageLine row={row} />
     </Mini>
   );
 }
@@ -179,31 +178,21 @@ function ReplyMini({ row }: { row: OrderRow }) {
         <SmileySadIcon aria-hidden="true" />
         Not happy
       </button>
+      <MessageLine row={row} />
     </Mini>
   );
 }
 
-/** A Next card button the list can press: a send through the extension, as `etsyHandOff` hands
- * it off, or the order in Printify. The rest open the order. */
+/** A Next card button the list can press: a message to send opens the order at it, Printify
+ * opens the order there. The rest open the order. */
 function ActionMini({ row }: { row: OrderRow }) {
   const [opened, setOpened] = useState(false);
   const { title, body, primary } = row.next_step;
   const look = row.group === "needs_you" ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
-  const sending = useEtsyHandOff(
-    {
-      part: "custom",
-      receipt: row.receipt,
-      message: primary?.message,
-      label: primary?.label ?? "",
-    },
-    { conversation: row.follow_up?.conversation_id ?? null, step: title },
-  );
-  const url = primary?.does === "printify" ? (primary.url ?? PRINTIFY_ORDERS_URL) : null;
+  const url = primary?.does === "printify" ? printifyUrl(primary.url, row.receipt) : null;
   return (
     <Mini title={title} body={body}>
-      {primary?.does === "etsy" && (
-        <EtsyHandOffButton sending={sending} className={look} compact icon={false} />
-      )}
+      <MessageLine row={row} look={look} />
       {primary && url && (
         <button
           type="button"
@@ -222,7 +211,7 @@ function ActionMini({ row }: { row: OrderRow }) {
 }
 
 /** The Next column: a condensed Next card, by the step the server picked. A due follow-up
- * shows its message and sends from here; a reply the app couldn't read shows what they said;
+ * shows its message and opens the order to send it; a reply the app couldn't read shows what they said;
  * Printify approval opens the order there. A custom order shows its card's title, body and
  * button. */
 export function NextCell({ row }: { row: OrderRow }) {
@@ -238,6 +227,12 @@ export function NextCell({ row }: { row: OrderRow }) {
       ) : (
         <Mini title={row.next} body={null} />
       );
+    case "on_its_way":
+      return (
+        <Mini title={step.title} body={null}>
+          <MessageLine row={row} />
+        </Mini>
+      );
     case "ship_by":
       return <ShipByMini row={row} />;
     case "reply":
@@ -245,6 +240,10 @@ export function NextCell({ row }: { row: OrderRow }) {
     case "review_request":
       return <PrepareReviewMini row={row} />;
     default:
-      return <Mini title={nextLine(row)} body={null} />;
+      return (
+        <Mini title={nextLine(row)} body={null}>
+          <MessageLine row={row} />
+        </Mini>
+      );
   }
 }

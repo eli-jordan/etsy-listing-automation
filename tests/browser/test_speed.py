@@ -79,7 +79,7 @@ def version_picked(name: str) -> str:
         "document.querySelector('[aria-label=Versions] [role=radio][aria-checked=true]')"
         f"?.getAttribute('aria-label') === '{name}'"
         " && [...document.querySelectorAll('[aria-label=\"Next step\"] button')]"
-        f".some(button => button.innerText.includes('Send {name} to'))"
+        f".some(button => button.innerText.includes('Review {name}'))"
     )
 
 

@@ -99,6 +99,20 @@ export function mainPictures(
   );
 }
 
+/** A proof's two pictures at the addresses the page already shows them, not the full-size files
+ * the buyer gets; none for a version the order no longer has. */
+export function proofPictures(page: OrderPage, version: string | null) {
+  if (!isCustomOrder(page)) return null;
+  const { order } = page.custom;
+  const of = order.versions.find(({ id }) => id === version);
+  return of
+    ? {
+        design: versionFile(order, of, choosing(page) ? "thumbnail" : "editor"),
+        mockup: mockupOf(page, of),
+      }
+    : null;
+}
+
 /** The small designs beside the versions to pick from. */
 export function smallPictures(page: OrderPage): string[] {
   if (!isCustomOrder(page) || !choosing(page)) return [];

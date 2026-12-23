@@ -3,11 +3,13 @@ import type { FollowUpKind } from "../../api/followUps";
 import { watchSend, type NextAction } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { useIsPhone } from "../../phone/usePhone";
-import { etsyConversationUrl, etsyOrderUrl } from "./links";
+import { etsyConversationUrl, etsyOrderUrl, etsyShipByUrl } from "./links";
+import { dayHeading } from "./orderText";
 
 /** A message the seller sends on Etsy: a custom order's (its Next button names the message
  * the extension fills, if any, and `labels` are what picking another version could make it say),
- * or a follow-up's due message with its words and the buyer's name. */
+ * a follow-up's due message with its words and the buyer's name, or the note with a new ship-by
+ * date. */
 export type Sending =
   | {
       part: "custom";
@@ -16,7 +18,8 @@ export type Sending =
       label: string;
       labels?: readonly string[];
     }
-  | { part: "follow_up"; receipt: number; message: FollowUpKind; words: string; name: string };
+  | { part: "follow_up"; receipt: number; message: FollowUpKind; words: string; name: string }
+  | { part: "ship_by"; receipt: number; to: string; note: string };
 
 /** Where the seller is sending from. */
 export interface SendingFrom {
@@ -26,10 +29,10 @@ export interface SendingFrom {
 }
 
 /**
- * How a send leaves the app. The app never sends on Etsy itself: the Chrome extension fills in
- * the message on the computer, and a phone can only copy the words and open Etsy's app. A
- * custom order's proof carries images the phone can't attach, so its send waits for the
- * computer.
+ * How the seller sends a message on Etsy by hand, while the extension is offline or after it
+ * failed: on the computer the extension fills the message in, and a phone can only copy the
+ * words and open Etsy's app. A custom order's proof carries images the phone can't attach, so
+ * its send waits for the computer.
  */
 export interface HandOff {
   how: "open" | "copy_and_open" | "on_computer";
@@ -121,10 +124,43 @@ function followUpHandOff(
   };
 }
 
+function shipByHandOff(
+  { receipt, to, note }: Extract<Sending, { part: "ship_by" }>,
+  { phone }: SendingFrom,
+): HandOff {
+  const url = etsyShipByUrl(receipt, to);
+  const pick = `In Etsy, open the order's menu, choose Update ship by date and pick ${dayHeading(to)}`;
+  if (phone && note)
+    return {
+      how: "copy_and_open",
+      label: "Copy & open in Etsy",
+      url,
+      copies: note,
+      before: null,
+      after: (copied) =>
+        copied ? `Copied your message. ${pick}, then paste it over Etsy's note.` : `${pick}.`,
+      done: "Copied",
+    };
+  return {
+    how: "open",
+    label: "Open on Etsy",
+    url,
+    copies: null,
+    before: null,
+    after: () =>
+      phone
+        ? `${pick}.`
+        : "The Listings extension fills in the date and your message. Check them, then press Update and message buyer.",
+    done: "Opened",
+  };
+}
+
 /** Where a send opens, whether it copies first or waits for the computer, and what the seller
  * is told. */
 export function etsyHandOff(sending: Sending, from: SendingFrom): HandOff {
-  return sending.part === "custom" ? customHandOff(sending, from) : followUpHandOff(sending, from);
+  if (sending.part === "custom") return customHandOff(sending, from);
+  if (sending.part === "ship_by") return shipByHandOff(sending, from);
+  return followUpHandOff(sending, from);
 }
 
 /**

@@ -4,14 +4,20 @@ import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { ShoppingBagIcon } from "@phosphor-icons/react/dist/csr/ShoppingBag";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { client } from "../../api/client";
-import { type Classification, orderImageUrl, type TimelineEntry } from "../../api/orders";
+import {
+  type Classification,
+  orderImageUrl,
+  type OrderPage,
+  type TimelineEntry,
+} from "../../api/orders";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ReplyReading } from "../followUps/ReplyReading";
 import { useAppConfig } from "../../api/appConfig";
 import { etsyConversationUrl } from "./links";
 import { PlacedTag } from "./MessageKind";
+import { DeliveredLine } from "./Outgoing";
 import { ConfirmCorrection, NotRightMenu } from "./NotRight";
 import { dayHeading, timeOfDay } from "./orderText";
 import { useReceiptAction } from "./useOrderPage";
@@ -20,6 +26,9 @@ import { Segmented } from "../../components/ui/Segmented";
 import { ErrorText } from "../../components/ui/ErrorText";
 
 type Filter = "all" | "messages" | "app";
+
+/** The messages the extension sent, by message id: when each was approved and sent. */
+type Delivered = Map<string, OrderPage["delivered"][number]>;
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
@@ -49,7 +58,7 @@ type TimelinePlace = "desktop" | "phone";
 
 const SCROLL: Record<TimelinePlace, string> = {
   desktop:
-    "h-[420px] two-columns:h-auto two-columns:min-h-[220px] two-columns:flex-1 two-columns:pb-4",
+    "h-[420px] two-columns:h-auto two-columns:min-h-[min(360px,55vh)] two-columns:flex-1 two-columns:pb-4",
   phone: "",
 };
 
@@ -96,12 +105,15 @@ function TimelineItem({
   receipt,
   rerun,
   versionLabels,
+  delivered,
 }: {
   entry: TimelineEntry;
   receipt: number;
   rerun: boolean;
   versionLabels: Record<string, string>;
+  delivered: Delivered;
 }) {
+  const sent = delivered.get(entry.id);
   const versions = entry.versions ?? [];
   const photos = entry.photos ?? [];
   const [open, setOpen] = useState<number | null>(null);
@@ -144,6 +156,7 @@ function TimelineItem({
             {entry.message}
           </p>
         )}
+        {sent && <DeliveredLine approvedAt={sent.approved_at} sentAt={sent.sent_at} />}
         {entry.title && <TimelineTitle entry={entry} />}
         {entry.detail && (
           <p className="mx-0 mt-[2px] mb-0 text-sm text-ink-muted">{entry.detail}</p>
@@ -267,8 +280,8 @@ function groupDays(entries: TimelineEntry[]) {
 }
 
 /** Etsy messages and the app's steps in time order, in their own scroll area that opens at
- * the newest entry. Without ``rerun`` (a regular order) a buyer message's reading can't be
- * re-run. */
+ * the newest entry, with ``outgoing`` (the message to send) last. Without ``rerun`` (a regular
+ * order) a buyer message's reading can't be re-run. */
 export function Timeline({
   entries,
   receipt,
@@ -276,6 +289,8 @@ export function Timeline({
   rerun,
   versionLabels,
   place,
+  delivered = [],
+  outgoing = null,
 }: {
   entries: TimelineEntry[];
   receipt: number;
@@ -284,7 +299,11 @@ export function Timeline({
   /** Version id → its name on the page. */
   versionLabels: Record<string, string>;
   place: TimelinePlace;
+  delivered?: OrderPage["delivered"];
+  outgoing?: ReactNode;
 }) {
+  const sent: Delivered = new Map(delivered.map((d) => [d.message_id, d]));
+  const sending = Boolean(outgoing);
   const [filter, setFilter] = useState<Filter>("all");
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -300,7 +319,7 @@ export function Timeline({
     if (!element) return;
     element.scrollTop = element.scrollHeight;
     setOlder(olderHidden(element));
-  }, [filter, events.length]);
+  }, [filter, events.length, sending]);
 
   return (
     <>
@@ -352,11 +371,17 @@ export function Timeline({
                     receipt={receipt}
                     rerun={rerun}
                     versionLabels={versionLabels}
+                    delivered={sent}
                   />
                 ))}
               </ol>
             </li>
           ))}
+          {filter !== "app" && outgoing && (
+            <li className="mt-3">
+              <ol className="m-0 list-none p-0">{outgoing}</ol>
+            </li>
+          )}
         </ol>
       </div>
     </>

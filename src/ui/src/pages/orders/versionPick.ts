@@ -12,10 +12,15 @@ function picked(version: string): Expected {
     const { custom, next_step: step } = page;
     const label = custom?.presentation.send_labels[version];
     if (!custom || label === undefined) return page;
-    const { primary } = step;
+    const { primary, message } = step;
+    const review = custom.presentation.review_labels[version];
     return {
       ...page,
-      next_step: primary ? { ...step, primary: { ...primary, label } } : step,
+      next_step: {
+        ...step,
+        ...(primary && { primary: { ...primary, label } }),
+        ...(message?.does === "review" && review && { message: { ...message, review } }),
+      },
       custom: { ...custom, order: { ...custom.order, current_version: version } },
     };
   };
