@@ -33657,60 +33657,6 @@
         ]
       }
     },
-    "/api/pinterest/weeks/{week}/approve-all": {
-      "post": {
-        "description": "Approves every pin waiting for review whose image is done.",
-        "operationId": "approve_all_api_pinterest_weeks__week__approve_all_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "week",
-            "required": true,
-            "schema": {
-              "format": "date",
-              "title": "Week",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PinWeekView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such pin week"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused: the slot is taken, or similar"
-          }
-        },
-        "summary": "Approve All",
-        "tags": [
-          "pinterest"
-        ]
-      }
-    },
     "/api/pinterest/weeks/{week}/fill": {
       "post": {
         "description": "An app-made pin for an empty slot, from any eligible listing.",

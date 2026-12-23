@@ -35,7 +35,6 @@ import {
 } from "./pieces";
 import {
   canApprove,
-  approvable,
   clockTime,
   longWeekday,
   monthDay,
@@ -174,35 +173,20 @@ function PhoneWeekList({ week, actions }: { week: PinWeek; actions: WeekActions 
       return keepsLocked ? order : null;
     },
   });
-  const count = approvable(week);
   return (
-    <>
-      <ol className="pl-list" aria-label="The week's pins">
-        {slots.map((slot, i) => (
-          <li key={slot.slot} className="pl-slot">
-            <span className="pl-slot__when">{when(slot.at)}</span>
-            <PinCard
-              key={slot.pin?.id ?? "empty"}
-              slot={slot}
-              cardRef={reorder.row(i).ref}
-              handle={reorder.handle(i)}
-            />
-          </li>
-        ))}
-      </ol>
-      {count > 0 && (
-        <div className="pl-actions mt-3">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => void actions.approveAll()}
-          >
-            <CheckIcon weight="bold" aria-hidden="true" />
-            Approve all {count}
-          </button>
-        </div>
-      )}
-    </>
+    <ol className="pl-list" aria-label="The week's pins">
+      {slots.map((slot, i) => (
+        <li key={slot.slot} className="pl-slot">
+          <span className="pl-slot__when">{when(slot.at)}</span>
+          <PinCard
+            key={slot.pin?.id ?? "empty"}
+            slot={slot}
+            cardRef={reorder.row(i).ref}
+            handle={reorder.handle(i)}
+          />
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -408,7 +392,7 @@ function PhoneFillPage({ slot }: { slot: number }) {
   );
 }
 
-/** The phone's week: its warnings, the list and Approve all, and over them the open pin's
+/** The phone's week: its warnings and the list, and over them the open pin's
  * page or a day's Fill (interactions, *Where it sits*: `/pinterest/pin/<id>`,
  * `/pinterest/fill/<slot>`). */
 export function PhoneWeek({

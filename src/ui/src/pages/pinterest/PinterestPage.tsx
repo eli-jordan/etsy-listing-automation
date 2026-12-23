@@ -1,7 +1,6 @@
 // The Pinterest page (interactions, *Page head and tabs*): the week under review, then This
 // Year and Settings (plan, PR 8), and Pin stats (plan, PR 13). A phone shows the week as
 // a list with each pin's page over it (plan, PR 7).
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
@@ -15,15 +14,7 @@ import { PhoneWeek } from "./PhoneWeek";
 import { PinStatsTab } from "./PinStats";
 import { SettingsTab } from "./Settings";
 import { YearTab } from "./Year";
-import {
-  approvable,
-  type PinWeek,
-  useWeekActions,
-  type WeekActions,
-  weekMeta,
-  weekQuery,
-  weekTabLabel,
-} from "./week";
+import { type PinWeek, useWeekActions, weekMeta, weekQuery, weekTabLabel } from "./week";
 import "./pinterest.css";
 
 export type PinterestTab = "week" | "year" | "stats" | "settings";
@@ -74,20 +65,7 @@ function WeekHead({
   );
 }
 
-/** Approve all N, while pins wait: every pin to review whose image is ready. */
-function ApproveAll({ week, actions }: { week: PinWeek; actions: WeekActions }) {
-  const count = approvable(week);
-  if (count === 0) return null;
-  return (
-    <button type="button" className="btn btn-primary" onClick={() => void actions.approveAll()}>
-      <CheckIcon weight="bold" aria-hidden="true" />
-      Approve all {count}
-    </button>
-  );
-}
-
-/** The week's head and list share one set of writes, so a refused Approve all shows above
- * the list like any other refusal. */
+/** The week's head and its list, phone or desktop; pins are approved one at a time. */
 function WeekView({ week }: { week: PinWeek }) {
   const actions = useWeekActions(week);
   const isPhone = useIsPhone();
@@ -101,7 +79,7 @@ function WeekView({ week }: { week: PinWeek }) {
     );
   return (
     <>
-      <WeekHead week={week} tab="week" actions={<ApproveAll week={week} actions={actions} />} />
+      <WeekHead week={week} tab="week" />
       <DesktopWeek week={week} actions={actions} />
     </>
   );

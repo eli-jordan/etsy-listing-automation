@@ -337,23 +337,7 @@ def test_options_list_the_listing_s_mockups_colours_variants_and_the_boards(
     assert options["boards"] == ["Hiking Shirts"]
 
 
-# Approve all and fill
-
-
-def test_approve_all_skips_pins_whose_render_isn_t_done(
-    workspace: Workspace, client: TestClient
-) -> None:
-    first = _add(client, 1)["id"]
-    second = _add(client, 2)["id"]
-    store = PinterestStore(workspace)
-    found = store.pin(second)
-    assert found is not None
-    store.put_pin(found.model_copy(update={"media": PinMedia()}))
-
-    week = client.post(f"/api/pinterest/weeks/{WEEK.isoformat()}/approve-all").json()
-
-    statuses = {s["pin"]["id"]: s["pin"]["status"] for s in week["slots"] if s["pin"]}
-    assert statuses == {first: "approved", second: "pending"}
+# Fill
 
 
 def test_fill_makes_a_plain_mockup_pin_with_the_next_unused_variant_and_a_matching_board(

@@ -148,7 +148,8 @@ Pins with the listing's price (spikes, S2).
 
 The push opens the week. For each pin the seller can:
 
-- **Approve** or **Skip** it; **Approve all** approves every pin still to review;
+- **Approve** or **Skip** it, one pin at a time (Pinterest's developer guidelines say the seller
+  must choose each pin to be published, so there is no Approve all);
 - **Change image**: another of the listing's mockups, another background colour, artwork alone,
   or an AI model shot or flat lay (with an **Edit prompt** step); app-made changes appear at
   once, an AI scene within a few minutes;

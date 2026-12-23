@@ -200,13 +200,6 @@ def pin_cover(request: Request, pin: str) -> Response:
     return serve_file(found, if_none_match=request.headers.get("if-none-match"))
 
 
-@router.post("/weeks/{week}/approve-all", responses=_WEEK)
-def approve_all(request: Request, week: date) -> PinWeekView:
-    """Approves every pin waiting for review whose image is done."""
-    now = datetime.now(UTC)
-    return _view_week(request, review.approve_all(app_state.workspace(request), week, now=now))
-
-
 @router.post("/weeks/{week}/fill", responses=_WEEK)
 def fill(request: Request, week: date, body: Fill) -> ReviewPin:
     """An app-made pin for an empty slot, from any eligible listing."""

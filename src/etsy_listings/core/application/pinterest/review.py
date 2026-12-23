@@ -362,17 +362,6 @@ def _app_made(workspace: Workspace, name: str, change: ImageChange) -> PinSource
     return ArtworkSource(artwork=design, colour=change.colour.lower())
 
 
-def approve_all(workspace: Workspace, week_id: date, *, now: datetime) -> PinWeek:
-    """Every pin waiting for review whose image is done."""
-    store = PinterestStore(workspace)
-    with WEEK_LOCK:
-        week = existing_week(store, week_id)
-        for pin in store.pins(week_id):
-            if pin.status == "pending" and pin.media.render == "done" and pin.remaking is None:
-                store.put_pin(approved(pin, now))
-    return week
-
-
 # ---------------------------------------------------------------------------
 # Fill
 
