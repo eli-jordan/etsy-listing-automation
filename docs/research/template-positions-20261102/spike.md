@@ -44,7 +44,7 @@ fit use this same evidence, so the comparison isolates the fitting domain.
 
 ## Method
 
-Harness (deleted after the spike; linked at its last commit): [`scripts/spike_template_positions.py`](https://github.com/eli-jordan/etsy-listing-automation/blob/41a4a499/scripts/spike_template_positions.py),
+Harness (deleted after the spike; linked at its last commit): [`scripts/spike_template_positions.py`](https://github.com/eli-jordan/naturally-inked-workbench/blob/41a4a499/scripts/spike_template_positions.py),
 run as
 
 ```sh
@@ -112,7 +112,7 @@ reproduces the direct fit exactly (0.00 px shift on all three templates).
 The padding diagnostic below produces this check.
 
 A second script,
-[`scripts/spike_template_positions_diag.py`](https://github.com/eli-jordan/etsy-listing-automation/blob/41a4a499/scripts/spike_template_positions_diag.py),
+[`scripts/spike_template_positions_diag.py`](https://github.com/eli-jordan/naturally-inked-workbench/blob/41a4a499/scripts/spike_template_positions_diag.py),
 reuses the harness's helpers and stored evidence. At the template's own box,
 it measures how the misregistration grows with the padding (none, tiny, half
 and the default limits) and how much is left after removing the best-fit
@@ -244,38 +244,38 @@ chart. Shift figures are 99th percentiles.
 
 **Hanging on fence**
 
-![hanging on fence, template box (3.1 px; anchored 2.1 px), option A as specified](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-hanging-on-fence-identity-chart.png?raw=true)
+![hanging on fence, template box (3.1 px; anchored 2.1 px), option A as specified](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-hanging-on-fence-identity-chart.png?raw=true)
 
-![hanging on fence, template box (3.1 px; anchored 2.1 px), anchored variant](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-hanging-on-fence-identity-chart-anchored.png?raw=true)
+![hanging on fence, template box (3.1 px; anchored 2.1 px), anchored variant](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-hanging-on-fence-identity-chart-anchored.png?raw=true)
 
-![hanging on fence, corner down-right: worst pose, print runs onto the sleeve (31.9 px; anchored 4.1 px), option A as specified](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-hanging-on-fence-corner-down-right-chart.png?raw=true)
+![hanging on fence, corner down-right: worst pose, print runs onto the sleeve (31.9 px; anchored 4.1 px), option A as specified](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-hanging-on-fence-corner-down-right-chart.png?raw=true)
 
-![hanging on fence, corner down-right: worst pose, print runs onto the sleeve (31.9 px; anchored 4.1 px), anchored variant](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-hanging-on-fence-corner-down-right-chart-anchored.png?raw=true)
+![hanging on fence, corner down-right: worst pose, print runs onto the sleeve (31.9 px; anchored 4.1 px), anchored variant](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-hanging-on-fence-corner-down-right-chart-anchored.png?raw=true)
 
 **Man with tattoos**
 
-![man with tattoos, template box (36.0 px; anchored 11.7 px), option A as specified](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-identity-chart.png?raw=true)
+![man with tattoos, template box (36.0 px; anchored 11.7 px), option A as specified](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-identity-chart.png?raw=true)
 
-![man with tattoos, template box (36.0 px; anchored 11.7 px), anchored variant](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-identity-chart-anchored.png?raw=true)
+![man with tattoos, template box (36.0 px; anchored 11.7 px), anchored variant](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-identity-chart-anchored.png?raw=true)
 
-![man with tattoos, offset right: worst pose (60.2 px; anchored 11.4 px), option A as specified](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-offset-right-chart.png?raw=true)
+![man with tattoos, offset right: worst pose (60.2 px; anchored 11.4 px), option A as specified](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-offset-right-chart.png?raw=true)
 
-![man with tattoos, offset right: worst pose (60.2 px; anchored 11.4 px), anchored variant](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-offset-right-chart-anchored.png?raw=true)
+![man with tattoos, offset right: worst pose (60.2 px; anchored 11.4 px), anchored variant](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-offset-right-chart-anchored.png?raw=true)
 
 **Woman oversize fit**
 
-![woman oversize fit, template box (23.1 px; anchored 12.8 px), option A as specified](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-woman-with-oversize-fit-identity-chart.png?raw=true)
+![woman oversize fit, template box (23.1 px; anchored 12.8 px), option A as specified](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-woman-with-oversize-fit-identity-chart.png?raw=true)
 
-![woman oversize fit, template box (23.1 px; anchored 12.8 px), anchored variant](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-woman-with-oversize-fit-identity-chart-anchored.png?raw=true)
+![woman oversize fit, template box (23.1 px; anchored 12.8 px), anchored variant](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-woman-with-oversize-fit-identity-chart-anchored.png?raw=true)
 
-![woman oversize fit, offset left: worst pose, the left-side drape (51.6 px; anchored 25.1 px), option A as specified](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-woman-with-oversize-fit-offset-left-chart.png?raw=true)
+![woman oversize fit, offset left: worst pose, the left-side drape (51.6 px; anchored 25.1 px), option A as specified](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-woman-with-oversize-fit-offset-left-chart.png?raw=true)
 
-![woman oversize fit, offset left: worst pose, the left-side drape (51.6 px; anchored 25.1 px), anchored variant](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-woman-with-oversize-fit-offset-left-chart-anchored.png?raw=true)
+![woman oversize fit, offset left: worst pose, the left-side drape (51.6 px; anchored 25.1 px), anchored variant](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-woman-with-oversize-fit-offset-left-chart-anchored.png?raw=true)
 
 **Published maps vs option A at the template box** (man with tattoos, ruler
 design): the shift production would see on adopting option A unchanged.
 
-![Man with tattoos, published maps vs option A at the template box, ruler design](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-published-vs-option-a-hike.png?raw=true)
+![Man with tattoos, published maps vs option A at the template box, ruler design](https://github.com/eli-jordan/naturally-inked-workbench/blob/pr-screenshots/feat-positions-1-spike/cc1717-man-with-tattoos-standing-published-vs-option-a-hike.png?raw=true)
 
 The harness writes the same three-panel picture for every template, pose and
 design (and an `-anchored` twin), 162 in all.

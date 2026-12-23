@@ -1,4 +1,4 @@
-# etsy-listing-automation
+# naturally-inked-workbench
 
 Automates listing print-on-demand t-shirt designs on Etsy: renders custom
 mockups, configures the product in Printify, and creates a reviewable Etsy
