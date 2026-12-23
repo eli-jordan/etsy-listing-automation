@@ -211,8 +211,9 @@ def test_a_step_to_an_order_read_ahead_asks_for_nothing_it_shows(
     page.keyboard.press("k")
     _shown(page, orders.PICK)
     page.wait_for_function(
-        """() => [...document.images].filter(i => /[?&](editor=1|scale=editor)/.test(i.src))
-            .filter(i => i.complete && i.naturalWidth > 0).length === 2"""
+        """() => new Set([...document.images]
+            .filter(i => /[?&](editor=1|scale=editor)/.test(i.src))
+            .filter(i => i.complete && i.naturalWidth > 0).map(i => i.src)).size === 2"""
     )
     page.wait_for_timeout(1000)
 
