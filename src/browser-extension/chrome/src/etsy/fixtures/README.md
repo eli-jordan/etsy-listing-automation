@@ -45,6 +45,15 @@ The drawer's reply box is Preact. It copies the box's text into its state about 
 sent Etsy's link (2026-12-23). *Send* is `disabled` with class `is-disabled` while the state is
 empty. The fake order page models both.
 
+The drawer shows the order's latest message as a `pre.note` beside a date link to
+`/conversations/<id>` (seen on a fresh load 2026-12-23); the drawer send counts it as sent only once
+a new one with its words shows. Whether Etsy adds it there straight after *Send* hasn't been seen.
+
+A guest buyer's conversation (2026-12-23) has no buyer sidebar, so no `#<receipt>` link. Its page
+data names the conversation first (`"conversation_id":<id>`) and the order as
+`"context":{"receipt":{"receipt_id":<receipt>`. The conversation's reply box takes an `input`
+event's text into Etsy's state at once and redraws about 10 ms later; its *Send* is never disabled.
+
 How Etsy shows a buyer's photo attachment has not been seen on a real page: the image inside the
 buyer's bubble, and the link to a full-size file, are guesses until the launch checklist's
 real-conversation check.

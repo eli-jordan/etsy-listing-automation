@@ -54,6 +54,9 @@ export const SEL = {
   // as a ship-by note, the drawer shows it with a *Reply* in its place, which opens the same
   // reply box (seen 2026-12-23 on a completed order).
   messageBuyer: /^(message buyer|reply)$/i,
+  // The order's latest message in the drawer, beside a date link to /conversations/<id>
+  // (seen 2026-12-23 on a fresh load of a completed order).
+  drawerMessage: "pre.note",
 
   uploadError: "Something went wrong", // Etsy's banner, e.g. for a 32x32 image
 } as const;

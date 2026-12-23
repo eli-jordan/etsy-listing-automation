@@ -10,7 +10,7 @@ import { inConversation, inOrderDrawer, inShipByDialog, sendPage } from "./send-
 
 const RECEIPT = 4271093384;
 const NOW = new Date(2026, 11, 3, 12, 0);
-const fast = { timeoutMs: 200, stepMs: 5, readBackMs: 200, settleMs: 100, now: () => NOW };
+const fast = { timeoutMs: 200, stepMs: 5, readBackMs: 200, settleMs: 100, redrawMs: 20, now: () => NOW };
 const TEXT = "Hi Hannah, your shirt is on its way!\n\nThanks so much.";
 const WITH_LINK = "Hi Hannah,\n\nYou can leave a review here: https://www.etsy.com/your/purchases\n\nThank you!";
 const DEC_28 = 1798498740;
@@ -49,7 +49,7 @@ describe("where a send goes from", () => {
 
     expect(of("conversation")).toMatch(/conversation didn't show/);
     expect(of("ship-by")).toMatch(/dialog stayed open/);
-    expect(of("drawer")).toMatch(/reply box stayed open/);
+    expect(of("drawer")).toMatch(/order on Etsy didn.t show the message/);
   });
 });
 
@@ -186,6 +186,15 @@ describe("sending in the conversation", () => {
 
     expect(etsy.presses).toBe(0);
     expect(outcome.ok).toBe(false);
+  });
+
+  it("sends nothing when Etsy's reply box doesn't take the message", async () => {
+    etsy = fakeConversation("posts", { takesInput: false });
+
+    const outcome = await run(conversation());
+
+    expect(etsy.presses).toBe(0);
+    expect(outcome).toMatchObject({ ok: false, maybeSent: false });
   });
 
   it("sends nothing over words already in the reply box", async () => {
@@ -357,6 +366,12 @@ describe("a buyer's first message", () => {
 
     expect(etsy.presses).toBe(0);
     expect(outcome).toMatchObject({ ok: false, maybeSent: false });
+  });
+
+  it("can't confirm a send the drawer doesn't show", async () => {
+    etsy = fakeOrderPage("posts", { showsSent: false });
+
+    expect(await run(drawer())).toMatchObject({ ok: false, maybeSent: true });
   });
 
   it("can't confirm a press the reply box outlives", async () => {
