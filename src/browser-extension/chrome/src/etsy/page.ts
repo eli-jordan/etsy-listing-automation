@@ -90,14 +90,31 @@ export async function waitFor<T>(
 // ---------------------------------------------------------------------------
 // Conversation
 
-/** The order, from the sidebar's "#<receipt>" link: the receipt id (spike 6). */
+/** The order, from the sidebar's "#<receipt>" link: the receipt id (spike 6). A guest buyer's
+ * conversation has no sidebar, so then from Etsy's page data, only while that data is the
+ * conversation's in the address bar. */
 export function receiptOnPage(doc: Document): number | null {
   const link = doc.querySelector(SEL.orderLink);
-  if (!link) return null;
+  if (!link) return receiptInPageData(doc);
   const found =
     /#(\d{6,})/.exec(link.textContent ?? "")?.[1] ??
     /\/your\/orders\/(\d+)/.exec(link.getAttribute("href") ?? "")?.[1];
   return found ? Number(found) : null;
+}
+
+/** The page data a conversation loads with names its conversation first and its order as the
+ * `context` (seen 2026-12-23 on a guest's conversation). Etsy can move to another conversation
+ * without a reload, so data whose conversation isn't the address bar's names no order. */
+function receiptInPageData(doc: Document): number | null {
+  const shown = /^\/messages\/(\d+)/.exec(doc.location?.pathname ?? "")?.[1];
+  if (!shown) return null;
+  for (const script of doc.querySelectorAll("script")) {
+    const data = script.textContent ?? "";
+    const receipt = /"context":\{"receipt":\{"receipt_id":(\d+)/.exec(data)?.[1];
+    if (!receipt) continue;
+    return /"conversation_id":(\d+)/.exec(data)?.[1] === shown ? Number(receipt) : null;
+  }
+  return null;
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];

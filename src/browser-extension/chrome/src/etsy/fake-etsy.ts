@@ -55,19 +55,32 @@ function fake(html: string): FakeEtsy & { signal: AbortSignal } {
   };
 }
 
-/** The buyer's conversation: Send posts the reply box into the thread as the seller's message. */
-export function fakeConversation(answer: Answer = "posts"): FakeEtsy {
+/** The buyer's conversation: Send posts Etsy's state into the thread as the seller's message. As
+ * on the real page (2026-12-23), the state takes the box's text at an input event and a redraw
+ * writes it into the box a moment later; `takesInput: false` is a box whose state never hears
+ * the extension's input, so the redraw puts back what it held. */
+export function fakeConversation(answer: Answer = "posts", { takesInput = true } = {}): FakeEtsy {
   const etsy = fake(conversation);
+  let state = "";
+  document.addEventListener("input", (event) => {
+    const box = event.target as HTMLTextAreaElement;
+    if (box.tagName !== "TEXTAREA") return;
+    if (takesInput) state = box.value;
+    setTimeout(() => {
+      if (box.value !== state) box.value = state;
+    }, 5);
+  }, { signal: etsy.signal });
   document.addEventListener("click", (event) => {
     if (!pressed(event, "Send")) return;
     etsy.presses++;
-    const words = conversationBox().value;
+    const words = state;
     if (answer === "refuses" || answer === "refuses-then-posts") refusal();
     if (answer === "posts") postInThread(words);
     if (answer === "refuses-then-posts") setTimeout(() => postInThread(words), 20);
     if (answer === "marks-unsent") postInThread(words, "<span>Not sent. Try again</span>");
     if (answer === "ignores" || answer === "refuses") return;
     conversationBox().value = "";
+    state = "";
     etsy.sent.push(words);
   }, { signal: etsy.signal });
   return etsy;
@@ -75,12 +88,37 @@ export function fakeConversation(answer: Answer = "posts"): FakeEtsy {
 
 const clone = (id: string) => the<HTMLTemplateElement>(`#${id}`).content.cloneNode(true);
 
+/** How long the drawer's reply box takes to copy its text into Etsy's state: about 155 ms on the
+ * real page (2026-12-23), a second or more in a background tab. */
+export const DRAWER_STATE_MS = 30;
+
 /** The order's page: its menu opens the *Update ship by date* dialog, whose button closes it;
- * the drawer's *Message buyer* opens a reply box there, whose Send empties the drawer. */
-export function fakeOrderPage(answer: Answer = "posts"): FakeEtsy {
+ * the drawer's *Message buyer* opens a reply box there. As on the real page, the box's text
+ * reaches Etsy's state `DRAWER_STATE_MS` after an input, read from the box then; Send posts that
+ * state, and is disabled while it is empty. Once it went, the drawer shows it as the order's
+ * latest message, in a `pre.note` beside its date link (assumed: the real drawer was seen showing
+ * the latest message on a fresh load, not yet straight after a Send); `showsSent: false` is a
+ * drawer that just empties. */
+export function fakeOrderPage(answer: Answer = "posts", { showsSent = true } = {}): FakeEtsy {
   const etsy = fake(orderPage);
   const { signal } = etsy;
   const drawer = () => the("#drawer-messages");
+  let state = "";
+  const sendIn = (root: ParentNode) => [...root.querySelectorAll("button")].find((b) => b.textContent === "Send");
+  const showState = () => {
+    const send = sendIn(drawer());
+    if (!send) return;
+    send.classList.toggle("is-disabled", !state.trim());
+    send.disabled = !state.trim();
+  };
+  document.addEventListener("input", (event) => {
+    const box = event.target as HTMLTextAreaElement;
+    if (!drawer().contains(box)) return;
+    setTimeout(() => {
+      state = box.value;
+      showState();
+    }, DRAWER_STATE_MS);
+  }, { signal });
   const went = (done: () => void) => {
     if (answer === "refuses" || answer === "refuses-then-posts") refusal();
     if (answer === "posts") done();
@@ -90,13 +128,22 @@ export function fakeOrderPage(answer: Answer = "posts"): FakeEtsy {
     const el = event.target as HTMLElement;
     if (el.getAttribute("aria-label") === "Order actions") the("#drawer-menu").replaceChildren(clone("drawer-items"));
     else if (el.getAttribute("role") === "menuitem") the("#wt-modal-container").replaceChildren(clone("dialog"));
-    else if (pressed(event, "Message buyer") || pressed(event, "Reply")) drawer().replaceChildren(clone("drawer-compose"));
-    else if (pressed(event, "Send") && drawer().contains(el)) {
+    else if (pressed(event, "Message buyer") || pressed(event, "Reply")) {
+      drawer().replaceChildren(clone("drawer-compose"));
+      state = the<HTMLTextAreaElement>("textarea", drawer()).value;
+      showState();
+    } else if (pressed(event, "Send") && drawer().contains(el)) {
+      if ((el.closest("button") as HTMLButtonElement).disabled) return;
       etsy.presses++;
-      const words = the<HTMLTextAreaElement>("textarea", drawer()).value;
+      const words = state;
       went(() => {
         etsy.sent.push(words);
         drawer().replaceChildren();
+        if (!showsSent) return;
+        const latest = document.createElement("div");
+        latest.innerHTML = '<a href="/conversations/1760606009">Dec 23, 2026</a><div class="text-body-smaller"><pre class="note"></pre></div><button type="button">Reply</button>';
+        the("pre.note", latest).textContent = words;
+        drawer().append(latest);
       });
     }
   }, { signal });

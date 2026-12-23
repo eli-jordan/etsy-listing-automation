@@ -28,6 +28,7 @@ import { ask } from "../messages";
 import css from "../panel.css?inline";
 import { CHECKED_EVENT, CHECK_NOW_EVENT, isSimulatorPage, simulatorApp } from "../simulator";
 import { Assist } from "./Assist";
+import { recordDrawerSends } from "../etsy/first-send-recorder";
 import { runOutboxJob } from "./outbox";
 import { ShipByNotice } from "./ShipByNotice";
 
@@ -108,7 +109,13 @@ function unmount() {
   for (const id of [HOST_ID, CHIP_ID]) document.getElementById(id)?.remove();
 }
 
+let recording = false;
+
 async function show(r: Route) {
+  if (r.page === "order" && !recording) {
+    recording = true;
+    recordDrawerSends(document);
+  }
   if (outboxReceipt(new URL(location.href), sessionStorage) !== null) {
     await runOutboxJob();
   } else if (r.page === "order" && r.shipBy) {

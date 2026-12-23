@@ -83,6 +83,30 @@ describe("a tab's send", () => {
     expect(calls.at(-1)).toMatchObject(["outboxSent", { receipt: RECEIPT, claim: CLAIM, text: approvedSend().text }]);
   });
 
+  it("goes from the buyer's conversation once the order's drawer shows one, though the app didn't know it", async () => {
+    etsy = fakeOrderPage();
+    history.replaceState(null, "", ORDER);
+    document.querySelector("#drawer-messages")!.innerHTML =
+      '<a href="/conversations/1489203317">Dec 23, 2026</a><pre class="note">Your ship-by date moved</pre><button type="button">Reply</button>';
+    const { calls } = await worker(approvedSend({ since: APPROVED, conversation_id: null }));
+    const go = vi.fn();
+
+    await runOutboxJob({ ...fast, go });
+
+    expect(go).toHaveBeenCalledWith(`/messages/1489203317#studio-assist-outbox=${RECEIPT}`);
+    expect(etsy.presses).toBe(0);
+    expect(calls.some(([name]) => name === "outboxSent" || name === "outboxFailed")).toBe(false);
+
+    etsy.stop();
+    etsy = fakeConversation();
+    history.replaceState(null, "", CONVERSATION);
+    await runOutboxJob(fast);
+
+    expect(etsy.presses).toBe(1);
+    expect(etsy.sent).toEqual([approvedSend().text]);
+    expect(calls.at(-1)).toMatchObject(["outboxSent", { receipt: RECEIPT, claim: CLAIM, text: approvedSend().text }]);
+  });
+
   it("reports a job the app couldn't hand over as not sent, rather than leaving it to time out", async () => {
     const done: unknown[] = [];
     ask.mockImplementation(async (request: Request) => {

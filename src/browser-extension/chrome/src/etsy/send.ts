@@ -86,8 +86,14 @@ async function readyToPress(page: SendPage, { pressedBefore, recordPress, until 
   return (await recordPress()) ? { button: filled.button } : failed(NOT_RECORDED);
 }
 
+/** Etsy marks its "Loading" spinners as alerts too (seen 2026-12-23 on the orders page): one
+ * the press brings is Etsy at work, not a refusal, which would send the message again. */
+const LOADING = /^loading\b/i;
+
 const alerts = (doc: Document) =>
-  [...doc.querySelectorAll<HTMLElement>('[role="alert"]')].map((alert) => alert.textContent?.trim() ?? "");
+  [...doc.querySelectorAll<HTMLElement>('[role="alert"]')]
+    .map((alert) => alert.textContent?.trim() ?? "")
+    .filter((words) => !LOADING.test(words));
 
 /** Etsy's own words when it refuses a send: an alert banner the press brought. Taking a banner
  * already there before the press as a refusal would retry a message that went. */

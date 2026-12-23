@@ -163,6 +163,23 @@ describe("conversation", () => {
     expect(receiptOnPage(document)).toBeNull();
   });
 
+  it("joins a guest's conversation, which has no sidebar, to its order through the page's data", () => {
+    // A guest buyer's conversation shows no buyer sidebar; Etsy's page data names the
+    // conversation and its order (seen 2026-12-23).
+    const guest = (conversationId: number) =>
+      `<script type="text/javascript">Etsy.init({"conversation_id":${conversationId},"is_shop_employee":false,"context":{"receipt":{"receipt_id":4287193505,"transactions":[]}}})</script><main></main>`;
+    const at = (path: string) => history.replaceState(null, "", path);
+
+    at("/messages/1760606009");
+    load(guest(1760606009));
+    expect(receiptOnPage(document)).toBe(4287193505);
+
+    // Data a different conversation loaded with: Etsy moved on without a reload.
+    at("/messages/1760606010");
+    expect(receiptOnPage(document)).toBeNull();
+    at("/");
+  });
+
   it("reads buyer messages with Etsy's ids and seller messages with stable ids of their own", () => {
     load(conversation);
     const messages = readThread(document, NOW)!;
