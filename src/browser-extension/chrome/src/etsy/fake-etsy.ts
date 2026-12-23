@@ -75,12 +75,34 @@ export function fakeConversation(answer: Answer = "posts"): FakeEtsy {
 
 const clone = (id: string) => the<HTMLTemplateElement>(`#${id}`).content.cloneNode(true);
 
+/** How long the drawer's reply box takes to copy its text into Etsy's state: about 155 ms on the
+ * real page (2026-12-23), a second or more in a background tab. */
+export const DRAWER_STATE_MS = 30;
+
 /** The order's page: its menu opens the *Update ship by date* dialog, whose button closes it;
- * the drawer's *Message buyer* opens a reply box there, whose Send empties the drawer. */
+ * the drawer's *Message buyer* opens a reply box there, whose Send empties the drawer. As on the
+ * real page, the box's text reaches Etsy's state `DRAWER_STATE_MS` after an input, read from the
+ * box then; Send posts that state, and is disabled while it is empty. */
 export function fakeOrderPage(answer: Answer = "posts"): FakeEtsy {
   const etsy = fake(orderPage);
   const { signal } = etsy;
   const drawer = () => the("#drawer-messages");
+  let state = "";
+  const sendIn = (root: ParentNode) => [...root.querySelectorAll("button")].find((b) => b.textContent === "Send");
+  const showState = () => {
+    const send = sendIn(drawer());
+    if (!send) return;
+    send.classList.toggle("is-disabled", !state.trim());
+    send.disabled = !state.trim();
+  };
+  document.addEventListener("input", (event) => {
+    const box = event.target as HTMLTextAreaElement;
+    if (!drawer().contains(box)) return;
+    setTimeout(() => {
+      state = box.value;
+      showState();
+    }, DRAWER_STATE_MS);
+  }, { signal });
   const went = (done: () => void) => {
     if (answer === "refuses" || answer === "refuses-then-posts") refusal();
     if (answer === "posts") done();
@@ -90,10 +112,14 @@ export function fakeOrderPage(answer: Answer = "posts"): FakeEtsy {
     const el = event.target as HTMLElement;
     if (el.getAttribute("aria-label") === "Order actions") the("#drawer-menu").replaceChildren(clone("drawer-items"));
     else if (el.getAttribute("role") === "menuitem") the("#wt-modal-container").replaceChildren(clone("dialog"));
-    else if (pressed(event, "Message buyer") || pressed(event, "Reply")) drawer().replaceChildren(clone("drawer-compose"));
-    else if (pressed(event, "Send") && drawer().contains(el)) {
+    else if (pressed(event, "Message buyer") || pressed(event, "Reply")) {
+      drawer().replaceChildren(clone("drawer-compose"));
+      state = the<HTMLTextAreaElement>("textarea", drawer()).value;
+      showState();
+    } else if (pressed(event, "Send") && drawer().contains(el)) {
+      if ((el.closest("button") as HTMLButtonElement).disabled) return;
       etsy.presses++;
-      const words = the<HTMLTextAreaElement>("textarea", drawer()).value;
+      const words = state;
       went(() => {
         etsy.sent.push(words);
         drawer().replaceChildren();

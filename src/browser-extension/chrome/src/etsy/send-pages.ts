@@ -142,15 +142,29 @@ export function inOrderDrawer(
       press(start);
       box = await waitFor(() => composeBox(order), { timeoutMs: 10_000, ...timing });
       if (!box) return { ok: false, error: "Message buyer didn't open a reply box, so nothing was sent." };
+      const button = sendButton(box);
+      if (!button) return { ok: false, error: NO_SEND };
+      // The box copies its text into Etsy's state a moment after an input (155 ms on 2026-12-23,
+      // a second or more in a background tab), and Send posts that state, not the box: pressed
+      // sooner, it sent Etsy's own link. Send is disabled while the state is empty, so wait for
+      // it to go off once the link is cleared, and on again with the message in.
       typeInto(box, "");
+      if (!(await waitFor(() => disabled(button), { timeoutMs: 10_000, ...timing }))) {
+        return { ok: false, error: "Etsy's reply box kept its link, so nothing was sent." };
+      }
       const inserted = await insertProof(order, { files, text }, { ...(attach && { attach }), ...timing });
       if (!inserted.ok) return inserted;
-      const button = sendButton(box);
-      return button ? { ok: true, button } : { ok: false, error: NO_SEND };
+      if (!(await waitFor(() => !disabled(button) && box?.value === text, { timeoutMs: 10_000, ...timing }))) {
+        return { ok: false, error: "Etsy's reply box didn't take the message, so nothing was sent." };
+      }
+      return { ok: true, button };
     },
     answer: () => (box && (!box.isConnected || !box.value.trim()) ? SENT_UNREAD : null),
   };
 }
+
+const disabled = (button: HTMLElement) =>
+  (button as HTMLButtonElement).disabled || button.classList.contains("is-disabled");
 
 /** The order's own *Message buyer*, in its scope. */
 function messageBuyer(scope: HTMLElement): HTMLElement | null {

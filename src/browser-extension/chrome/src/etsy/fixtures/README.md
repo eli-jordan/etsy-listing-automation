@@ -40,6 +40,11 @@ Once the order holds a message, such as the note an *Update ship by date* sends,
 shows that message with a *Reply* button instead (seen 2026-12-23 on a completed order). *Reply*
 opens the same reply box, prefilled with the purchase link, and the page stays put.
 
+The drawer's reply box is Preact. It copies the box's text into its state about 155 ms after an
+`input` event, reading the box then, and *Send* posts that state, not the box: pressed sooner, it
+sent Etsy's link (2026-12-23). *Send* is `disabled` with class `is-disabled` while the state is
+empty. The fake order page models both.
+
 How Etsy shows a buyer's photo attachment has not been seen on a real page: the image inside the
 buyer's bubble, and the link to a full-size file, are guesses until the launch checklist's
 real-conversation check.
