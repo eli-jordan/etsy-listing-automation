@@ -125,6 +125,15 @@ def test_what_is_known_shows_while_a_list_is_on_its_way(page: Any, box: Any, exp
     expect(box.get_by_role("option")).to_have_count(2)
 
 
+def test_its_code_comes_even_while_the_page_draws_every_frame(page: Any, box: Any, expect) -> None:
+    page.add_init_script("""
+      window.requestIdleCallback = (run, how) => how?.timeout && setTimeout(run, how.timeout);
+    """)
+    with page.expect_response(re.compile(r"/JumpBox-")) as own_code:
+        page.goto(f"{origin(page)}/")
+    assert own_code.value.ok
+
+
 def test_its_keys_never_step_from_an_order_to_the_next(page: Any, box: Any, expect) -> None:
     page.goto(f"{origin(page)}/orders/{orders.PICK}")
     strip = page.get_by_role("navigation", name="Orders that need you")

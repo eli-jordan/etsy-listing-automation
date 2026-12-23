@@ -11,9 +11,9 @@ import { KEY } from "./ui";
 
 const MODAL = '[aria-modal="true"]:not([aria-hidden="true"])';
 
-// Safari has no idle callback.
+// A page that draws every frame may never be idle. Safari has no idle callback.
 const whenIdle = (run: () => void) =>
-  "requestIdleCallback" in window ? requestIdleCallback(run) : setTimeout(run);
+  "requestIdleCallback" in window ? requestIdleCallback(run, { timeout: 1000 }) : setTimeout(run);
 
 /** The sidebar's search button, its shortcut, and the box they open. The box's code is loaded once
  * the first page is ready, or on the first press if that comes sooner. */
