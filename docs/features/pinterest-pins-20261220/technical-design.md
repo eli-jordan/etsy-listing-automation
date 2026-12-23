@@ -36,8 +36,8 @@ From [spikes.md](spikes.md):
 - **S3 (CSV posting):** media pushed to the GitHub Pages repo `eli-jordan/naturallyinkedstudio-pins`
   is served with the right content types within about 2 minutes. Settings → Bulk create Pins
   (`/settings/bulk-create-pins`) takes a CSV with `Title, Media URL, Pinterest board, Thumbnail,
-  Description, Link, Publish date, Keywords`; the publish date is ISO with no time zone (read as
-  the account's zone); a board that doesn't exist is created; processing takes about 2 hours and
+  Description, Link, Publish date, Keywords`; the publish date is ISO with no time zone, read as
+  UTC (a `19:00:00` row published at 19:07 UTC); a board that doesn't exist is created; processing takes about 2 hours and
   errors arrive by email.
 - **S4 (layouts):** patterns 1–4 (model shot, flat lay, plain mockup, artwork alone), no text,
   small logo top left. `LayerRenderer` drew 1000 × 1500 graphic components with no base.
@@ -130,7 +130,7 @@ posting:
   pages_url: https://eli-jordan.github.io/naturallyinkedstudio-pins/
   pages_clone: null            # local clone the agent pushes from; asked once by the skill
   link_base: https://naturallyinkedstudio.etsy.com/listing/
-  account_time_zone: America/New_York   # the Pinterest account's zone, for CSV publish dates
+  account_time_zone: America/New_York   # zone of the dates verify and readback compare
 logo: common-media/pinterest-logo.png
 occasions:
   - id: valentines
@@ -398,7 +398,7 @@ pin:
 | Thumbnail | For a video, `pages_url` + `media/<week>/<pin id>-cover.jpg` |
 | Description | The description |
 | Link | The Share & Save link |
-| Publish date | The slot as ISO local datetime with no zone, converted from US Eastern to the account's time zone (`posting.account_time_zone`, default `America/New_York`) |
+| Publish date | The slot as ISO local datetime with no zone, in UTC, the zone Pinterest reads zone-less dates in |
 | Keywords | The SEO variant's keywords, comma-separated |
 
 The post turn tells the agent, through the `pinterest-week` skill, to:
