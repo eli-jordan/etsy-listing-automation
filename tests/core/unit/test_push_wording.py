@@ -43,6 +43,7 @@ def test_the_test_push_counts_what_needs_the_seller() -> None:
         ("printify_approval", "✅ Approve Sarah's order in Printify"),
         ("reply_to_read", "👀 Is Sarah happy?"),
         ("asking", "🔍 A message to Sarah needs a look"),
+        ("send_failed", "❗ A message to Sarah didn't send"),
         ("shipped", "📩 Send Sarah the shipped note"),
         ("delivered", "📩 Check in with Sarah"),
         ("review-request", "📩 Ask Sarah for a review"),

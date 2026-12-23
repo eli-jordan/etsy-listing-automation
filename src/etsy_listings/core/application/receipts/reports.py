@@ -15,7 +15,7 @@ from etsy_listings.core.application.orders.buyer_replies import (
     message_entry,
 )
 from etsy_listings.core.application.orders.proofs import Sent
-from etsy_listings.core.application.receipts import sent, vocabularies
+from etsy_listings.core.application.receipts import outbox, sent, vocabularies
 from etsy_listings.core.application.receipts.receipt import load
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.application.receipts.vocabularies import Capture
@@ -62,9 +62,9 @@ def record_captured(  # noqa: PLR0913 -- the conversation as captured, and how i
 ) -> Captured | None:
     """The messages new to the receipt's conversation, recorded once each by Etsy message id,
     in one pass under the order's lock: each new seller message placed as a send report would
-    (a capture can be the first the app hears of a send), then the buyer messages the order's
-    phase reads claimed as reading turns. ``None`` when the workspace keeps no record of the
-    receipt."""
+    (a capture can be the first the app hears of a send), or as the seller approved it, then the
+    buyer messages the order's phase reads claimed as reading turns. ``None`` when the workspace
+    keeps no record of the receipt."""
     times = {m.id: aware(m.at) if m.at is not None else None for m in messages}
     observation = ThreadOrder(
         at=at,
@@ -106,7 +106,11 @@ def _record_locked(
             replies.append(m.id)
             continue
         said = sent.SellerMessage(message_id=m.id, text=m.text, at=m.at)
-        placed = sent.place(workspace, receipt, said, inserted=None, reported=False, at=at)
+        kind = outbox.approved_as(workspace, receipt, said, now=at)
+        approved = kind is not None
+        placed = sent.place(
+            workspace, receipt, said, inserted=kind, reported=approved, at=at, approved=approved
+        )
         if placed is not None and placed.proof is not None:
             replies = []
     captured = Captured(

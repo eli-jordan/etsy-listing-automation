@@ -38,6 +38,16 @@ def start(state: RunState, *, extension: Path | None) -> None:
         "--no-default-browser-check",
         f"--window-size={DESKTOP['width']},{DESKTOP['height']}",
         f"--host-resolver-rules={NO_ETSY}",
+        # On a Mac whose display is asleep, frames paced by the display stop a minute or two
+        # into a run, for every page; each click and screenshot then waits for a frame that
+        # never comes. Unpaced frames keep drawing, and without the GPU so does a screenshot
+        # after a swipe. The rest match Playwright's own launch.
+        "--disable-gpu",
+        "--disable-gpu-vsync",
+        "--disable-frame-rate-limit",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+        "--disable-background-timer-throttling",
     ]
     if extension is not None:
         args += [f"--disable-extensions-except={extension}", f"--load-extension={extension}"]

@@ -11,6 +11,9 @@ import { OrderHead, OrderStages } from "./orders/OrderHead";
 import { ItemStage, OrderFacts } from "./orders/RegularOrder";
 import { OrderGlass } from "./orders/OrderGlass";
 import { OrderSides } from "./orders/OrderSides";
+import { Outgoing } from "./orders/Outgoing";
+import { useShipByDraft } from "./orders/review";
+import { ReviewProvider } from "./orders/ReviewButton";
 import { ShipByCard } from "./orders/ShipBy";
 import { Timeline } from "./orders/Timeline";
 import { ToolDialog } from "./orders/ToolDialog";
@@ -59,6 +62,7 @@ function OrderView({ receipt }: { receipt: number }) {
   usePageUsable(Boolean(page));
   const [tool, setTool] = useState<Tool | null>(null);
   const phone = useIsPhone();
+  const { shipBy } = useShipByDraft();
   if (error)
     return (
       <p className="app__status" role="alert">
@@ -89,6 +93,8 @@ function OrderView({ receipt }: { receipt: number }) {
       conversationId={page.conversation_id}
       rerun={custom !== null}
       place={phone ? "phone" : "desktop"}
+      delivered={page.delivered}
+      outgoing={(page.outgoing || page.draft || shipBy) && <Outgoing page={page} />}
     />
   );
   const left = <OrderLeft page={page} onTool={setTool} />;
@@ -119,7 +125,10 @@ function OrderView({ receipt }: { receipt: number }) {
         <div className="ox-left flex min-h-0 flex-col gap-3 overflow-auto pr-[2px] [@media(max-width:1100px)]:overflow-visible">
           {left}
         </div>
-        <aside className="flex min-h-0 flex-col gap-3" aria-label="Next step and timeline">
+        <aside
+          className="flex min-h-0 flex-col gap-3 overflow-auto [@media(max-width:1100px)]:overflow-visible"
+          aria-label="Next step and timeline"
+        >
           {next}
           {timeline}
         </aside>
@@ -131,5 +140,9 @@ function OrderView({ receipt }: { receipt: number }) {
 
 export function OrderPage() {
   const receipt = Number(useParams().receipt);
-  return <OrderView key={receipt} receipt={receipt} />;
+  return (
+    <ReviewProvider key={receipt}>
+      <OrderView receipt={receipt} />
+    </ReviewProvider>
+  );
 }

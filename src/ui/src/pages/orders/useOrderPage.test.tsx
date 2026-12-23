@@ -139,3 +139,16 @@ describe("a write to a receipt", () => {
     expect(view.result.current.one.busy).toBe(false);
   });
 });
+
+describe("the order's event stream", () => {
+  it("tells the Orders list and the nav badge about each event", async () => {
+    const { stream } = mount();
+    await waitFor(() => expect(stream.opened).toBe(1));
+    seedOrdersList();
+
+    const event = orderEvent("changed", { what: "outbox" });
+    act(() => stream.send({ ...event, seq: PAGE.timeline.length + 1 }));
+
+    await waitFor(() => expect(ordersListStale()).toBe(true));
+  });
+});

@@ -103,6 +103,16 @@ class Conversation:
         said = self.messages()
         return bool(said) and said[-1].sender == "buyer"
 
+    def unanswered(self, kind: SentKind) -> bool:
+        """The seller sent ``kind`` and the buyer hasn't written since."""
+        for message in reversed(self.messages()):
+            if message.sender == "buyer":
+                return False
+            sent = self.send_of(message)
+            if sent is not None and sent.kind == kind:
+                return True
+        return False
+
     def send_of(self, message: Message) -> Sent | None:
         """The app's send the message is: the one naming its Etsy id, else the hand-marked send
         it was linked to."""

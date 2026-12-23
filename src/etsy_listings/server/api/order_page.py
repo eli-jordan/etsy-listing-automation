@@ -12,7 +12,12 @@ from pydantic import BaseModel, ConfigDict
 from etsy_listings.core.application.follow_ups.messages import product_name
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.orders import buyer_replies, proofs
+from etsy_listings.core.application.receipts import outbox
+from etsy_listings.core.application.receipts.outbox import Delivered, OutboxState
+from etsy_listings.core.application.receipts.panel import panel
 from etsy_listings.core.application.receipts.receipt import Phase
+from etsy_listings.core.application.receipts.sendable import PanelKind
+from etsy_listings.core.application.receipts.sent import label
 from etsy_listings.core.application.receipts.shown import (
     FollowUpView,
     NextStep,
@@ -53,7 +58,8 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.orders.store import OrderNotFoundError
 from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.schemas import from_object
+from etsy_listings.server.api.proof_attachments import approved_with, proof_attachments
+from etsy_listings.server.api.schemas import ExtensionAttachment, from_object
 
 
 class OrderRun(BaseModel):
@@ -201,6 +207,8 @@ class OrderShipBy(BaseModel):
     """The later dates to offer, each after Printify's estimate; empty when Etsy's limit comes
     before the estimate."""
     suggested: datetime | None
+    held: str | None = None
+    """Why a new date can't be approved yet: the order's message hasn't gone."""
 
     @classmethod
     def of(cls, shown: ReceiptShown, now: datetime) -> OrderShipBy | None:
@@ -216,6 +224,7 @@ class OrderShipBy(BaseModel):
             can_extend=ship_by.can_extend(f, now),
             dates=ship_by.extension_dates(f, now),
             suggested=ship_by.suggested_date(f, now),
+            held=shown.ship_by_held,
         )
 
 
@@ -297,6 +306,42 @@ class FollowUpRow(BaseModel):
     """The order's one T3 Code thread, once a reply to the check-in is read there."""
 
 
+class OrderDraft(BaseModel):
+    """The message the order sends next, as the app drafts it: the end of the timeline, for the
+    seller to edit and send."""
+
+    kind: PanelKind
+    tag: str
+    text: str
+    attachments: list[ExtensionAttachment]
+    """A proof's images, which go with it."""
+
+
+class OrderOutgoing(BaseModel):
+    """A message the seller approved, on its way through the extension."""
+
+    kind: PanelKind
+    tag: str
+    text: str
+    ship_by_to: datetime | None
+    state: OutboxState
+    approved_at: datetime
+    sent_at: datetime | None
+    failed_at: datetime | None
+    error: str | None
+    maybe_sent: bool
+    """It failed after the press: the seller checks the conversation first."""
+    retry_at: datetime | None
+    """When a ``retrying`` message goes back to the extension."""
+    attachments: list[ExtensionAttachment]
+
+
+class ExtensionPresence(BaseModel):
+    online: bool
+    """The extension polled within the last three minutes."""
+    seen_at: datetime | None
+
+
 class OrderPage(BaseModel):
     """The order page, for every order: the receipt's phase, stepper and timeline, its custom
     part while it is a custom order, and its follow-up."""
@@ -336,6 +381,13 @@ class OrderPage(BaseModel):
     people: OrderPeople
     ship_by: OrderShipBy | None
     """``None`` once the order shipped or was cancelled, or when Etsy gives no date."""
+    draft: OrderDraft | None
+    """The message to review and send now; ``None`` while one is on its way."""
+    outgoing: OrderOutgoing | None
+    """The message the seller approved, until it is read into the conversation."""
+    delivered: list[Delivered]
+    """The timeline's messages the extension sent, by message id."""
+    extension: ExtensionPresence
 
 
 def order_page(workspace: Workspace, receipt: int) -> OrderPage:
@@ -357,6 +409,44 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
         printify_url=printify_page(found.follow_up, custom=found.order is not None),
         people=OrderPeople.of(found.follow_up),
         ship_by=OrderShipBy.of(shown, now),
+        **_sending(workspace, shown, now),
+    )
+
+
+def _sending(workspace: Workspace, shown: ReceiptShown, now: datetime) -> dict[str, object]:
+    """The draft at the timeline's end, or the approved message on its way, and the Next step
+    beside them."""
+    receipt, going = shown.receipt.receipt, shown.outgoing
+    outgoing = None
+    if going is not None:
+        outgoing = from_object(
+            OrderOutgoing,
+            going,
+            tag=label(going.kind),
+            attachments=approved_with(workspace, going),
+        )
+    drafted = _draft(workspace, receipt, now) if outgoing is None else None
+    return {
+        "next_step": shown.next_step_beside(drafted.kind if drafted else None),
+        "draft": drafted,
+        "outgoing": outgoing,
+        "delivered": outbox.delivered(workspace, receipt),
+        "extension": ExtensionPresence(
+            online=outbox.online(workspace, now=now), seen_at=outbox.last_seen(workspace)
+        ),
+    }
+
+
+def _draft(workspace: Workspace, receipt: int, now: datetime) -> OrderDraft | None:
+    shown = panel(workspace, receipt, None, now=now)
+    message = shown.message if shown else None
+    if message is None:
+        return None
+    return OrderDraft(
+        kind=message.kind,
+        tag=label(message.kind),
+        text=message.text,
+        attachments=proof_attachments(workspace, shown.proof) if shown and shown.proof else [],
     )
 
 

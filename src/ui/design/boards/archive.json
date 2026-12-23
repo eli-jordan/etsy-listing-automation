@@ -317,6 +317,42 @@
       },
       [
         "order-header-directions-v1"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "remote-send-v1"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "remote-send-v2"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "remote-send-v3"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "remote-send-v4"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "remote-send-v5"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "remote-send-v6"
       ]
     ],
     "scenes": {
@@ -1142,6 +1178,144 @@
             "orders/b-two-sides",
             "orders/c-date-line",
             "orders/d-buyer-to-recipient"
+          ]
+        ]
+      },
+      "remote-send-v1": {
+        "rows": [
+          [
+            "entry",
+            "review",
+            "sending",
+            "sent"
+          ],
+          [
+            "waiting",
+            "failed",
+            "ship-by"
+          ],
+          [
+            "desktop"
+          ]
+        ]
+      },
+      "remote-send-v2": {
+        "rows": [
+          [
+            "entry",
+            "review",
+            "sending",
+            "sent"
+          ],
+          [
+            "waiting",
+            "failed",
+            "ship-by",
+            {
+              "space": 2
+            },
+            "desktop"
+          ]
+        ]
+      },
+      "remote-send-v3": {
+        "rows": [
+          [
+            "order",
+            "draft",
+            "approved",
+            "sent",
+            "offline",
+            "failed"
+          ],
+          [
+            "ship-by",
+            "ship-by-draft",
+            {
+              "space": 2
+            },
+            "custom",
+            "custom-draft",
+            "custom-sent"
+          ],
+          [
+            "desktop"
+          ]
+        ]
+      },
+      "remote-send-v4": {
+        "rows": [
+          [
+            "order",
+            "draft",
+            "approved",
+            "sent",
+            "offline",
+            "failed"
+          ],
+          [
+            "ship-by",
+            "ship-by-draft",
+            {
+              "space": 2
+            },
+            "custom",
+            "custom-draft",
+            "custom-sent"
+          ],
+          [
+            "desktop"
+          ]
+        ]
+      },
+      "remote-send-v5": {
+        "rows": [
+          [
+            "order",
+            "draft",
+            "approved",
+            "sent",
+            "offline",
+            "failed"
+          ],
+          [
+            "ship-by",
+            "ship-by-draft",
+            {
+              "space": 2
+            },
+            "custom",
+            "custom-draft",
+            "custom-sent"
+          ],
+          [
+            "desktop"
+          ]
+        ]
+      },
+      "remote-send-v6": {
+        "rows": [
+          [
+            "order",
+            "draft",
+            "approved",
+            "sent",
+            "offline",
+            "failed"
+          ],
+          [
+            "ship-by",
+            "ship-by-draft",
+            {
+              "space": 2
+            },
+            "custom",
+            "custom-draft",
+            "custom-sent"
+          ],
+          [
+            "desktop",
+            "desktop-custom"
           ]
         ]
       }
@@ -2359,6 +2533,249 @@
     },
     {
       "frame": "order-header-directions-v1/orders/d-buyer-to-recipient"
+    },
+    {
+      "frame": "remote-send-v1/entry/a-order"
+    },
+    {
+      "frame": "remote-send-v1/entry/b-outbox"
+    },
+    {
+      "frame": "remote-send-v1/entry/c-messages"
+    },
+    {
+      "frame": "remote-send-v1/review/a-order"
+    },
+    {
+      "frame": "remote-send-v1/review/b-outbox"
+    },
+    {
+      "frame": "remote-send-v1/review/c-messages"
+    },
+    {
+      "frame": "remote-send-v1/sending/a-order"
+    },
+    {
+      "frame": "remote-send-v1/sending/b-outbox"
+    },
+    {
+      "frame": "remote-send-v1/sending/c-messages"
+    },
+    {
+      "frame": "remote-send-v1/sent/a-order"
+    },
+    {
+      "frame": "remote-send-v1/sent/b-outbox"
+    },
+    {
+      "frame": "remote-send-v1/sent/c-messages"
+    },
+    {
+      "frame": "remote-send-v1/waiting/a-order"
+    },
+    {
+      "frame": "remote-send-v1/waiting/b-outbox"
+    },
+    {
+      "frame": "remote-send-v1/waiting/c-messages"
+    },
+    {
+      "frame": "remote-send-v1/failed/a-order"
+    },
+    {
+      "frame": "remote-send-v1/failed/b-outbox"
+    },
+    {
+      "frame": "remote-send-v1/failed/c-messages"
+    },
+    {
+      "frame": "remote-send-v1/ship-by/a-order"
+    },
+    {
+      "frame": "remote-send-v1/ship-by/b-outbox"
+    },
+    {
+      "frame": "remote-send-v1/ship-by/c-messages"
+    },
+    {
+      "frame": "remote-send-v1/desktop/a-order"
+    },
+    {
+      "frame": "remote-send-v1/desktop/b-outbox"
+    },
+    {
+      "frame": "remote-send-v1/desktop/c-messages"
+    },
+    {
+      "frame": "remote-send-v2/entry"
+    },
+    {
+      "frame": "remote-send-v2/review"
+    },
+    {
+      "frame": "remote-send-v2/sending"
+    },
+    {
+      "frame": "remote-send-v2/sent"
+    },
+    {
+      "frame": "remote-send-v2/waiting"
+    },
+    {
+      "frame": "remote-send-v2/failed"
+    },
+    {
+      "frame": "remote-send-v2/ship-by"
+    },
+    {
+      "frame": "remote-send-v2/desktop"
+    },
+    {
+      "frame": "remote-send-v3/order"
+    },
+    {
+      "frame": "remote-send-v3/draft"
+    },
+    {
+      "frame": "remote-send-v3/approved"
+    },
+    {
+      "frame": "remote-send-v3/sent"
+    },
+    {
+      "frame": "remote-send-v3/offline"
+    },
+    {
+      "frame": "remote-send-v3/failed"
+    },
+    {
+      "frame": "remote-send-v3/ship-by"
+    },
+    {
+      "frame": "remote-send-v3/ship-by-draft"
+    },
+    {
+      "frame": "remote-send-v3/custom"
+    },
+    {
+      "frame": "remote-send-v3/custom-draft"
+    },
+    {
+      "frame": "remote-send-v3/custom-sent"
+    },
+    {
+      "frame": "remote-send-v3/desktop"
+    },
+    {
+      "frame": "remote-send-v4/order"
+    },
+    {
+      "frame": "remote-send-v4/draft"
+    },
+    {
+      "frame": "remote-send-v4/approved"
+    },
+    {
+      "frame": "remote-send-v4/sent"
+    },
+    {
+      "frame": "remote-send-v4/offline"
+    },
+    {
+      "frame": "remote-send-v4/failed"
+    },
+    {
+      "frame": "remote-send-v4/ship-by"
+    },
+    {
+      "frame": "remote-send-v4/ship-by-draft"
+    },
+    {
+      "frame": "remote-send-v4/custom"
+    },
+    {
+      "frame": "remote-send-v4/custom-draft"
+    },
+    {
+      "frame": "remote-send-v4/custom-sent"
+    },
+    {
+      "frame": "remote-send-v4/desktop"
+    },
+    {
+      "frame": "remote-send-v5/order"
+    },
+    {
+      "frame": "remote-send-v5/draft"
+    },
+    {
+      "frame": "remote-send-v5/approved"
+    },
+    {
+      "frame": "remote-send-v5/sent"
+    },
+    {
+      "frame": "remote-send-v5/offline"
+    },
+    {
+      "frame": "remote-send-v5/failed"
+    },
+    {
+      "frame": "remote-send-v5/ship-by"
+    },
+    {
+      "frame": "remote-send-v5/ship-by-draft"
+    },
+    {
+      "frame": "remote-send-v5/custom"
+    },
+    {
+      "frame": "remote-send-v5/custom-draft"
+    },
+    {
+      "frame": "remote-send-v5/custom-sent"
+    },
+    {
+      "frame": "remote-send-v5/desktop"
+    },
+    {
+      "frame": "remote-send-v6/order"
+    },
+    {
+      "frame": "remote-send-v6/draft"
+    },
+    {
+      "frame": "remote-send-v6/approved"
+    },
+    {
+      "frame": "remote-send-v6/sent"
+    },
+    {
+      "frame": "remote-send-v6/offline"
+    },
+    {
+      "frame": "remote-send-v6/failed"
+    },
+    {
+      "frame": "remote-send-v6/ship-by"
+    },
+    {
+      "frame": "remote-send-v6/ship-by-draft"
+    },
+    {
+      "frame": "remote-send-v6/custom"
+    },
+    {
+      "frame": "remote-send-v6/custom-draft"
+    },
+    {
+      "frame": "remote-send-v6/custom-sent"
+    },
+    {
+      "frame": "remote-send-v6/desktop"
+    },
+    {
+      "frame": "remote-send-v6/desktop-custom"
     }
   ]
 }

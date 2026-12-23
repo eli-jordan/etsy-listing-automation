@@ -221,6 +221,7 @@ const SAMPLES: [SampleKind, string][] = [
   ["extra_revision_requested", "✏️ Extra revision"],
   ["reply_to_read", "👀 Buyer's reply"],
   ["asking", "🔍 Message to check"],
+  ["send_failed", "❗ Message not sent"],
   ["ship_by_risk", "⏰ Ship-by at risk"],
   ["blocked", "⛔ Blocked"],
   ["summary", "📋 Several orders"],
