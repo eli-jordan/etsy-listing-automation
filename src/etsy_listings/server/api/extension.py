@@ -1,44 +1,52 @@
 """The Chrome extension's endpoints (technical design, *Chrome extension*; ADR-0066;
 extension-updates.md). The extension's service worker reports what it sees on Etsy
-Messages; the app applies it through the transition table and never sends on Etsy.
+Messages; the app applies it through the transition table. The extension sends on Etsy only
+the messages the seller approved in the app (ADR-0080): ``/outbox/...`` claims and reports
+them.
 
-Every request but ``/version`` carries the extension's build in ``X-Extension-Version``;
-another build gets 409, so a stale extension reloads instead of writing (*No silent
-drift*). Before any build there is nothing to compare, and nothing is refused.
+Every request but ``/version`` and a send's report must carry the app's build in
+``X-Extension-Version``; another build gets 409, so a stale extension reloads instead of
+writing (*No silent drift*). Before any build there is nothing to compare, and nothing is
+refused.
 """
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 from typing import Annotated
-from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.orders import attachments, ship_by
 from etsy_listings.core.application.orders.buyer_replies import Captured
-from etsy_listings.core.application.orders.proofs import Sent, colour_slug, proof_mockup
-from etsy_listings.core.application.receipts import panel, reports, send_watch
+from etsy_listings.core.application.orders.proofs import (
+    Sent,
+)
+from etsy_listings.core.application.receipts import outbox, panel, reports, send_watch, sent
 from etsy_listings.core.application.receipts import shown as receipts
-from etsy_listings.core.application.receipts.panel import Proof
+from etsy_listings.core.application.receipts.outbox import Outgoing
+from etsy_listings.core.application.receipts.receipt import load
 from etsy_listings.core.application.receipts.reports import SentReport
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.core.clock import utc_now
-from etsy_listings.core.workspace.workspace import ORDER_DESIGN_REF, Workspace
+from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.proof_attachments import approved_with, proof_attachments
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     AttachmentSaved,
     CapturedMessages,
-    ExtensionAttachment,
     ExtensionNeedsYou,
     ExtensionOrder,
     ExtensionShipBy,
     ExtensionVersion,
     NeedsYouOrder,
+    OutboxClaim,
+    OutboxFailed,
+    OutboxSend,
+    OutboxSent,
     SendWatch,
     ShipByMoved,
     StaleBuild,
@@ -72,8 +80,12 @@ checked = APIRouter(
 
 @router.get("/version")
 def extension_version(request: Request) -> ExtensionVersion:
-    """The built extension's stamp, which the extension reloads itself to match."""
-    return ExtensionVersion(version=built_version(app_state.services(request).extension_dir))
+    """The built extension's stamp, which the extension reloads itself to match, and whether
+    this app is a buyer simulator, whose pages the extension uses in place of Etsy's."""
+    services = app_state.services(request)
+    return ExtensionVersion(
+        version=built_version(services.extension_dir), simulator=services.simulator is not None
+    )
 
 
 @checked.post("/health")
@@ -111,9 +123,69 @@ def extension_needs_you(request: Request) -> ExtensionNeedsYou:
 
 @checked.get("/send-watch")
 def extension_send_watch(request: Request) -> SendWatch:
-    """Polled every minute: what to check after sends the extension couldn't see."""
-    watching = send_watch.watching(app_state.workspace(request), now=utc_now())
-    return from_object(SendWatch, watching)
+    """Polled every minute: what to check after sends the extension couldn't see, and the
+    messages the seller approved for it to send. Each poll marks the extension
+    online."""
+    workspace = app_state.workspace(request)
+    now = utc_now()
+    outbox.seen(workspace, now=now)
+    watching = send_watch.watching(workspace, now=now)
+    sends = [_outbox_send(workspace, o) for o in outbox.approved(workspace, now=now)]
+    return from_object(SendWatch, watching, outbox=sends)
+
+
+def _outbox_send(workspace: Workspace, outgoing: Outgoing) -> OutboxSend:
+    found = load(workspace, outgoing.receipt)
+    to = outgoing.ship_by_to
+    return from_object(
+        OutboxSend,
+        outgoing,
+        conversation_id=found.conversation_id if found else None,
+        ship_by_to=int(to.timestamp()) if to else None,
+        attachments=approved_with(workspace, outgoing),
+        since=int(outgoing.looked_for_since.timestamp()),
+    )
+
+
+_UNCLAIMED = {409: "The order has no approved message waiting, or it wasn't claimed"}
+
+
+@checked.post("/outbox/{receipt}/claim", responses=refusals(_UNCLAIMED))
+def claim_outbox(request: Request, receipt: int) -> OutboxClaim:
+    """The extension starts sending the order's approved message, as it reads now; a second
+    claim is refused, so it goes once."""
+    workspace = app_state.workspace(request)
+    claimed = outbox.claim(workspace, receipt, now=utc_now())
+    assert claimed.claim is not None, "a claimed message names its claim"
+    return OutboxClaim(send=_outbox_send(workspace, claimed), claim=claimed.claim)
+
+
+@router.post("/outbox/{receipt}/sent", status_code=204, responses=refusals(_UNCLAIMED))
+def outbox_sent(request: Request, receipt: int, body: OutboxSent) -> None:
+    """The approved message, read back from the conversation, moves the order as the kind the
+    seller approved; a ship-by date Etsy took is recorded. Without a message read back, the
+    extension checks the order's conversation each minute and its read places the message. Taken
+    from any build: the message went, whatever the app was updated to meanwhile."""
+    said = (
+        sent.SellerMessage(message_id=body.message_id, text=body.text, at=body.at)
+        if body.message_id
+        else None
+    )
+    outbox.report_sent(app_state.workspace(request), receipt, body.claim, said, now=utc_now())
+
+
+@router.post("/outbox/{receipt}/failed", status_code=204, responses=refusals(_UNCLAIMED))
+def outbox_failed(request: Request, receipt: int, body: OutboxFailed) -> None:
+    """The extension couldn't send it: the order's timeline says why, and the seller decides.
+    Taken from any build, as a send is."""
+    outbox.report_failed(
+        app_state.workspace(request),
+        receipt,
+        body.claim,
+        body.error,
+        maybe_sent=body.maybe_sent,
+        now=utc_now(),
+    )
 
 
 @checked.get("/orders/{receipt}", responses=refusals(_NO_ORDER))
@@ -133,33 +205,8 @@ def extension_order(
         ExtensionOrder,
         shown,
         order_url=f"/orders/{shown.receipt}",
-        attachments=_attachments(workspace, shown.proof) if shown.proof else [],
+        attachments=proof_attachments(workspace, shown.proof) if shown.proof else [],
     )
-
-
-def _attachments(workspace: Workspace, proof: Proof) -> list[ExtensionAttachment]:
-    """The design, and the same design on the order's proof mockup in the ordered colour, as
-    the order page shows them (technical design, *Proof mockup*)."""
-    order, version = proof.order, proof.version
-    path = f"versions/{version}.png"
-    found = [
-        ExtensionAttachment(
-            role="design", url=f"/api/orders/{order.receipt}/proof-design/{version}"
-        )
-    ]
-    mockup = proof_mockup(workspace, order)
-    if mockup is not None:
-        query = {
-            "design": f"{ORDER_DESIGN_REF}/{order.receipt}/{path}",
-            "template": mockup.template,
-            "colour": colour_slug(workspace, order.variant.colour),
-        }
-        if mockup.position is not None:
-            query["position"] = json.dumps(mockup.position.model_dump(mode="json"))
-        found.append(
-            ExtensionAttachment(role="mockup", url=f"/api/mockup-preview?{urlencode(query)}")
-        )
-    return found
 
 
 @checked.get("/orders/{receipt}/ship-by", responses=refusals(_NO_ORDER))
@@ -180,6 +227,7 @@ def extension_ship_by_moved(request: Request, receipt: int, body: ShipByMoved) -
     workspace = app_state.workspace(request)
     date = datetime.fromtimestamp(body.to, UTC)
     ship_by.record_extension(workspace, receipt, date, at=utc_now())
+    outbox.withdraw(workspace, receipt, outbox.SHIP_BY, now=utc_now())
     return body
 
 

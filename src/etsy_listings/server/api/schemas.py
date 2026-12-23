@@ -1324,6 +1324,8 @@ class StartRunRequest(ApiModel):
 class ExtensionVersion(ApiModel):
     version: str | None
     """The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build."""
+    simulator: bool = False
+    """A buyer simulator: its own pages stand in for Etsy's."""
 
 
 class StaleBuild(ApiModel):
@@ -1410,12 +1412,61 @@ class NeedsYouOrder(ApiModel):
     """A follow-up due: the popup opens the order with it handed off."""
 
 
+class OutboxSend(ApiModel):
+    """A message the seller approved, for the extension to send on Etsy."""
+
+    receipt: int
+    kind: PanelKind
+    text: str
+    """Exactly what to send; empty only with a ship-by date whose note is off."""
+    conversation_id: int | None
+    """The buyer's conversation; ``None`` when the extension hasn't read one yet, so it starts
+    one from the order's *Message buyer*."""
+    ship_by_to: int | None
+    """With ``ship-by-extended``: the new date in epoch seconds, as Etsy's dialog writes it."""
+    attachments: list[ExtensionAttachment]
+    """A proof's images, attached before the words."""
+    since: int
+    """Epoch seconds: when these words were first approved. A seller message with them from
+    then on, with no failure shown on it, is this one already sent: a retry reads the
+    conversation before it presses Send."""
+
+
+class OutboxClaim(ApiModel):
+    """A message the extension may now send, once."""
+
+    send: OutboxSend
+    claim: str
+    """What the report on it repeats."""
+
+
 class SendWatch(ApiModel):
-    """The conversations to check this minute, for sends the extension couldn't see."""
+    """The conversations to check this minute, for sends the extension couldn't see, and the
+    messages the seller approved for it to send."""
 
     conversations: list[int]
     new_conversation: bool
     """A watched order has no conversation known yet: check the inbox's newest threads."""
+    outbox: list[OutboxSend] = []
+
+
+class OutboxSent(ApiModel):
+    """The approved message as the extension read it back from the conversation; no message
+    for a ship-by date Etsy took."""
+
+    claim: str
+    message_id: str | None = Field(default=None, min_length=1)
+    text: str = ""
+    at: datetime | None = None
+    """When Etsy shows it sent."""
+
+
+class OutboxFailed(ApiModel):
+    claim: str
+    error: str = Field(min_length=1)
+    """What went wrong, in Etsy's words where the page had some."""
+    maybe_sent: bool = False
+    """It pressed Send but read nothing back: Etsy may have taken it."""
 
 
 class ExtensionNeedsYou(ApiModel):

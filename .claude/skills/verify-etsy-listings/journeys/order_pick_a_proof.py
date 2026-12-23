@@ -1,5 +1,5 @@
 """The order page in Pick a proof: choose a candidate, refine it in the design editor, adjust
-the mockup, and hand the proof off to Etsy (stopped at the link; Etsy is blocked).
+the mockup, then approve the proof message for the extension to send, and cancel it.
 
     verify.py journey .claude/skills/verify-etsy-listings/journeys/order_pick_a_proof.py
 """
@@ -12,7 +12,6 @@ RECEIPT = 4271093384
 """Hannah's order: seeded in Pick a proof with candidates v1 and v2."""
 REAL_RUN_SECONDS = 25 * 60
 """A real design run (T3 Code, then Kittl or Kie) takes minutes; the scripted one, seconds."""
-ETSY_HANDOFF = f"https://www.etsy.com/your/orders/sold?order_id={RECEIPT}#studio-assist=proof"
 
 
 def run(j: Any) -> None:
@@ -27,7 +26,7 @@ def run(j: Any) -> None:
     pick_a_candidate(j)
     refine_in_the_design_editor(j)
     adjust_the_mockup(j)
-    hand_off_to_etsy(j)
+    approve_then_cancel(j)
 
 
 def pick_a_candidate(j: Any) -> None:
@@ -87,22 +86,27 @@ def adjust_the_mockup(j: Any) -> None:
     dialog.get_by_role("button", name="Done").click()
 
 
-def hand_off_to_etsy(j: Any) -> None:
+def approve_then_cancel(j: Any) -> None:
     page = j.page
     status = j.order(RECEIPT)["status"]
-    send = page.get_by_role("region", name="Next step").get_by_role(
-        "button", name="Send proof for approval"
+    card = page.get_by_role("region", name="Next step")
+    card.get_by_role("button", name="Review the proof ↓").click()
+    draft = page.get_by_role("listitem", name="Message to send")
+    draft.get_by_text("Draft", exact=True).wait_for()
+    j.note(f"the draft says: {draft.inner_text()!r}")
+    j.snap("07-draft")
+    j.shot("07-draft")
+    draft.get_by_role("button", name="Send", exact=True).click()
+    card.get_by_role("heading", name="Proof on its way to Hannah").wait_for()
+    j.wait_until(
+        lambda: (j.outbox(RECEIPT) or {}).get("state") == "approved",
+        "the outbox: the proof message is approved",
     )
-    with page.context.expect_page() as opened:
-        send.click()
-    etsy = opened.value
-    j.note(f"the app opened {etsy.url}")
-    j.check(etsy.url == ETSY_HANDOFF, f"the hand-off link is {ETSY_HANDOFF}")
-    etsy.close()
-    page.get_by_text("Opened the order on Etsy in a new tab", exact=False).wait_for()
-    j.check(j.etsy_requests, f"the Etsy request was blocked, not sent: {j.etsy_requests}")
-    j.check(
-        j.order(RECEIPT)["status"] == status, "status unchanged until the extension sees it sent"
-    )
-    j.snap("07-handed-off")
-    j.shot("07-handed-off")
+    j.check(j.order(RECEIPT)["status"] == status, "status unchanged until the message is read back")
+    j.snap("08-on-its-way")
+    j.shot("08-on-its-way")
+    draft.get_by_role("button", name="Cancel").click()
+    card.get_by_role("button", name="Review the proof ↓").wait_for()
+    j.wait_until(lambda: j.outbox(RECEIPT) is None, "the outbox: the approval is withdrawn")
+    j.check(not j.etsy_requests, f"no Etsy request was made: {j.etsy_requests}")
+    j.shot("09-cancelled")

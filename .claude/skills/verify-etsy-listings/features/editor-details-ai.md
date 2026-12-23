@@ -14,7 +14,7 @@ The Listing Details tab holds what Etsy shows: brief, title, tags, description (
 
 ## How to get to it (user POV)
 
-- Open a listing and choose the `Listing Details` tab (`Details` on phones).
+- Open a listing and choose the `Listing Details` tab (the `Listing details` section on phones).
 
 ## Driving it with verify.py
 
@@ -37,7 +37,7 @@ Preconditions:
 
 - In a real run each AI Mode run is a T3 Code thread in the workspace's T3 project, on the provider entries Admin → AI lists (the signed-in Codex, Claude or Grok CLIs: the seller's AI plans, not money), so run `journeys/real_t3_setup.py` first. `journeys/real_ai_mode.py` runs it on the custom listing, whose seeded sample satisfies the custom gate. In a `--fake` run the suggestions come from `ChainProvider`, a canned double. The app does not record which provider answered.
 - The proposal is a row in `.state/state.db` (`proposals` table), not a file; read it through `GET /api/listings/<name>/proposal`.
-- After a reload the drawers stay hidden until `AI Mode` is pressed again; the saved proposal then shows at once with no new run.
+- After a reload the saved proposal's drawers show again at once, with no new run and without pressing `AI Mode`.
 - A failed run shows `Try again` and an alert with `Dismiss`. With an empty brief, AI Mode first drafts one into `brief`.
 - The fields have labels (`Brief`, `Title`, `Tags`, `Description Lead`, `Description Body`), so `--label` works; the ids `#details-title`, `#details-tag-draft`, `#details-description-lead` and `#details-brief` work too.
 - The body picker lists only loose files in `common-copy/` that fit a description body. The seed has none, so picking a file needs one copied in first; say so.

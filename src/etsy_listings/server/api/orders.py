@@ -19,7 +19,8 @@ from etsy_listings.core.application.orders import (
     seller_actions,
     ship_by,
 )
-from etsy_listings.core.application.receipts import readings, send_watch
+from etsy_listings.core.application.receipts import outbox, readings, send_watch
+from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.orders import (
@@ -54,6 +55,14 @@ _REFUSED: Final = {409: "The order's status forbids it"}
 class ShipByMove(BaseModel):
     to: AwareDatetime
     """The date picked on Etsy."""
+
+
+class Approval(BaseModel):
+    kind: PanelKind
+    text: str
+    """The words to send, as the seller left them."""
+    ship_by_to: AwareDatetime | None = None
+    """With ``ship-by-extended``: the new date the note goes with."""
 
 
 class ShipByNote(BaseModel):
@@ -132,6 +141,30 @@ def watch_send(request: Request, receipt: int) -> None:
     if receipt not in OrderStore(workspace).receipts():
         raise HTTPException(status_code=404, detail="No such order")
     send_watch.watch_send(workspace, receipt, now=utc_now())
+
+
+_SENDING: Final = {404: "No such order", 409: "The extension is sending the order's message"}
+
+
+@router.post(
+    "/{receipt}/outbox",
+    responses=refusals({**_SENDING, 422: "The order has no such message to send now"}),
+)
+def approve_message(request: Request, receipt: int, body: Approval) -> OrderPage:
+    """**Send**: the extension sends these words on Etsy at its next poll."""
+    workspace = app_state.workspace(request)
+    outbox.approve(
+        workspace, receipt, body.kind, body.text, ship_by_to=body.ship_by_to, now=utc_now()
+    )
+    return order_page(workspace, receipt)
+
+
+@router.delete("/{receipt}/outbox", responses=refusals(_SENDING))
+def cancel_message(request: Request, receipt: int) -> OrderPage:
+    """**Cancel**: the approved message isn't sent, or a failed one is put aside."""
+    workspace = app_state.workspace(request)
+    outbox.cancel(workspace, receipt, now=utc_now())
+    return order_page(workspace, receipt)
 
 
 @router.post("/{receipt}/current-version", responses=refusals(_MISSING | _REFUSED))
@@ -386,6 +419,7 @@ def record_ship_by(request: Request, receipt: int, body: ShipByMove) -> OrderPag
     """**I changed it on Etsy**: the seller moved the ship-by date without the extension."""
     workspace = app_state.workspace(request)
     ship_by.record_extension(workspace, receipt, body.to, at=utc_now())
+    outbox.withdraw(workspace, receipt, outbox.SHIP_BY, now=utc_now())
     return order_page(workspace, receipt)
 
 

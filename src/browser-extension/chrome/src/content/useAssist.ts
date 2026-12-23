@@ -1,5 +1,6 @@
 // What the reply-box assist does on an Etsy conversation, apart from how it looks. It never
-// sends: the seller presses Etsy's Send, and the next capture reports what went out. The
+// sends: the seller presses Etsy's Send, and the next capture reports what went out (only a
+// message approved in the app is sent for the seller, by content/outbox.ts). The
 // service worker keeps the send flow (background/send-flow.ts); this reports each step and
 // holds only what the view shows.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { ask, type Replies } from "../messages";
 export type Files = { name: string; dataUrl: string }[];
 export type Inserted = { names: string[]; lines: number };
 
-function toFile({ name, dataUrl }: { name: string; dataUrl: string }): File {
+export function toFile({ name, dataUrl }: { name: string; dataUrl: string }): File {
   const [head = "", base64 = ""] = dataUrl.split(",");
   const binary = atob(base64);
   const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));

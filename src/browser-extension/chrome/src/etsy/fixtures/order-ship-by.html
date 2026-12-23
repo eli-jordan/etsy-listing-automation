@@ -22,6 +22,10 @@
     <a href="/your/orders/sold?order_id=4271093384">#4271093384</a>
     <button type="button" aria-label="Order actions" data-order="drawer"></button>
     <div role="menu" id="drawer-menu"></div>
+    <div class="panel-body-row" id="drawer-messages">
+      <span>No messages about this order yet</span>
+      <button type="button" class="btn btn-secondary btn-small">Message buyer</button>
+    </div>
   </aside>
   <div id="wt-modal-container"></div>
 </div>
@@ -30,6 +34,15 @@
     <button type="button" role="menuitem" data-clg-id="WtMenuItem">Print</button>
     <button type="button" role="menuitem" data-clg-id="WtMenuItem" data-order="drawer">Update ship by date</button>
     <button type="button" role="menuitem" data-clg-id="WtMenuItem">Cancel order</button>
+  </div>
+</template>
+<template id="drawer-compose">
+  <div class="panel-body-row wt-br-xs-none">
+    <textarea name="message" rows="8" placeholder="Type your reply" class="textarea">https://www.etsy.com/your/purchases/4271093384</textarea>
+    <button type="button" aria-label="Text snippets" class="btn btn-secondary btn-small dropdown-button caret"></button>
+    <button type="button" aria-label="Attach image" class="btn btn-secondary btn-small"></button>
+    <input type="file" accept="image/*,application/pdf" class="display-none" />
+    <button type="button" class="btn btn-primary btn-small">Send</button>
   </div>
 </template>
 <template id="dialog">
