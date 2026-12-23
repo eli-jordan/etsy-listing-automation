@@ -66,27 +66,15 @@ document.querySelectorAll("[data-done]").forEach((button) => {
   });
 });
 
-// Messages: draft, approved, sent.
-document.querySelectorAll("[data-send]").forEach((button) => {
-  const states = [
-    ["Send", "Draft. Nothing goes until the seller presses Send."],
-    ["Cancel", "Approved. Waiting for the extension on the studio's computer."],
-    ["Start again", "Sent, and read back from the conversation."],
-  ];
-  const line = button.closest(".win").querySelector("[data-state]");
-  const bubble = button.closest(".win").querySelector(".draft");
-  let state = 0;
-  let timer = 0;
-  const show = (next) => {
-    state = next;
-    [button.textContent, line.textContent] = states[state];
-    bubble.classList.toggle("draft", state < 2);
-  };
+// Messages: a draft, then approved.
+document.querySelectorAll("[data-approve]").forEach((button) => {
+  const win = button.closest(".win");
+  const line = win.querySelector("[data-state]");
+  const before = line.textContent;
   button.addEventListener("click", () => {
-    clearTimeout(timer);
-    if (state) return show(0);
-    show(1);
-    timer = setTimeout(() => show(2), 2200);
+    const approved = win.querySelector("[data-draft]").classList.toggle("draft") === false;
+    button.textContent = approved ? "Undo" : "Approve";
+    line.textContent = approved ? "Approved by the seller." : before;
   });
 });
 
