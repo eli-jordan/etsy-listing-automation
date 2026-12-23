@@ -134,6 +134,33 @@ def test_its_code_comes_even_while_the_page_draws_every_frame(page: Any, box: An
     assert own_code.value.ok
 
 
+@pytest.mark.parametrize("loaded", [True, False], ids=["loaded", "not loaded"])
+def test_a_result_loaded_ahead_is_on_the_page_before_its_press_is_over(
+    page: Any, box: Any, expect, *, loaded: bool
+) -> None:
+    """A browser puts work that is left for later off until after its next frame, or several."""
+    order = f"/api/orders/{orders.PICK}"
+    answers: list[Any] = []
+    page.on("requestfinished", lambda r: r.url.endswith(order) and answers.append(r))
+    if not loaded:
+        page.route(f"**{order}", lambda route: None)
+    page.keyboard.press("Control+k")
+    expect(box.get_by_role("combobox")).to_be_focused()
+    page.keyboard.type(str(orders.PICK))
+    expect(_highlighted(page)).to_contain_text(f"#{orders.PICK}")
+    if loaded:
+        eventually(page, lambda: answers, "the order loaded ahead")
+
+    shown = page.evaluate("""() => {
+      const enter = new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true});
+      document.activeElement.dispatchEvent(enter);
+      return document.querySelector('h1').textContent;
+    }""")
+
+    assert shown == (f"#{orders.PICK}" if loaded else "Dashboard")
+    page.wait_for_url(f"**/orders/{orders.PICK}")
+
+
 def test_its_keys_never_step_from_an_order_to_the_next(page: Any, box: Any, expect) -> None:
     page.goto(f"{origin(page)}/orders/{orders.PICK}")
     strip = page.get_by_role("navigation", name="Orders that need you")

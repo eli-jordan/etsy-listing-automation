@@ -13,7 +13,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { batchesQuery, listingsQuery, ordersQuery } from "../api/queries";
 import { LoadingLine } from "../components/ui/EmptyState";
 import { useModal } from "../hooks/useModal";
-import { usePagePrefetch } from "../shell/pagePrefetch";
+import { pageLoaded, usePagePrefetch } from "../shell/pagePrefetch";
 import { useData } from "../shell/query";
 import { beforeTyping, type Entry, type Lists, type Picture, prepare, search } from "./entries";
 import { recents } from "./recents";
@@ -154,7 +154,9 @@ export function JumpBox({
   const pick = useCallback(
     (entry: Entry) => {
       onClose();
-      void navigate(entry.to);
+      // In the press itself: the router's own way leaves the page to be drawn later, and a browser
+      // holds that back until after its next frame, sometimes several.
+      void navigate(entry.to, { flushSync: pageLoaded(entry.to) });
     },
     [navigate, onClose],
   );

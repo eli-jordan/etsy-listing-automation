@@ -11,6 +11,25 @@ const FRESH_MS = 5_000;
 /** An editor starts from its document as it was read, so an old one must not wait for it. */
 const KEEP_EDITOR_DOC_MS = 10_000;
 
+/** Gives `take` the query of the page at `to`, if it has one. */
+function withQuery<R>(
+  to: string,
+  take: <T, K extends QueryKey>(query: FetchQueryOptions<T, Error, T, K>) => R,
+): R | undefined {
+  const [, kind, id = "", below] = to.split("/");
+  if (!id || id === "new" || below || to in DEFERRED_PAGES) return undefined;
+  const name = decodeURIComponent(id);
+  if (kind === "orders") return take(orderPageQuery(Number(name), AHEAD));
+  if (kind === "batches") return take(batchQuery(name, AHEAD));
+  if (kind === "listings")
+    return take({
+      queryKey: ["listing-editor", name],
+      queryFn: () => getListing(name, AHEAD),
+      gcTime: KEEP_EDITOR_DOC_MS,
+    });
+  return undefined;
+}
+
 function prefetch<T, K extends QueryKey>(query: FetchQueryOptions<T, Error, T, K>): void {
   // On screen already: an editor's document must not change under it.
   if (queryClient.getQueryCache().find({ queryKey: query.queryKey })?.isActive()) return;
@@ -22,18 +41,12 @@ function prefetch<T, K extends QueryKey>(query: FetchQueryOptions<T, Error, T, K
 export function prefetchPage(to: string): void {
   const code: Record<string, () => Promise<unknown>> = DEFERRED_PAGES;
   code[to]?.().catch(() => undefined);
-  const [, kind, id = "", below] = to.split("/");
-  if (!id || id === "new" || below) return;
-  const name = decodeURIComponent(id);
-  if (kind === "orders") prefetch(orderPageQuery(Number(name), AHEAD));
-  if (kind === "batches") prefetch(batchQuery(name, AHEAD));
-  if (kind === "listings" && !(to in code))
-    prefetch({
-      queryKey: ["listing-editor", name],
-      queryFn: () => getListing(name, AHEAD),
-      gcTime: KEEP_EDITOR_DOC_MS,
-    });
+  withQuery(to, prefetch);
 }
+
+/** Whether the page at `to` can show what it is for at once. */
+export const pageLoaded = (to: string): boolean =>
+  withQuery(to, ({ queryKey }) => queryClient.getQueryData(queryKey) !== undefined) ?? false;
 
 /** `schedule` loads a page's data once the pointer, the focus or a highlight has rested on it for
  * `delay`; another one, or `cancel`, drops it before then. */
