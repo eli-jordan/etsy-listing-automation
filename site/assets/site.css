@@ -1,5 +1,6 @@
-/* Platen: the public site. Every feature is a shirt colour; graphics are printed on it in
-   three overlapping inks. Text colour on a ground comes from --on, set beside --ground. */
+/* Naturally Inked Workbench: the public site. Every feature is a shirt colour; graphics are
+   printed on it in three overlapping inks. Text colour on a ground comes from --on, set beside
+   --ground. */
 @font-face {
   font-family: "Dela Gothic One";
   src: url("fonts/dela-gothic-one.woff2") format("woff2");
@@ -154,19 +155,24 @@ svg {
 }
 .top .wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 6px 20px;
   padding-block: 22px;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 400 1.35rem/1 var(--display);
+  font: 400 1.35rem/1.1 var(--display);
   text-decoration: none;
 }
+.top .brand {
+  white-space: nowrap;
+}
 .brand svg {
+  flex: none;
   width: 34px;
   height: 34px;
 }
@@ -980,9 +986,6 @@ main {
 }
 .layers3d svg {
   width: 100%;
-}
-.keep {
-  white-space: nowrap;
 }
 .week {
   list-style: none;

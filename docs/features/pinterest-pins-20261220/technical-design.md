@@ -549,9 +549,9 @@ the Pinterest policy review of 2026-12-23 and the seller's answers to it.
   each pattern from clicks and saves into strong, average or weak, and the brief carries that
   ranking and the board names, never raw Pinterest numbers.
 - **Deletion.** When the seller disconnects Pinterest, or access is removed, the app deletes the
-  token and any Pinterest data within 30 days (Developer and API terms §4.4). Both stay out of
-  the encrypted workspace backups, which live about four months, so nothing outlives that. The
-  privacy policy says so.
+  token and any Pinterest data within 30 days (Developer and API terms §4.4). The token is
+  backed up like the other sign-in keys (the seller's call, 2026-12-23). The privacy policy says
+  keys are stored on an encrypted drive and kept private, and doesn't mention backups.
 - **Chrome steps go.** Posting, verifying and read-back move to the API. They are not kept as a
   fallback.
 - **Volume.** Seven pins a week and one daily stats read sit far below Trial's 1,000 calls a day
