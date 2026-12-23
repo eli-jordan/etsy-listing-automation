@@ -11,7 +11,7 @@ Backup sets up an encrypted restic backup of the workspace to a folder the selle
 
 ## How to get to it (user POV)
 
-- Choose `Admin`, then `Backup` under `Settings settings.yaml` (`/admin?section=backup`).
+- Choose `Admin`, then `Backup` under `Settings settings.yaml` (`/admin?section=backup`); while backups are off the link's name is `Backup off`.
 - Choose `Open Backup` in the `Backups need attention.` banner (after a failed backup, on any page but `/admin`). A warning dot (`img "Backups need attention"`) marks the sidebar's `Admin` link, and on a phone the `More` tab and its `Admin` entry.
 
 ## Driving it with verify.py

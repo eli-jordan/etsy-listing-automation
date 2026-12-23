@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "name": "remote-send",
+  "title": "Send from your phone",
+  "order": 31,
+  "auto": false,
+  "description": "Send an Etsy message from the order's own timeline: the draft waits at its end, and the Chrome extension sends it. Regular, ship-by and custom orders, plus desktop.",
+  "layout": {
+    "rows": [
+      [
+        "remote-send"
+      ]
+    ],
+    "scenes": {
+      "remote-send": {
+        "rows": [
+          [
+            "order",
+            "draft",
+            "approved",
+            "sent",
+            "offline",
+            "failed"
+          ],
+          [
+            "ship-by",
+            "ship-by-draft",
+            {
+              "space": 2
+            },
+            "custom",
+            "custom-draft",
+            "custom-sent"
+          ],
+          [
+            "desktop",
+            "desktop-custom"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "remote-send/order"
+    },
+    {
+      "frame": "remote-send/draft"
+    },
+    {
+      "frame": "remote-send/approved"
+    },
+    {
+      "frame": "remote-send/sent"
+    },
+    {
+      "frame": "remote-send/offline"
+    },
+    {
+      "frame": "remote-send/failed"
+    },
+    {
+      "frame": "remote-send/ship-by"
+    },
+    {
+      "frame": "remote-send/ship-by-draft"
+    },
+    {
+      "frame": "remote-send/custom"
+    },
+    {
+      "frame": "remote-send/custom-draft"
+    },
+    {
+      "frame": "remote-send/custom-sent"
+    },
+    {
+      "frame": "remote-send/desktop"
+    },
+    {
+      "frame": "remote-send/desktop-custom"
+    }
+  ]
+}

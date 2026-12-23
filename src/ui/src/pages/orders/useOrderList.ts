@@ -7,11 +7,24 @@ export function announceOrdersChanged(): void {
   void queryClient.invalidateQueries({ queryKey: ordersQuery.queryKey });
 }
 
+/** The extension sends a message, or gives up on it, with nobody at the app to announce it. */
+const SENDING_POLL_MS = 10_000;
+
+function isSending(list: OrderList | undefined): boolean {
+  return list?.orders.some((row) => row.next_step.message?.does === "wait") ?? false;
+}
+
 /** The orders, loaded again whenever the app comes back to the front, the page is pulled
- * down, or an order changes here. The shell's nav badge passes `page: false`: it is on
+ * down, or an order changes here, and every few seconds while an approved message is on its
+ * way. The shell's nav badge passes `page: false`: it is on
  * every page, so it doesn't make a page pullable. */
 export function useOrderList({ page = true } = {}) {
-  const orders = useData({ ...ordersQuery, meta: { refresh: page ? "page" : "shell" } });
+  const orders = useData({
+    ...ordersQuery,
+    refetchInterval: (query) => isSending(query.state.data) && SENDING_POLL_MS,
+    refetchIntervalInBackground: false,
+    meta: { refresh: page ? "page" : "shell" },
+  });
   return {
     list: orders.data ?? null,
     /** Shows a list the server answered with, here and in the nav badge. */

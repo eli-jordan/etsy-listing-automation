@@ -17,7 +17,7 @@ The Listing Images tab builds the listing's gallery: mockups (template × colour
 
 ## How to get to it (user POV)
 
-- Open a listing and choose the `Listing Images` tab (`Images` on phones).
+- Open a listing and choose the `Listing Images` tab (the `Listing images` section on phones).
 - Hover a gallery tile and choose `Edit <label>`, or choose `Edit image` beside the preview pane, to open the image editor (`/listings/<name>/images/<entry id>`).
 
 ## Driving it with verify.py
@@ -31,12 +31,12 @@ Preconditions:
 - **Lightbox.** With `Adjust position` off and the tile `flat-lay-01 · black` selected, open the stage (`.preview-stage__open`). The caption reads `flat-lay-01 · black, preview 1 of 4`; `Next preview` moves on and Escape closes.
 - **Remove.** Choose `Remove flat-lay-01 · moss`. `media` loses the moss entry.
 - **Position.** Click the tile image `flat-lay-01 · black` (`.rtile img[alt='flat-lay-01 · black']`), then `--role switch --name "Adjust position"`. The text reads `Applies to all 3 flat-lay-01 colours in this listing` (moss is out). Focus `Design position — drag to move, arrow keys to nudge` (a journey: `locator.focus()`), then press ArrowRight three times (`locator.press("ArrowRight")`, or `verify.py browser press ArrowRight`). `template_positions.flat-lay-01.bounding_box` appears in `listing.yaml`; `Reset to template` removes it.
-- **Re-add.** Choose `Add media`, then `Mockup templates` (`--exact`), open the `flat-lay-01` row (`.loc-tmpl__head`) and choose button `moss` (`--exact`). The entry returns at the end of `media`.
+- **Re-add.** In the always-open `Add media` column (a heading, not a button), choose tab `Mockup templates` (`--exact`) in tablist `Add from`, open the `flat-lay-01` row (`.loc-tmpl__head`) and choose button `moss` (`--exact`). The entry returns at the end of `media`.
 - **File.** Copy `tests/fixtures/video/valid-3s-512.mp4` to `<workspace>/common-media/size-guide.mp4`, switch to another tab and back so Listing Images reads the folder again, then choose `Files` (`--exact`) and `size-guide.mp4`. `media[1]` is `common-media/size-guide.mp4`, tagged `Featured · shown 2nd`.
 - **Image editor.** Hover the tile `flat-lay-01 · black` and choose `Edit flat-lay-01 · black`. The URL becomes `/listings/take-a-hike-classic/images/<entry id>` and dialog `Image editor` opens with a filmstrip of the gallery's images, the canvas `.layer-canvas[data-ready='true']` and the dock `Select (V)`, `Text (T)`, `Image (I)`, `Sticker (S)`, `Shape (R)`, `Add component (L)`, `Undo (Ctrl Z)`, `Redo (Ctrl Shift Z)`, `Duplicate (Ctrl D)`, `Delete (Delete)`, plus `Full screen` and `Close`. A filmstrip button switches the image and the URL.
 - **Text layer.** Choose `Text (T)`, click the canvas and type. `listings/take-a-hike-classic/layers/<entry id>.yaml` gains a text layer, the media entry gets `layers: ./layers/<entry id>.yaml`, and the tile shows a layer-count badge.
 - **Sticker upload.** Under `Sticker (S)`, `Upload sticker` adds a PNG to `My stickers` and to the workspace's `stickers/` folder.
-- **Canvas.** Choose `Add media`, then `Add canvas image` (saved listings only). `media` gains `{id: canvas, canvas: square}`, labelled `Canvas`.
+- **Canvas.** In the `Add media` column, choose `Add canvas image` (saved listings only). `media` gains `{id: canvas, canvas: square}`, labelled `Canvas`.
 - **Sample picker.** On `take-a-hike`, after a sample's proofs exist ([customisation](./editor-customisation.md); a real run seeds `s1`), open a mockup in the image editor and pick in `combobox "Sample"` in its top bar. Each option reads `<sample> · <model>` (for example `Golden · GPT Image 2`), printing that sample's preferred proof. `media[0].sample` holds `{id, proof}` (for example `{id: s1, proof: v2}`), and the issue `Image 1: choose a sample for flat-lay-01 · black.` clears.
 - **Proof.** Screenshot the gallery before and after, and read back `media`, `template_positions` and the `layers/` file.
 

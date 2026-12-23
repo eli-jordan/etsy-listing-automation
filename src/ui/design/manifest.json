@@ -90,6 +90,11 @@
       "description": "Three ways to turn a listing into a custom design per order: a mode switch, a toggle on the strip, or a choice made up front. V1 was chosen and is built in the editor."
     },
     {
+      "name": "remote-send",
+      "title": "Send from your phone",
+      "description": "Send an Etsy message from the order's own timeline: the draft waits at its end, and the Chrome extension sends it. Regular, ship-by and custom orders, plus desktop."
+    },
+    {
       "name": "marigold-box-controls",
       "title": "Archive · Design Box Options",
       "description": "Option A selected with icon and switch only; integrated into the full workflow."
@@ -688,6 +693,62 @@
       "brief": "design/scenes/pwa-icon/_brief.md",
       "title": "Home Screen icon and name",
       "description": "Home Screen icon and name - the seller picked D (the stamped shirt, name stays Listings) on 2026-12-08; it is the app's Home Screen icon and favicon"
+    },
+    {
+      "name": "remote-send",
+      "frames": 13,
+      "brief": "design/scenes/remote-send/_brief.md",
+      "title": "Send from your phone",
+      "description": "Send from your phone - approve an Etsy message on the phone, and the Chrome extension sends it from the computer (v7: the draft sits at the end of the order's own timeline; phone settled; desktop is the app's real order page with an orange Review button in a reworked Next card; v1-v6 are on the arch",
+      "note": "### Send from your phone: in the order's timeline\n\n**v7, 2026-12-21.** Phone settled (liquid glass). Desktop Next card reworked: the step, one full-width orange Review button, then the quiet ways out under a hairline; Send in the timeline stays blue glass (v6 had the glass Review on desktop, v5 a made-up desktop). No review sheet: the draft sits at the end of the order's timeline, below the messages it answers. v1 (three directions), v2 (glass review sheet), v3 (ink buttons), v4 (solid blue), v5 (old desktop) and v6 (glass Review on desktop) are on the Archive board.\n\nPress P and walk it: [order](goto:remote-send/order) → **Review the note** → [draft](goto:remote-send/draft) → **Send** → [approved](goto:remote-send/approved).\n\n**The message's own styling shows the state:**\n\n| State | Border | Line under it |\n| --- | --- | --- |\n| Draft | dashed blue | Send · Edit · Studio PC is online |\n| Approved | dotted grey, text muted | Approved 3:05 pm · waiting for Studio PC · Cancel |\n| Sent | plain, like any message | ✓ Approved 3:05 pm · Sent 3:07 pm |\n| Offline | dotted amber | offline since 6:12 pm · Copy & open in Etsy |\n| Failed | solid red | Not sent: Etsy showed an error · Try again |\n\n- **Ship-by:** the date is picked in the ship-by card as today. The timeline only adds a read-only line above the note (\"Moves Etsy's ship-by date… when it sends\"), and the button reads *Move date and send*.\n- **Custom order:** Hannah's proof goes out with the mockup attached; the computer uploads the picture.\n- **Desktop:** the app's order page unchanged except the Next card's [Review button](goto:remote-send/desktop-custom) and Send in the timeline; the Next card no longer repeats the message.\n\n**How a send works:**\n\n```mermaid\nsequenceDiagram\n  participant P as Phone (app)\n  participant A as App server\n  participant X as Extension on Studio PC\n  participant E as Etsy\n  P->>A: Send (text, pictures, ship-by date)\n  X->>A: Existing send-watch poll, every minute\n  A-->>X: Approved send\n  X->>E: Background tab: fill, press Send\n  X->>E: Read the conversation back\n  X->>A: Sent, with Etsy's time (or failed)\n```\n\n- **It only counts as sent once it's read back**, so a buyer never gets the same message twice.\n\n**Open questions**\n1. This reverses ADR-0066 (\"it fills, the seller confirms\"): the extension would press Send and *Update and message buyer*. That needs an ADR change first.\n2. Should an approved message expire if the computer stays offline too long?\n3. Push the result to the phone, or is the timeline enough?"
+    },
+    {
+      "name": "remote-send-v1",
+      "frames": 24,
+      "brief": "design/scenes/remote-send-v1/_brief.md",
+      "title": "Send from your phone · v1",
+      "description": "Send from your phone v1 (archived 2026-12-21: the seller picked A, On the order, and asked for the glass style on the phone) - all three directions as first drawn",
+      "note": "### Send from your phone: three directions\n\nApprove on the phone, and the Chrome extension on the computer sends it. Each row is one state; `[` and `]` in play mode (P) swap A, B and C in place.\n\n| | Where you start | Review | After approving |\n|---|---|---|---|\n| **A · On the order** | The order's Next card: **Review and send** | A sheet over the order: the whole conversation, the draft dashed at the end | Progress in the sheet; the order's Next card moves on |\n| **B · Outbox** | A new **Outbox** tab with every draft across orders | One at a time (1 of 3): conversation above, reply pinned below, **Approve** goes to the next | *On its way* and *Sent today* lists, Undo while queued |\n| **C · Messages** | A new **Messages** tab mirroring Etsy's inbox | A chat screen: the draft waits in the composer; the arrow approves | Ticks on the message (clock, sending, sent), Undo toast |\n\nA changes least and keeps each message with its order. B is fastest for a batch from the sofa. C is the biggest build, but it's the only one that lets you also answer a buyer's question from the phone.\n\n**How a send works (all three):**\n\n```mermaid\nsequenceDiagram\n  participant P as Phone (app)\n  participant A as App server\n  participant X as Extension on Studio PC\n  participant E as Etsy\n  P->>A: Approve (text, images, ship-by date)\n  X->>A: Checks in every minute\n  A-->>X: Approved send\n  X->>E: Background tab: fill, press Send\n  X->>E: Read the conversation back\n  X->>A: Sent, with Etsy's time (or failed)\n  A-->>P: Push: sent / didn't send\n```\n\n- **It only counts as sent once it's read back.** Without the read-back it's *Couldn't confirm*, and the seller checks before retrying, so a buyer never gets the same message twice.\n- **Undo** works until the extension picks the message up.\n- A **custom proof** can be approved from the phone too: the computer attaches the images, which a phone can't do today.\n- **Desktop row:** the same review on a computer; Send works through a background tab, so the seller doesn't leave the app.\n\n**Open questions**\n1. This reverses ADR-0066 (\"it fills, the seller confirms\"): the extension would press Send and Etsy's *Update and message buyer*. That needs an ADR change first.\n2. Should an approved message expire if the computer is offline too long (e.g. a shipped note after delivery)?\n3. Should approving on the phone push the result back to the phone, or is the badge enough?"
+    },
+    {
+      "name": "remote-send-v2",
+      "frames": 8,
+      "brief": "design/scenes/remote-send-v2/_brief.md",
+      "title": "Send from your phone · v2",
+      "description": "Send from your phone v2 (archived 2026-12-21, before the message moved into the order timeline) - direction A in glass with a review sheet",
+      "note": "### Send from your phone: review on the order\n\n**A (On the order) won on 2026-12-21**, redrawn in the phone's glass style. The first round, with B (Outbox) and C (Messages), is the *remote-send-v1* band on the Archive board.\n\nPress P and walk it: [order page](goto:remote-send-v2/entry) → **Review and send** → **Send from computer** → [waiting](goto:remote-send-v2/sending) → **Close** → [sent](goto:remote-send-v2/sent).\n\n- **Order page:** the photo across the top with clear glass Back and ⋯, and the sheet over it holding the Next and Timeline panels, like the app's phone order page.\n- **Review:** a frosted sheet over the order. The whole Etsy conversation, the draft dashed at its end, and a floating glass bar with the computer's status and the one action.\n- **The bar shows where the send has got to:** waiting (Cancel send), amber when the computer is offline (Copy & open in Etsy), red when it failed (Try again).\n- **Desktop:** the same review as a dialog; the extension sends from a background tab.\n\n**How a send works:**\n\n```mermaid\nsequenceDiagram\n  participant P as Phone (app)\n  participant A as App server\n  participant X as Extension on Studio PC\n  participant E as Etsy\n  P->>A: Approve (text, images, ship-by date)\n  X->>A: Checks in every minute\n  A-->>X: Approved send\n  X->>E: Background tab: fill, press Send\n  X->>E: Read the conversation back\n  X->>A: Sent, with Etsy's time (or failed)\n  A-->>P: Push: sent / didn't send\n```\n\n- **It only counts as sent once it's read back.** Without the read-back it's *Couldn't confirm*, and the seller checks before retrying, so a buyer never gets the same message twice.\n- A **custom proof** can be approved from the phone too: the computer attaches the images.\n\n**Open questions**\n1. This reverses ADR-0066 (\"it fills, the seller confirms\"): the extension would press Send and Etsy's *Update and message buyer*. That needs an ADR change first.\n2. Should an approved message expire if the computer stays offline too long (e.g. a shipped note after delivery)?\n3. Push the result to the phone, or is the order's status enough?"
+    },
+    {
+      "name": "remote-send-v3",
+      "frames": 12,
+      "brief": "design/scenes/remote-send-v3/_brief.md",
+      "title": "Send from your phone · v3",
+      "description": "Send from your phone v3 (archived 2026-12-21, before the buttons went blue glass) - the draft at the end of the order's timeline, ink pill buttons",
+      "note": "### Send from your phone v3 (archived): ink buttons\n\n**v3, 2026-12-21.** No review sheet: the draft sits at the end of the order's timeline, below the messages it answers. v1 (three directions) and v2 (glass review sheet) are on the Archive board.\n\nPress P and walk it: [order](goto:remote-send-v3/order) → **Review the note** → [draft](goto:remote-send-v3/draft) → **Send** → [approved](goto:remote-send-v3/approved).\n\n**The message's own styling shows the state:**\n\n| State | Border | Line under it |\n| --- | --- | --- |\n| Draft | dashed accent | Send · Edit · Studio PC is online |\n| Approved | dotted grey, text muted | Approved 3:05 pm · waiting for Studio PC · Cancel |\n| Sent | plain, like any message | ✓ Approved 3:05 pm · Sent 3:07 pm |\n| Offline | dotted amber | offline since 6:12 pm · Copy & open in Etsy |\n| Failed | solid red | Not sent: Etsy showed an error · Try again |\n\n- **Ship-by:** the date is picked in the ship-by card as today. The timeline only adds a read-only line above the note (\"Moves Etsy's ship-by date… when it sends\"), and the button reads *Move date and send*.\n- **Custom order:** Hannah's proof goes out with the mockup attached; the computer uploads the picture.\n- **Desktop:** the same timeline in the order page's right column.\n\n**How a send works:**\n\n```mermaid\nsequenceDiagram\n  participant P as Phone (app)\n  participant A as App server\n  participant X as Extension on Studio PC\n  participant E as Etsy\n  P->>A: Send (text, pictures, ship-by date)\n  X->>A: Checks in every minute\n  A-->>X: Approved send\n  X->>E: Background tab: fill, press Send\n  X->>E: Read the conversation back\n  X->>A: Sent, with Etsy's time (or failed)\n```\n\n- **It only counts as sent once it's read back**, so a buyer never gets the same message twice.\n\n**Open questions**\n1. This reverses ADR-0066 (\"it fills, the seller confirms\"): the extension would press Send and *Update and message buyer*. That needs an ADR change first.\n2. Should an approved message expire if the computer stays offline too long?\n3. Push the result to the phone, or is the timeline enough?"
+    },
+    {
+      "name": "remote-send-v4",
+      "frames": 12,
+      "brief": "design/scenes/remote-send-v4/_brief.md",
+      "title": "Send from your phone · v4",
+      "description": "Send from your phone v4 (archived 2026-12-21, before the buttons went subtler liquid glass) - the draft at the end of the order's timeline, solid blue glass buttons",
+      "note": "### Send from your phone v4 (archived): solid blue glass\n\n**v4, 2026-12-21.** Blue glass buttons (v3 had ink pills). No review sheet: the draft sits at the end of the order's timeline, below the messages it answers. v1 (three directions), v2 (glass review sheet) and v3 (ink buttons) are on the Archive board.\n\nPress P and walk it: [order](goto:remote-send-v4/order) → **Review the note** → [draft](goto:remote-send-v4/draft) → **Send** → [approved](goto:remote-send-v4/approved).\n\n**The message's own styling shows the state:**\n\n| State | Border | Line under it |\n| --- | --- | --- |\n| Draft | dashed blue | Send · Edit · Studio PC is online |\n| Approved | dotted grey, text muted | Approved 3:05 pm · waiting for Studio PC · Cancel |\n| Sent | plain, like any message | ✓ Approved 3:05 pm · Sent 3:07 pm |\n| Offline | dotted amber | offline since 6:12 pm · Copy & open in Etsy |\n| Failed | solid red | Not sent: Etsy showed an error · Try again |\n\n- **Ship-by:** the date is picked in the ship-by card as today. The timeline only adds a read-only line above the note (\"Moves Etsy's ship-by date… when it sends\"), and the button reads *Move date and send*.\n- **Custom order:** Hannah's proof goes out with the mockup attached; the computer uploads the picture.\n- **Desktop:** the same timeline in the order page's right column.\n\n**How a send works:**\n\n```mermaid\nsequenceDiagram\n  participant P as Phone (app)\n  participant A as App server\n  participant X as Extension on Studio PC\n  participant E as Etsy\n  P->>A: Send (text, pictures, ship-by date)\n  X->>A: Checks in every minute\n  A-->>X: Approved send\n  X->>E: Background tab: fill, press Send\n  X->>E: Read the conversation back\n  X->>A: Sent, with Etsy's time (or failed)\n```\n\n- **It only counts as sent once it's read back**, so a buyer never gets the same message twice.\n\n**Open questions**\n1. This reverses ADR-0066 (\"it fills, the seller confirms\"): the extension would press Send and *Update and message buyer*. That needs an ADR change first.\n2. Should an approved message expire if the computer stays offline too long?\n3. Push the result to the phone, or is the timeline enough?"
+    },
+    {
+      "name": "remote-send-v5",
+      "frames": 12,
+      "brief": "design/scenes/remote-send-v5/_brief.md",
+      "title": "Send from your phone · v5",
+      "description": "Send from your phone v5 (archived 2026-12-21, before the desktop page matched the app's real order page) - liquid glass buttons, a made-up desktop layout",
+      "note": "### Send from your phone v5 (archived): liquid glass, old desktop\n\n**v5, 2026-12-21.** Liquid glass buttons: mostly clear, a faint blue tint, blue text (v4 was solid blue, v3 ink). No review sheet: the draft sits at the end of the order's timeline, below the messages it answers. v1 (three directions), v2 (glass review sheet), v3 (ink buttons) and v4 (solid blue) are on the Archive board.\n\nPress P and walk it: [order](goto:remote-send-v5/order) → **Review the note** → [draft](goto:remote-send-v5/draft) → **Send** → [approved](goto:remote-send-v5/approved).\n\n**The message's own styling shows the state:**\n\n| State | Border | Line under it |\n| --- | --- | --- |\n| Draft | dashed blue | Send · Edit · Studio PC is online |\n| Approved | dotted grey, text muted | Approved 3:05 pm · waiting for Studio PC · Cancel |\n| Sent | plain, like any message | ✓ Approved 3:05 pm · Sent 3:07 pm |\n| Offline | dotted amber | offline since 6:12 pm · Copy & open in Etsy |\n| Failed | solid red | Not sent: Etsy showed an error · Try again |\n\n- **Ship-by:** the date is picked in the ship-by card as today. The timeline only adds a read-only line above the note (\"Moves Etsy's ship-by date… when it sends\"), and the button reads *Move date and send*.\n- **Custom order:** Hannah's proof goes out with the mockup attached; the computer uploads the picture.\n- **Desktop:** the same timeline in the order page's right column.\n\n**How a send works:**\n\n```mermaid\nsequenceDiagram\n  participant P as Phone (app)\n  participant A as App server\n  participant X as Extension on Studio PC\n  participant E as Etsy\n  P->>A: Send (text, pictures, ship-by date)\n  X->>A: Checks in every minute\n  A-->>X: Approved send\n  X->>E: Background tab: fill, press Send\n  X->>E: Read the conversation back\n  X->>A: Sent, with Etsy's time (or failed)\n```\n\n- **It only counts as sent once it's read back**, so a buyer never gets the same message twice.\n\n**Open questions**\n1. This reverses ADR-0066 (\"it fills, the seller confirms\"): the extension would press Send and *Update and message buyer*. That needs an ADR change first.\n2. Should an approved message expire if the computer stays offline too long?\n3. Push the result to the phone, or is the timeline enough?"
+    },
+    {
+      "name": "remote-send-v6",
+      "frames": 13,
+      "brief": "design/scenes/remote-send-v6/_brief.md",
+      "title": "Send from your phone · v6",
+      "description": "Send from your phone v6 (archived 2026-12-21, before the desktop Next card's layout was reworked with the orange button) - real desktop page, liquid glass Review button",
+      "note": "### Send from your phone v6 (archived): glass Review on desktop\n\n**v6, 2026-12-21.** Liquid glass buttons; the desktop is now the app's real order page with only the Review button and Send added (v5 had a made-up desktop, v4 solid blue, v3 ink). No review sheet: the draft sits at the end of the order's timeline, below the messages it answers. v1 (three directions), v2 (glass review sheet), v3 (ink buttons), v4 (solid blue) and v5 (old desktop) are on the Archive board.\n\nPress P and walk it: [order](goto:remote-send-v6/order) → **Review the note** → [draft](goto:remote-send-v6/draft) → **Send** → [approved](goto:remote-send-v6/approved).\n\n**The message's own styling shows the state:**\n\n| State | Border | Line under it |\n| --- | --- | --- |\n| Draft | dashed blue | Send · Edit · Studio PC is online |\n| Approved | dotted grey, text muted | Approved 3:05 pm · waiting for Studio PC · Cancel |\n| Sent | plain, like any message | ✓ Approved 3:05 pm · Sent 3:07 pm |\n| Offline | dotted amber | offline since 6:12 pm · Copy & open in Etsy |\n| Failed | solid red | Not sent: Etsy showed an error · Try again |\n\n- **Ship-by:** the date is picked in the ship-by card as today. The timeline only adds a read-only line above the note (\"Moves Etsy's ship-by date… when it sends\"), and the button reads *Move date and send*.\n- **Custom order:** Hannah's proof goes out with the mockup attached; the computer uploads the picture.\n- **Desktop:** the app's order page unchanged except the Next card's [Review button](goto:remote-send-v6/desktop-custom) and Send in the timeline; the Next card no longer repeats the message.\n\n**How a send works:**\n\n```mermaid\nsequenceDiagram\n  participant P as Phone (app)\n  participant A as App server\n  participant X as Extension on Studio PC\n  participant E as Etsy\n  P->>A: Send (text, pictures, ship-by date)\n  X->>A: Existing send-watch poll, every minute\n  A-->>X: Approved send\n  X->>E: Background tab: fill, press Send\n  X->>E: Read the conversation back\n  X->>A: Sent, with Etsy's time (or failed)\n```\n\n- **It only counts as sent once it's read back**, so a buyer never gets the same message twice.\n\n**Open questions**\n1. This reverses ADR-0066 (\"it fills, the seller confirms\"): the extension would press Send and *Update and message buyer*. That needs an ADR change first.\n2. Should an approved message expire if the computer stays offline too long?\n3. Push the result to the phone, or is the timeline enough?"
     },
     {
       "name": "template-cards",
@@ -6404,6 +6465,900 @@
       "description": "A leaf dipped in ink; paired with Naturally.",
       "variantGroup": "pwa-icon",
       "variant": "f"
+    },
+    {
+      "id": "remote-send-v1/desktop/a-order",
+      "file": "design/scenes/remote-send-v1/desktop/a-order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "A · On the order · desktop · v1",
+      "viewport": "laptop",
+      "description": "The order page on a computer: Review and send opens the conversation as a dialog, and Send has the extension send it from a background tab.",
+      "variantGroup": "remote-send-v1/desktop",
+      "variant": "a"
+    },
+    {
+      "id": "remote-send-v1/desktop/b-outbox",
+      "file": "design/scenes/remote-send-v1/desktop/b-outbox.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "B · Outbox · desktop · v1",
+      "viewport": "laptop",
+      "description": "The Outbox as a page: the queue on the left, the message under review on the right, with keyboard keys to approve and skip.",
+      "variantGroup": "remote-send-v1/desktop",
+      "variant": "b"
+    },
+    {
+      "id": "remote-send-v1/desktop/c-messages",
+      "file": "design/scenes/remote-send-v1/desktop/c-messages.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "C · Messages · desktop · v1",
+      "viewport": "laptop",
+      "description": "Messages as three panes: conversations, the thread with the drafted message in its composer, and the order beside it.",
+      "variantGroup": "remote-send-v1/desktop",
+      "variant": "c"
+    },
+    {
+      "id": "remote-send-v1/entry/a-order",
+      "file": "design/scenes/remote-send-v1/entry/a-order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "A · On the order · entry · v1",
+      "viewport": "mobile",
+      "description": "The order page: the Next card's Review and send opens the conversation; Copy & open in Etsy stays for sending by hand.",
+      "variantGroup": "remote-send-v1/entry",
+      "variant": "a"
+    },
+    {
+      "id": "remote-send-v1/entry/b-outbox",
+      "file": "design/scenes/remote-send-v1/entry/b-outbox.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "B · Outbox · entry · v1",
+      "viewport": "mobile",
+      "description": "The Outbox tab: every drafted message across orders under Ready for you, Review all, and what the computer sent today.",
+      "variantGroup": "remote-send-v1/entry",
+      "variant": "b"
+    },
+    {
+      "id": "remote-send-v1/entry/c-messages",
+      "file": "design/scenes/remote-send-v1/entry/c-messages.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "C · Messages · entry · v1",
+      "viewport": "mobile",
+      "description": "A new Messages tab mirroring the Etsy conversations the extension has read, with a chip where a message is ready or a reply is needed.",
+      "variantGroup": "remote-send-v1/entry",
+      "variant": "c"
+    },
+    {
+      "id": "remote-send-v1/failed/a-order",
+      "file": "design/scenes/remote-send-v1/failed/a-order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "A · On the order · failed · v1",
+      "viewport": "mobile",
+      "description": "The send failed and nothing reached the buyer: Try again, or Copy & open in Etsy.",
+      "variantGroup": "remote-send-v1/failed",
+      "variant": "a"
+    },
+    {
+      "id": "remote-send-v1/failed/b-outbox",
+      "file": "design/scenes/remote-send-v1/failed/b-outbox.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "B · Outbox · failed · v1",
+      "viewport": "mobile",
+      "description": "One send failed: it heads the Outbox under Didn't send with Retry, the others went out.",
+      "variantGroup": "remote-send-v1/failed",
+      "variant": "b"
+    },
+    {
+      "id": "remote-send-v1/failed/c-messages",
+      "file": "design/scenes/remote-send-v1/failed/c-messages.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "C · Messages · failed · v1",
+      "viewport": "mobile",
+      "description": "The send failed: the message is marked not sent, with Try again or Copy & open in Etsy.",
+      "variantGroup": "remote-send-v1/failed",
+      "variant": "c"
+    },
+    {
+      "id": "remote-send-v1/review/a-order",
+      "file": "design/scenes/remote-send-v1/review/a-order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "A · On the order · review · v1",
+      "viewport": "mobile",
+      "description": "The review sheet: every message in the Etsy conversation, the draft dashed at its end, and Send from computer with the computer's status.",
+      "variantGroup": "remote-send-v1/review",
+      "variant": "a"
+    },
+    {
+      "id": "remote-send-v1/review/b-outbox",
+      "file": "design/scenes/remote-send-v1/review/b-outbox.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "B · Outbox · review · v1",
+      "viewport": "mobile",
+      "description": "Reviewing one of three: the whole Etsy conversation above, the reply pinned below with Edit, then Skip or Approve, which moves to the next.",
+      "variantGroup": "remote-send-v1/review",
+      "variant": "b"
+    },
+    {
+      "id": "remote-send-v1/review/c-messages",
+      "file": "design/scenes/remote-send-v1/review/c-messages.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "C · Messages · review · v1",
+      "viewport": "mobile",
+      "description": "The conversation, chat-app style: the due message waits in the composer, filled and editable; the arrow is the approval.",
+      "variantGroup": "remote-send-v1/review",
+      "variant": "c"
+    },
+    {
+      "id": "remote-send-v1/sending/a-order",
+      "file": "design/scenes/remote-send-v1/sending/a-order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "A · On the order · sending · v1",
+      "viewport": "mobile",
+      "description": "Approved: the draft is in the conversation as approved, with progress until the computer picks it up and Cancel send while it hasn't.",
+      "variantGroup": "remote-send-v1/sending",
+      "variant": "a"
+    },
+    {
+      "id": "remote-send-v1/sending/b-outbox",
+      "file": "design/scenes/remote-send-v1/sending/b-outbox.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "B · Outbox · sending · v1",
+      "viewport": "mobile",
+      "description": "All three approved: On its way shows the computer sending them one at a time, with Undo on any it hasn't picked up.",
+      "variantGroup": "remote-send-v1/sending",
+      "variant": "b"
+    },
+    {
+      "id": "remote-send-v1/sending/c-messages",
+      "file": "design/scenes/remote-send-v1/sending/c-messages.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "C · Messages · sending · v1",
+      "viewport": "mobile",
+      "description": "Sent from the composer: the message sits in the thread with a clock until the computer picks it up, and a toast offers Undo.",
+      "variantGroup": "remote-send-v1/sending",
+      "variant": "c"
+    },
+    {
+      "id": "remote-send-v1/sent/a-order",
+      "file": "design/scenes/remote-send-v1/sent/a-order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "A · On the order · sent · v1",
+      "viewport": "mobile",
+      "description": "Back on the order: a notice says the computer sent it and the app read it back from Etsy, and the Next card has moved on.",
+      "variantGroup": "remote-send-v1/sent",
+      "variant": "a"
+    },
+    {
+      "id": "remote-send-v1/sent/b-outbox",
+      "file": "design/scenes/remote-send-v1/sent/b-outbox.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "B · Outbox · sent · v1",
+      "viewport": "mobile",
+      "description": "Everything sent: the Outbox is empty and Sent today lists each message, read back from Etsy.",
+      "variantGroup": "remote-send-v1/sent",
+      "variant": "b"
+    },
+    {
+      "id": "remote-send-v1/sent/c-messages",
+      "file": "design/scenes/remote-send-v1/sent/c-messages.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "C · Messages · sent · v1",
+      "viewport": "mobile",
+      "description": "Delivered: two ticks and Etsy's time once the computer has sent it and read it back.",
+      "variantGroup": "remote-send-v1/sent",
+      "variant": "c"
+    },
+    {
+      "id": "remote-send-v1/ship-by/a-order",
+      "file": "design/scenes/remote-send-v1/ship-by/a-order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "A · On the order · ship-by · v1",
+      "viewport": "mobile",
+      "description": "A ship-by extension in the same sheet: the date choice sits between the conversation and the note Etsy sends with it.",
+      "variantGroup": "remote-send-v1/ship-by",
+      "variant": "a"
+    },
+    {
+      "id": "remote-send-v1/ship-by/b-outbox",
+      "file": "design/scenes/remote-send-v1/ship-by/b-outbox.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "B · Outbox · ship-by · v1",
+      "viewport": "mobile",
+      "description": "Reviewing a ship-by extension: the new date sits above the note in the pinned reply.",
+      "variantGroup": "remote-send-v1/ship-by",
+      "variant": "b"
+    },
+    {
+      "id": "remote-send-v1/ship-by/c-messages",
+      "file": "design/scenes/remote-send-v1/ship-by/c-messages.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "C · Messages · ship-by · v1",
+      "viewport": "mobile",
+      "description": "A ship-by extension from the composer: the date rides above the note, and the arrow moves the date and sends it.",
+      "variantGroup": "remote-send-v1/ship-by",
+      "variant": "c"
+    },
+    {
+      "id": "remote-send-v1/waiting/a-order",
+      "file": "design/scenes/remote-send-v1/waiting/a-order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "A · On the order · waiting · v1",
+      "viewport": "mobile",
+      "description": "The computer hasn't checked in: the message waits for it, with Copy & open in Etsy to send it by hand instead.",
+      "variantGroup": "remote-send-v1/waiting",
+      "variant": "a"
+    },
+    {
+      "id": "remote-send-v1/waiting/b-outbox",
+      "file": "design/scenes/remote-send-v1/waiting/b-outbox.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "B · Outbox · waiting · v1",
+      "viewport": "mobile",
+      "description": "The computer is offline: approved messages wait for it, and Undo takes one back to send by hand.",
+      "variantGroup": "remote-send-v1/waiting",
+      "variant": "b"
+    },
+    {
+      "id": "remote-send-v1/waiting/c-messages",
+      "file": "design/scenes/remote-send-v1/waiting/c-messages.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v1",
+      "title": "C · Messages · waiting · v1",
+      "viewport": "mobile",
+      "description": "The computer is offline: a banner says so, and the queued message offers Cancel or Copy & open in Etsy.",
+      "variantGroup": "remote-send-v1/waiting",
+      "variant": "c"
+    },
+    {
+      "id": "remote-send-v2/desktop",
+      "file": "design/scenes/remote-send-v2/desktop.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v2",
+      "title": "Desktop · v2",
+      "viewport": "laptop",
+      "description": "The order page on a computer: Review and send opens the conversation as a dialog, and Send has the extension send it from a background tab."
+    },
+    {
+      "id": "remote-send-v2/entry",
+      "file": "design/scenes/remote-send-v2/entry.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v2",
+      "title": "Order page · v2",
+      "viewport": "mobile",
+      "description": "The phone order page in glass: the photo across the top, and the Next panel's Review and send opens the review; Copy & open in Etsy stays for sending by hand."
+    },
+    {
+      "id": "remote-send-v2/failed",
+      "file": "design/scenes/remote-send-v2/failed.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v2",
+      "title": "Send failed · v2",
+      "viewport": "mobile",
+      "description": "The send failed and nothing reached the buyer: the bar turns red with Try again, or Copy & open in Etsy."
+    },
+    {
+      "id": "remote-send-v2/review",
+      "file": "design/scenes/remote-send-v2/review.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v2",
+      "title": "Review · v2",
+      "viewport": "mobile",
+      "description": "The frosted review sheet: the whole Etsy conversation, the draft dashed at its end, and a floating glass bar with the computer's status and Send from computer."
+    },
+    {
+      "id": "remote-send-v2/sending",
+      "file": "design/scenes/remote-send-v2/sending.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v2",
+      "title": "Waiting for the computer · v2",
+      "viewport": "mobile",
+      "description": "Approved: the glass bar says it's waiting for the computer, with Cancel send until it picks the message up, and Close."
+    },
+    {
+      "id": "remote-send-v2/sent",
+      "file": "design/scenes/remote-send-v2/sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v2",
+      "title": "Sent · v2",
+      "viewport": "mobile",
+      "description": "Back on the order: a glass toast says the computer sent it and the app read it back, and the Next panel has moved on to delivery."
+    },
+    {
+      "id": "remote-send-v2/ship-by",
+      "file": "design/scenes/remote-send-v2/ship-by.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v2",
+      "title": "Ship-by date · v2",
+      "viewport": "mobile",
+      "description": "A ship-by extension in the same sheet: the date choice sits between the conversation and the note, and the bar says Move date and send."
+    },
+    {
+      "id": "remote-send-v2/waiting",
+      "file": "design/scenes/remote-send-v2/waiting.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v2",
+      "title": "Computer offline · v2",
+      "viewport": "mobile",
+      "description": "The computer hasn't checked in: the bar turns amber and offers Copy & open in Etsy, or Cancel send."
+    },
+    {
+      "id": "remote-send-v3/approved",
+      "file": "design/scenes/remote-send-v3/approved.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Approved · v3",
+      "viewport": "mobile",
+      "description": "Approved: the message's border turns dotted and a quiet line says when it was approved and that the computer hasn't sent it yet, with Cancel."
+    },
+    {
+      "id": "remote-send-v3/custom",
+      "file": "design/scenes/remote-send-v3/custom.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Custom order · v3",
+      "viewport": "mobile",
+      "description": "A custom order: the proof on the buyer's shirt across the top, and the Next panel says proof 1 is ready in the timeline."
+    },
+    {
+      "id": "remote-send-v3/custom-draft",
+      "file": "design/scenes/remote-send-v3/custom-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Proof in the timeline · v3",
+      "viewport": "mobile",
+      "description": "Proof 1 at the end of the custom order's timeline, the mockup attached; the computer attaches the picture when it sends."
+    },
+    {
+      "id": "remote-send-v3/custom-sent",
+      "file": "design/scenes/remote-send-v3/custom-sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Proof sent · v3",
+      "viewport": "mobile",
+      "description": "Proof 1 sent: the message with its picture, and Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send-v3/desktop",
+      "file": "design/scenes/remote-send-v3/desktop.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Desktop · v3",
+      "viewport": "laptop",
+      "description": "The desktop order page: the shipped note waits at the end of the timeline column, and Send has the extension send it from a background tab."
+    },
+    {
+      "id": "remote-send-v3/draft",
+      "file": "design/scenes/remote-send-v3/draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Draft in the timeline · v3",
+      "viewport": "mobile",
+      "description": "The shipped note at the end of the order's timeline, dashed while it waits for you, with Send and Edit and the computer's status under it."
+    },
+    {
+      "id": "remote-send-v3/failed",
+      "file": "design/scenes/remote-send-v3/failed.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Send failed · v3",
+      "viewport": "mobile",
+      "description": "The send failed: a red border, and the line under it says nothing reached the buyer, with Try again."
+    },
+    {
+      "id": "remote-send-v3/offline",
+      "file": "design/scenes/remote-send-v3/offline.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Computer offline · v3",
+      "viewport": "mobile",
+      "description": "The computer is offline: an amber dotted border, and the line under it offers Copy & open in Etsy or Cancel."
+    },
+    {
+      "id": "remote-send-v3/order",
+      "file": "design/scenes/remote-send-v3/order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Order page · v3",
+      "viewport": "mobile",
+      "description": "A regular order's phone page: the Next panel says the shipped note is ready, and Review the note scrolls down to it in the timeline."
+    },
+    {
+      "id": "remote-send-v3/sent",
+      "file": "design/scenes/remote-send-v3/sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Sent · v3",
+      "viewport": "mobile",
+      "description": "Sent: the message looks like any other you sent, with Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send-v3/ship-by",
+      "file": "design/scenes/remote-send-v3/ship-by.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Ship-by date · v3",
+      "viewport": "mobile",
+      "description": "The ship-by card the app already has: pick the new date, then Review the note scrolls to it."
+    },
+    {
+      "id": "remote-send-v3/ship-by-draft",
+      "file": "design/scenes/remote-send-v3/ship-by-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v3",
+      "title": "Ship-by note in the timeline · v3",
+      "viewport": "mobile",
+      "description": "The ship-by note at the end of the timeline, with a read-only line saying which date it moves; Move date and send."
+    },
+    {
+      "id": "remote-send-v4/approved",
+      "file": "design/scenes/remote-send-v4/approved.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Approved · v4",
+      "viewport": "mobile",
+      "description": "Approved: the message's border turns dotted and a quiet line says when it was approved and that the computer hasn't sent it yet, with Cancel."
+    },
+    {
+      "id": "remote-send-v4/custom",
+      "file": "design/scenes/remote-send-v4/custom.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Custom order · v4",
+      "viewport": "mobile",
+      "description": "A custom order: the proof on the buyer's shirt across the top, and the Next panel says proof 1 is ready in the timeline."
+    },
+    {
+      "id": "remote-send-v4/custom-draft",
+      "file": "design/scenes/remote-send-v4/custom-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Proof in the timeline · v4",
+      "viewport": "mobile",
+      "description": "Proof 1 at the end of the custom order's timeline, the mockup attached; the computer attaches the picture when it sends."
+    },
+    {
+      "id": "remote-send-v4/custom-sent",
+      "file": "design/scenes/remote-send-v4/custom-sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Proof sent · v4",
+      "viewport": "mobile",
+      "description": "Proof 1 sent: the message with its picture, and Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send-v4/desktop",
+      "file": "design/scenes/remote-send-v4/desktop.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Desktop · v4",
+      "viewport": "laptop",
+      "description": "The desktop order page: the shipped note waits at the end of the timeline column, and Send has the extension send it from a background tab."
+    },
+    {
+      "id": "remote-send-v4/draft",
+      "file": "design/scenes/remote-send-v4/draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Draft in the timeline · v4",
+      "viewport": "mobile",
+      "description": "The shipped note at the end of the order's timeline, dashed while it waits for you, with Send and Edit and the computer's status under it."
+    },
+    {
+      "id": "remote-send-v4/failed",
+      "file": "design/scenes/remote-send-v4/failed.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Send failed · v4",
+      "viewport": "mobile",
+      "description": "The send failed: a red border, and the line under it says nothing reached the buyer, with Try again."
+    },
+    {
+      "id": "remote-send-v4/offline",
+      "file": "design/scenes/remote-send-v4/offline.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Computer offline · v4",
+      "viewport": "mobile",
+      "description": "The computer is offline: an amber dotted border, and the line under it offers Copy & open in Etsy or Cancel."
+    },
+    {
+      "id": "remote-send-v4/order",
+      "file": "design/scenes/remote-send-v4/order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Order page · v4",
+      "viewport": "mobile",
+      "description": "A regular order's phone page: the Next panel says the shipped note is ready, and Review the note scrolls down to it in the timeline."
+    },
+    {
+      "id": "remote-send-v4/sent",
+      "file": "design/scenes/remote-send-v4/sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Sent · v4",
+      "viewport": "mobile",
+      "description": "Sent: the message looks like any other you sent, with Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send-v4/ship-by",
+      "file": "design/scenes/remote-send-v4/ship-by.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Ship-by date · v4",
+      "viewport": "mobile",
+      "description": "The ship-by card the app already has: pick the new date, then Review the note scrolls to it."
+    },
+    {
+      "id": "remote-send-v4/ship-by-draft",
+      "file": "design/scenes/remote-send-v4/ship-by-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v4",
+      "title": "Ship-by note in the timeline · v4",
+      "viewport": "mobile",
+      "description": "The ship-by note at the end of the timeline, with a read-only line saying which date it moves; Move date and send."
+    },
+    {
+      "id": "remote-send-v5/approved",
+      "file": "design/scenes/remote-send-v5/approved.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Approved · v5",
+      "viewport": "mobile",
+      "description": "Approved: the message's border turns dotted and a quiet line says when it was approved and that the computer hasn't sent it yet, with Cancel."
+    },
+    {
+      "id": "remote-send-v5/custom",
+      "file": "design/scenes/remote-send-v5/custom.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Custom order · v5",
+      "viewport": "mobile",
+      "description": "A custom order: the proof on the buyer's shirt across the top, and the Next panel says proof 1 is ready in the timeline."
+    },
+    {
+      "id": "remote-send-v5/custom-draft",
+      "file": "design/scenes/remote-send-v5/custom-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Proof in the timeline · v5",
+      "viewport": "mobile",
+      "description": "Proof 1 at the end of the custom order's timeline, the mockup attached; the computer attaches the picture when it sends."
+    },
+    {
+      "id": "remote-send-v5/custom-sent",
+      "file": "design/scenes/remote-send-v5/custom-sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Proof sent · v5",
+      "viewport": "mobile",
+      "description": "Proof 1 sent: the message with its picture, and Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send-v5/desktop",
+      "file": "design/scenes/remote-send-v5/desktop.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Desktop · v5",
+      "viewport": "laptop",
+      "description": "The desktop order page: the shipped note waits at the end of the timeline column, and Send has the extension send it from a background tab."
+    },
+    {
+      "id": "remote-send-v5/draft",
+      "file": "design/scenes/remote-send-v5/draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Draft in the timeline · v5",
+      "viewport": "mobile",
+      "description": "The shipped note at the end of the order's timeline, dashed while it waits for you, with Send and Edit and the computer's status under it."
+    },
+    {
+      "id": "remote-send-v5/failed",
+      "file": "design/scenes/remote-send-v5/failed.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Send failed · v5",
+      "viewport": "mobile",
+      "description": "The send failed: a red border, and the line under it says nothing reached the buyer, with Try again."
+    },
+    {
+      "id": "remote-send-v5/offline",
+      "file": "design/scenes/remote-send-v5/offline.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Computer offline · v5",
+      "viewport": "mobile",
+      "description": "The computer is offline: an amber dotted border, and the line under it offers Copy & open in Etsy or Cancel."
+    },
+    {
+      "id": "remote-send-v5/order",
+      "file": "design/scenes/remote-send-v5/order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Order page · v5",
+      "viewport": "mobile",
+      "description": "A regular order's phone page: the Next panel says the shipped note is ready, and Review the note scrolls down to it in the timeline."
+    },
+    {
+      "id": "remote-send-v5/sent",
+      "file": "design/scenes/remote-send-v5/sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Sent · v5",
+      "viewport": "mobile",
+      "description": "Sent: the message looks like any other you sent, with Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send-v5/ship-by",
+      "file": "design/scenes/remote-send-v5/ship-by.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Ship-by date · v5",
+      "viewport": "mobile",
+      "description": "The ship-by card the app already has: pick the new date, then Review the note scrolls to it."
+    },
+    {
+      "id": "remote-send-v5/ship-by-draft",
+      "file": "design/scenes/remote-send-v5/ship-by-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v5",
+      "title": "Ship-by note in the timeline · v5",
+      "viewport": "mobile",
+      "description": "The ship-by note at the end of the timeline, with a read-only line saying which date it moves; Move date and send."
+    },
+    {
+      "id": "remote-send-v6/approved",
+      "file": "design/scenes/remote-send-v6/approved.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Approved · v6",
+      "viewport": "mobile",
+      "description": "Approved: the message's border turns dotted and a quiet line says when it was approved and that the computer hasn't sent it yet, with Cancel."
+    },
+    {
+      "id": "remote-send-v6/custom",
+      "file": "design/scenes/remote-send-v6/custom.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Custom order · v6",
+      "viewport": "mobile",
+      "description": "A custom order: the proof on the buyer's shirt across the top, and the Next panel says proof 1 is ready in the timeline."
+    },
+    {
+      "id": "remote-send-v6/custom-draft",
+      "file": "design/scenes/remote-send-v6/custom-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Proof in the timeline · v6",
+      "viewport": "mobile",
+      "description": "Proof 1 at the end of the custom order's timeline, the mockup attached; the computer attaches the picture when it sends."
+    },
+    {
+      "id": "remote-send-v6/custom-sent",
+      "file": "design/scenes/remote-send-v6/custom-sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Proof sent · v6",
+      "viewport": "mobile",
+      "description": "Proof 1 sent: the message with its picture, and Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send-v6/desktop",
+      "file": "design/scenes/remote-send-v6/desktop.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Desktop · regular order · v6",
+      "viewport": "laptop",
+      "description": "The app's desktop order page as it is, with the liquid-glass Review the note button in the Next card and the shipped note to send at the end of the timeline."
+    },
+    {
+      "id": "remote-send-v6/desktop-custom",
+      "file": "design/scenes/remote-send-v6/desktop-custom.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Desktop · custom order · v6",
+      "viewport": "laptop",
+      "description": "The app's desktop custom order page as it is, with the liquid-glass Review the proof button in the Next card and proof 1, mockup attached, to send at the end of the timeline."
+    },
+    {
+      "id": "remote-send-v6/draft",
+      "file": "design/scenes/remote-send-v6/draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Draft in the timeline · v6",
+      "viewport": "mobile",
+      "description": "The shipped note at the end of the order's timeline, dashed while it waits for you, with Send and Edit and the computer's status under it."
+    },
+    {
+      "id": "remote-send-v6/failed",
+      "file": "design/scenes/remote-send-v6/failed.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Send failed · v6",
+      "viewport": "mobile",
+      "description": "The send failed: a red border, and the line under it says nothing reached the buyer, with Try again."
+    },
+    {
+      "id": "remote-send-v6/offline",
+      "file": "design/scenes/remote-send-v6/offline.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Computer offline · v6",
+      "viewport": "mobile",
+      "description": "The computer is offline: an amber dotted border, and the line under it offers Copy & open in Etsy or Cancel."
+    },
+    {
+      "id": "remote-send-v6/order",
+      "file": "design/scenes/remote-send-v6/order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Order page · v6",
+      "viewport": "mobile",
+      "description": "A regular order's phone page: the Next panel says the shipped note is ready, and Review the note scrolls down to it in the timeline."
+    },
+    {
+      "id": "remote-send-v6/sent",
+      "file": "design/scenes/remote-send-v6/sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Sent · v6",
+      "viewport": "mobile",
+      "description": "Sent: the message looks like any other you sent, with Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send-v6/ship-by",
+      "file": "design/scenes/remote-send-v6/ship-by.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Ship-by date · v6",
+      "viewport": "mobile",
+      "description": "The ship-by card the app already has: pick the new date, then Review the note scrolls to it."
+    },
+    {
+      "id": "remote-send-v6/ship-by-draft",
+      "file": "design/scenes/remote-send-v6/ship-by-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send-v6",
+      "title": "Ship-by note in the timeline · v6",
+      "viewport": "mobile",
+      "description": "The ship-by note at the end of the timeline, with a read-only line saying which date it moves; Move date and send."
+    },
+    {
+      "id": "remote-send/approved",
+      "file": "design/scenes/remote-send/approved.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Approved",
+      "viewport": "mobile",
+      "description": "Approved: the message's border turns dotted and a quiet line says when it was approved and that the computer hasn't sent it yet, with Cancel."
+    },
+    {
+      "id": "remote-send/custom",
+      "file": "design/scenes/remote-send/custom.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Custom order",
+      "viewport": "mobile",
+      "description": "A custom order: the proof on the buyer's shirt across the top, and the Next panel says proof 1 is ready in the timeline."
+    },
+    {
+      "id": "remote-send/custom-draft",
+      "file": "design/scenes/remote-send/custom-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Proof in the timeline",
+      "viewport": "mobile",
+      "description": "Proof 1 at the end of the custom order's timeline, the mockup attached; the computer attaches the picture when it sends."
+    },
+    {
+      "id": "remote-send/custom-sent",
+      "file": "design/scenes/remote-send/custom-sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Proof sent",
+      "viewport": "mobile",
+      "description": "Proof 1 sent: the message with its picture, and Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send/desktop",
+      "file": "design/scenes/remote-send/desktop.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Desktop · regular order",
+      "viewport": "laptop",
+      "description": "The app's desktop order page as it is, with the liquid-glass Review the note button in the Next card and the shipped note to send at the end of the timeline."
+    },
+    {
+      "id": "remote-send/desktop-custom",
+      "file": "design/scenes/remote-send/desktop-custom.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Desktop · custom order",
+      "viewport": "laptop",
+      "description": "The app's desktop custom order page as it is, with the liquid-glass Review the proof button in the Next card and proof 1, mockup attached, to send at the end of the timeline."
+    },
+    {
+      "id": "remote-send/draft",
+      "file": "design/scenes/remote-send/draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Draft in the timeline",
+      "viewport": "mobile",
+      "description": "The shipped note at the end of the order's timeline, dashed while it waits for you, with Send and Edit and the computer's status under it."
+    },
+    {
+      "id": "remote-send/failed",
+      "file": "design/scenes/remote-send/failed.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Send failed",
+      "viewport": "mobile",
+      "description": "The send failed: a red border, and the line under it says nothing reached the buyer, with Try again."
+    },
+    {
+      "id": "remote-send/offline",
+      "file": "design/scenes/remote-send/offline.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Computer offline",
+      "viewport": "mobile",
+      "description": "The computer is offline: an amber dotted border, and the line under it offers Copy & open in Etsy or Cancel."
+    },
+    {
+      "id": "remote-send/order",
+      "file": "design/scenes/remote-send/order.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Order page",
+      "viewport": "mobile",
+      "description": "A regular order's phone page: the Next panel says the shipped note is ready, and Review the note scrolls down to it in the timeline."
+    },
+    {
+      "id": "remote-send/sent",
+      "file": "design/scenes/remote-send/sent.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Sent",
+      "viewport": "mobile",
+      "description": "Sent: the message looks like any other you sent, with Approved and Sent times under it."
+    },
+    {
+      "id": "remote-send/ship-by",
+      "file": "design/scenes/remote-send/ship-by.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Ship-by date",
+      "viewport": "mobile",
+      "description": "The ship-by card the app already has: pick the new date, then Review the note scrolls to it."
+    },
+    {
+      "id": "remote-send/ship-by-draft",
+      "file": "design/scenes/remote-send/ship-by-draft.tsx",
+      "kind": "tsx",
+      "scene": "remote-send",
+      "title": "Ship-by note in the timeline",
+      "viewport": "mobile",
+      "description": "The ship-by note at the end of the timeline, with a read-only line saying which date it moves; Move date and send."
     },
     {
       "id": "template-cards/card",

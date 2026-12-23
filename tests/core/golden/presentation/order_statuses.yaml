@@ -100,8 +100,8 @@ awaiting_review:
   stage_warning: false
   next:
     title: Pick the design for Lena's proof
-    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
-      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    body: Pick a version and check the mockup, then review the message that goes with both images. Once
+      you press Send, Chrome sends it on Etsy.
     primary:
       label: Send proof for approval
       does: etsy
@@ -129,8 +129,8 @@ proof_ready:
   stage_warning: false
   next:
     title: Pick the design for Lena's proof
-    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
-      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    body: Pick a version and check the mockup, then review the message that goes with both images. Once
+      you press Send, Chrome sends it on Etsy.
     primary:
       label: Send proof for approval
       does: etsy
@@ -616,8 +616,8 @@ no version picked:
   stage_warning: false
   next:
     title: Pick the design for Lena's proof
-    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
-      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    body: Pick a version and check the mockup, then review the message that goes with both images. Once
+      you press Send, Chrome sends it on Etsy.
     primary:
       label: Send proof for approval
       does: etsy
@@ -816,6 +816,50 @@ a photo too dark to use:
     design_lock: null
     mockup_lock: null
     can_edit: false
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+a new photo asked for:
+  label: Needs a clearer photo
+  tone: neutral
+  group: waiting
+  stage: 0
+  stage_warning: false
+  next:
+    title: Waiting for Lena's new photo
+    body: You asked for one on Etsy. The app checks it when it arrives. You can also generate anyway if
+      you think the photo you have is good enough.
+    secondary:
+    - label: Generate anyway
+      tool: design
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: false
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+an extra revision priced:
+  label: Extra revision requested
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Create Lena's custom order
+    body: Lena has the price. Create a custom order in the conversation for $5.50 (Etsy prices it in the
+      shop's currency, about NOK 55), with free shipping. Once Lena has paid, press Make it anyway.
+    make_anyway: true
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
     can_generate: true
     can_pick: false
     revision_line: Free until the first proof is sent.
@@ -1036,8 +1080,8 @@ a buyer without a first name:
   stage_warning: false
   next:
     title: Pick the design for the buyer's proof
-    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open the buyer''s conversation
-      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    body: Pick a version and check the mockup, then review the message that goes with both images. Once
+      you press Send, Chrome sends it on Etsy.
     primary:
       label: Send proof for approval
       does: etsy
@@ -1065,8 +1109,8 @@ free until the first proof:
   stage_warning: false
   next:
     title: Pick the design for Lena's proof
-    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
-      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    body: Pick a version and check the mockup, then review the message that goes with both images. Once
+      you press Send, Chrome sends it on Etsy.
     primary:
       label: Send proof for approval
       does: etsy
@@ -1213,8 +1257,8 @@ no version to edit:
   stage_warning: false
   next:
     title: Pick the design for Lena's proof
-    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
-      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    body: Pick a version and check the mockup, then review the message that goes with both images. Once
+      you press Send, Chrome sends it on Etsy.
     primary:
       label: Send proof for approval
       does: etsy
@@ -1240,8 +1284,8 @@ candidates before the first proof:
   stage_warning: false
   next:
     title: Pick the design for Lena's proof
-    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
-      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    body: Pick a version and check the mockup, then review the message that goes with both images. Once
+      you press Send, Chrome sends it on Etsy.
     primary:
       label: Send proof for approval
       does: etsy

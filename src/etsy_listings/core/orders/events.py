@@ -95,11 +95,12 @@ class StatusChanged(EventBody):
 class Changed(EventBody):
     """Silent: the order's other open pages reload, and the timeline hides it. ``mockup`` when
     the seller nudged the mockup; ``run`` when a running design run's agent thread was found,
-    so **Open agent session** shows while it goes. ``conversation`` is never written: the
-    order's event stream sends it when the receipt's conversation grows."""
+    so **Open agent session** shows while it goes; ``outbox`` when a message the seller approved
+    moved on its way. ``conversation`` is never written: the order's event stream sends it when
+    the receipt's conversation grows."""
 
     kind: ClassVar[EventKind] = "changed"
-    what: Literal["mockup", "run", "conversation"]
+    what: Literal["mockup", "run", "outbox", "conversation"]
     run: str | None = None
     """The design run whose thread was found (``run``)."""
 
