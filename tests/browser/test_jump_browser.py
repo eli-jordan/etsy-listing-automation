@@ -80,6 +80,9 @@ def test_it_goes_back_to_what_was_opened_after_a_reload(page: Any, box: Any, exp
     back = box.get_by_role("group", name="Back to").get_by_role("option")
     expect(back).to_have_text([re.compile("Hannah"), re.compile("christmas-2026-gnome")])
     expect(box.get_by_role("group", name="Orders").get_by_role("option")).to_have_count(3)
+    # The highlight stays on the listing if the listings came before the orders.
+    page.keyboard.press("ArrowUp")
+    expect(_highlighted(page)).to_contain_text("Hannah")
     page.keyboard.press("ArrowDown")
     expect(_highlighted(page)).to_contain_text("christmas-2026-gnome")
     page.keyboard.press("Enter")

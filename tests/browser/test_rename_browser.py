@@ -173,6 +173,8 @@ HEAD_ENDS = """() => {
 
 
 def test_the_name_stays_where_it_is_while_it_is_edited(page, renamed: Renamed) -> None:
+    # A mockup template's status chip, which comes with its settings, makes the head taller.
+    page.wait_for_load_state("networkidle")
     name = _title(page, renamed).evaluate(WHERE_TEXT_IS)
     head = page.evaluate(HEAD_ENDS)
 
