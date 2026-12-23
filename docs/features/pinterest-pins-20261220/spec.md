@@ -181,8 +181,8 @@ This needs the PC on, with Chrome open and signed in to Pinterest. If an upload 
 says so and tries again on its next run. Media older than 4 weeks is deleted from the Pages site
 (Pinterest keeps its own copy once the pin is made).
 
-When API access arrives (applied for 2026-12-20, Trial pending), posting moves to the API and
-this part is rewritten. That is not part of this feature.
+When API access arrives (applied 2026-12-20, denied 2026-12-23; the seller will ask for a re-review), posting moves to the API and
+this part is rewritten under the rules in the technical design's "When the API arrives". That is not part of this feature.
 
 ## After posting
 
