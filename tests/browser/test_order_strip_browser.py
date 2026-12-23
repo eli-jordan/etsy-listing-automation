@@ -133,6 +133,35 @@ def test_the_panel_opens_for_the_keyboard_and_reaches_everyone(
     expect(_people(page)).to_be_hidden()
 
 
+def test_the_panel_opens_at_the_order_on_screen_and_the_page_stays_put(
+    page, calibrator_server: str
+) -> None:
+    """More people than its two rows show, with the order on screen the last of them."""
+
+    def crowd(route) -> None:
+        answer = route.fetch()
+        listed = answer.json()
+        jo = next(row for row in listed["orders"] if row["receipt"] == IN_TURN[0])
+        listed["orders"] += [jo | {"receipt": n, "photo": None} for n in range(1, 25)]
+        route.fulfill(response=answer, json=listed)
+
+    page.route("**/api/orders", crowd)
+    _open(page, calibrator_server, orders.REGULAR_ORDER, 1000, 600)
+    page.mouse.move(0, 0)
+    page.get_by_role("button", name="30 of 30").hover()
+
+    def in_view(receipt: int) -> bool:
+        panel = _people(page).bounding_box()
+        person = _people(page).locator(f"a[href='/orders/{receipt}']").bounding_box()
+        below = person["y"] - panel["y"]
+        return 0 <= below <= panel["height"] - person["height"]
+
+    expect(_people(page)).to_be_visible()
+    assert in_view(orders.REGULAR_ORDER)
+    assert not in_view(1)
+    assert page.evaluate("() => window.scrollY") == 0
+
+
 class _Asked:
     """What the page asked the server for."""
 
@@ -192,6 +221,28 @@ def test_a_step_to_an_order_read_ahead_asks_for_nothing_it_shows(
     assert not [url for url in asked.urls if url.endswith("/api/orders")]
     # And the one after next is on its way.
     assert len(asked.order(orders.REVISION)) == 1
+
+
+@pytest.mark.parametrize(
+    "press",
+    [
+        "document.querySelector('a[aria-label^=\"Next: \"]').click()",
+        f"document.querySelector('ol a[href=\"/orders/{orders.NEEDS_PHOTO}\"]').click()",
+        "document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'j', bubbles: true}))",
+    ],
+    ids=["Next", "a person", "J"],
+)
+def test_an_order_read_ahead_is_on_the_page_before_its_press_is_over(
+    page, calibrator_server: str, press: str
+) -> None:
+    """A browser puts work that is left for later off until after its next frame, or several."""
+    asked = _Asked(page)
+    _open(page, calibrator_server, orders.PICK)
+    asked.until(page, lambda: asked.pictures(orders.NEEDS_PHOTO))
+
+    shown = page.evaluate(f"() => {{ {press}; return document.querySelector('h1').textContent }}")
+
+    assert shown == f"#{orders.NEEDS_PHOTO}"
 
 
 def test_five_quick_steps_leave_one_event_stream_open(page, calibrator_server: str) -> None:

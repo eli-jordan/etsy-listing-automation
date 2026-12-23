@@ -1,15 +1,17 @@
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import {
+  type ComponentProps,
   type CSSProperties,
   type PointerEvent,
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { orderImageUrl, type OrderRow } from "../../api/orders";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { useNow } from "../../hooks/useNow";
@@ -47,6 +49,41 @@ function Face({ row, className }: { row: OrderRow; className: string }) {
 const ROUND = "size-[34px] rounded-[50%] text-base";
 const STEP = "flex h-[44px] min-w-0 items-center rounded-[22px] text-base leading-[1.15]";
 
+/** Goes to an order in the press that asks for it. The router's own way leaves the page to be drawn
+ * later, and a browser holds that back until after its next frame, sometimes several. */
+function useStep() {
+  const navigate = useNavigate();
+  const here = Number(useParams().receipt);
+  return (receipt: number) => {
+    if (receipt !== here) void navigate(`/orders/${receipt}`, { flushSync: true });
+  };
+}
+
+/** A link that steps to an order; with a modifier key it opens elsewhere, as any link does. */
+function StepLink({
+  receipt,
+  onClick,
+  ...link
+}: Omit<ComponentProps<typeof Link>, "to" | "onClick"> & {
+  receipt: number;
+  onClick?: () => void;
+}) {
+  const step = useStep();
+  return (
+    <Link
+      {...link}
+      to={`/orders/${receipt}`}
+      draggable={false}
+      onClick={(event) => {
+        onClick?.();
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        step(receipt);
+      }}
+    />
+  );
+}
+
 /** To the order on one side; at the end of the line, its arrow alone, dimmed. */
 function Step({ row, side }: { row: OrderRow | undefined; side: "previous" | "next" }) {
   const phone = useIsPhone();
@@ -58,12 +95,11 @@ function Step({ row, side }: { row: OrderRow | undefined; side: "previous" | "ne
   const said = back ? "Previous" : "Next";
   const name = buyerName(row.buyer_first_name);
   return (
-    <Link
+    <StepLink
       className={`${place} text-inherit ${LINK}`}
-      to={`/orders/${row.receipt}`}
+      receipt={row.receipt}
       aria-label={`${said}: ${name}, ${row.label}`}
       title={back ? "Previous (K)" : "Next (J)"}
-      draggable={false}
     >
       {back && caret}
       {!(phone && back) && (
@@ -76,7 +112,7 @@ function Step({ row, side }: { row: OrderRow | undefined; side: "previous" | "ne
         </>
       )}
       {!back && caret}
-    </Link>
+    </StepLink>
   );
 }
 
@@ -87,19 +123,31 @@ function shipping({ ship_by: due, shipped_at: gone }: OrderRow, now: number): st
   return `${late ? "was due" : "ship"} ${relativeDay(due, now).toLowerCase()}`;
 }
 
-/** Everyone who needs the seller, up to six to a row. */
+/** Everyone who needs the seller, up to six to a row. Rows that don't fit scroll, and while the
+ * panel is open the order on screen is the one in the middle. */
 function People({
   rows,
   receipt,
+  open,
   onChosen,
 }: {
   rows: OrderRow[];
   receipt: number;
+  open: boolean;
   onChosen: () => void;
 }) {
   const now = useNow();
+  const list = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const here = list.current?.querySelector("[aria-current]");
+    if (!open || !list.current || !here) return;
+    // Not scrollIntoView, which would scroll the page as well.
+    const [panel, person] = [list.current.getBoundingClientRect(), here.getBoundingClientRect()];
+    list.current.scrollTop += person.top - panel.top - (panel.height - person.height) / 2;
+  }, [open, receipt]);
   return (
     <ol
+      ref={list}
       aria-label="Everyone who needs you"
       style={{ "--across": Math.min(rows.length, 6) } as CSSProperties}
       className={`mx-auto my-0 grid w-fit max-w-full min-w-[min(372px,100%)] max-h-[min(330px,60vh)] list-none grid-cols-[repeat(var(--across),minmax(0,96px))] justify-center gap-[4px] overflow-y-auto rounded-[20px] p-[8px] [box-shadow:0_12px_36px_rgb(32_30_29/34%)] ${DARK}`}
@@ -109,11 +157,10 @@ function People({
         const ships = shipping(row, now);
         return (
           <li key={row.receipt}>
-            <Link
-              to={`/orders/${row.receipt}`}
+            <StepLink
+              receipt={row.receipt}
               aria-current={here ? "page" : undefined}
               onClick={onChosen}
-              draggable={false}
               className={`flex h-full flex-col items-center rounded-[14px] px-px pt-[6px] pb-[8px] text-center text-sm leading-[1.3] text-inherit ${LINK} ${here ? "[background:rgb(255_255_255/12%)]" : ""}`}
             >
               <Face
@@ -125,7 +172,7 @@ function People({
               </strong>
               <span className="opacity-85">{row.label}</span>
               {ships && <span className="opacity-85">{ships}</span>}
-            </Link>
+            </StepLink>
           </li>
         );
       })}
@@ -138,12 +185,12 @@ const DIALOG = "[role=dialog], [role=alertdialog]";
 
 /** `J` to the next order and `K` to the previous one, a press at a time. */
 function useStepKeys({ previous, next }: NeedsYouQueue) {
-  const navigate = useNavigate();
+  const step = useStep();
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
     const to = { j: next, k: previous }[event.key.toLowerCase()];
     if (!to || (event.target as Element).closest?.(FIELD) || document.querySelector(DIALOG)) return;
-    void navigate(`/orders/${to.receipt}`);
+    step(to.receipt);
   });
   useEffect(() => {
     const listen = (event: KeyboardEvent) => onKey(event);
@@ -238,7 +285,9 @@ function Bar({
         <div
           className={`absolute bottom-full w-[min(604px,100%)] pb-[8px] motion-reduce:[transition:none] ${open ? "pointer-events-auto [transition:opacity_120ms,transform_160ms_cubic-bezier(0.2,0.8,0.3,1)]" : "invisible opacity-0 [transform:translateY(8px)] [transition:opacity_120ms,transform_160ms_cubic-bezier(0.2,0.8,0.3,1),visibility_0s_120ms]"}`}
         >
-          {(open || loaded) && <People rows={queue.rows} receipt={receipt} onChosen={shut} />}
+          {(open || loaded) && (
+            <People rows={queue.rows} receipt={receipt} open={open} onChosen={shut} />
+          )}
         </div>
       </nav>
     </div>
