@@ -1,5 +1,6 @@
 // Reading and writing Etsy's Messages pages. No chrome.* here, so it runs in Vitest against
-// the fixtures and can be pasted into DevTools. It never presses Etsy's Send.
+// the fixtures and can be pasted into DevTools. Only etsy/send.ts presses Etsy's Send, for a
+// message the seller approved in the app.
 import { MESSAGE_KINDS, type CapturedMessage, type MessageKind } from "../api";
 import { LABEL, SEL, chipFor } from "./selectors";
 
@@ -14,6 +15,19 @@ export type Route =
 /** The hashes the service worker's hourly tab carries, so the content script knows its job. */
 export const REFRESH_HASH = "#studio-assist-refresh";
 export const RESTORE_HASH = "#studio-assist-restore";
+
+/** The background tab that sends a message the seller approved in the app, and
+ * the order it sends for. */
+export const OUTBOX_PARAM = "studio-assist-outbox";
+
+/** The order the tab sends an approved message for: from the address, then remembered for
+ * the tab, since *Message buyer* moves it to a conversation without the hash. */
+export function outboxReceipt(url: URL, session: Pick<Storage, "getItem" | "setItem">): number | null {
+  const named = Number(new URLSearchParams(url.hash.slice(1)).get(OUTBOX_PARAM));
+  if (named > 0) session.setItem(OUTBOX_PARAM, String(named));
+  const kept = Number(session.getItem(OUTBOX_PARAM));
+  return kept > 0 ? kept : null;
+}
 
 /** The app's hand-off of a new ship-by date, in the epoch seconds Etsy's dialog uses. */
 const SHIP_BY_PARAM = "studio-assist-ship-by";
@@ -138,8 +152,53 @@ export function readThread(doc: Document, now: Date): CapturedMessage[] | null {
   return list ? readRows(list, now).map(({ message }) => message) : null;
 }
 
+/** How much of two messages' words must match for them to be one message: the app's own
+ * `SAME_MESSAGE` (core/conversations/conversation.py). */
+const SAME_MESSAGE = 0.85;
+
+/** Etsy shows a link without its scheme (seen 2026-12-22), and its line breaks don't count. */
+const wordsShown = (message: string) => message.replace(/https?:\/\//gi, "").split(/\s+/).filter(Boolean);
+
+/** Whether Etsy's `shown` is the message `sent`. Not letter for letter: Etsy may show a part of
+ * it its own way, and a message that went but isn't recognised would be sent twice. */
+export function sameMessage(shown: string, sent: string): boolean {
+  const [a, b] = [wordsShown(shown), wordsShown(sent)];
+  const left = [...b];
+  const shared = a.filter((word) => {
+    const at = left.indexOf(word);
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  });
+  return a.length > 0 && (2 * shared.length) / (a.length + b.length) >= SAME_MESSAGE;
+}
+
+export interface Posted {
+  message: CapturedMessage;
+  /** Etsy shows that it didn't go. */
+  unsent: boolean;
+}
+
+/** The thread's seller messages that are `words`, oldest first. */
+export function sellerPosts(doc: Document, now: Date, words: string): Posted[] {
+  const list = doc.querySelector(SEL.messageList);
+  if (!list) return [];
+  return readRows(list, now)
+    .filter(({ message }) => message.sender === "seller" && sameMessage(message.text, words))
+    .map(({ row, message }) => ({ message, unsent: markedUnsent(row) }));
+}
+
+/** An alert in the row, or words beside its messages saying one didn't go. */
+function markedUnsent(row: Element): boolean {
+  if (row.querySelector('[role="alert"]')) return true;
+  const beside = row.cloneNode(true) as Element;
+  for (const label of beside.querySelectorAll(SEL.srOnly)) {
+    if (text(label) === LABEL.message) label.nextElementSibling?.remove();
+  }
+  return SEL.unsentMark.test(beside.textContent ?? "");
+}
+
 function readRows(list: Element, now: Date) {
-  const messages: { part: Element; message: CapturedMessage }[] = [];
+  const messages: { row: Element; part: Element; message: CapturedMessage }[] = [];
   const repeats = new Map<string, number>();
   let when: Day = { day: null, label: null };
   for (const row of list.children) {
@@ -147,7 +206,7 @@ function readRows(list: Element, now: Date) {
     const date = labels.find((l) => text(l) === LABEL.date)?.nextElementSibling;
     if (date) when = { label: text(date), day: dayOf(text(date), now) };
     for (const part of messageParts(row, labels)) {
-      messages.push({ part, message: readMessage(row, part, when, repeats) });
+      messages.push({ row, part, message: readMessage(row, part, when, repeats) });
     }
   }
   return messages;
@@ -229,9 +288,9 @@ function readMessage(
   return pictures.length > 0 ? { ...message, attachments: pictures } : message;
 }
 
-/** Etsy's Send, found by its text near the reply box. Only located, so the assist can sit
- * clear of it; nothing here ever presses it. */
-function sendButton(box: HTMLElement): HTMLElement | null {
+/** Etsy's Send, found by its text near the reply box: the assist sits clear of it, and
+ * etsy/send.ts presses it for an approved message. */
+export function sendButton(box: HTMLElement): HTMLElement | null {
   for (let scope = box.parentElement; scope; scope = scope.parentElement) {
     const found = [...scope.querySelectorAll<HTMLElement>("button")].find((b) => SEL.send.test(text(b)));
     if (found) return found;
@@ -339,9 +398,10 @@ export function fill(box: HTMLTextAreaElement, value: string) {
   box.focus();
 }
 
-const composeBox = (doc: Document) =>
-  doc.querySelector<HTMLTextAreaElement>(SEL.compose) ??
-  doc.querySelector<HTMLTextAreaElement>(SEL.composeFallback);
+/** The reply box in `root`: a conversation's, or the one an order's *Message buyer* opens. */
+export const composeBox = (root: ParentNode) =>
+  root.querySelector<HTMLTextAreaElement>(SEL.compose) ??
+  root.querySelector<HTMLTextAreaElement>(SEL.composeFallback);
 
 export type InsertResult = { ok: true } | { ok: false; error: string };
 
@@ -352,26 +412,27 @@ const LEFT = "The conversation changed during the insert. Open the order's conve
 /** ``stillHere`` is checked before each step: the seller can open another buyer's
  * conversation while an upload runs, and that buyer must never get this proof. */
 export async function insertProof(
-  doc: Document,
+  root: Document | HTMLElement,
   { files, text: message }: { files: File[]; text: string },
   { attach = attachThroughInput, stillHere = () => true, ...timing }: Timing & {
     attach?: Attach;
     stillHere?: () => boolean;
   } = {},
 ): Promise<InsertResult> {
-  const input = doc.querySelector<HTMLInputElement>(SEL.fileInput);
-  const box = composeBox(doc);
+  const input = root.querySelector<HTMLInputElement>(SEL.fileInput);
+  const box = composeBox(root);
+  const page = root instanceof Document ? root : root.ownerDocument;
   if (!input || !box) return { ok: false, error: "Etsy's reply box wasn't found." };
   if (box.value.trim()) return { ok: false, error: "The reply box already has text. Clear it first." };
-  if (doc.querySelector(SEL.anyChip)) {
+  if (root.querySelector(SEL.anyChip)) {
     return { ok: false, error: "An attachment is already waiting. Remove it first." };
   }
   for (const file of files) {
     if (!stillHere()) return { ok: false, error: LEFT };
     attach(input, file);
     const seen = await waitFor(() => {
-      if (doc.querySelector(chipFor(file.name))) return "attached";
-      return doc.body.textContent?.includes(SEL.uploadError) ? "refused" : null;
+      if (root.querySelector(chipFor(file.name))) return "attached";
+      return page.body.textContent?.includes(SEL.uploadError) ? "refused" : null;
     }, { timeoutMs: 20000, ...timing });
     if (seen === "refused") return { ok: false, error: `Etsy refused ${file.name}.` };
     if (!seen) return { ok: false, error: `Etsy didn't show ${file.name} as attached.` };

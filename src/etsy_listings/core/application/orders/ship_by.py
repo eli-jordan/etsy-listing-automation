@@ -30,6 +30,13 @@ def record_extension(workspace: Workspace, receipt: int, to: datetime, *, at: da
     return OrderStore(workspace).update(receipt, change)
 
 
+def check_move(workspace: Workspace, receipt: int, to: datetime) -> None:
+    """Refused unless Etsy would take ``to`` as the order's ship-by date now."""
+    order = OrderStore(workspace).require(receipt)
+    if order.ship_by_change is None or order.ship_by_change.to != to:
+        _check(order, to)
+
+
 def _check(order: Order, to: datetime) -> None:
     if not waits_to_ship(order):
         raise RefusedError("This order has shipped or was cancelled, so its date can't move.")

@@ -162,10 +162,14 @@ def place(  # noqa: PLR0913 -- the message, and how the app heard of it
     inserted: PanelKind | None,
     reported: bool,
     at: datetime,
+    approved: bool = False,
 ) -> Sent | None:
     """Classify the seller's ``message`` and apply its kind. ``inserted`` is what the panel
     put in, ``reported`` whether the extension saw the seller press Send (a conversation read
-    didn't). ``None`` when the workspace has no order for the receipt."""
+    didn't). ``approved`` when the seller approved ``inserted`` with these words and the
+    extension sent them (ADR-0080): the kind holds while the order could send it, whatever the
+    seller's edits did to the words. ``None`` when the workspace has no order for the
+    receipt."""
     store = OrderStore(workspace)
     with store.lock(receipt):
         found = load(workspace, receipt)
@@ -174,7 +178,8 @@ def place(  # noqa: PLR0913 -- the message, and how the app heard of it
         if linked(found.conversation, message.message_id):
             return Sent(status=_status(found), proof=None, duplicate=True)
         put = _inserted(workspace, found, inserted, at)
-        placed = classify(message.text, candidates(workspace, found), put)
+        trusted = put.kind if approved and put is not None else None
+        placed = trusted or classify(message.text, candidates(workspace, found), put)
         kept = reported and (placed == OWN_WORDS or (put is not None and placed == put.kind))
         how: SentHow = "extension" if kept else "recognised"
         return apply_sent(workspace, found, message, placed, how=how, at=at)

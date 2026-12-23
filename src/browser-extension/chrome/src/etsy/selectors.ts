@@ -14,6 +14,10 @@ export const SEL = {
   buyerBubble: '[id^="emoji-reaction-bubble-"]', // id carries Etsy's message id; buyer only
   avatar: "img.convo-user-avatar-large", // on buyer rows only
   timestamp: ".timestamp-color", // local time, "1:02 PM"
+  // NOT SEEN ON A REAL PAGE: how Etsy marks a message of the seller's that didn't go. Read by
+  // its words beside the message (an alert in the row counts too), so a retry sends again
+  // rather than counting it. Check on a real failed send before relying on it.
+  unsentMark: /\b(not sent|failed to send|(could not|couldn't|can't|cannot) (be )?sen[dt]|try again)\b/i,
   // NOT SEEN ON A REAL PAGE (synthetic fixtures only): a photo the buyer attached, as an Etsy
   // image inside their message, maybe wrapped in a link to the full-size file. Check on a real
   // conversation before launch (launch-checklist.md). The buyer simulator marks its own
@@ -43,7 +47,11 @@ export const SEL = {
   updateShipBy: /^update ship by date$/i,
   shipByDate: 'select[name="shipByDate"]', // options are epoch seconds
   shipByNote: 'textarea[name="noteMessage"]',
-  shipByConfirm: 'button[type="submit"]',
+  shipByConfirm: 'button[type="submit"]', // pressed only for a date approved in the app
+  // The order drawer's button when the buyer has no conversation yet (seen 2026-12-21): it opens
+  // a reply box in the drawer, `compose` above. The order rows' speech-bubble icon is another
+  // button, labelled only "Message" inside its shadow root.
+  messageBuyer: /^message buyer$/i,
 
   uploadError: "Something went wrong", // Etsy's banner, e.g. for a 32x32 image
 } as const;

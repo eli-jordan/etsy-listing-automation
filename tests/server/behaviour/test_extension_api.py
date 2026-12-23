@@ -127,12 +127,13 @@ def client(workspace: Workspace, extension_dir: Path) -> TestClient:
 def test_the_version_is_the_built_extensions_not_the_apps(
     client: TestClient, extension_dir: Path
 ) -> None:
-    assert client.get("/api/extension/version").json() == {"version": BUILD}
+    assert client.get("/api/extension/version").json() == {"version": BUILD, "simulator": False}
 
     _built(extension_dir, "8ca9eb41-dirty-20261203090000")
 
     assert client.get("/api/extension/version").json() == {
-        "version": "8ca9eb41-dirty-20261203090000"
+        "version": "8ca9eb41-dirty-20261203090000",
+        "simulator": False,
     }
 
 
@@ -146,8 +147,8 @@ def test_the_version_falls_back_to_build_json_and_is_null_before_any_build(
     half = TestClient(create_app(workspace, extension_dir=folder))
     none = TestClient(create_app(workspace, extension_dir=missing))
 
-    assert half.get("/api/extension/version").json() == {"version": BUILD}
-    assert none.get("/api/extension/version").json() == {"version": None}
+    assert half.get("/api/extension/version").json() == {"version": BUILD, "simulator": False}
+    assert none.get("/api/extension/version").json() == {"version": None, "simulator": False}
 
 
 def _health(**report: object) -> dict[str, object]:
@@ -523,6 +524,66 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
     ]
 
 
+def test_an_approved_proof_goes_with_its_images_in_the_sellers_words(
+    client: TestClient, store: OrderStore
+) -> None:
+    """ADR-0080: the order page drafts the proof with both images; the seller rewrites it and
+    approves it; the extension attaches the images, sends it and reports what it read back."""
+    _order(store, "proof_ready")
+    _version_files(store)
+    page = client.get(f"/api/orders/{RECEIPT}").json()
+    draft = page["draft"]
+    assert (draft["kind"], draft["tag"]) == ("proof", "Proof")
+    assert [a["role"] for a in draft["attachments"]] == ["design", "mockup"]
+    words = "Marco! Here it is. Tell me what you think."
+
+    approved = client.post(f"/api/orders/{RECEIPT}/outbox", json={"kind": "proof", "text": words})
+
+    assert approved.json()["outgoing"]["attachments"] == draft["attachments"]
+    [send] = client.get("/api/extension/send-watch").json()["outbox"]
+    assert (send["text"], send["attachments"]) == (words, draft["attachments"])
+    claimed = client.post(f"/api/extension/outbox/{RECEIPT}/claim").json()
+    assert claimed["send"] == send
+    read_back = {
+        "claim": claimed["claim"],
+        "message_id": "13021990001",
+        "text": words,
+        "at": SENT_AT,
+    }
+    assert client.post(f"/api/extension/outbox/{RECEIPT}/sent", json=read_back).status_code == 204
+    assert store.require_custom(RECEIPT).status == "proof_sent"
+    assert [(s.kind, s.how) for s in _conversation(store).sends()] == [("proof", "extension")]
+
+
+def _approve_proof(client: TestClient) -> None:
+    body = {"kind": "proof", "text": "Here it is."}
+    assert client.post(f"/api/orders/{RECEIPT}/outbox", json=body).status_code == 200
+
+
+def test_an_approved_proof_isnt_sent_with_a_version_picked_since(
+    client: TestClient, store: OrderStore
+) -> None:
+    advance_to(store, RECEIPT, "proof_ready", at=NOW, versions=2)
+    _approve_proof(client)
+
+    transitions.version_picked(store, RECEIPT, version="v2", at=NOW)
+
+    assert client.post(f"/api/extension/outbox/{RECEIPT}/claim").status_code == 409
+    page = client.get(f"/api/orders/{RECEIPT}").json()
+    assert (page["outgoing"], page["draft"]["kind"]) == (None, "proof")
+
+
+def test_an_approved_proof_isnt_sent_once_the_order_is_past_it(
+    client: TestClient, store: OrderStore
+) -> None:
+    advance_to(store, RECEIPT, "proof_ready", at=NOW)
+    _approve_proof(client)
+
+    transitions.proof_sent(store, RECEIPT, at=NOW, settings=SETTINGS)
+
+    assert client.post(f"/api/extension/outbox/{RECEIPT}/claim").status_code == 409
+
+
 def test_a_proof_sent_while_none_is_being_picked_is_recorded_with_a_warning(
     client: TestClient, store: OrderStore
 ) -> None:
@@ -632,6 +693,7 @@ def test_a_phone_send_has_the_extension_check_its_conversation_each_minute_for_t
     assert client.get("/api/extension/send-watch").json() == {
         "conversations": [],
         "new_conversation": False,
+        "outbox": [],
     }
 
     assert client.post(f"/api/orders/{RECEIPT}/send-watch").status_code == 204
@@ -639,8 +701,8 @@ def test_a_phone_send_has_the_extension_check_its_conversation_each_minute_for_t
     store.update(RECEIPT, lambda order: order.model_copy(update={"conversation_id": 1489203317}))
     then = client.get("/api/extension/send-watch").json()
 
-    assert first == {"conversations": [], "new_conversation": True}
-    assert then == {"conversations": [1489203317], "new_conversation": False}
+    assert first == {"conversations": [], "new_conversation": True, "outbox": []}
+    assert then == {"conversations": [1489203317], "new_conversation": False, "outbox": []}
     assert client.post(f"/api/orders/{RECEIPT + 9}/send-watch").status_code == 404
 
 
@@ -651,6 +713,22 @@ def test_a_send_watch_ends_ten_minutes_after_the_press(workspace: Workspace) -> 
     assert not send_watch.watching(workspace, now=NOW + timedelta(minutes=10)).new_conversation
     assert workspace.state_db_file().is_file()
     assert not workspace.send_watch_file().exists()
+
+
+def test_a_send_watch_ends_once_a_new_seller_message_is_read_back(
+    store: OrderStore, workspace: Workspace
+) -> None:
+    _order(store, "proof_sent")
+    store.update(RECEIPT, lambda order: order.model_copy(update={"conversation_id": 2000}))
+    earlier = Message(message_id="s1", sender="seller", text="Hi", at=NOW, recorded_at=NOW)
+    ConversationStore(workspace).append(RECEIPT, earlier)
+    send_watch.watch_send(workspace, RECEIPT, now=NOW)
+    later = NOW + timedelta(minutes=2)
+
+    assert send_watch.watching(workspace, now=later).conversations == [2000]
+    went = Message(message_id="s2", sender="seller", text="Sent", at=later, recorded_at=later)
+    ConversationStore(workspace).append(RECEIPT, went)
+    assert send_watch.watching(workspace, now=later).conversations == []
 
 
 def test_concurrent_send_watches_preserve_every_watched_conversation(

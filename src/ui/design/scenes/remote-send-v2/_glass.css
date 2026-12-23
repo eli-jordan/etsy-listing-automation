@@ -1,0 +1,289 @@
+/* Direction A on a phone, in the app's glass language (phone/shell.css, phone/GlassDetail.tsx):
+   a picture across the top, Back and ⋯ in clear glass over it, a sheet overlapping the
+   picture, raised panels, and the review as a frosted sheet with a floating glass bar. */
+
+.gl {
+  --gl-glass: color-mix(in srgb, #fff 64%, transparent);
+  --gl-glass-blur: blur(28px) saturate(1.8);
+  --gl-panel: color-mix(in srgb, #fff 45%, var(--color-bg));
+  --gl-panel-shadow: 0 4px 18px rgb(32 30 29 / 6%), inset 0 1px 0 rgb(255 255 255 / 70%);
+  --gl-rim:
+    inset 0 1px 0 rgb(255 255 255 / 85%), inset 0 -1px 0 rgb(32 30 29 / 5%),
+    inset 0 0 0 1px rgb(255 255 255 / 35%);
+  --gl-drop: 0 10px 30px rgb(32 30 29 / 16%), 0 1px 3px rgb(32 30 29 / 10%);
+}
+
+/* The order page: picture, then a sheet over its foot. */
+.gl-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.gl-hero {
+  height: 340px;
+  overflow: hidden;
+  background: var(--color-surface);
+}
+.gl-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gl-sheet {
+  position: relative;
+  margin-top: -28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px var(--space-4) 120px;
+  border-radius: 28px 28px 0 0;
+  background: var(--color-bg);
+  box-shadow: 0 -8px 24px rgb(32 30 29 / 10%);
+}
+.gl-sheet h1 {
+  font-size: var(--text-xl);
+  line-height: 1.15;
+}
+.gl-kicker {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.gl-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 14px;
+  border-radius: 22px;
+  background: var(--gl-panel);
+  box-shadow: var(--gl-panel-shadow);
+}
+.gl-panel h2 {
+  font-size: var(--text-lg);
+}
+.gl-panel p {
+  margin: 0;
+}
+
+/* Clear glass buttons pinned over the picture. */
+.gl-pin {
+  position: absolute;
+  top: 12px;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 19px;
+  color: var(--color-text);
+  -webkit-backdrop-filter: blur(8px) saturate(1.7);
+  backdrop-filter: blur(8px) saturate(1.7);
+  background: color-mix(in srgb, #fff 22%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 75%),
+    inset 0 0 0 1px rgb(255 255 255 / 35%),
+    0 2px 10px rgb(32 30 29 / 14%);
+  transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.gl-pin:hover {
+  background: color-mix(in srgb, #fff 40%, transparent);
+}
+.gl-pin:active {
+  transform: scale(0.94);
+}
+.gl-pin--left {
+  left: 12px;
+}
+.gl-pin--right {
+  right: 12px;
+}
+
+/* The big buttons on a phone. */
+.gl-btn {
+  min-height: 48px;
+  border-radius: 14px;
+  font-size: var(--text-base);
+}
+.gl-links {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* The review: a frosted sheet over the order, its picture blurring through. */
+.gl-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: rgb(32 30 29 / 22%);
+}
+.gl-review {
+  position: absolute;
+  inset: 54px 0 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px 28px 0 0;
+  background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+  -webkit-backdrop-filter: var(--gl-glass-blur);
+  backdrop-filter: var(--gl-glass-blur);
+  box-shadow: var(--gl-rim), 0 -10px 40px rgb(32 30 29 / 22%);
+  overflow: hidden;
+}
+.gl-review__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 4px var(--space-4) var(--space-3);
+}
+.gl-review__head h2 {
+  font-size: var(--text-lg);
+  line-height: 1.15;
+}
+.gl-review__head p {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.gl-review .gl-close {
+  position: static;
+  flex: none;
+  -webkit-backdrop-filter: var(--gl-glass-blur);
+  backdrop-filter: var(--gl-glass-blur);
+  background: var(--gl-glass);
+  box-shadow: var(--gl-rim), 0 2px 8px rgb(32 30 29 / 10%);
+}
+.gl-review .rs-scroll {
+  padding: var(--space-2) var(--space-4) 200px;
+}
+.gl-review .rs-msg--buyer .rs-bubble {
+  background: var(--gl-panel);
+  box-shadow: var(--gl-panel-shadow);
+  border-radius: 18px 18px 18px 6px;
+}
+.gl-review .rs-msg--seller .rs-bubble {
+  background: color-mix(in srgb, var(--color-accent-2-100) 70%, #fff);
+  border: 0;
+  box-shadow: var(--gl-panel-shadow);
+  border-radius: 18px 18px 6px 18px;
+}
+.gl-review .rs-draft .rs-bubble {
+  background: color-mix(in srgb, var(--color-accent-100) 85%, #fff);
+  border: 1.5px dashed var(--color-accent-500);
+  box-shadow: none;
+}
+.gl-review .rs-draft--queued .rs-bubble {
+  border: 1.5px solid var(--color-accent-300);
+}
+.gl-review .rs-draft--waiting .rs-bubble {
+  border: 1.5px solid color-mix(in srgb, var(--color-warning) 70%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 9%, #fff);
+}
+.gl-review .rs-draft--failed .rs-bubble {
+  border: 1.5px solid color-mix(in srgb, var(--color-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 5%, #fff);
+}
+.gl-review .rs-card {
+  border: 0;
+  border-radius: 22px;
+  background: var(--gl-panel);
+  box-shadow: var(--gl-panel-shadow);
+}
+
+/* The floating glass bar: the computer's status and the one action. */
+.gl-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 14px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 28px;
+  -webkit-backdrop-filter: var(--gl-glass-blur);
+  backdrop-filter: var(--gl-glass-blur);
+  background: var(--gl-glass);
+  box-shadow: var(--gl-rim), var(--gl-drop);
+}
+.gl-bar__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 6px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.gl-bar__status:has(strong) {
+  align-items: flex-start;
+}
+.gl-bar__status svg {
+  flex: none;
+  font-size: 18px;
+}
+.gl-bar__status:has(strong) svg {
+  margin-top: 2px;
+}
+.gl-bar__text {
+  flex: 1;
+  min-width: 0;
+}
+.gl-bar__text strong {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+.gl-bar__row {
+  display: flex;
+  gap: var(--space-2);
+}
+.gl-bar__row > * {
+  flex: 1;
+}
+.gl-bar .btn-secondary {
+  border: 0;
+  background: color-mix(in srgb, #fff 55%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(32 30 29 / 8%);
+}
+.gl-bar .btn-secondary:hover {
+  background: color-mix(in srgb, #fff 80%, transparent);
+}
+.gl-bar--warn {
+  background: color-mix(in srgb, #fff3d6 72%, transparent);
+}
+.gl-bar--danger {
+  background: color-mix(in srgb, #fde8e4 74%, transparent);
+}
+.gl-bar--warn .gl-bar__status svg {
+  color: var(--color-warning-ink);
+}
+.gl-bar--danger .gl-bar__status svg {
+  color: var(--color-danger);
+}
+
+/* A glass toast floating over the page once it's sent. */
+.gl-toast {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 12px 14px;
+  border-radius: 24px;
+  -webkit-backdrop-filter: var(--gl-glass-blur);
+  backdrop-filter: var(--gl-glass-blur);
+  background: color-mix(in srgb, var(--color-accent-2-100) 70%, transparent);
+  box-shadow: var(--gl-rim), var(--gl-drop);
+  font-size: var(--text-md);
+  color: var(--color-accent-2-900);
+}
+.gl-toast > svg {
+  flex: none;
+  font-size: 20px;
+  color: var(--color-accent-2-700);
+}

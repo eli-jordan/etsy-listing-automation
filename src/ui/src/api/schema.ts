@@ -1154,6 +1154,71 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/outbox/{receipt}/claim": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Claim Outbox
+     * @description The extension starts sending the order's approved message, as it reads now; a second
+     *     claim is refused, so it goes once.
+     */
+    post: operations["claim_outbox_api_extension_outbox__receipt__claim_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/outbox/{receipt}/failed": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Outbox Failed
+     * @description The extension couldn't send it: the order's timeline says why, and the seller decides.
+     *     Taken from any build, as a send is.
+     */
+    post: operations["outbox_failed_api_extension_outbox__receipt__failed_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/outbox/{receipt}/sent": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Outbox Sent
+     * @description The approved message, read back from the conversation, moves the order as the kind the
+     *     seller approved; a ship-by date Etsy took is recorded. Without a message read back, the
+     *     extension checks the order's conversation each minute and its read places the message. Taken
+     *     from any build: the message went, whatever the app was updated to meanwhile.
+     */
+    post: operations["outbox_sent_api_extension_outbox__receipt__sent_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/extension/send-watch": {
     parameters: {
       query?: never;
@@ -1163,7 +1228,9 @@ export interface paths {
     };
     /**
      * Extension Send Watch
-     * @description Polled every minute: what to check after sends the extension couldn't see.
+     * @description Polled every minute: what to check after sends the extension couldn't see, and the
+     *     messages the seller approved for it to send. Each poll marks the extension
+     *     online.
      */
     get: operations["extension_send_watch_api_extension_send_watch_get"];
     put?: never;
@@ -1207,7 +1274,8 @@ export interface paths {
     };
     /**
      * Extension Version
-     * @description The built extension's stamp, which the extension reloads itself to match.
+     * @description The built extension's stamp, which the extension reloads itself to match, and whether
+     *     this app is a buyer simulator, whose pages the extension uses in place of Etsy's.
      */
     get: operations["extension_version_api_extension_version_get"];
     put?: never;
@@ -2635,6 +2703,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/outbox": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve Message
+     * @description **Send**: the extension sends these words on Etsy at its next poll.
+     */
+    post: operations["approve_message_api_orders__receipt__outbox_post"];
+    /**
+     * Cancel Message
+     * @description **Cancel**: the approved message isn't sent, or a failed one is put aside.
+     */
+    delete: operations["cancel_message_api_orders__receipt__outbox_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders/{receipt}/print-anyway": {
     parameters: {
       query?: never;
@@ -3916,6 +4008,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/simulator/conversations/{receipt}/ship-by": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Move Ship By
+     * @description Etsy's *Update ship by date* dialog: the receipt's ship-by date moves, and the note goes
+     *     to the buyer.
+     */
+    post: operations["move_ship_by_api_simulator_conversations__receipt__ship_by_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/simulator/conversations/{receipt}/skip-deadline": {
     parameters: {
       query?: never;
@@ -4958,6 +5071,25 @@ export interface components {
        * Format: date-time
        */
       started_at: string;
+    };
+    /** Approval */
+    Approval: {
+      /** Kind */
+      kind:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request");
+      /** Ship By To */
+      ship_by_to?: string | null;
+      /** Text */
+      text: string;
     };
     /** ArtworkSource */
     ArtworkSource: {
@@ -6445,6 +6577,8 @@ export interface components {
       place: string;
       /** Receipt */
       receipt: number;
+      /** Ship By */
+      ship_by?: string | null;
       /** Unread */
       unread: boolean;
     };
@@ -6785,6 +6919,24 @@ export interface components {
        * Format: date-time
        */
       reminder: string;
+    };
+    /**
+     * Delivered
+     * @description A message the extension sent: its timeline entry says when it was approved and sent.
+     */
+    Delivered: {
+      /**
+       * Approved At
+       * Format: date-time
+       */
+      approved_at: string;
+      /** Message Id */
+      message_id: string;
+      /**
+       * Sent At
+       * Format: date-time
+       */
+      sent_at: string;
     };
     /** DeliveredMessage */
     DeliveredMessage: {
@@ -7698,6 +7850,13 @@ export interface components {
           )
         | null;
     };
+    /** ExtensionPresence */
+    ExtensionPresence: {
+      /** Online */
+      online: boolean;
+      /** Seen At */
+      seen_at: string | null;
+    };
     /**
      * ExtensionShipBy
      * @description What Etsy's *Update ship by date* dialog is filled with.
@@ -7713,6 +7872,12 @@ export interface components {
     };
     /** ExtensionVersion */
     ExtensionVersion: {
+      /**
+       * Simulator
+       * @description A buyer simulator: its own pages stand in for Etsy's.
+       * @default false
+       */
+      simulator: boolean;
       /**
        * Version
        * @description The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build.
@@ -9705,6 +9870,7 @@ export interface components {
        */
       kind:
         | "ship_by"
+        | "on_its_way"
         | "printify_approval"
         | "custom"
         | "due_message"
@@ -9716,6 +9882,7 @@ export interface components {
        * @default false
        */
       make_anyway: boolean;
+      message?: components["schemas"]["StepMessage"] | null;
       primary?: components["schemas"]["NextAction"] | null;
       /** Print Anyway At */
       print_anyway_at?: string | null;
@@ -9952,6 +10119,31 @@ export interface components {
       sections: string[];
     };
     /**
+     * OrderDraft
+     * @description The message the order sends next, as the app drafts it: the end of the timeline, for the
+     *     seller to edit and send.
+     */
+    OrderDraft: {
+      /** Attachments */
+      attachments: components["schemas"]["ExtensionAttachment"][];
+      /** Kind */
+      kind:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request");
+      /** Tag */
+      tag: string;
+      /** Text */
+      text: string;
+    };
+    /**
      * OrderEvent
      * @description A timeline entry: one row of ``order_events``. Named apart from the preparation
      *     job's ``Event`` in the contract.
@@ -10045,6 +10237,49 @@ export interface components {
       template: string;
     };
     /**
+     * OrderOutgoing
+     * @description A message the seller approved, on its way through the extension.
+     */
+    OrderOutgoing: {
+      /**
+       * Approved At
+       * Format: date-time
+       */
+      approved_at: string;
+      /** Attachments */
+      attachments: components["schemas"]["ExtensionAttachment"][];
+      /** Error */
+      error: string | null;
+      /** Failed At */
+      failed_at: string | null;
+      /** Kind */
+      kind:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request");
+      /** Maybe Sent */
+      maybe_sent: boolean;
+      /** Retry At */
+      retry_at: string | null;
+      /** Sent At */
+      sent_at: string | null;
+      /** Ship By To */
+      ship_by_to: string | null;
+      /** State */
+      state: ("approved" | "sending" | "retrying" | "failed") | "sent";
+      /** Tag */
+      tag: string;
+      /** Text */
+      text: string;
+    };
+    /**
      * OrderPage
      * @description The order page, for every order: the receipt's phase, stepper and timeline, its custom
      *     part while it is a custom order, and its follow-up.
@@ -10054,10 +10289,14 @@ export interface components {
       /** Conversation Id */
       conversation_id: number | null;
       custom: components["schemas"]["CustomPage"] | null;
+      /** Delivered */
+      delivered: components["schemas"]["Delivered"][];
+      draft: components["schemas"]["OrderDraft"] | null;
       /** Ended */
       ended: boolean;
       /** Entries */
       entries: components["schemas"]["TimelineEntry"][];
+      extension: components["schemas"]["ExtensionPresence"];
       follow_up: components["schemas"]["FollowUpRow"];
       /**
        * Group
@@ -10067,6 +10306,7 @@ export interface components {
       /** Label */
       label: string;
       next_step: components["schemas"]["NextStep"];
+      outgoing: components["schemas"]["OrderOutgoing"] | null;
       people: components["schemas"]["OrderPeople"];
       /**
        * Phase
@@ -10293,6 +10533,8 @@ export interface components {
        * Format: date-time
        */
       due: string;
+      /** Held */
+      held?: string | null;
       /** Moved From */
       moved_from: string | null;
       /** Printify Ships At */
@@ -10409,6 +10651,103 @@ export interface components {
        * @default []
        */
       versions: components["schemas"]["Version"][];
+    };
+    /**
+     * OutboxClaim
+     * @description A message the extension may now send, once.
+     */
+    OutboxClaim: {
+      /**
+       * Claim
+       * @description What the report on it repeats.
+       */
+      claim: string;
+      send: components["schemas"]["OutboxSend"];
+    };
+    /** OutboxFailed */
+    OutboxFailed: {
+      /** Claim */
+      claim: string;
+      /**
+       * Error
+       * @description What went wrong, in Etsy's words where the page had some.
+       */
+      error: string;
+      /**
+       * Maybe Sent
+       * @description It pressed Send but read nothing back: Etsy may have taken it.
+       * @default false
+       */
+      maybe_sent: boolean;
+    };
+    /**
+     * OutboxSend
+     * @description A message the seller approved, for the extension to send on Etsy.
+     */
+    OutboxSend: {
+      /**
+       * Attachments
+       * @description A proof's images, attached before the words.
+       */
+      attachments: components["schemas"]["ExtensionAttachment"][];
+      /**
+       * Conversation Id
+       * @description The buyer's conversation; ``None`` when the extension hasn't read one yet, so it starts
+       *     one from the order's *Message buyer*.
+       */
+      conversation_id: number | null;
+      /** Kind */
+      kind:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request");
+      /** Receipt */
+      receipt: number;
+      /**
+       * Ship By To
+       * @description With ``ship-by-extended``: the new date in epoch seconds, as Etsy's dialog writes it.
+       */
+      ship_by_to: number | null;
+      /**
+       * Since
+       * @description Epoch seconds: when these words were first approved. A seller message with them from
+       *     then on, with no failure shown on it, is this one already sent: a retry reads the
+       *     conversation before it presses Send.
+       */
+      since: number;
+      /**
+       * Text
+       * @description Exactly what to send; empty only with a ship-by date whose note is off.
+       */
+      text: string;
+    };
+    /**
+     * OutboxSent
+     * @description The approved message as the extension read it back from the conversation; no message
+     *     for a ship-by date Etsy took.
+     */
+    OutboxSent: {
+      /**
+       * At
+       * @description When Etsy shows it sent.
+       */
+      at?: string | null;
+      /** Claim */
+      claim: string;
+      /** Message Id */
+      message_id?: string | null;
+      /**
+       * Text
+       * @default
+       */
+      text: string;
     };
     /** PanelMessage */
     PanelMessage: {
@@ -12837,7 +13176,8 @@ export interface components {
     };
     /**
      * SendWatch
-     * @description The conversations to check this minute, for sends the extension couldn't see.
+     * @description The conversations to check this minute, for sends the extension couldn't see, and the
+     *     messages the seller approved for it to send.
      */
     SendWatch: {
       /** Conversations */
@@ -12847,6 +13187,11 @@ export interface components {
        * @description A watched order has no conversation known yet: check the inbox's newest threads.
        */
       new_conversation: boolean;
+      /**
+       * Outbox
+       * @default []
+       */
+      outbox: components["schemas"]["OutboxSend"][];
     };
     /** Sent */
     Sent: {
@@ -13269,6 +13614,16 @@ export interface components {
        */
       type: "photo" | "text" | "choice";
     };
+    /** SimShipByMove */
+    SimShipByMove: {
+      /** Note */
+      note: string;
+      /**
+       * To
+       * Format: date-time
+       */
+      to: string;
+    };
     /** SimVariant */
     SimVariant: {
       /** Colour */
@@ -13526,6 +13881,53 @@ export interface components {
        * @description US dollars the run may spend, retries for failed checks included.
        */
       max_spend?: number | string | null;
+    };
+    /**
+     * StepMessage
+     * @description What the Next step does about its message to the buyer, and the words for it: the order
+     *     page, the Orders row and the phone's swipe draw it and decide nothing.
+     */
+    StepMessage: {
+      /**
+       * Does
+       * @description ``review`` it at the timeline's end; ``hand_off`` to Etsy, when the order page drafted
+       *     nothing; ``wait`` while an approved one is on its way; ``settle`` one that failed for good.
+       * @enum {string}
+       */
+      does: "review" | "hand_off" | "wait" | "settle";
+      /**
+       * Error
+       * @description Why a message that failed for good didn't go.
+       */
+      error: string | null;
+      /**
+       * Kind
+       * @description The message to send, or the approved one on its way or failed.
+       */
+      kind:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request")
+        | null;
+      /**
+       * Review
+       * @description The Next card's button to the message at the timeline's end, *Review the proof*: for a
+       *     message the step sends, to review or to settle. ``None`` where the step keeps its own
+       *     buttons.
+       */
+      review: string | null;
+      /**
+       * Says
+       * @description Where an approved message has got to, in a line: *Approved, sending soon*.
+       */
+      says: string | null;
     };
     /** StickerBody */
     StickerBody: {
@@ -16692,6 +17094,132 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  claim_outbox_api_extension_outbox__receipt__claim_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OutboxClaim"];
+        };
+      };
+      /** @description The order has no approved message waiting, or it wasn't claimed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  outbox_failed_api_extension_outbox__receipt__failed_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OutboxFailed"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The order has no approved message waiting, or it wasn't claimed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  outbox_sent_api_extension_outbox__receipt__sent_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OutboxSent"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The order has no approved message waiting, or it wasn't claimed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -20042,6 +20570,108 @@ export interface operations {
       };
     };
   };
+  approve_message_api_orders__receipt__outbox_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Approval"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The extension is sending the order's message */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order has no such message to send now */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  cancel_message_api_orders__receipt__outbox_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The extension is sending the order's message */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   print_anyway_api_orders__receipt__print_anyway_post: {
     parameters: {
       query?: never;
@@ -22396,6 +23026,7 @@ export interface operations {
           | "extra_revision_requested"
           | "reply_to_read"
           | "asking"
+          | "send_failed"
           | "ship_by_risk"
           | "blocked"
           | "summary"
@@ -22866,6 +23497,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  move_ship_by_api_simulator_conversations__receipt__ship_by_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SimShipByMove"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SimMessageOut"];
+        };
+      };
+      /** @description No such receipt or conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

@@ -40,6 +40,12 @@ export function sendMessage(receipt: number, sender: Sender, text: string, files
   );
 }
 
+/** Etsy's *Update ship by date*: the date moves and the note goes to the buyer. */
+export function moveShipBy(receipt: number, to: string, note: string) {
+  const route = "/api/simulator/conversations/{receipt}/ship-by";
+  return dataOf(client.POST(route, { ...receiptPath(receipt), body: { to, note } }));
+}
+
 export async function markConversations(receipts: number[], unread: boolean): Promise<void> {
   await client.POST("/api/simulator/conversations/mark", { body: { receipts, unread } });
 }
