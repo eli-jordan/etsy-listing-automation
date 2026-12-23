@@ -6,13 +6,13 @@
     <title>Buyer messages, Platen</title>
     <meta
       name="description"
-      content="Platen drafts the message each order needs next. The seller reads it, edits it and approves it, and it goes out in the shop's Etsy conversation with the buyer."
+      content="Platen drafts the message each order needs next. The seller reads it, changes what needs changing and approves it. No buyer gets a message the seller hasn't agreed to."
     />
     <meta name="theme-color" content="#9ccbff" />
     <meta property="og:title" content="Buyer messages, Platen" />
     <meta
       property="og:description"
-      content="Platen drafts the message each order needs next. The seller reads it, edits it and approves it, and it goes out in the shop's Etsy conversation with the buyer."
+      content="Platen drafts the message each order needs next. The seller reads it, changes what needs changing and approves it. No buyer gets a message the seller hasn't agreed to."
     />
     <meta property="og:type" content="website" />
     <meta
@@ -61,10 +61,10 @@
         <div class="wrap main">
           <div class="f-copy">
             <p class="f-name">Buyer messages</p>
-            <h1 class="reg">Drafted for you. Sent when you say so.</h1>
+            <h1 class="reg">Drafted for you. Approved by you.</h1>
             <p class="lead">
-              Platen drafts the message each order needs next. The seller reads it, edits it and
-              approves it, and it goes out in the shop's Etsy conversation with the buyer.
+              Platen drafts the message each order needs next. The seller reads it, changes what
+              needs changing and approves it. No buyer gets a message the seller hasn't agreed to.
             </p>
           </div>
           <div class="f-tee">
@@ -161,13 +161,13 @@
             </p>
             <p class="bubble">He looks perfect! Print it please</p>
             <p class="fine">Read as an approval. The order moved on to printing.</p>
-            <p class="bubble me draft">
+            <p class="bubble me draft" data-draft>
               Good news, Biscuit is on the way. Here is your tracking link.
             </p>
             <div class="win-head flush">
               <span class="fine" data-state aria-live="polite"
-                >Draft. Nothing goes until the seller presses Send.</span
-              ><button class="act" data-send type="button">Send</button>
+                >Draft. The seller hasn't approved it yet.</span
+              ><button class="act" data-approve type="button">Approve</button>
             </div>
           </div>
         </div>
@@ -186,12 +186,14 @@
               <p>It's the last entry, with its pictures attached.</p>
             </li>
             <li>
-              <h3>Press Send</h3>
-              <p>From the computer or the phone.</p>
+              <h3>Change it or approve it</h3>
+              <p>The seller can edit every word, on the computer or the phone.</p>
             </li>
             <li>
-              <h3>Know it went</h3>
-              <p>Platen calls a message sent only once it's in the conversation.</p>
+              <h3>Open it on Etsy</h3>
+              <p>
+                The seller can copy the message, open the conversation on Etsy and send it there.
+              </p>
             </li>
           </ol>
         </section>
@@ -200,10 +202,7 @@
           <div class="points">
             <div>
               <h3>Nothing goes by itself</h3>
-              <p>
-                Each message needs the seller's approval of those exact words, and one approval
-                sends once.
-              </p>
+              <p>Each message needs the seller's agreement to those exact words.</p>
             </div>
             <div>
               <h3>The right buyer</h3>
@@ -381,7 +380,6 @@
               <li><a href="../features/mockups.html">Mockups</a></li>
               <li><a href="../features/image-editor.html">Image editor</a></li>
               <li><a href="../features/search-wording.html">Search wording</a></li>
-              <li><a href="../features/design-research.html">Design research</a></li>
               <li><a href="../features/custom-orders.html">Custom orders</a></li>
               <li><a href="../features/buyer-messages.html">Buyer messages</a></li>
               <li><a href="../features/orders.html">Orders</a></li>

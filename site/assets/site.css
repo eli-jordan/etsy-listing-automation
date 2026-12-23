@@ -874,13 +874,6 @@ main {
 .swatches button[aria-pressed="true"] {
   box-shadow: 0 0 0 4px var(--ink);
 }
-.bar {
-  height: 16px;
-  border-radius: 4px;
-  background: var(--c, var(--cobalt));
-  width: calc(var(--v) * 1%);
-  min-width: 6px;
-}
 .bubble {
   background: #e5e2ff;
   border-radius: 16px 16px 16px 4px;
@@ -1066,10 +1059,6 @@ main {
 .foot-row {
   margin: 22px 0 0;
 }
-.q {
-  width: 26%;
-}
-
 /* Text pages */
 .doc-hero {
   padding-block: 40px 60px;
@@ -1234,9 +1223,6 @@ main {
   .layers3d svg > text,
   .layers3d svg > path {
     display: none;
-  }
-  .q {
-    width: 19%;
   }
   .win .tbl,
   .win .tbl .act {
