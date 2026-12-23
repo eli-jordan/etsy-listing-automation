@@ -11448,7 +11448,8 @@ export interface components {
     PostingSettings: {
       /**
        * Account Time Zone
-       * @description The Pinterest account's zone, which reads the CSV's publish dates.
+       * @description The zone of the publish dates the agent compares with what Pinterest shows (verify and
+       *     readback). The CSV itself is always in UTC.
        * @default America/New_York
        */
       account_time_zone: string;

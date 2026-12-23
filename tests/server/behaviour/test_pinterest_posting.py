@@ -254,7 +254,7 @@ def test_the_upload_s_csv_and_media_list(world: World) -> None:
 
     text = (world.run() / "upload-1.csv").read_text(encoding="utf-8")
     [row] = list(csv.DictReader(io.StringIO(text)))
-    publish = (T0 + DAY).astimezone(EASTERN).replace(tzinfo=None).isoformat()
+    publish = (T0 + DAY).astimezone(UTC).replace(tzinfo=None).isoformat()
     assert row["Title"] == "Hiking Shirt 1"
     assert row["Media URL"] == f"{PAGES}media/{WEEK.isoformat()}/{_id(1)}.jpg"
     assert row["Publish date"] == publish
