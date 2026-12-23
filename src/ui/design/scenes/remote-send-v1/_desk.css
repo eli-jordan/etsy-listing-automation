@@ -1,0 +1,137 @@
+/* Send from your phone, on the desktop: the app shell with the review beside or over the page. */
+
+.rs-desk {
+  flex-direction: row;
+}
+.rs-desk .sidebar {
+  height: 100%;
+  position: relative;
+}
+.rs-desk__logo {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+}
+.rs-badge--inline {
+  position: static;
+  min-width: 20px;
+}
+.rs-desk__main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rs-desk__page {
+  padding: var(--space-6) var(--space-8);
+}
+.rs-desk__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+}
+.rs-desk__cols {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: var(--space-6);
+}
+.rs-desk__col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* A: the review as a dialog over the order */
+.rs-desk__dialog {
+  position: absolute;
+  top: 40px;
+  bottom: 40px;
+  left: 50%;
+  width: 640px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--color-bg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.rs-desk__dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--color-divider);
+}
+.rs-desk__dialog-foot {
+  padding-bottom: var(--space-4);
+}
+
+/* B and C: a list beside the open item */
+.rs-desk__split,
+.rs-desk__three {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+}
+.rs-desk__three {
+  grid-template-columns: 320px 1fr 260px;
+}
+.rs-desk__queue {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--color-divider);
+}
+.rs-desk__review {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.rs-desk__review-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--color-divider);
+}
+.rs-desk__review .rs-scroll {
+  padding-inline: var(--space-6);
+}
+.rs-desk__review .rs-msg {
+  max-width: 70%;
+}
+.rs-desk__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  border-left: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+.rs-item--on,
+.rs-item--on:hover {
+  background: var(--color-accent-100);
+}
+.rs-kbd {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--color-divider);
+  font: 600 var(--text-2xs) / 16px var(--font-body);
+  color: var(--ink-soft);
+}
+.rs-kbd--on {
+  border-color: color-mix(in srgb, var(--color-bg) 50%, transparent);
+  color: var(--color-bg);
+}

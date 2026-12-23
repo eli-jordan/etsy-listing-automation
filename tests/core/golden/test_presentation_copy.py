@@ -20,7 +20,7 @@ from typing import Any
 
 from pydantic import JsonValue, TypeAdapter
 
-from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
 from etsy_listings.core.config.follow_ups import (
     DELIVERY_WAIT,
     REPLY_WAIT,
@@ -80,6 +80,7 @@ def _show(
     status: Status,
     settings: CustomDesignsSettings = SETTINGS,
     currency: str = "NOK",
+    asked: BuyerMessageKind | None = None,
     **fields: object,
 ) -> dict[str, Any]:
     """``fields`` on the custom part, or on the order for the order's own (plan P2)."""
@@ -87,9 +88,8 @@ def _show(
     order = LENA.model_copy(update=shared)
     custom = {k: v for k, v in fields.items() if k not in shared}
     part = custom_part(status, **custom)
-    return present(part, settings, shop_currency=currency, shared=order).model_dump(
-        mode="json", exclude_defaults=True
-    )
+    shown = present(part, settings, shop_currency=currency, shared=order, asked=asked)
+    return shown.model_dump(mode="json", exclude_defaults=True)
 
 
 def _blocked(cause: BlockCause, detail: str, resume: Status, **reason: Any) -> dict[str, Any]:
@@ -163,6 +163,10 @@ ORDER_STATUSES: Scenarios = {
     ),
     "a photo too dark to use": lambda: _show(
         "needs_photo", photo_problem="Half of Maple's face is in shadow."
+    ),
+    "a new photo asked for": lambda: _show("needs_photo", asked="photo-request"),
+    "an extra revision priced": lambda: _show(
+        "extra_revision_requested", asked="extra-revision-price", revisions_used=3
     ),
     "generating a revision": lambda: _show("generating", proofs_sent=_sent_proofs(1)),
     "blocked on the print file while finishing": lambda: _blocked(
