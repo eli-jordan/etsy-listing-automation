@@ -815,6 +815,8 @@ def test_a_handle_drags_image_seven_to_the_front_and_the_video_stays_second(
     assert _rows(page).nth(0).locator(".video-mark").count() == 0
 
     _handle(page, 6).scroll_into_view_if_needed()
+    # Clear of the screen's edges, where a drag scrolls the page: further on a busy machine.
+    page.evaluate("scrollBy(0, 100)")
     start = _centre(_handle(page, 6))
     first = _rows(page).nth(0).bounding_box()
     # The dragged row's centre goes above the first row's: it lands first.
