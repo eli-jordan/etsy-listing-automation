@@ -164,7 +164,8 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
         page.get_by_role("list", name="Sections").wait_for(state="visible")
 
     page.get_by_role("button", name="Deploy changes").tap()
-    page.wait_for_url("**/listings/take-a-hike/deploy")
+    # The deploy screen's own address gives way to its run's as soon as that starts.
+    page.wait_for_url(re.compile(r"/listings/deploy/[^/?]+\?listing=take-a-hike$"))
 
 
 def test_the_section_rows_sit_flush_and_tight_as_the_prototype_drew_them(phone_page) -> None:
