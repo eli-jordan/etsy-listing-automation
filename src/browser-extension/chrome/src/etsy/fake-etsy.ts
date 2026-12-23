@@ -90,7 +90,7 @@ export function fakeOrderPage(answer: Answer = "posts"): FakeEtsy {
     const el = event.target as HTMLElement;
     if (el.getAttribute("aria-label") === "Order actions") the("#drawer-menu").replaceChildren(clone("drawer-items"));
     else if (el.getAttribute("role") === "menuitem") the("#wt-modal-container").replaceChildren(clone("dialog"));
-    else if (pressed(event, "Message buyer")) drawer().replaceChildren(clone("drawer-compose"));
+    else if (pressed(event, "Message buyer") || pressed(event, "Reply")) drawer().replaceChildren(clone("drawer-compose"));
     else if (pressed(event, "Send") && drawer().contains(el)) {
       etsy.presses++;
       const words = the<HTMLTextAreaElement>("textarea", drawer()).value;
