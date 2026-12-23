@@ -337,6 +337,19 @@ describe("a buyer's first message", () => {
     expect(outcome).toEqual({ ok: true, message: null, messages: [] });
   });
 
+  it("waits for the drawer's button, which Etsy shows after the order's row", async () => {
+    etsy = fakeOrderPage();
+    const drawerPanel = document.querySelector(".order-drawer")!;
+    const messages = document.querySelector("#drawer-messages")!;
+    messages.remove();
+    setTimeout(() => drawerPanel.append(messages), 30);
+
+    const outcome = await run(drawer());
+
+    expect(etsy.sent).toEqual([TEXT]);
+    expect(outcome).toEqual({ ok: true, message: null, messages: [] });
+  });
+
   it("sends nothing for an order the page doesn't show", async () => {
     etsy = fakeOrderPage();
 

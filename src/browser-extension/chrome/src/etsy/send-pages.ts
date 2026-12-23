@@ -125,8 +125,14 @@ export function inOrderDrawer(
   return {
     unconfirmed: "Send was pressed, but Etsy's reply box stayed open.",
     async find() {
-      scope = await waitFor(() => orderScope(doc, receipt), { timeoutMs: 20_000, ...timing });
-      return scope && messageBuyer(scope) ? null : NO_MESSAGE_BUYER;
+      // Etsy shows the order's row before its drawer, and the drawer before its button (about
+      // 0.2 s each on 2026-12-23), so wait for the button, not the first scope.
+      scope = await waitFor(() => {
+        const order = orderScope(doc, receipt);
+        return order && messageBuyer(order) ? order : null;
+      }, { timeoutMs: 20_000, ...timing });
+      if (scope) return null;
+      return orderScope(doc, receipt) ? NO_MESSAGE_BUYER : `Etsy's page didn't show order #${receipt}, so nothing was sent.`;
     },
     shown: () => null,
     async fill() {
