@@ -302,3 +302,16 @@ def test_nothing_holds_the_date_with_no_message_approved(workspace: Workspace) -
         None,
         None,
     )
+
+
+def test_a_proof_with_several_versions_to_pick_from_is_reviewed_by_name(
+    workspace: Workspace,
+) -> None:
+    at = NOW - timedelta(days=6)
+    store = OrderStore(workspace)
+    advance_to(store, RECEIPT, "proof_ready", at=at, versions=2, picked="v2")
+
+    message = _message(workspace)
+
+    assert message is not None
+    assert message.review == "Review Candidate B"

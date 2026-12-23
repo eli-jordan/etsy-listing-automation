@@ -164,7 +164,7 @@ class DesignTools(_Frozen):
     can_edit: bool
     can_generate: bool
     can_pick: bool
-    """The version strip picks the proof: only while a proof is being chosen."""
+    """The seller picks the proof's version: only while a proof is being chosen."""
     revision_line: str
     """The Design editor's footer: what sending the result costs in revisions."""
 
@@ -181,6 +181,12 @@ class Presentation(_Frozen):
     version_labels: dict[str, str]
     """Version id → its name on the page: Candidate A, B… until the first proof, then the
     version the buyer saw is Revision 0 and each made after it counts up."""
+    send_labels: dict[str, str] = {}
+    """Version id → the Next card's button when that version is the current one: which goes, and
+    to whom. Empty unless the seller has more than one to pick from."""
+    review_labels: dict[str, str] = {}
+    """Version id → the same button while the order page has drafted the message, which it leads
+    to."""
 
 
 _GENERATING_NOW = NextAction(label="Generating…", does="wait")
@@ -219,6 +225,8 @@ def present(
         next=card,
         tools=_tools(order, settings),
         version_labels=_version_labels(order),
+        send_labels=_send_labels(order, name),
+        review_labels=_review_labels(order),
     )
 
 
@@ -277,15 +285,15 @@ def _revision_line(order: CustomPart, settings: CustomDesignsSettings) -> str:
     if not order.proofs_sent:
         return "Free until the first proof is sent."
     left = transitions.revisions(order, settings)
-    uses = f"Sending the result uses revision {left.next}"
     if left.next_is_free:
-        return f"{uses} of {left.free} free."
-    if left.next_is_first_extra:
-        return f"{uses}, the first past the {left.free} free, at no extra cost."
-    return f"{uses}, past the {left.free} free."
+        return f"Sending the result uses {left.next} of {left.free} free revisions."
+    past = f"Sending the result goes past the {left.free} free revisions"
+    return f"{past}, at no extra cost." if left.next_is_first_extra else f"{past}."
 
 
 def _version_labels(order: CustomPart) -> dict[str, str]:
+    """A version's number is its own: it counts the versions made, not the revisions sent, which
+    a card counts in words that name no version."""
     first = order.proofs_sent[0] if order.proofs_sent else None
     labels: dict[str, str] = {}
     candidates = revisions = 0
@@ -301,6 +309,21 @@ def _version_labels(order: CustomPart) -> dict[str, str]:
         )
         candidates += 1
     return labels
+
+
+def _to_pick_from(order: CustomPart) -> dict[str, str]:
+    """Each version's name while the seller has more than one to pick from."""
+    labels = _version_labels(order)
+    several = len(labels) > 1 and transitions.allows(order, "version_picked")
+    return labels if several else {}
+
+
+def _send_labels(order: CustomPart, name: str) -> dict[str, str]:
+    return {version: f"Send {label} to {name}" for version, label in _to_pick_from(order).items()}
+
+
+def _review_labels(order: CustomPart) -> dict[str, str]:
+    return {version: f"Review {label}" for version, label in _to_pick_from(order).items()}
 
 
 def _label(order: CustomPart) -> str:
@@ -355,19 +378,20 @@ def _generating_card(order: CustomPart, _name: str, _settings: CustomDesignsSett
 
 
 def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) -> NextCard:
+    named = _send_labels(order, name).get(order.current_version or "")
     if not order.proofs_sent:
         return NextCard(
             title=f"Pick the design for {_possessive(name)} proof",
             body="Pick a version and check the mockup, then review the message that goes with "
             "both images. Once you press Send, Chrome sends it on Etsy.",
-            primary=NextAction(label="Send proof for approval", does="etsy"),
+            primary=NextAction(label=named or "Send proof for approval", does="etsy"),
             secondary=[NextTool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
         )
     left = transitions.revisions(order, settings)
-    revision, free, first_extra = left.next, left.free, left.next_is_first_extra
+    free = left.free
     if left.next_is_free:
-        uses = f"Sending it uses {revision} of {_possessive(name)} {free} free revisions."
-    elif first_extra:
+        uses = f"Sending it uses {left.next} of {_possessive(name)} {free} free revisions."
+    elif left.next_is_first_extra:
         uses = (
             f"{name} has used the {free} free revisions. The message says this one comes at no "
             "additional cost, but further revisions will cost extra."
@@ -375,9 +399,9 @@ def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) ->
     else:
         uses = f"{name} has used the {free} free revisions, so this one is extra."
     return NextCard(
-        title=f"Check revision {revision}, then send it to {name}",
-        body=f"Revision {revision} answers {_possessive(name)} change request. {uses}",
-        primary=NextAction(label=f"Send revision {revision} for approval", does="etsy"),
+        title=f"Check the revision, then send it to {name}",
+        body=f"It answers {_possessive(name)} change request. {uses}",
+        primary=NextAction(label=named or "Send the revision for approval", does="etsy"),
         secondary=[_EDIT_AGAIN, _ADJUST_MOCKUP],
     )
 

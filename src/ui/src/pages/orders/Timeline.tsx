@@ -52,15 +52,18 @@ const ICON_KIND: Record<string, string> = {
 };
 const ICON_OTHER = "bg-neutral-200 text-base text-ink-muted";
 
-/** Where the timeline sits: the desktop's side panel (a fixed height once a narrow window
- * stacks it), or a phone's page, at its full length. */
+/** Where the timeline sits: the desktop's side column, down to the window's edge (a fixed height
+ * once a narrow window stacks it), or a phone's page, at its full length. */
 type TimelinePlace = "desktop" | "phone";
 
 const SCROLL: Record<TimelinePlace, string> = {
   desktop:
-    "min-h-[min(360px,55vh)] flex-1 [@media(max-width:1100px)]:h-[420px] [@media(max-width:1100px)]:flex-none",
+    "h-[420px] two-columns:h-auto two-columns:min-h-[min(360px,55vh)] two-columns:flex-1 two-columns:pb-4",
   phone: "",
 };
+
+/** An order with nothing to press in its timeline still scrolls from the keyboard. */
+const KEYBOARD_SCROLL = { role: "region", "aria-label": "Timeline entries", tabIndex: 0 };
 
 function isMessage(entry: TimelineEntry): boolean {
   return entry.kind === "buyer_message" || entry.kind === "seller_message";
@@ -101,11 +104,13 @@ function TimelineItem({
   entry,
   receipt,
   rerun,
+  versionLabels,
   delivered,
 }: {
   entry: TimelineEntry;
   receipt: number;
   rerun: boolean;
+  versionLabels: Record<string, string>;
   delivered: Delivered;
 }) {
   const sent = delivered.get(entry.id);
@@ -114,7 +119,7 @@ function TimelineItem({
   const [open, setOpen] = useState<number | null>(null);
   const [actualSize, setActualSize] = useState(false);
   const pictures: (LightboxItem & { thumbnail: string; alt: string })[] = [
-    ...versions.map((id) => ({ path: `versions/${id}.png`, alt: id })),
+    ...versions.map((id) => ({ path: `versions/${id}.png`, alt: versionLabels[id] ?? id })),
     ...photos,
   ].map(({ path, alt }) => {
     const thumbnail = orderImageUrl(receipt, path, "thumbnail");
@@ -282,6 +287,7 @@ export function Timeline({
   receipt,
   conversationId,
   rerun,
+  versionLabels,
   place,
   delivered = [],
   outgoing = null,
@@ -290,6 +296,8 @@ export function Timeline({
   receipt: number;
   conversationId: number | null | undefined;
   rerun: boolean;
+  /** Version id → its name on the page. */
+  versionLabels: Record<string, string>;
   place: TimelinePlace;
   delivered?: OrderPage["delivered"];
   outgoing?: ReactNode;
@@ -315,7 +323,7 @@ export function Timeline({
 
   return (
     <>
-      <div className="flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px]">
+      <div className="@container flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px]">
         <h2 className="m-0 font-heading text-lg [font-weight:var(--font-heading-weight)]">
           Timeline
         </h2>
@@ -331,14 +339,18 @@ export function Timeline({
             href={etsyConversationUrl(thread)}
             target="_blank"
             rel="noreferrer"
+            aria-label="Open conversation on Etsy"
           >
-            <ArrowSquareOutIcon aria-hidden="true" /> Open conversation on Etsy
+            <ArrowSquareOutIcon aria-hidden="true" />{" "}
+            <span className="@max-[450px]:hidden">Open conversation on Etsy</span>
+            <span className="hidden @max-[450px]:inline">Conversation</span>
           </a>
         )}
       </div>
       <div
         className={`ox-tl-scroll relative flex flex-col overflow-auto pr-[4px] ${SCROLL[place]}`}
         data-testid="timeline-scroll"
+        {...(place === "desktop" && KEYBOARD_SCROLL)}
         ref={scroller}
         onScroll={(e) => setOlder(olderHidden(e.currentTarget))}
       >
@@ -358,6 +370,7 @@ export function Timeline({
                     entry={entry}
                     receipt={receipt}
                     rerun={rerun}
+                    versionLabels={versionLabels}
                     delivered={sent}
                   />
                 ))}

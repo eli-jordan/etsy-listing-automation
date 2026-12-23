@@ -62,7 +62,7 @@ export function PositionNote({ note }: { note: Positioning["note"] }) {
   if (note === null) return null;
   return (
     <span
-      className={note.warn ? "text-sm font-semibold text-warning-ink" : "text-sm text-neutral-600"}
+      className={note.warn ? "text-sm font-semibold text-warning-ink" : "text-sm text-ink-faint"}
     >
       {note.text}
     </span>

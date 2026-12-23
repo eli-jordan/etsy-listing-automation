@@ -223,8 +223,8 @@ function AutoSwitch({
 
 const REASONS = [
   { key: "seasonal", label: "Seasonal", color: "var(--color-accent-600)" },
-  { key: "new", label: "New", color: "var(--color-accent-2-600)" },
-  { key: "best", label: "Best sellers", color: "var(--color-neutral-600)" },
+  { key: "new", label: "New", color: "var(--color-accent-2-700)" },
+  { key: "best", label: "Best sellers", color: "var(--color-neutral-700)" },
 ] as const;
 
 /** The spec's default split; the server always sends one, but its schema leaves it optional. */

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-import time
 from io import BytesIO
 from pathlib import Path
 from typing import Literal
@@ -73,26 +72,28 @@ def test_a_request_that_missed_the_tile_just_before_it_was_stored_gets_the_same_
     assert _tile_now(tmp_path) == stored[0]
 
 
+@pytest.mark.parametrize(("first", "second"), [("editor", "tile"), ("tile", "editor")])
 def test_an_editor_and_a_tile_asked_at_once_encode_the_scene_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: _Shrunk, second: _Shrunk
 ) -> None:
-    identity = "sha256:single-flight"
-    lookups: list[_Shrunk] = []
+    identity = f"sha256:single-flight-{first}"
+    composing, second_missed = threading.Event(), threading.Event()
     encodes: list[_Shrunk] = []
     cached, encode = scene_responses._cached_shrunk, scene_responses._encode_shrunk_webp
 
     def looking(scope: str, wanted: str, scale: _Shrunk, cache_dir: Path | None) -> bytes | None:
-        lookups.append(scale)
-        return cached(scope, wanted, scale, cache_dir)
+        found = cached(scope, wanted, scale, cache_dir)
+        if scale == second:
+            second_missed.set()
+        return found
 
     def encoding(*args, scale: _Shrunk, **kwargs) -> bytes:
         encodes.append(scale)
         return encode(*args, scale=scale, **kwargs)
 
     def slow_png() -> bytes:
-        deadline = time.monotonic() + 5
-        while len(lookups) < 3 and time.monotonic() < deadline:
-            time.sleep(0.01)
+        composing.set()
+        assert second_missed.wait(5)
         return _scene_png()
 
     monkeypatch.setattr(scene_responses, "_cached_shrunk", looking)
@@ -102,16 +103,14 @@ def test_an_editor_and_a_tile_asked_at_once_encode_the_scene_once(
     def ask(scale: _Shrunk) -> None:
         answers[scale] = scene_responses._shrunk_webp(identity, slow_png, tmp_path, scale=scale)
 
-    editor = threading.Thread(target=ask, args=("editor",))
-    editor.start()
-    while not lookups:
-        time.sleep(0.01)
-    tile = threading.Thread(target=ask, args=("tile",))
-    tile.start()
-    editor.join(10)
-    tile.join(10)
+    asked = [threading.Thread(target=ask, args=(scale,)) for scale in (first, second)]
+    asked[0].start()
+    assert composing.wait(5)
+    asked[1].start()
+    for thread in asked:
+        thread.join(10)
 
-    assert encodes == ["editor"]
+    assert encodes == [first]
     stored = scene_responses.cached_webp_response(identity, scale="tile", cache_dir=tmp_path)
     assert stored is not None
     assert answers["tile"] == bytes(stored.body)

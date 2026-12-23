@@ -141,7 +141,8 @@ from preparation evidence that covers every allowed pose.
   spike: 0.9–5.8 s per fit). Fits are durable, content-addressed artifacts
   keyed by template, placement, evidence identity, posed quad and inference
   settings, so listings with identical positions share one, and any fit can be
-  rebuilt from evidence. Fits no listing references are pruned with the cache:
+  rebuilt from evidence. Fits that no listing and no
+  open order's own mockup references are pruned with the cache:
   at server startup and whenever background scene warming finishes, never
   while a fit is being written or used.
 - **When coverage runs.** A completed preparation queues the template's

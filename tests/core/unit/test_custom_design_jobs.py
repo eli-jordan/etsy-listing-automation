@@ -97,6 +97,7 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
     clients = FakeClients()
     clients.cli_host = agent.host()
     jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}
+    before = set(threading.enumerate())
 
     jobs["design_runs"].run()
 
@@ -108,6 +109,14 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
     assert agent.sent == [("start", THREAD)]
     assert order_runs(store.workspace, 1)[0].id == record.id
     assert order_runs(store.workspace, 1)[0].state == "asking"
+
+    # Left alone, the run's thread looks again in five seconds, when this folder is gone.
+    started = set(threading.enumerate()) - before
+    [watch] = [t for t in started if t.name == f"design-run-{record.id}"]
+    transitions.cancelled(store, 1, at=NOW)
+    jobs["design_runs"].run()
+    watch.join(timeout=10)
+    assert not watch.is_alive()
 
 
 PRINTIFY_SHOP_ID = 28877318

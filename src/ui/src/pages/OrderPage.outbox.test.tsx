@@ -44,6 +44,7 @@ const going = (overrides: Partial<OrderOutgoing> = {}): OrderOutgoing => ({
   error: null,
   maybe_sent: false,
   retry_at: null,
+  version: null,
   attachments: [],
   ...overrides,
 });

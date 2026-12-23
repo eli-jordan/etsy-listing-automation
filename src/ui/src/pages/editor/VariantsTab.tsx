@@ -352,8 +352,10 @@ export function VariantsTab({
         </div>
       </fieldset>
 
-      <div className="variants-preview">
-        <div className="preview-stage preview-stage--large">{stage}</div>
+      <div className="variants-preview sticky top-[16px]">
+        <div className="preview-stage preview-stage--large min-h-[min(420px,calc(100vh-242px))]">
+          {stage}
+        </div>
         {printsCard}
         <p className="variants-preview__hint">
           Click a colour to preview it — helps judge whether it suits the design.

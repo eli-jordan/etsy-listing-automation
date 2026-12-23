@@ -7,6 +7,7 @@ import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router-dom";
 import { workspaceQuery } from "../api/queries";
+import { JumpButton } from "../jump/JumpButton";
 import "../pages/admin/backup/backup.css";
 import { useOrderList } from "../pages/orders/useOrderList";
 import "../pages/orders/orders.css";
@@ -76,6 +77,7 @@ export function AppShell() {
           </NavLink>
         }
       >
+        {!isPhone && <JumpButton />}
         <nav className="sidebar__nav">
           <NavLink to="/" end className={navClass}>
             <svg

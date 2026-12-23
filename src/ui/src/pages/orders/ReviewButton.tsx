@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useIsPhone } from "../../phone/usePhone";
+import { Steady } from "./Steady";
 import { Drafting, scrollToOutgoing, type ShipByDraft } from "./review";
 
 /** Keeps the ship-by note the order page's cards put at the timeline's end. */
@@ -9,15 +10,18 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
 }
 
 /** The Next card's main button, to the message at the timeline's end, in the words the server
- * gave it: liquid glass on a phone, the app's own on a computer. `error` says why a message
- * the seller approved didn't go. */
+ * gave it: liquid glass on a phone, the app's own on a computer. `others` is what picking
+ * another version would make it say; `error` says why a message the seller approved didn't
+ * go. */
 export function ReviewButton({
   label,
+  others = [],
   error,
   disabled,
   onPress = scrollToOutgoing,
 }: {
   label: string;
+  others?: readonly string[];
   error?: string | null;
   disabled?: boolean;
   onPress?: () => void;
@@ -31,7 +35,7 @@ export function ReviewButton({
         disabled={disabled}
         onClick={() => onPress()}
       >
-        {label} ↓
+        <Steady text={`${label} ↓`} others={others.map((other) => `${other} ↓`)} />
       </button>
       {error && <p className="m-0 text-sm text-danger">{error}</p>}
     </>

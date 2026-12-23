@@ -366,7 +366,7 @@ def test_the_first_change_request_past_the_free_revisions_is_still_made(
 
     assert _shown(client) == ("awaiting_review", "Review revision")
     assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["edit"]
-    assert "Revision 3 past the 2 free, at no extra cost" in (_read_action(store) or "")
+    assert "Past the 2 free revisions, at no extra cost" in (_read_action(store) or "")
     message = _panel(client)["message"]
     assert message["kind"] == "extra-revised-proof"
     assert "no additional cost, but further revisions will cost extra" in message["text"]

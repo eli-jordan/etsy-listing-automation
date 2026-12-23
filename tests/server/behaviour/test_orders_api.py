@@ -430,6 +430,25 @@ def test_picking_a_version_makes_it_current_for_the_proof(
     assert store.require_custom(RECEIPT).current_version == "v2"
 
 
+def test_the_page_and_its_row_name_the_version_picked_last(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store, "awaiting_review")
+
+    for version in ("v1", "v2", "v1"):
+        page = client.post(
+            f"/api/orders/{RECEIPT}/current-version", json={"version": version}
+        ).json()
+
+    [row] = client.get("/api/orders").json()["orders"]
+    assert page["next_step"]["primary"]["label"] == "Send Candidate A to Ana"
+    assert row["next_step"]["primary"]["label"] == "Send Candidate A to Ana"
+    assert page["custom"]["presentation"]["send_labels"] == {
+        "v1": "Send Candidate A to Ana",
+        "v2": "Send Candidate B to Ana",
+    }
+
+
 def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -665,6 +684,26 @@ def test_the_order_stream_says_when_the_conversation_grows(store: OrderStore) ->
         (seen, "changed", {"what": "conversation"})
     ]
     assert (done, quiet) == (False, [])
+
+
+def test_the_order_stream_tells_of_a_message_that_came_after_the_page_was_read(
+    store: OrderStore, client: TestClient
+) -> None:
+    """A page opened from a copy read ahead of time opens its stream well after that read, and
+    a message isn't in the log ``Last-Event-ID`` replays."""
+    _order(store)
+    transitions.cancelled(store, RECEIPT, at=NOW)
+    _message(store, "buyer", "First")
+    page = client.get(f"/api/orders/{RECEIPT}").json()
+    opened = {"Last-Event-ID": str(len(page["timeline"]))}
+    heard = {"heard": page["conversation_entries"]}
+
+    before = client.get(f"/api/orders/{RECEIPT}/events", headers=opened, params=heard)
+    _message(store, "buyer", "Second", message_id="130220")
+    after = client.get(f"/api/orders/{RECEIPT}/events", headers=opened, params=heard)
+
+    assert before.text == ""
+    assert [f["event"] for f in _frames(after.text)] == ["changed"]
 
 
 def test_a_regular_order_s_stream_tells_its_page_of_a_new_fact(store: OrderStore) -> None:

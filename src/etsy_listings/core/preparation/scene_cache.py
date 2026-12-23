@@ -231,9 +231,9 @@ class RememberedDigests:
     """Pixel digests kept in ``.cache/cache.db`` with the file stamp each was computed for,
     so a scene viewed before a restart is found again without decoding (ADR-0078).
 
-    Only the Listing Images preview reads them, and it verifies each answer afterwards; the
-    render stage and deploy never do. Writing is safe from anywhere: an entry is only a digest
-    just computed at that stamp."""
+    Only previews and what draws them ahead read them, and the Listing Images preview verifies
+    each answer afterwards; the render stage and deploy never do. Writing is safe from anywhere:
+    an entry is only a digest just computed at that stamp."""
 
     def __init__(self, workspace: Workspace) -> None:
         self._workspace = workspace

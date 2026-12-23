@@ -74,7 +74,7 @@ def test_the_design_editor_runs_an_edit_and_its_version_becomes_current(
     page.goto(f"{calibrator_server}/orders/{orders.REVISION}")
     page.get_by_role("heading", name=f"#{orders.REVISION}").wait_for()
 
-    page.get_by_role("button", name="Edit design").click()
+    page.get_by_role("button", name="Refine Revision 1").click()
     editor = page.get_by_role("dialog", name="Design editor")
     notes = editor.get_by_label("Notes for the agent")
     assert notes.input_value() == "Can her eyes be greener like the photo?"

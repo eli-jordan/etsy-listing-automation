@@ -65,7 +65,7 @@ function State({ on, children }: { on: boolean; children: string }) {
       <Icon
         size={20}
         weight="bold"
-        className={`flex-none ${on ? "text-accent-2-700" : "text-neutral-600"}`}
+        className={`flex-none ${on ? "text-accent-2-700" : "text-ink-faint"}`}
         aria-hidden="true"
       />
       {children}

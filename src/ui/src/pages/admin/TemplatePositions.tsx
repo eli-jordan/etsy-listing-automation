@@ -79,7 +79,7 @@ export function TemplatePositions({
         >
           <div className="grid gap-[2px] font-semibold phone:grid-cols-[auto_minmax(0,1fr)] phone:items-baseline phone:gap-x-2">
             <span>{row.label}</span>
-            <span className="text-sm font-normal text-neutral-600">{row.hint}</span>
+            <span className="text-sm font-normal text-ink-faint">{row.hint}</span>
           </div>
           <div className={SLIDER}>
             <span className={SLIDER_VALUE} aria-hidden="true">

@@ -165,9 +165,7 @@ def _names(ids: set[str]) -> set[str]:
     return {node.rsplit("::", 1)[-1] for node in ids}
 
 
-def test_required_browser_selection_excludes_only_the_opt_in_style_snapshot(
-    tmp_path: Path,
-) -> None:
+def test_required_browser_selection_excludes_only_the_opt_in_tests(tmp_path: Path) -> None:
     root = ROOT
     args = shlex.split(_ci_poe_command("browser", "test"))
     required = _collected(root, tmp_path, *args[args.index("-m") :])
@@ -175,12 +173,15 @@ def test_required_browser_selection_excludes_only_the_opt_in_style_snapshot(
     check = shlex.split(_poe_command("test"))
     assert "-m" not in check
     default = _collected(root, tmp_path)
-    everything = _collected(root, tmp_path, "-m", "browser or capture")
+    everything = _collected(root, tmp_path, "-m", "browser or capture or speed")
     captured = _collected(root, tmp_path, "-m", "capture")
+    timed = _collected(root, tmp_path, "-m", "speed")
     assert required == default
-    assert "test_the_page_wears_the_organic_design_system" in _names(required)
+    assert "test_the_page_wears_the_design_system" in _names(required)
     assert _names(captured) == {STYLE_SNAPSHOT}
-    assert everything - required == captured
+    assert timed
+    assert {node.split("::")[0] for node in timed} == {"tests/browser/test_speed.py"}
+    assert everything - required == captured | timed
 
 
 def test_lint_runs_once_in_the_quality_job_and_the_test_matrix_only_tests() -> None:

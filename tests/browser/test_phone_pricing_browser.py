@@ -35,7 +35,7 @@ def _on_a_plan(root: Path) -> None:
 
 
 def test_pricing_picks_a_plan_by_name_over_a_row_per_size(
-    phone_page: Any, workspace_root: Path
+    phone_page: Any, workspace_root: Path, expect: Any
 ) -> None:
     page = phone_page
     _on_a_plan(workspace_root)
@@ -43,7 +43,8 @@ def test_pricing_picks_a_plan_by_name_over_a_row_per_size(
     page.get_by_role("heading", name="Pricing").wait_for(state="visible")
 
     plan = page.get_by_label("Pricing plan")
-    assert plan.locator("option:checked").inner_text() == f"medium-profit-{GARMENT} · 349–402 NOK"
+    chosen = f"medium-profit-{GARMENT} · 349–402 NOK"
+    expect(plan.locator("option:checked")).to_have_text(chosen)
     assert f"break-even-{GARMENT} · 282–336 NOK" in plan.inner_text()
 
     prices = page.get_by_role("group", name="Prices")

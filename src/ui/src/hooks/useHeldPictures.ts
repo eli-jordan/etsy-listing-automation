@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import { PRELOAD_CONCURRENCY } from "./usePreloadedPictures";
+
+/** About 25 MB decoded, at 900 px each. */
+export const MOST_HELD = 8;
+
+class HeldPictures {
+  private readonly held = new Map<string, HTMLImageElement>();
+  private waiting: string[] = [];
+  private loading = 0;
+
+  hold(urls: string[]) {
+    for (const [url, picture] of this.held) {
+      if (urls.includes(url)) continue;
+      this.held.delete(url);
+      // Ends its load, if it is still on its way.
+      picture.src = "";
+    }
+    this.waiting = urls.filter((url) => !this.held.has(url));
+    this.loadNext();
+  }
+
+  private loadNext() {
+    while (this.loading < PRELOAD_CONCURRENCY) {
+      const url = this.waiting.shift();
+      if (url === undefined) return;
+      const picture = new Image();
+      picture.fetchPriority = "low";
+      picture.src = url;
+      this.held.set(url, picture);
+      this.loading += 1;
+      const settled = () => {
+        this.loading -= 1;
+        this.loadNext();
+      };
+      picture.decode().then(settled, settled);
+    }
+  }
+}
+
+/** Keeps pictures the page may show next decoded, so showing one asks the server for nothing: one
+ * that is only in the browser's cache is checked with the server when its answer said `no-cache`,
+ * as every mockup's does. Loads them in order, a few at a time, and lets go of those no longer
+ * given. No page waits for them, and timings leave them out: they are in no document. */
+export function useHeldPictures(urls: readonly string[]): void {
+  const [pictures] = useState(() => new HeldPictures());
+  const key = urls.slice(0, MOST_HELD).join("\n");
+  useEffect(() => pictures.hold(key === "" ? [] : key.split("\n")), [pictures, key]);
+  useEffect(() => () => pictures.hold([]), [pictures]);
+}

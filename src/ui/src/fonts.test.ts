@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fontsSource from "./fonts.css?raw";
+import indexSource from "./index.css?raw";
 import mainSource from "./main.tsx?raw";
 
 const stylesheets = import.meta.glob<string>("./**/*.css", {
@@ -17,8 +18,21 @@ describe("the app's faces", () => {
   });
 
   it("are bundled for every family index.css names", () => {
-    for (const family of ["caprasimo", "figtree", "inter"]) {
+    for (const family of ["figtree", "inter", "zilla-slab"]) {
       expect(fontsSource).toContain(`@fontsource/${family}/`);
+    }
+  });
+
+  it("stand in for the heading face at its own size until it arrives", () => {
+    expect(indexSource).toContain('--font-heading: "Zilla Slab", "Zilla Slab Fallback"');
+    const standIns = fontsSource
+      .split("@font-face")
+      .filter((rule) => rule.includes('font-family: "Zilla Slab Fallback"'));
+    expect(standIns).not.toEqual([]);
+    for (const rule of standIns) {
+      expect(rule).toContain("size-adjust:");
+      expect(rule).toContain("ascent-override:");
+      expect(rule).toContain("descent-override:");
     }
   });
 

@@ -75,9 +75,9 @@ class StepMessage(BaseModel):
     kind: PanelKind | None
     """The message to send, or the approved one on its way or failed."""
     review: str | None = None
-    """The Next card's button to the message at the timeline's end, *Review the proof*: for a
-    message the step sends, to review or to settle. ``None`` where the step keeps its own
-    buttons."""
+    """The Next card's button to the message at the timeline's end, *Review the proof*, or
+    *Review Candidate A* while the seller has several to pick from: for a message the step sends,
+    to review or to settle. ``None`` where the step keeps its own buttons."""
     says: str | None = None
     """Where an approved message has got to, in a line: *Approved, sending soon*."""
     error: str | None = None
@@ -501,7 +501,16 @@ def _message(
         return None
     if not drafted:
         return StepMessage(does="hand_off", kind=kind)
-    return StepMessage(does="review", kind=kind, review=_review(kind))
+    picked = _picked_label(shown) if kind in PROOF_KINDS else None
+    return StepMessage(does="review", kind=kind, review=picked or _review(kind))
+
+
+def _picked_label(shown: ReceiptShown) -> str | None:
+    """The proof's button by the version that goes, while the seller has several to pick from."""
+    order, presentation = shown.receipt.order, shown.presentation
+    if order is None or presentation is None or order.current_version is None:
+        return None
+    return presentation.review_labels.get(order.current_version)
 
 
 def _approved(going: outbox.Outgoing, *, own: bool) -> StepMessage:

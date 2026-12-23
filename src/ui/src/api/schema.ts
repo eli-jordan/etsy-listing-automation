@@ -2581,7 +2581,8 @@ export interface paths {
     /**
      * Stream Events
      * @description ``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
-     *     as it is appended (status changes, agent runs, messages), until the order is cancelled
+     *     as it is appended (status changes, agent runs, messages), until the order is cancelled.
+     *     ``heard`` is the page's ``conversation_entries``: a message since then is told of at once
      *     (technical design, *UI › Live updates*). A regular order's log holds its facts,
      *     so its page hears them too (ADR-0070).
      */
@@ -10278,6 +10279,8 @@ export interface components {
       tag: string;
       /** Text */
       text: string;
+      /** Version */
+      version: string | null;
     };
     /**
      * OrderPage
@@ -10286,6 +10289,8 @@ export interface components {
      */
     OrderPage: {
       asking: components["schemas"]["AskingCard"] | null;
+      /** Conversation Entries */
+      conversation_entries: number;
       /** Conversation Id */
       conversation_id: number | null;
       custom: components["schemas"]["CustomPage"] | null;
@@ -11560,6 +11565,20 @@ export interface components {
       /** Label */
       label: string;
       next: components["schemas"]["NextCard"];
+      /**
+       * Review Labels
+       * @default {}
+       */
+      review_labels: {
+        [key: string]: string;
+      };
+      /**
+       * Send Labels
+       * @default {}
+       */
+      send_labels: {
+        [key: string]: string;
+      };
       /** Stage */
       stage: number;
       /** Stage Warning */
@@ -13919,9 +13938,9 @@ export interface components {
         | null;
       /**
        * Review
-       * @description The Next card's button to the message at the timeline's end, *Review the proof*: for a
-       *     message the step sends, to review or to settle. ``None`` where the step keeps its own
-       *     buttons.
+       * @description The Next card's button to the message at the timeline's end, *Review the proof*, or
+       *     *Review Candidate A* while the seller has several to pick from: for a message the step sends,
+       *     to review or to settle. ``None`` where the step keeps its own buttons.
        */
       review: string | null;
       /**
@@ -20240,7 +20259,9 @@ export interface operations {
   };
   stream_events_api_orders__receipt__events_get: {
     parameters: {
-      query?: never;
+      query?: {
+        heard?: number | null;
+      };
       header?: never;
       path: {
         receipt: number;

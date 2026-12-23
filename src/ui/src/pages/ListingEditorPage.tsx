@@ -42,6 +42,7 @@ import { HeadAlertSlot } from "./editor/headAlertSlot";
 import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
 import { GalleryConflict } from "./editor/GalleryConflict";
+import { imageEditor, phoneLayers } from "./editor/lazyEditors";
 import { useImageEditorRoute } from "./editor/useImageEditorRoute";
 import { SaveMeta } from "./editor/saveMeta";
 import { listingBatchQuery, useListingBatch } from "./editor/useListingBatch";
@@ -93,6 +94,15 @@ function forRoute(doc: ListingDetail | null, routeName: string | null): ListingD
   return doc !== null && (doc.name || null) === routeName ? doc : null;
 }
 
+/** Starts loading an image's editor alongside the listing when the address opens on the image, so
+ * that no round trip is added for it. */
+function useImageEditorBeside(entryId: string | undefined) {
+  const editor = useIsPhone() ? phoneLayers : imageEditor;
+  useEffect(() => {
+    if (entryId !== undefined) editor.ahead();
+  }, [entryId, editor]);
+}
+
 /** Starts the reads the editor's tabs make alongside the listing's own, rather than once it
  * has loaded and the tabs mount. Not while the image editor is open over the page: there they
  * would only compete with its own reads. */
@@ -126,6 +136,7 @@ export function ListingEditorPage() {
   );
   const initial = forRoute(read.data ?? null, routeName);
   useEditorReadsBeside(routeName, entryId === undefined);
+  useImageEditorBeside(entryId);
   // The image editor opens over this page at an address of its own.
   usePageUsable(initial !== null && entryId === undefined);
   const failure =
@@ -345,7 +356,7 @@ export function EditorHead({
             the meta is the save chip, whose card must not be clipped. With inline actions the
             rule under the head moves to the action row. */}
         <PageHead
-          className="page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_title]:shrink-[0.001] [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[.editor-head--section>&]:mb-2 phone:[.editor-head--section>&]:pb-0 phone:[.editor-head--section>&]:[border-bottom:none] phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap"
+          className="page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:shrink-0 phone:[&>.page-head\_\_meta:has(.save-chip)]:shrink phone-landscape:[&>.page-head\_\_meta:has(.save-chip)]:shrink-[1000] [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_name]:shrink [&>.page-head\_\_name]:min-w-0 [&>.page-head\_\_name>.page-head\_\_title]:truncate [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[.editor-head--section>&]:mb-2 phone:[.editor-head--section>&]:pb-0 phone:[.editor-head--section>&]:[border-bottom:none] phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap"
           crumbs={[crumb]}
           title={section === null ? title : null}
           badges={

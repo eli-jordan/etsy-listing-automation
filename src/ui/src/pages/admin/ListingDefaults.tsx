@@ -187,7 +187,7 @@ export function ListingDefaults({
             />
             {label}
             {id === "pod" && (
-              <span className="rounded-pill bg-accent-2 px-[6px] py-[1px] text-2xs font-bold tracking-[0.04em] text-bg uppercase">
+              <span className="rounded-pill bg-accent-2-700 px-[6px] py-[1px] text-2xs font-bold tracking-[0.04em] text-bg uppercase">
                 Recommended
               </span>
             )}

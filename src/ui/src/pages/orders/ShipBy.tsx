@@ -91,18 +91,17 @@ export function ShipByCard({ page }: { page: OrderPage }) {
   if (!shipBy?.risk) return null;
   return (
     <section
-      className={`${NEXT} [border-left-color:var(--color-warning)]`}
+      className={`${NEXT} [--next-edge:var(--color-warning)]`}
       aria-label="Ship-by date at risk"
     >
-      <h2 className={NEXT_TITLE}>
-        <WarningIcon className={WARN_ICON} weight="fill" aria-hidden="true" /> Ship-by date at risk
-      </h2>
-      {shipBy.why && <p className={NEXT_BODY}>{shipBy.why}.</p>}
-      <ExtendShipBy page={page} shipBy={shipBy} />
-      <div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className={NEXT_TITLE}>
+          <WarningIcon className={`${WARN_ICON} align-[-2px]`} weight="fill" aria-hidden="true" />{" "}
+          Ship-by date at risk
+        </h2>
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
+          className="btn btn-ghost btn-sm flex-none"
           disabled={busy}
           title="No more warnings about this date"
           onClick={() => void run(() => dismissShipBy(page.receipt))}
@@ -110,6 +109,8 @@ export function ShipByCard({ page }: { page: OrderPage }) {
           Dismiss
         </button>
       </div>
+      {shipBy.why && <p className={NEXT_BODY}>{shipBy.why}.</p>}
+      <ExtendShipBy page={page} shipBy={shipBy} />
       {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
   );

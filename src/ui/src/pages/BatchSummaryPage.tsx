@@ -292,7 +292,6 @@ export function BatchSummaryPage() {
             "Batch"
           )
         }
-        {...(batch ? { meta: "Double-click the label to rename it" } : {})}
         actions={
           <>
             {batch && <AddDesignsLink batch={batch} />}

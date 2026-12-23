@@ -16,14 +16,16 @@ function isSending(list: OrderList | undefined): boolean {
 
 /** The orders, loaded again whenever the app comes back to the front, the page is pulled
  * down, or an order changes here, and every few seconds while an approved message is on its
- * way. The shell's nav badge passes `page: false`: it is on
- * every page, so it doesn't make a page pullable. */
+ * way. The shell's nav badge and the order page's strip pass `page: false`: the shell holds the
+ * list on every page, so it doesn't make a page pullable, and reading it once more loads
+ * nothing. */
 export function useOrderList({ page = true } = {}) {
   const orders = useData({
     ...ordersQuery,
     refetchInterval: (query) => isSending(query.state.data) && SENDING_POLL_MS,
     refetchIntervalInBackground: false,
     meta: { refresh: page ? "page" : "shell" },
+    refetchOnMount: page,
   });
   return {
     list: orders.data ?? null,

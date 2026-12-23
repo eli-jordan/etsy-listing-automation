@@ -25,6 +25,7 @@ uv run python scripts/extension_dev_server.py --receipt <id>   # the app on :876
 | `src/background/send-flow.ts` | Per receipt: hand-off, insert, send, undo and their expiry; every capture goes through it |
 | `src/content/` | The content script and the panel, rendered in a shadow root |
 | `src/popup/` | The toolbar popup |
+| `src/faces.ts`, `src/fonts/` | The app's faces, bundled for the popup and Etsy's pages (OFL) |
 
 ## The install contract
 

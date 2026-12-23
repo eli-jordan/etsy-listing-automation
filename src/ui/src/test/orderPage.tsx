@@ -12,7 +12,9 @@ export interface OrderStream {
   opened: number;
   /** The `Last-Event-ID` the page last opened it with. */
   lastEventId: number | null;
-  /** The server reports `event` on the open stream. */
+  /** How many of the conversation's entries it said the page shows. */
+  heard: number | null;
+  /** The server reports `event` on the open stream, or on the next one, which replays it. */
   send: (event: OrderStreamEvent) => void;
   /** The connection drops. */
   drop: () => void;
@@ -25,21 +27,28 @@ const encoder = new TextEncoder();
 /** Answers `GET /api/orders/{receipt}/events` with a stream the returned box writes to. */
 export function serveOrderStream(server: FakeApi): OrderStream {
   let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
+  const missed: Uint8Array[] = [];
   const box: OrderStream = {
     opened: 0,
     lastEventId: null,
-    send: (event) =>
-      controller?.enqueue(encoder.encode(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`)),
+    heard: null,
+    send: (event) => {
+      const frame = encoder.encode(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
+      if (controller) controller.enqueue(frame);
+      else missed.push(frame);
+    },
     drop: () => controller?.error(new Error("network")),
     end: () => controller?.close(),
   };
-  server.on("GET", "/api/orders/{receipt}/events", ({ headers, signal }) => {
+  server.on("GET", "/api/orders/{receipt}/events", ({ headers, query, signal }) => {
     box.opened += 1;
     const last = headers.get("Last-Event-ID");
     box.lastEventId = last === null ? null : Number(last);
+    box.heard = query.has("heard") ? Number(query.get("heard")) : null;
     const body = new ReadableStream<Uint8Array>({
       start: (opened) => {
         controller = opened;
+        for (const frame of missed.splice(0)) opened.enqueue(frame);
       },
     });
     signal.addEventListener("abort", () => controller?.error(new Error("aborted")));
@@ -75,6 +84,9 @@ export function fakeOrderPage(): OrderStream {
     },
     get lastEventId() {
       return live().lastEventId;
+    },
+    get heard() {
+      return live().heard;
     },
     send: (event) => live().send(event),
     drop: () => live().drop(),

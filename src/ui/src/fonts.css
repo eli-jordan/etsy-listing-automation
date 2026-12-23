@@ -1,10 +1,35 @@
 /* The app's faces, bundled so the first paint never waits on a font host and they work
-   offline. One file per weight index.css uses: Caprasimo 400, Figtree 400/600/700, and
+   offline. One file per weight index.css uses: Zilla Slab 700, Figtree 400/600/700, and
    Inter 400/500/600 for the image editor's chrome. */
-@import "@fontsource/caprasimo/400.css";
 @import "@fontsource/figtree/400.css";
 @import "@fontsource/figtree/600.css";
 @import "@fontsource/figtree/700.css";
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
+@import "@fontsource/zilla-slab/700.css";
+
+/* What headings wear until Zilla Slab arrives: Georgia, which Windows, macOS and iOS all
+   have, scaled to Zilla Slab's average width with its ascent and descent, so nothing moves
+   when the faces swap. Digits get their own scale, so an order number keeps its width too.
+   Each override is Zilla Slab's own metric over the size-adjust. */
+@font-face {
+  font-family: "Zilla Slab Fallback";
+  font-weight: 700;
+  src: local("Georgia Bold"), local("Georgia-Bold");
+  size-adjust: 86.3%;
+  ascent-override: 109.4%;
+  descent-override: 29.7%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Zilla Slab Fallback";
+  font-weight: 700;
+  src: local("Georgia Bold"), local("Georgia-Bold");
+  size-adjust: 92.2%;
+  ascent-override: 102.4%;
+  descent-override: 27.8%;
+  line-gap-override: 0%;
+  unicode-range: U+30-39;
+}

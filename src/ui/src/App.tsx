@@ -140,7 +140,6 @@ function TemplateCrumb({
         label="Template name"
         as="span"
         titleClassName="app__crumb text-base font-semibold"
-        inputClassName="min-w-[20ch] px-[8px] py-[2px] text-base font-semibold"
       />
       <StatusChip
         selected={selected}

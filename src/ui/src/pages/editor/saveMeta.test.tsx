@@ -18,7 +18,7 @@ const said = (save: ListingSave, subject?: "listing-template", phone?: boolean) 
 
 describe("what the save line says", () => {
   it.each([
-    [{ kind: "unnamed" } as const, "Not saved — double-click the name above to name this listing"],
+    [{ kind: "unnamed" } as const, "Not saved — use the pencil to name this listing"],
     /* Since ADR-0043 this state is never about incompleteness -- naming writes the listing,
        and what is missing blocks deploying it instead. What is left is a document that
        contradicts itself, and `field_errors` has already marked the field. */

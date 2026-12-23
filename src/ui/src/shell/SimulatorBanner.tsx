@@ -4,8 +4,8 @@ import { useAppConfig } from "../api/appConfig";
 import { useMenuDismiss } from "../hooks/useMenuDismiss";
 
 /** On a buyer simulator's server, a glass beaker bubble whose flyout says this is a test copy and
- * links the fake Etsy inbox. A phone pins it top right, left of the page's ⋯ (or Orders' sync), with
- * the flyout dropping down; a desktop floats it bottom right with the flyout above. */
+ * links the fake Etsy inbox. A phone pins it top right, left of the page's ⋯ (or Orders' sync), or
+ * under it where an order's arrows are, with the flyout dropping down; a desktop floats it bottom right with the flyout above. */
 export function SimulatorBanner() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -15,7 +15,7 @@ export function SimulatorBanner() {
   return (
     <div
       ref={rootRef}
-      className="fixed right-3 bottom-3 z-[62] flex flex-col items-end gap-2 phone:top-(--phone-pin-top) phone:right-[calc(var(--phone-pin-right)+48px)] phone:bottom-auto phone:flex-col-reverse"
+      className="sim-bubble fixed right-3 bottom-3 z-[62] flex flex-col items-end gap-2 phone:top-(--phone-pin-top) phone:right-[calc(var(--phone-pin-right)+48px)] phone:bottom-auto phone:flex-col-reverse"
     >
       {open && (
         <div

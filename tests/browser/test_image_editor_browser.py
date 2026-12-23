@@ -1213,6 +1213,32 @@ def test_a_layer_that_follows_a_reference_stays_put_when_others_are_dragged(
     assert drawn == [240, 240]
 
 
+def test_the_picture_is_placed_before_the_browser_reports_a_resize(page) -> None:
+    """A press that lands between the two would miss the layer it was aimed at."""
+    page.add_init_script(
+        """
+        const Real = window.ResizeObserver;
+        window.reports = [];
+        window.ResizeObserver = class extends Real {
+          constructor(report) {
+            super((...seen) => {
+              if (window.reports) window.reports.push(() => report(...seen));
+              else report(...seen);
+            });
+          }
+        };
+        """
+    )
+    page.reload()
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    placed = _screen(dialog, 240, 400)
+
+    page.evaluate("() => { const late = reports; reports = null; late.forEach(go => go()); }")
+    page.wait_for_timeout(200)
+    assert _screen(dialog, 240, 400) == pytest.approx(placed, abs=1)
+
+
 def test_clicks_drags_and_marquees_pass_through_a_locked_layer(page, workspace_root: Path) -> None:
     cover = {"id": "cover", "type": "shape", "x": 240, "y": 400,
              "width": 300, "height": 300, "fill": "#2f6fed", "opacity": 0.5}  # fmt: skip

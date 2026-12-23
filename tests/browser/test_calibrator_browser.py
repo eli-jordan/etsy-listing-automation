@@ -233,8 +233,7 @@ _PILL_FACTS = """() => {
 def test_the_rail_lists_decoded_thumbnails_holds_a_long_pill_and_opens_a_template(
     page, workspace_root: Path
 ) -> None:
-    """The stylesheet pulls Caprasimo and Figtree from Google Fonts at runtime,
-    so the console check doubles as the guard on that decision: a font request
+    """The console check doubles as the guard on the bundled faces: a font request
     that starts erroring shows up here rather than as a silently plain page.
 
     A hand edit can pass the 30 characters a pill is sized for. It wraps
@@ -278,7 +277,7 @@ def test_the_rail_lists_decoded_thumbnails_holds_a_long_pill_and_opens_a_templat
     assert facts["x"]["width"] == 16
     assert facts["field"]["width"] >= 90
     assert facts["padding"] == "8.8px"
-    assert facts["background"] == "rgb(249, 244, 237)"
+    assert facts["background"] == "rgb(255, 254, 251)"
     assert facts["pillFont"] == facts["small"]
 
     _select_template(page, COLOUR_MATRIX_TEMPLATE)

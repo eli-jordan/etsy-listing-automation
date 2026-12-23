@@ -7,7 +7,14 @@ import { refusal } from "../test/api";
 import { answerOrder, fakeOrderPage, renderOrderPage } from "../test/orderPage";
 import { serveSettings } from "../test/settings";
 import { createLiveRenderer } from "./editor/positions/liveRenderer";
-import { nextCard, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
+import {
+  choosingPage,
+  nextCard,
+  orderEvent,
+  orderPage,
+  presentation,
+  timelineEntry,
+} from "../test/orders";
 import type { TemplateSummary } from "../types";
 
 // jsdom has no WebGL; the Mockup dialog's picker previews through it.
@@ -91,7 +98,7 @@ function revision(over: Parameters<typeof orderPage>[0] = {}, tools: Tools = {})
       presentation: presentation({
         label: "Review revision",
         version_labels: { v1: "Revision 0", v2: "Revision 1", v3: "Revision 2" },
-        tools: { revision_line: "Sending the result uses revision 1 of 2 free.", ...tools },
+        tools: { revision_line: "Sending the result uses 1 of 2 free revisions.", ...tools },
       }),
     },
   );
@@ -182,6 +189,26 @@ describe("the Next card's tools", () => {
 });
 
 describe("the Design editor", () => {
+  it("picks the version it refines", async () => {
+    const server = renderOrderPage(choosingPage()).on(
+      "POST",
+      "/api/orders/{receipt}/current-version",
+      () => choosingPage("v2"),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Refine Candidate A" }));
+    const editor = within(screen.getByRole("dialog", { name: "Design editor" }));
+    expect(editor.getByRole("img", { name: "Candidate A" })).toBeInTheDocument();
+
+    const strip = within(editor.getByRole("radiogroup", { name: "Versions" }));
+    await userEvent.click(strip.getByRole("radio", { name: /Candidate B/ }));
+
+    expect(editor.getByRole("img", { name: "Candidate B" })).toBeInTheDocument();
+    expect(strip.getByRole("radio", { name: /Candidate B/ })).toBeChecked();
+    expect(server.sent("POST", `/api/orders/${RECEIPT}/current-version`)[0]?.body).toEqual({
+      version: "v2",
+    });
+  });
+
   it("shows the buyer's photo, the listing's style reference and what the buyer said", async () => {
     const page = revision();
     page.custom.editor.style_reference = true;
@@ -325,7 +352,7 @@ describe("the Design editor", () => {
   });
 
   it("counts revisions in its footer as the server words it", async () => {
-    const line = "Sending the result uses revision 3, the first past the 2 free, at no extra cost.";
+    const line = "Sending the result goes past the 2 free revisions, at no extra cost.";
     const { editor } = await openDesignEditor(
       revision({ revisions_used: 2 }, { revision_line: line }),
     );

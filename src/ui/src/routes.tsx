@@ -14,6 +14,7 @@ import { OrderPage } from "./pages/OrderPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { StagingPage } from "./pages/StagingPage";
 import { AppShell } from "./shell/AppShell";
+import { DEFERRED_PAGES } from "./shell/deferredPages";
 import type { PageTitle } from "./shell/pageTitle";
 
 /** A page few visits need, loaded with its own code the first time it opens. */
@@ -31,12 +32,12 @@ function deferred<K extends string>(
   };
 }
 
-const CalibratorPage = deferred(() => import("./App"), "CalibratorPage");
-const AdminPage = deferred(() => import("./pages/admin/AdminPage"), "AdminPage");
-const BatchDeployPage = deferred(() => import("./pages/BatchDeployPage"), "BatchDeployPage");
-const PinterestPage = deferred(() => import("./pages/pinterest/PinterestPage"), "PinterestPage");
+const CalibratorPage = deferred(DEFERRED_PAGES["/templates"], "CalibratorPage");
+const AdminPage = deferred(DEFERRED_PAGES["/admin"], "AdminPage");
+const BatchDeployPage = deferred(DEFERRED_PAGES["/listings/deploy"], "BatchDeployPage");
+const PinterestPage = deferred(DEFERRED_PAGES["/pinterest"], "PinterestPage");
 const GraphicComponentsPage = deferred(
-  () => import("./pages/GraphicComponentsPage"),
+  DEFERRED_PAGES["/graphic-components"],
   "GraphicComponentsPage",
 );
 

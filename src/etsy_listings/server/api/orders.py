@@ -90,15 +90,16 @@ class OrderEventLog:
     follow-up.
 
     The receipt's conversation grows beside it: each time it does, a silent ``changed`` frame
-    carrying the log's position tells the page to reload, and a reconnect reloads anyway."""
+    carrying the log's position tells the page to reload. ``heard`` is how many entries the
+    page already shows; without it, only those from now on are told of."""
 
     POLL_SECONDS: Final = 0.2
 
-    def __init__(self, store: OrderStore, receipt: int) -> None:
+    def __init__(self, store: OrderStore, receipt: int, heard: int | None = None) -> None:
         self._store = store
         self._receipt = receipt
         self._conversations = ConversationStore(store.workspace)
-        self._said = self._conversations.size(receipt)
+        self._said = self._conversations.size(receipt) if heard is None else heard
 
     def _conversation_grew(self, after: int) -> list[OrderStreamEvent]:
         said = self._conversations.size(self._receipt)
@@ -375,14 +376,15 @@ def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
 
 
 @router.get("/{receipt}/events", responses=refusals(_MISSING))
-def stream_events(request: Request, receipt: int) -> StreamingResponse:
+def stream_events(request: Request, receipt: int, heard: int | None = None) -> StreamingResponse:
     """``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
-    as it is appended (status changes, agent runs, messages), until the order is cancelled
+    as it is appended (status changes, agent runs, messages), until the order is cancelled.
+    ``heard`` is the page's ``conversation_entries``: a message since then is told of at once
     (technical design, *UI › Live updates*). A regular order's log holds its facts,
     so its page hears them too (ADR-0070)."""
     store = OrderStore(app_state.workspace(request))
     store.require(receipt)
-    return event_stream(request, OrderEventLog(store, receipt), lambda event: event.seq)
+    return event_stream(request, OrderEventLog(store, receipt, heard), lambda event: event.seq)
 
 
 _IMAGES = refusals(

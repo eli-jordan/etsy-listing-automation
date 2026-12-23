@@ -116,7 +116,7 @@ export function TemplateSwitcher({
   );
 }
 
-/** A finger cannot reliably double-click the name, as the desktop renames. */
+/** The name on a phone opens the list of templates, so renaming has a row in it. */
 function RenameRow({ name, rename }: { name: string; rename: TemplateRename }) {
   const [text, setText] = useState<string | null>(null);
   const inputId = useId();

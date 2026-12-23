@@ -54,6 +54,7 @@ identify the start of the work, not its release date.
 | Performance follow-up | [PR 1](features/perf-follow-up-20261218/01-scene-preview-webp-fast-path.md), [PR 2](features/perf-follow-up-20261218/02-preparation-jobs-cache.md), [PR 3](features/perf-follow-up-20261218/03-image-editor-canvas-perf.md), [PR 4](features/perf-follow-up-20261218/04-readiness-and-facts-cache.md), [PR 5](features/perf-follow-up-20261218/05-cache-bypasses-and-frontend-polish.md) | — | [Plan](features/perf-follow-up-20261218/plan.md) |
 | Phone listing editor | [Spec](features/phone-listing-editor-20261219/spec.md) | [Interactions](features/phone-listing-editor-20261219/interactions.md) | [Plan](features/phone-listing-editor-20261219/plan.md) |
 | Weekly Pinterest pins | [Spec](features/pinterest-pins-20261220/spec.md) and [technical design](features/pinterest-pins-20261220/technical-design.md) | [Interactions](features/pinterest-pins-20261220/interactions.md) | [Plan](features/pinterest-pins-20261220/plan.md), [first-week check](features/pinterest-pins-20261220/check.md) |
+| Faster orders and a new look | [Spec](features/faster-orders-new-look-20261222/spec.md) and [technical design](features/faster-orders-new-look-20261222/technical-design.md) | [Interactions](features/faster-orders-new-look-20261222/interactions.md) | [Plan](features/faster-orders-new-look-20261222/plan.md) |
 
 Test suite quality also keeps an [audit-to-delivery map](features/test-suite-quality-20261003/coverage-map.md)
 and an [execution record](features/test-suite-quality-20261003/execution.md)

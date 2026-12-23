@@ -110,7 +110,7 @@ def test_a_reload_keeps_the_tab_the_picture_the_scroll_and_the_lightbox(page) ->
     wait_for_decoded(page, ".lightbox__image")
 
 
-def test_a_reload_keeps_a_file_until_the_file_has_gone(page, workspace_root: Path) -> None:
+def test_a_reload_keeps_a_file_until_the_file_has_gone(page, workspace_root: Path, expect) -> None:
     """A reload keeps the file and the Files half of the locator. The stage never
     points at a picture that no longer exists: it opens on the reel's first
     image, as it does when nothing was remembered."""
@@ -130,8 +130,7 @@ def test_a_reload_keeps_a_file_until_the_file_has_gone(page, workspace_root: Pat
 
     page.reload()
 
-    title.wait_for(state="visible")
-    assert title.inner_text() == "sizing"
+    expect(title).to_have_text("sizing")
     assert files.get_attribute("aria-selected") == "true"
     wait_for_decoded(page, ".preview-stage__open img")
     wait_until(lambda: _removed(shared), "the server letting go of the picture")

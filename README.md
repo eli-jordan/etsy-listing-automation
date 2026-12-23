@@ -160,8 +160,8 @@ drag or slider change debounces a request to the backend, which re-renders
 through the same pipeline `apply` uses — there is no approximate render path.
 "Save" writes `template.yaml`.
 
-Double-click a template's name in the breadcrumb to rename it. Listings, listing
-templates, garment profiles and batches follow, and nothing is re-uploaded to Etsy.
+Use the pencil beside a template's name to rename it. Listings, listing templates,
+garment profiles and batches follow, and nothing is re-uploaded to Etsy.
 Do not rename the folder by hand: that breaks every reference to it.
 
 Each editor has two views of the same template:
@@ -242,6 +242,7 @@ uv run pytest tests/core/unit/test_money.py::test_parses_amount_and_currency  # 
 uv run pytest -k "currency"                                   # by keyword
 uv run pytest -m browser                                       # only the browser tests
 STYLE_SNAPSHOT_DIR=<dir> uv run pytest -m capture              # opt-in: computed-style snapshot (compare with scripts/style_diff.py)
+env -u ETSY_LISTINGS_ROOT uv run pytest -m speed               # opt-in: how long the pages take, against their limits
 uv run pytest -m "not browser and not e2e"                     # hermetic layers
 uv run pytest --update-goldens                                 # regenerate render goldens
 uv run pytest -m e2e                                           # real Printify/Etsy; see below
@@ -260,6 +261,12 @@ The **capture** style snapshot (`tests/browser/test_style_snapshot.py`) records
 every element's computed style rather than asserting anything, so no selection
 runs it unless `-m` names `capture`. Set `STYLE_SNAPSHOT_DIR`, run it before and
 after a stylesheet change, and compare the two with `scripts/style_diff.py`.
+
+The **speed** check (`tests/browser/test_speed.py`) times the built app on a
+local and on a slow link, prints a table, and fails when a time is over its
+limit. It runs only when `-m` names `speed`. Build `src/ui` first, and run it
+with nothing else running. `SPEED_REPORT=<file>` also writes every run as JSON.
+Compare times only with those of the same machine.
 
 The **e2e layer** talks to the real Printify and Etsy shops and is never part of
 a default run. It needs `PRINTIFY_API_TOKEN`, or `ETSY_LISTINGS_ROOT` pointing at

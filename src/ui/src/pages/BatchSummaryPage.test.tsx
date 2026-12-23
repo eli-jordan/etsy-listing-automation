@@ -413,6 +413,7 @@ describe("BatchSummaryPage", () => {
     fireEvent.doubleClick(
       await screen.findByRole("heading", { name: "heavyweight-tee · 27 Sep 11:42" }),
     );
+    expect(screen.queryByText(/double-click/i)).toBeNull();
     const field = screen.getByRole("textbox", { name: "Batch label" });
     fireEvent.change(field, { target: { value: "Autumn trail drop" } });
     fireEvent.keyDown(field, { key: "Enter" });

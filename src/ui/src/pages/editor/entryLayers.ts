@@ -1,7 +1,18 @@
 import { useQueries } from "@tanstack/react-query";
 import { getLayers } from "../../api/layers";
-import type { Issue, MediaEntry } from "../../types";
+import type { CanvasMediaEntry, Issue, MediaEntry, TemplateMediaEntry } from "../../types";
+import { isCanvas } from "../../media";
 import { queryClient } from "../../shell/query";
+
+/** A saved gallery image that can hold layers: a mockup, or a canvas drawn by its layers alone. */
+export type EditableImage = (TemplateMediaEntry & { id: string }) | CanvasMediaEntry;
+
+export const isEditable = (entry: MediaEntry): entry is EditableImage =>
+  typeof entry !== "string" && entry.id !== undefined;
+
+/** A saved image with layers: a canvas always has them. */
+export const isLayered = (entry: MediaEntry): entry is EditableImage =>
+  isEditable(entry) && (isCanvas(entry) || typeof entry.layers === "string");
 
 /** Where an image's layer file is cached: the Images tab's tiles read it for their badge,
  * and the image editor writes each save it answers back here. */

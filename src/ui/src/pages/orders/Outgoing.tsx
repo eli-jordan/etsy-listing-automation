@@ -23,6 +23,7 @@ import { ErrorText } from "../../components/ui/ErrorText";
 import { EtsyHandOffButton } from "./EtsyHandOffButton";
 import { useEtsyHandOff, type Sending } from "./etsyHandOff";
 import { etsyConversationUrl, etsyOrderUrl } from "./links";
+import { proofPictures } from "./mainPictures";
 import { dayHeading, timeOfDay } from "./orderText";
 import {
   OUTGOING,
@@ -106,15 +107,18 @@ export function DeliveredLine({ approvedAt, sentAt }: { approvedAt: string; sent
   );
 }
 
-function Pictures({ shown }: { shown: Shown }) {
+function Pictures({ page, shown }: { page: OrderPage; shown: Shown }) {
   if (shown.attachments.length === 0) return null;
+  const going = page.outgoing;
+  const picked = page.custom?.order.current_version ?? null;
+  const light = proofPictures(page, going ? going.version : picked);
   return (
     <div className="mb-2 flex gap-[6px]">
       {shown.attachments.map((picture) => (
         <img
           className="og-pic"
           key={picture.url}
-          src={picture.url}
+          src={light?.[picture.role] ?? picture.url}
           alt={picture.role === "design" ? "The design" : "The design on the shirt"}
         />
       ))}
@@ -173,10 +177,10 @@ function Entry({
   );
 }
 
-function Message({ shown, look }: { shown: Shown; look: Look }) {
+function Message({ page, shown, look }: { page: OrderPage; shown: Shown; look: Look }) {
   return (
     <div className={`og-msg og-msg--${look}`}>
-      <Pictures shown={shown} />
+      <Pictures page={page} shown={shown} />
       {shown.text || "Etsy's own note goes with the new date."}
     </div>
   );
@@ -253,7 +257,7 @@ function Draft({ page, shown }: { page: OrderPage; shown: Shown }) {
   return (
     <Entry look="draft" shown={shown} time="Draft">
       {editing === null ? (
-        <Message shown={shown} look="draft" />
+        <Message page={page} shown={shown} look="draft" />
       ) : (
         <textarea
           className="og-msg og-msg--editing"
@@ -415,7 +419,7 @@ function Going({ page, going, shown }: { page: OrderPage; going: OrderOutgoing; 
   const time = going.state === "sent" && going.sent_at ? when(going.sent_at) : "Not sent yet";
   return (
     <Entry look={shownAs} shown={shown} time={time}>
-      <Message shown={shown} look={shownAs} />
+      <Message page={page} shown={shown} look={shownAs} />
       {lines[shownAs]}
       {refusal && <ErrorText>{refusal}</ErrorText>}
     </Entry>

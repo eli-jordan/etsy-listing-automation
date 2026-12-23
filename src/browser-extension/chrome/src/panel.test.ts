@@ -2,6 +2,7 @@
 // column and the chip a small control in its toolbar row (real-page check: the column is
 // about 560 px on a laptop and narrower in a small window).
 import { describe, expect, it } from "vitest";
+import app from "../../../ui/src/index.css?raw";
 import css from "./panel.css?raw";
 
 const rule = (selector: string) => {
@@ -29,5 +30,27 @@ describe("the reply-box assist's layout", () => {
 
   it("floats only at the top of the page, away from the reply box", () => {
     expect(rule(".sa-floating")).toMatch(/position: fixed; top: 80px/);
+  });
+});
+
+/** The custom properties a stylesheet sets; the last of a name wins, as in the cascade. */
+const tokens = (source: string) =>
+  new Map([...source.matchAll(/^ {2}(--[\w-]+): (.+);$/gm)].map((line) => [line[1], line[2]]));
+
+describe("the assist's look", () => {
+  it("has the app's own value for every token it copies", () => {
+    const apps = tokens(app);
+    const own = [...tokens(css)].filter(([name]) => name !== "--font-heading");
+    expect(own.length).toBeGreaterThan(30);
+    expect(own).toEqual(own.map(([name]) => [name, apps.get(name)]));
+  });
+
+  it("sets its titles in the app's heading face and its buttons in the body one", () => {
+    const face = (source: string) => tokens(source).get("--font-heading")?.split(",")[0];
+    expect(face(css)).toBe(face(app));
+    expect(rule(".sa-tray__title")).toMatch(/font: 700 .* var\(--font-heading\)/);
+    expect(rule(".sa-head__title")).toMatch(/font: 700 .* var\(--font-heading\)/);
+    expect(rule("button")).toMatch(/font: 700 .* var\(--font-body\)/);
+    expect(rule(".btn-primary")).toMatch(/color: #fff/);
   });
 });

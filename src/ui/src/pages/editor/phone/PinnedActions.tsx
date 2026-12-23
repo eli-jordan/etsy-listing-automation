@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export const ROUND_PIN =
   "phone-pin glass-press inline-flex size-[40px] flex-none cursor-pointer items-center justify-center rounded-pill p-0 text-xl [border:none] disabled:cursor-default disabled:opacity-60";
 export const PIN_GLASS = "glass-clear text-text";
-export const PIN_ACCENT = "bg-accent text-bg [box-shadow:0_2px_10px_rgb(32_30_29/22%)]";
+export const PIN_ACCENT = "bg-accent text-[#fff] [box-shadow:0_2px_10px_rgb(32_30_29/22%)]";
 /** The title in a bar of round pins: a section's name, or a screen's (`PinnedScreen`). */
 export const BAR_TITLE = "m-0 min-w-0 flex-1 truncate font-body text-base font-semibold text-text";
 

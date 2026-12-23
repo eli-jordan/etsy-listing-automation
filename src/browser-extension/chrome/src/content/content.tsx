@@ -23,6 +23,7 @@ import {
   type Route,
 } from "../etsy/page";
 import type { HourlyResult } from "../background/hourly";
+import { addFaces } from "../faces";
 import { ask } from "../messages";
 import css from "../panel.css?inline";
 import { CHECKED_EVENT, CHECK_NOW_EVENT, isSimulatorPage, simulatorApp } from "../simulator";
@@ -37,8 +38,11 @@ let root: Root | null = null;
  * root of its own, so Etsy's CSS can't reach them and theirs can't reach Etsy's page. */
 let host: HTMLElement | null = null;
 let chipHost: HTMLElement | null = null;
+let hasFaces = false;
 
 function shadowHost(id: string): [HTMLElement, HTMLElement] {
+  if (!hasFaces) addFaces(document.fonts);
+  hasFaces = true;
   const el = document.createElement(id === CHIP_ID ? "span" : "div");
   el.id = id;
   const shadow = el.attachShadow({ mode: "open" });

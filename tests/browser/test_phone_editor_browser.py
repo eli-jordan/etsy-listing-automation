@@ -164,7 +164,8 @@ def test_the_listing_page_swipes_its_gallery_and_opens_every_section(phone_page)
         page.get_by_role("list", name="Sections").wait_for(state="visible")
 
     page.get_by_role("button", name="Deploy changes").tap()
-    page.wait_for_url("**/listings/take-a-hike/deploy")
+    # The deploy screen's own address gives way to its run's as soon as that starts.
+    page.wait_for_url(re.compile(r"/listings/deploy/[^/?]+\?listing=take-a-hike$"))
 
 
 def test_the_section_rows_sit_flush_and_tight_as_the_prototype_drew_them(phone_page) -> None:
@@ -174,7 +175,10 @@ def test_the_section_rows_sit_flush_and_tight_as_the_prototype_drew_them(phone_p
     _open_editor(page)
     sections = page.get_by_role("list", name="Sections")
     card = sections.bounding_box()
-    rows = [row.bounding_box() for row in sections.get_by_role("listitem").all()]
+    # At one moment: a row grows when its summary's answer arrives.
+    rows = sections.get_by_role("listitem").evaluate_all(
+        "rows => rows.map(row => row.getBoundingClientRect().toJSON())"
+    )
     for above, below in pairwise(rows):
         assert below["y"] == pytest.approx(above["y"] + above["height"], abs=1)
     for row in rows:
@@ -535,7 +539,7 @@ def test_image_rows_read_as_words_with_their_chips_on_one_short_line(phone_page)
     first = _rows(page).first
     first.get_by_role("button", name="Open Flat Lay 01 · Black", exact=True).wait_for()
     name = first.get_by_text("Flat Lay 01 · Black", exact=True)
-    assert "Caprasimo" not in name.evaluate("el => getComputedStyle(el).fontFamily")
+    assert "Zilla Slab" not in name.evaluate("el => getComputedStyle(el).fontFamily")
     chips = first.locator(".chip")
     tops = {round(chip.bounding_box()["y"]) for chip in chips.all()}
     assert len(tops) == 1
@@ -811,6 +815,8 @@ def test_a_handle_drags_image_seven_to_the_front_and_the_video_stays_second(
     assert _rows(page).nth(0).locator(".video-mark").count() == 0
 
     _handle(page, 6).scroll_into_view_if_needed()
+    # Clear of the screen's edges, where a drag scrolls the page: further on a busy machine.
+    page.evaluate("scrollBy(0, 100)")
     start = _centre(_handle(page, 6))
     first = _rows(page).nth(0).bounding_box()
     # The dragged row's centre goes above the first row's: it lands first.

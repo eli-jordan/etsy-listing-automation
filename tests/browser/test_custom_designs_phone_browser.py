@@ -126,7 +126,7 @@ def test_a_row_opens_its_order_and_the_design_editor_sheet_runs_an_edit(
     page.get_by_role("heading", name=f"#{orders.REVISION}").wait_for()
     assert page.get_by_text("Step 2 of 5", exact=True).is_visible()
     assert_mobile_page_fits(page)
-    page.get_by_role("button", name="Edit design").tap()
+    page.get_by_role("button", name="Refine Revision 1").tap()
     sheet = page.get_by_role("dialog", name="Design editor")
     box = sheet.bounding_box()
     viewport = page.viewport_size

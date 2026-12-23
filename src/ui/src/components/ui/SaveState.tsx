@@ -51,7 +51,7 @@ export function SaveState({
   }
   if (status.kind === "pending")
     return (
-      <span className={at(`${BASE} text-ink-60`)} role="status">
+      <span className={at(`${BASE} text-ink-soft`)} role="status">
         {status.message}
       </span>
     );

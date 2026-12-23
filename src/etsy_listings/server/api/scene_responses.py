@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import threading
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -165,7 +165,7 @@ def _scope(cache_dir: Path | None) -> str:
 
 
 def _encoding(scope: str, identity: str) -> threading.RLock:
-    """One encode per scene at a time: a request that waited reads what the first stored."""
+    """One drawing or encode per scene at a time: whoever waited reads what the first stored."""
     return keyed_lock(f"scene-webp|{scope}|{identity}")
 
 
@@ -432,26 +432,31 @@ def serve_saved_scene(  # noqa: PLR0913 -- carries workspace, scene inputs and H
     and remembered pixel digests."""
     caching = _Caching(if_none_match, workspace.cache("scene-previews"), immutable)
     cached = peek_scene_identity(workspace, template, layers, remembered=remembered)
-    answered = _known_scene_answer(cached, scale, caching)
-    if answered is not None:
-        return answered
-    preview_id = (
-        photo_warp_preview_identity(workspace, template, layers) if scale != "full" else None
-    )
+    preview_id = None
+    if scale != "full" and not _is_shrunk(cached, scale, caching):
+        preview_id = photo_warp_preview_identity(workspace, template, layers)
+    # Before the full scene's: a WebP already drawn for the page spares shrinking that one.
     answered = _photo_warp_answer(preview_id, scale, caching)
+    if answered is None:
+        answered = _known_scene_answer(cached, scale, caching)
     if answered is not None:
         return answered
     scene_size: PreviewScale = "full" if scale == "full" else "editor"
     compose = remembered_scene if remembered else saved_scene
-    picture = compose(workspace, template, layers, size=scene_size, images=PREVIEW_IMAGES)
-    return scene_response(
-        picture,
-        scale=scale,
-        if_none_match=if_none_match,
-        cache_dir=caching.cache_dir,
-        immutable=immutable,
-        frame_identity=preview_id,
-    )
+    # Without a preview identity the picture is a full scene, which SceneCache composes once.
+    alone = _encoding(_scope(caching.cache_dir), preview_id) if preview_id else nullcontext()
+    with alone:
+        answered = _photo_warp_answer(preview_id, scale, caching)
+        if answered is not None:
+            return answered
+        return scene_response(
+            compose(workspace, template, layers, size=scene_size, images=PREVIEW_IMAGES),
+            scale=scale,
+            if_none_match=if_none_match,
+            cache_dir=caching.cache_dir,
+            immutable=immutable,
+            frame_identity=preview_id,
+        )
 
 
 @dataclass(frozen=True)
@@ -459,6 +464,13 @@ class _Caching:
     if_none_match: str | None
     cache_dir: Path
     immutable: bool
+
+
+def _is_shrunk(known: CachedScene | None, scale: _ShrunkScale, caching: _Caching) -> bool:
+    if known is None:
+        return False
+    scope = _scope(caching.cache_dir)
+    return _cached_shrunk(scope, known.render_identity, scale, caching.cache_dir) is not None
 
 
 def _known_scene_answer(
