@@ -82,7 +82,8 @@ each page's quickest by up to 9%.
 ## The whole feature
 
 The same check on the last branch of the stack, on the same machine with nothing else running:
-2026-12-23, app `2d73c62a1`. *Record* is the median above. The limits are the check's own, from the
+2026-12-23, app `2d73c62a1`; S8 and S9 were run again on `a70c4eff8`, after the last change to what
+a page loads. *Record* is the median above. The limits are the check's own, from the
 [spec](spec.md)'s *Speed*.
 
 | Id | What | Link | Record | Median | Middle half | Slowest | Limit |
@@ -111,15 +112,15 @@ The same check on the last branch of the stack, on the same machine with nothing
 | S6 | A letter typed, the results changed, 500 listings | slow | - | 26.9 ms | 21.6-27.5 | 28.2 | median 32 |
 | S7 | Enter on a result highlighted for 300 ms, the page readable: an order | local | - | 15.4 ms | 12.9-22.5 | 48.5 | median 100 |
 | S7 | Enter on a result highlighted for 300 ms, the page readable: a listing | local | - | 19.6 ms | 17.0-31.9 | 33.7 | median 100 |
-| S8 | Reload Dashboard: first paint | local | 28.3 ms | 29.0 ms | 28.9-29.1 | 29.5 | median 31.1 |
-| S8 | Reload Orders: first paint | local | 30.1 ms | 30.1 ms | 30.0-30.6 | 31.1 | median 33.1 |
-| S8 | Reload an order: first paint | local | 28.1 ms | 29.7 ms | 29.1-30.0 | 30.6 | median 30.9 |
-| S8 | Reload Listings: first paint | local | 37.2 ms | 37.9 ms | 37.6-38.1 | 38.5 | median 40.9 |
-| S8 | Reload Dashboard: first paint | slow | 250.0 ms | 251.0 ms | 250.5-252.0 | 253.0 | median 275 |
-| S8 | Reload Orders: first paint | slow | 245.1 ms | 247.0 ms | 246.8-251.0 | 255.0 | median 269.6 |
-| S8 | Reload an order: first paint | slow | 243.9 ms | 245.0 ms | 244.5-246.0 | 247.0 | median 268.3 |
-| S8 | Reload Listings: first paint | slow | 257.8 ms | 259.0 ms | 252.9-260.5 | 262.0 | median 283.6 |
-| S9 | JavaScript every page loads | local | 1279.1 KB | 1196.1 KB | - | - | 1291.1 KB |
+| S8 | Reload Dashboard: first paint | local | 28.3 ms | 28.0 ms | 27.9-28.0 | 28.2 | median 31.1 |
+| S8 | Reload Orders: first paint | local | 30.1 ms | 29.8 ms | 29.0-30.2 | 50.4 | median 33.1 |
+| S8 | Reload an order: first paint | local | 28.1 ms | 28.9 ms | 28.5-29.0 | 29.4 | median 30.9 |
+| S8 | Reload Listings: first paint | local | 37.2 ms | 36.9 ms | 36.0-37.1 | 37.9 | median 40.9 |
+| S8 | Reload Dashboard: first paint | slow | 250.0 ms | 250.8 ms | 249.9-250.9 | 251.0 | median 275 |
+| S8 | Reload Orders: first paint | slow | 245.1 ms | 244.0 ms | 243.9-247.7 | 251.5 | median 269.6 |
+| S8 | Reload an order: first paint | slow | 243.9 ms | 247.6 ms | 247.3-250.3 | 253.0 | median 268.3 |
+| S8 | Reload Listings: first paint | slow | 257.8 ms | 249.0 ms | 247.0-253.9 | 258.8 | median 283.6 |
+| S9 | JavaScript every page loads | local | 1279.1 KB | 1065.9 KB | - | - | 1291.1 KB |
 | S9 | CSS every page loads | local | 308.9 KB | 311.7 KB | - | - | none |
 | S10 | Next order, pressed in the list: layout shift | local | 0.0000 | 0.0000 | 0.0000-0.0000 | 0.0000 | slowest 0.0200 |
 | S10 | Next order, pressed in the list: layout shift | slow | 0.0000 | 0.0000 | 0.0000-0.0000 | 0.0000 | slowest 0.0200 |
@@ -130,7 +131,7 @@ The same check on the last branch of the stack, on the same machine with nothing
 | S11 | The strip's panel opens: longest task, 0 when under 50 ms | local | - | 0.0 ms | 0.0-0.0 | 0.0 | slowest 50 |
 | S11 | Scroll the colour list to its end: longest task | local | - | 0.0 ms | 0.0-0.0 | 0.0 | slowest 50 |
 
-- **Every row is within its limit,** in one run with nothing run again.
+- **Every row is within its limit.** Each run was taken as it came.
 - **No row without a limit is slower than the record** by more than 10%. The nearest is the CSS,
   2.8 KB or 0.9% over.
 - **The record had no strip,** so the strip's rows stand beside the old way to the next order, a
@@ -138,6 +139,23 @@ The same check on the last branch of the stack, on the same machine with nothing
   both kinds in one row.
 - **S3's record is the ring alone.** The row now waits for the button as well.
 - **S5, S6, S7 and S11 are new.** Nothing in the old app answers to them.
+
+### First loads
+
+No row above times a first visit, with an empty cache. Moving code out of `main` made two such loads
+slower, so they were measured by hand: medians of 7, a new browser profile each time, the builds
+taking turns. *7/8* is `f49f8532f`, *Code split only* is `2d73c62a1` and *Now* is `a70c4eff8`.
+
+| What, on the slow link with an empty cache | 7/8 | Code split only | Now |
+| --- | --- | --- | --- |
+| A phone at a layered image's address, its Layers card ready | 1,786 ms (1,769-1,795) | 1,945 ms (1,928-1,982) | 1,742 ms (1,736-1,757) |
+| The first press of Graphic components, its list showing | 709 ms (699-727) | 743 ms (734-750) | 513 ms (510-516) |
+| Graphic components at its address | 2,081 ms | 2,064 ms | 1,773 ms |
+| A desktop at an image's address | 2,722 ms | 2,677 ms | 2,619 ms |
+| Dashboard | 1,712 ms | 1,653 ms | 1,591 ms |
+
+The small files had taken the browser's six connections just as the page began its reads. Now the
+unused icon weights are gone, and both pages ask for what they need with their first files.
 
 ## Reading it
 
