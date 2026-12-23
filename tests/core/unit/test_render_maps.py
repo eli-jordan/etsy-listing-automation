@@ -6,7 +6,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from etsy_listings.core.render import maps
 from etsy_listings.core.render.maps import DerivedMapCache, height_map, luminance_map
+from etsy_listings.core.render.types import RGB, FloatMap
 
 GRADIENT = np.tile(np.linspace(0, 255, 64, dtype=np.uint8), (64, 1))
 GRADIENT_RGB = np.stack([GRADIENT] * 3, axis=-1)
@@ -114,6 +116,24 @@ def test_derived_map_cache_makes_a_cut_short_map_again(tmp_path: Path) -> None:
         stored.write_bytes(whole[:kept])
         assert np.array_equal(DerivedMapCache(derived).luminance("black", GRADIENT_RGB), expected)
         assert stored.read_bytes() == whole
+
+
+def test_derived_map_cache_leaves_a_template_renamed_meanwhile_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = tmp_path / "colour-chart-01"
+    (old / "_renderer").mkdir(parents=True)
+
+    def renamed_meanwhile(base: RGB) -> FloatMap:
+        old.rename(tmp_path / "renamed")
+        return luminance_map(base)
+
+    monkeypatch.setattr(maps, "luminance_map", renamed_meanwhile)
+
+    shown = DerivedMapCache(old / "_renderer" / "derived").luminance("black", GRADIENT_RGB)
+
+    assert np.array_equal(shown, luminance_map(GRADIENT_RGB))
+    assert not old.exists()
 
 
 def test_derived_map_cache_never_shows_a_map_still_being_written(tmp_path: Path) -> None:

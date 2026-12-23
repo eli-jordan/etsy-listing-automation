@@ -58,6 +58,12 @@ class DerivedMapCache:
             colour, "height", str(blur_ksize), base_rgb, lambda b: height_map(b, blur_ksize)
         )
 
+    def _make_dir(self) -> None:
+        """Never the template's own folder: one renamed while a map was made would come back
+        under its old name."""
+        self._dir.parent.mkdir(exist_ok=True)
+        self._dir.mkdir(exist_ok=True)
+
     def _get_or_compute(
         self,
         colour: str,
@@ -84,5 +90,9 @@ class DerivedMapCache:
         result = compute(base_rgb)
         stored = io.BytesIO()
         np.save(stored, result)
-        write_bytes_atomic(path, stored.getvalue())
+        try:
+            self._make_dir()
+            write_bytes_atomic(path, stored.getvalue())
+        except FileNotFoundError:
+            _log.info("%s isn't kept: its template was renamed or deleted", path)
         return result
