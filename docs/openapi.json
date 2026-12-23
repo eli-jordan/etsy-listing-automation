@@ -15599,7 +15599,7 @@
         "properties": {
           "account_time_zone": {
             "default": "America/New_York",
-            "description": "The Pinterest account's zone, which reads the CSV's publish dates.",
+            "description": "The zone of the publish dates the agent compares with what Pinterest shows (verify and\nreadback). The CSV itself is always in UTC.",
             "title": "Account Time Zone",
             "type": "string"
           },

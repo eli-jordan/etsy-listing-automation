@@ -64,7 +64,7 @@ def test_an_image_pin_s_row() -> None:
         "Thumbnail": "",
         "Description": "A retro tee, for the party.",
         "Link": "https://naturallyinkedstudio.etsy.com/listing/4630158848",
-        "Publish date": "2026-12-28T20:00:00",
+        "Publish date": "2026-12-29T01:00:00",
         "Keywords": "new years eve shirt,2027 party",
     }
 
@@ -88,12 +88,12 @@ def test_a_video_pin_s_row_names_its_cover_as_the_thumbnail() -> None:
     assert row["Keywords"] == ""
 
 
-def test_the_publish_date_is_the_slot_in_the_account_s_zone() -> None:
+def test_the_publish_date_is_the_slot_in_utc_whatever_the_account_s_zone() -> None:
     pacific = PostingSettings(account_time_zone="America/Los_Angeles")
 
     [row] = _rows(bulk_csv([_pin(1)], {}, pacific))
 
-    assert row["Publish date"] == "2026-12-28T17:00:00"
+    assert row["Publish date"] == "2026-12-29T01:00:00"
 
 
 def test_a_pages_url_without_its_last_slash_still_joins() -> None:
