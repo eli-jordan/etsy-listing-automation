@@ -220,7 +220,11 @@ def test_the_seeded_week_s_approved_pins_get_a_recorded_post_turn(
 ) -> None:
     with _simulator(workspace, tmp_path) as client:
         week = client.get("/api/pinterest/weeks/current").json()
-        client.post(f"/api/pinterest/weeks/{week['id']}/approve-all")
+        for slot in week["slots"]:
+            pin = slot["pin"]
+            ready = pin and pin["media"]["render"] == "done" and pin["remaking"] is None
+            if ready and pin["status"] == "pending":
+                client.patch(f"/api/pinterest/pins/{pin['id']}", json={"status": "approved"})
     state = SimulatorState(workspace.root)
     later = datetime.now(UTC) + timedelta(minutes=11)
     clients = FakeClients(cli_host=ScriptedCliHost(installed={})).factories()

@@ -365,7 +365,6 @@ so the page doesn't refetch.
 | `POST /api/pinterest/pins/{id}/move` | `{slot}`: to an empty slot, or swap with the slot's pin; posted and uploading pins don't move |
 | `POST /api/pinterest/pins/{id}/image` | App-made change: `{pattern: mockup, mockup}` or `{pattern: artwork, colour}`; re-renders |
 | `POST /api/pinterest/pins/{id}/remake` | AI change: `{pattern: model or flatlay, prompt?}`; sends a `remake` turn; the pin shows "Remaking" |
-| `POST /api/pinterest/weeks/{id}/approve-all` | Approves every `pending` pin whose render is done |
 | `POST /api/pinterest/weeks/{id}/fill` | `{slot, listing}`: an app-made plain-mockup pin, wording from the listing's next unused variant or its Etsy title, board matched by the same rules the skill uses (section and keyword overlap with board names), else `new_board` with the section's name |
 | `GET /api/pinterest/listings?q=` | Eligible listings for Fill, shortlist first |
 | `GET /api/pinterest/options/{pin}` | The listing's mockups, colours and variants for Change image and the wording list |

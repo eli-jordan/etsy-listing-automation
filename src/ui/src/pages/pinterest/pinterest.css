@@ -1145,19 +1145,6 @@
 }
 
 /* ——— The week on a phone (plan, PR 7), lifted from the prototype ——— */
-.pl-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: var(--space-3);
-}
-.pl-actions .btn {
-  justify-content: center;
-  min-height: 44px;
-}
-.pl-actions .btn:only-child {
-  grid-column: 1 / -1;
-}
 /* Every slot as tall as the tallest, so a dragged card lands under a day's label. */
 .pl-list {
   display: grid;

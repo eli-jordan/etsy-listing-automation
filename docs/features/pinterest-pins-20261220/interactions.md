@@ -80,8 +80,8 @@ mentions. Where they differ, this document wins:
 
 The app's `PageHead` with the title **Pinterest** and a meta line for the week:
 "Dec 28 – Jan 3 · Every day, 8 pm ET · 0 of 7 approved" (the days part follows the schedule:
-"Mon, Wed, Fri" for 3 a week). **Approve all N** sits on the right while pins wait; it approves
-every pin to review whose image is ready.
+"Mon, Wed, Fri" for 3 a week). There is no Approve all: Pinterest's developer guidelines say the
+seller must choose each pin to be published, so pins are approved one at a time.
 
 Tabs (the app's `Tabs`), on both layouts: **Next week** (or **This week**, below), **This
 Year**, **Pin stats**, **Settings**.
@@ -185,7 +185,6 @@ weekday and date, a thumbnail, the title and the desktop row's chips.
 - **Swipe left** on a row reveals **Remove**; tapping it empties the slot ("No pin · Tap to
   fill"). Tapping an empty slot opens Fill (`/pinterest/fill/<slot>`).
 - **Tap a row** to open the pin's page.
-- While pins wait, **Approve all N** sits under the list.
 
 **The pin page** (`/pinterest/pin/<id>`), full screen (`PinnedScreen`):
 

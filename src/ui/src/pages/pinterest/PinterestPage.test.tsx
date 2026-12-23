@@ -99,20 +99,13 @@ describe("PinterestPage: the desktop week", () => {
     );
   });
 
-  it("approves every pin whose image is ready with Approve all", async () => {
-    const pins = sevenPins().map((p) =>
-      p.id === "p3" ? { ...p, media: { render: "pending" as const } } : p,
-    );
-    const server = serveWeek(pinWeek(pins));
-    server.on("POST", "/api/pinterest/weeks/{week}/approve-all", () =>
-      pinWeek(pins.map((p) => (p.id === "p3" ? p : { ...p, status: "approved" as const }))),
-    );
+  it("offers no Approve all: each pin is approved from its own row", async () => {
+    serveWeek(pinWeek(sevenPins()));
     renderWeek();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Approve all 6" }));
-
-    expect(await screen.findByText(/6 of 7 approved/)).toBeInTheDocument();
-    expect(server.sent("POST", `/api/pinterest/weeks/${WEEK_ID}/approve-all`)).toHaveLength(1);
+    expect(
+      within(await card("Monday Dec 28")).getByRole("button", { name: "Approve" }),
+    ).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Approve all/ })).not.toBeInTheDocument();
   });
 

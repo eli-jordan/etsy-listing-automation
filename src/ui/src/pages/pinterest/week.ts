@@ -138,8 +138,6 @@ export function useWeekActions(week: PinWeek) {
         () => dataOf(client.POST("/api/pinterest/pins/{pin}/remake", { ...path(pin), body })),
         showPin,
       ),
-    approveAll: () =>
-      run(() => dataOf(client.POST("/api/pinterest/weeks/{week}/approve-all", weekPath)), showWeek),
     /** Try again on a pin that didn't post: approved again for the next upload. */
     retryPin: (pin: string) =>
       run(() => dataOf(client.POST("/api/pinterest/pins/{pin}/retry", path(pin))), showPin),
@@ -232,10 +230,6 @@ export function imageBusy(pin: Pin): string | null {
 
 /** The pin's image is the one to approve: rendered, and no new scene on its way. */
 export const canApprove = (pin: Pin) => pin.media.render === "done" && pin.remaking == null;
-
-/** Pins Approve all would approve: waiting for review with their image done. */
-export const approvable = (week: PinWeek) =>
-  week.slots.filter((s) => s.pin?.status === "pending" && canApprove(s.pin)).length;
 
 const PROMPT_LABELS: Record<string, keyof ScenePrompt> = {
   setting: "setting",

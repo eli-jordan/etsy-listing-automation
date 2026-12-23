@@ -235,24 +235,11 @@ describe("the week's list on a phone", () => {
     expect(await screen.findByRole("dialog", { name: "Fill Tuesday, Dec 29" })).toBeInTheDocument();
   });
 
-  it("approves every ready pin with Approve all under the list", async () => {
-    const pins = sevenPins().map((p) =>
-      p.id === "p3" ? { ...p, media: { render: "pending" as const } } : p,
-    );
-    const server = serveWeek(pinWeek(pins));
-    server.on("POST", "/api/pinterest/weeks/{week}/approve-all", () =>
-      pinWeek(pins.map((p) => (p.id === "p3" ? p : { ...p, status: "approved" as const }))),
-    );
+  it("offers no Approve all: each pin is approved on its own", async () => {
+    serveWeek(pinWeek(sevenPins()));
     renderPhone();
 
-    const all = await screen.findByRole("button", { name: "Approve all 6" });
-    expect(list().compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(all);
-
-    await waitFor(() =>
-      expect(server.sent("POST", `/api/pinterest/weeks/${WEEK_ID}/approve-all`)).toHaveLength(1),
-    );
-    expect(await screen.findByText(/6 of 7 approved/)).toBeInTheDocument();
+    await screen.findByRole("list", { name: "The week's pins" });
     expect(screen.queryByRole("button", { name: /Approve all/ })).toBeNull();
   });
 });

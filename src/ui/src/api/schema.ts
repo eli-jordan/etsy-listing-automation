@@ -3380,26 +3380,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/pinterest/weeks/{week}/approve-all": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Approve All
-     * @description Approves every pin waiting for review whose image is done.
-     */
-    post: operations["approve_all_api_pinterest_weeks__week__approve_all_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/pinterest/weeks/{week}/fill": {
     parameters: {
       query?: never;
@@ -22197,46 +22177,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  approve_all_api_pinterest_weeks__week__approve_all_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        week: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PinWeekView"];
-        };
-      };
-      /** @description No such pin week */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Refused: the slot is taken, or similar */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
         };
       };
     };
