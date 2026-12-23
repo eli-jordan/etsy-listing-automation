@@ -33,7 +33,7 @@ occasions. Set these keys in the file by hand:
 | `posting.pages_repo` | `eli-jordan/naturallyinkedstudio-pins` | Leave it, unless the repo moves. |
 | `posting.pages_url` | `https://eli-jordan.github.io/naturallyinkedstudio-pins/` | The address the repo's Pages site serves. Pinterest fetches each pin's image from here. |
 | `posting.link_base` | `https://naturallyinkedstudio.etsy.com/listing/` | Leave it: links on the shop's subdomain count for Share & Save. |
-| `posting.account_time_zone` | `America/New_York` | The time zone set on the Pinterest account. The CSV's publish dates are written in it. |
+| `posting.account_time_zone` | `America/New_York` | The zone of the publish dates the agent compares with Pinterest when it verifies and reads back pins. The CSV's publish dates are always UTC, the zone Pinterest reads them in. |
 | `agent.t3_project` | the custom designs project | The T3 project the week's thread starts in. Empty means the workspace folder. |
 | `agent.provider`, `agent.model`, `agent.options` | copied from custom designs | The agent that runs the week. |
 | `agent.timeout_minutes` | `60` | How long a turn may run before the app stops waiting. |
