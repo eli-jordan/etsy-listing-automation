@@ -7,9 +7,10 @@ export const NAV_COUNT =
 /** A link or link-like button, at the size most of them use. */
 export const LINK = "btn-link text-sm";
 
-/** The Next card: what the order needs now, above the timeline. The follow-ups' is a grid. */
+/** The Next card: what the order needs now, above the timeline. The follow-ups' is a grid. A card
+ * that warns names its own `--next-edge`. */
 const NEXT_BOX =
-  "flex-none flex-col rounded-md border border-divider bg-neutral-100 px-4 py-3 [box-shadow:var(--shadow-sm)] [border-left:4px_solid_var(--color-accent)] phone:p-3";
+  "flex-none flex-col rounded-md border border-divider bg-neutral-100 px-4 py-3 [box-shadow:var(--shadow-sm)] [border-left:4px_solid_var(--next-edge,var(--color-accent))] phone:p-3";
 export const NEXT = `flex gap-2 ${NEXT_BOX}`;
 export const FOLLOW_UP_NEXT = `grid gap-3 ${NEXT_BOX}`;
 export const NEXT_TITLE =

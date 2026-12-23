@@ -62,7 +62,7 @@ export function OrderSides({ page }: { page: OrderPage }) {
               {extendable && (
                 <button
                   type="button"
-                  className={`${LINK} ml-2`}
+                  className={LINK}
                   aria-expanded={extending}
                   onClick={() => setExtending(!extending)}
                 >
@@ -140,13 +140,15 @@ function daysLate({ due, printify_ships_at: ships }: ShipBy): number {
 
 function EtsyDate({ shipBy, children }: { shipBy: ShipBy; children: ReactNode }) {
   return (
-    <span>
-      <When label="Ship by" iso={shipBy.due} />
-      {shipBy.moved_from && (
-        <small
-          className={`text-sm ${SOFT}`}
-        >{` · moved from ${monthDay(shipBy.moved_from)}`}</small>
-      )}
+    <span className="flex flex-wrap items-baseline gap-x-2">
+      <span>
+        <When label="Ship by" iso={shipBy.due} />
+        {shipBy.moved_from && (
+          <small
+            className={`text-sm ${SOFT}`}
+          >{` · moved from ${monthDay(shipBy.moved_from)}`}</small>
+        )}
+      </span>
       {children}
     </span>
   );
