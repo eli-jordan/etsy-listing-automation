@@ -26,6 +26,7 @@ WEEK: Final = 7
 # "a buyer's"). Kept consistent with the Orders list's labels (``core/orders/presentation.py``,
 # ``core/follow_ups/progress.py``).
 _WORDS: Final[dict[Reason, tuple[str, str]]] = {
+    "send_failed": ("❗ A message to {object} didn't send", "unsent message"),
     "ship_by_risk": ("⏰ {whose} order may ship late", "late order"),
     "question": ("💬 Answer {owner} question", "question"),
     "needs_photo": ("📸 Ask {object} for a new photo", "photo"),

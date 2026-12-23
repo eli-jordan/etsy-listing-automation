@@ -13,7 +13,7 @@ On a custom listing the Buyer messages tab sets the text of the seven messages t
 
 ## How to get to it (user POV)
 
-- Open a custom listing and choose the `Buyer messages` tab (`Messages` on phones, where the list comes first and a message is a tap away).
+- Open a custom listing and choose the `Buyer messages` tab (the `Buyer messages` section on phones, where the list comes first and a message is a tap away).
 
 ## Driving it with verify.py
 

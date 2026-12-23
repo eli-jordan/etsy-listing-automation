@@ -19,6 +19,9 @@ function set(next: AppConfig) {
 /** Where the app's Etsy links point: Etsy itself, or a buyer simulator's pages. */
 export const currentEtsyUrl = () => config.etsy_url;
 
+/** A buyer simulator's server, whose orders exist only in its fake Etsy and Printify. */
+export const onSimulator = () => config.simulator;
+
 /** Whether the server records timings, so the browser's are worth sending. */
 export const recordsTimings = () => config.telemetry;
 

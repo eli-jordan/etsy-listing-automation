@@ -34,6 +34,7 @@ SampleKind = Literal[
     "extra_revision_requested",
     "reply_to_read",
     "asking",
+    "send_failed",
     "ship_by_risk",
     "blocked",
     "summary",
@@ -70,6 +71,7 @@ _ORDERS: Final[dict[Reason, _Order]] = {
     "extra_revision_requested": _Order("Omar"),
     "reply_to_read": _Order("Tom", shipped=True),
     "asking": _Order("Mei", shipped=True),
+    "send_failed": _Order("Hannah"),
     "ship_by_risk": _Order("Priya", detail="Printify expects to ship it on 26 Dec"),
     "blocked": _Order("Alex"),
 }
