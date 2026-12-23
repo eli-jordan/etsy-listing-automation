@@ -114,6 +114,10 @@ seller changes the order's mockup. The drawing goes through the same `remembered
 key as `GET /api/mockup-preview`, so the later request finds it. A test compares the two, because a key
 that differs in one field would warm nothing and fail silently.
 
+An open order asks for a new version's mockup while the warmer is drawing it. The warmer draws the
+picture the page shows first and the full-size one after it, and whoever asks second waits for the
+first one's drawing. Waiting for the full-size picture instead would take about three times as long.
+
 At server start, orders in *Needs you* with versions are requested once, which covers a restart
 between the run and the drawing.
 
