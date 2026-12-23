@@ -66,9 +66,11 @@ def prepared(workspace_root: Path) -> tuple[Workspace, list[bytes]]:
     )
     coordinator.start()
     deadline = time.monotonic() + 30
-    while coordinator.status(job.id).phase not in {"completed", "failed"}:
+    while (seen := coordinator.status(job.id)).phase not in {"completed", "failed"}:
         assert time.monotonic() < deadline, "Preparation did not finish"
-        coordinator.events(job.id, after=0, wait=0.1)
+        # After the last event seen: after an earlier one it returns at once, and the loop
+        # keeps the journal's lock from the threads doing the work.
+        coordinator.events(job.id, after=seen.last_event_sequence, wait=0.1)
     coordinator.close()
     assert coordinator.status(job.id).phase == "completed", coordinator.status(job.id).error
     return workspace, journals
