@@ -53,6 +53,20 @@ describe("the files every page loads", () => {
     expect(modulesIn(everyPageLoads()).filter(inMoved)).toEqual([]);
   });
 
+  it("draw every icon in the weights the app uses, and hold no others", () => {
+    const lines = [...everyPageLoads()].flatMap((file) =>
+      (chunks.get(file)?.code ?? "").split("\n").map((line) => line.trim()),
+    );
+    const held = (weight: string) =>
+      lines.filter((line) => line.startsWith(`["${weight}",`)).length;
+    const icons = new Set(
+      modulesIn(everyPageLoads()).filter((id) => /phosphor.*\/defs\//.test(id)),
+    );
+    expect(icons.size).toBeGreaterThan(50);
+    expect(["bold", "fill", "regular"].map(held)).toEqual(Array(3).fill(icons.size));
+    expect(["duotone", "light", "thin"].map(held)).toEqual([0, 0, 0]);
+  });
+
   it("hold the pages themselves, so reloading one takes no extra round trip", () => {
     expect(modulesIn(everyPageLoads())).toEqual(
       expect.arrayContaining([

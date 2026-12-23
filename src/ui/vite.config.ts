@@ -2,12 +2,13 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { iconWeights } from "./iconWeights.ts";
 
 // Dev proxies /api to uvicorn (etsy-listings ui, default port 8000); the
 // production build's dist/ is served by that same FastAPI app with an SPA
 // fallback, so no proxy is needed there.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), iconWeights()],
   server: {
     proxy: {
       "/api": {
