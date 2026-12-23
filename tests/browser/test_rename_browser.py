@@ -185,6 +185,12 @@ def test_the_name_stays_where_it_is_while_it_is_edited(page, renamed: Renamed) -
     assert page.evaluate(HEAD_ENDS) == pytest.approx(head, abs=0.5)
 
 
+RING_STARTS = """button => {
+  const { outlineWidth, outlineOffset } = getComputedStyle(button);
+  return button.getBoundingClientRect().left - parseFloat(outlineWidth) - parseFloat(outlineOffset);
+}"""
+
+
 def test_the_pencil_is_easy_to_hit_and_shows_the_focus(page, renamed: Renamed) -> None:
     pencil = _pencil(page)
     box = pencil.bounding_box()
@@ -192,6 +198,8 @@ def test_the_pencil_is_easy_to_hit_and_shows_the_focus(page, renamed: Renamed) -
 
     _tab_to(page, pencil)
     assert pencil.evaluate("button => getComputedStyle(button).outlineStyle") == "solid"
+    name = _title(page, renamed).bounding_box()
+    assert 3 <= pencil.evaluate(RING_STARTS) - (name["x"] + name["width"]) <= 4.1
     page.keyboard.press("Enter")
     page.keyboard.press("Escape")
     assert _focused(pencil)

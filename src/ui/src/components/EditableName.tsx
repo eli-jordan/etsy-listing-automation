@@ -119,7 +119,7 @@ export function EditableName({
       );
     }
     return (
-      <div className={`page-head__name flex min-w-0 items-center gap-[6px] ${below}`}>
+      <div className={`page-head__name flex min-w-0 items-center gap-[8px] ${below}`}>
         <Title className={`${titleClassName} m-0 min-w-0`} {...rename}>
           {value}
         </Title>
