@@ -171,10 +171,11 @@ svg {
 .top .brand {
   white-space: nowrap;
 }
-.brand svg {
+.brand img {
   flex: none;
   width: 34px;
   height: 34px;
+  border-radius: 8px;
 }
 .top nav {
   display: flex;
@@ -1274,7 +1275,7 @@ main {
     gap: 6px;
     font-size: 1rem;
   }
-  .brand svg {
+  .brand img {
     width: 26px;
     height: 26px;
   }
