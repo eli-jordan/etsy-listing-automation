@@ -70,8 +70,10 @@ Move the layout into Tailwind utilities and the shared parts in `components/ui/`
 - The remembered place lasts while that order's page is open. Leaving and coming back finds the
   order by its own status again.
 - Dialogs, the Lightbox and the tools cover the strip.
-- On a phone the pill is fixed at the top. Its buttons are at least 44 px high and wide, it stays
-  clear of Back and ⋯ on a 360 px screen, and it goes while a sheet or a full-screen tool is open.
+- On a phone the two arrows share a clear glass pill fixed at the top, just left of ⋯ and as high
+  as it. Each takes a press over at least 44 by 44 px, the pill never moves or changes width, and
+  it goes while a sheet or a full-screen tool is open. The phone mockups show the dark pill it
+  replaced.
 
 ## Versions
 

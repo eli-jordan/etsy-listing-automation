@@ -305,7 +305,7 @@ def test_the_next_order_starts_at_its_top(page, calibrator_server: str) -> None:
 
 
 @pytest.mark.parametrize("engine", ["browser_type", "webkit_browser"])
-def test_the_phone_s_pill_clears_back_and_more(
+def test_the_phone_s_arrows_sit_beside_more_and_stay_put(
     request: pytest.FixtureRequest, calibrator_server: str, engine: str
 ) -> None:
     device = {**PHONE_CONTEXT, "viewport": {"width": 360, "height": 740}}
@@ -315,18 +315,25 @@ def test_the_phone_s_pill_clears_back_and_more(
     _shown(page, orders.PICK)
     pill = _strip(page)
     box = pill.bounding_box()
-    back = page.get_by_role("link", name="Back to Orders").bounding_box()
     more = page.get_by_role("button", name="More actions")
+    beside = more.bounding_box()
 
-    assert back["x"] + back["width"] + 4 <= box["x"]
-    assert box["x"] + box["width"] + 4 <= more.bounding_box()["x"]
+    assert (box["y"], box["height"]) == (beside["y"], beside["height"])
+    assert box["x"] + box["width"] + 8 == pytest.approx(beside["x"], abs=0.5)
     for link in pill.get_by_role("link").all():
-        assert link.bounding_box()["width"] >= 44
-        assert link.bounding_box()["height"] >= 44
+        at = link.bounding_box()
+        assert at["width"] >= 44
+        # A finger just outside the glass still finds the arrow.
+        for y in (at["y"] - 1, at["y"] + at["height"] + 1):
+            assert link.evaluate(
+                "(a, [x, y]) => document.elementFromPoint(x, y) === a",
+                [at["x"] + at["width"] / 2, y],
+            )
 
     more.click()
     expect(pill).to_be_hidden()
     page.keyboard.press("Escape")
     pill.get_by_role("link", name="Next: ").click()
     _shown(page, orders.NEEDS_PHOTO)
+    assert pill.bounding_box() == box
     context.close()

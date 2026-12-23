@@ -84,34 +84,51 @@ function StepLink({
   );
 }
 
+type Side = "previous" | "next";
+
+const stepLabel = (row: OrderRow, side: Side) =>
+  `${side === "previous" ? "Previous" : "Next"}: ${buyerName(row.buyer_first_name)}, ${row.label}`;
+
 /** To the order on one side; at the end of the line, its arrow alone, dimmed. */
-function Step({ row, side }: { row: OrderRow | undefined; side: "previous" | "next" }) {
-  const phone = useIsPhone();
+function Step({ row, side }: { row: OrderRow | undefined; side: Side }) {
   const back = side === "previous";
   const Caret = back ? CaretLeftIcon : CaretRightIcon;
   const caret = <Caret weight="bold" className="flex-none text-[17px]" aria-hidden="true" />;
-  const place = `${STEP} ${back ? "" : "justify-end text-right"} ${phone ? "min-w-[44px] gap-[7px] px-[9px]" : "gap-[9px] px-[10px]"} ${phone && back ? "justify-center" : ""}`;
+  const place = `${STEP} gap-[9px] px-[10px] ${back ? "" : "justify-end text-right"}`;
   if (!row) return <span className={`${place} opacity-[0.35]`}>{caret}</span>;
-  const said = back ? "Previous" : "Next";
-  const name = buyerName(row.buyer_first_name);
   return (
     <StepLink
       className={`${place} text-inherit ${LINK}`}
       receipt={row.receipt}
-      aria-label={`${said}: ${name}, ${row.label}`}
+      aria-label={stepLabel(row, side)}
       title={back ? "Previous (K)" : "Next (J)"}
     >
       {back && caret}
-      {!(phone && back) && (
-        <>
-          <Face row={row} className={ROUND} />
-          <span className="min-w-0 truncate">
-            <span className="block text-xs font-normal opacity-80">{said}</span>
-            <span className="font-semibold">{name}</span>
-          </span>
-        </>
-      )}
+      <Face row={row} className={ROUND} />
+      <span className="min-w-0 truncate">
+        <span className="block text-xs font-normal opacity-80">{back ? "Previous" : "Next"}</span>
+        <span className="font-semibold">{buyerName(row.buyer_first_name)}</span>
+      </span>
       {!back && caret}
+    </StepLink>
+  );
+}
+
+/** Half of the phone's pill. It is as high as ⋯ beside it, and takes a finger 2 px above and
+ * below that. */
+function Arrow({ row, side }: { row: OrderRow | undefined; side: Side }) {
+  const back = side === "previous";
+  const Caret = back ? CaretLeftIcon : CaretRightIcon;
+  const caret = <Caret weight="bold" size={18} aria-hidden="true" />;
+  const place = `relative flex h-full w-[44px] items-center justify-center text-text ${back ? "rounded-l-pill" : "rounded-r-pill"}`;
+  if (!row) return <span className={`${place} opacity-[0.35]`}>{caret}</span>;
+  return (
+    <StepLink
+      className={`${place} [-webkit-tap-highlight-color:transparent] [transition:background-color_150ms] after:absolute after:inset-x-0 after:inset-y-[-2px] after:content-[''] active:bg-(--glass-fill-strong)`}
+      receipt={row.receipt}
+      aria-label={stepLabel(row, side)}
+    >
+      {caret}
     </StepLink>
   );
 }
@@ -200,10 +217,11 @@ function useStepKeys({ previous, next }: NeedsYouQueue) {
 }
 
 /** From one order that needs the seller to the next: a dark bar over the foot of the left column
- * with everyone in a panel above it, or on a phone a pill between Back and ⋯ (interactions,
- * *The strip*). It stays mounted from order to order, so Next stays under the pointer. */
+ * with everyone in a panel above it, or on a phone a glass pill of two arrows beside ⋯
+ * (interactions, *The strip*). It stays mounted from order to order, so Next stays under the
+ * pointer. */
 export function OrderStrip({ receipt, queue }: { receipt: number; queue: NeedsYouQueue }) {
-  const { previous, next, count } = queue;
+  const { previous, next } = queue;
   const phone = useIsPhone();
   useStepKeys(queue);
   const loaded = useOrdersAhead(
@@ -214,13 +232,10 @@ export function OrderStrip({ receipt, queue }: { receipt: number; queue: NeedsYo
     return (
       <nav
         aria-label="Orders that need you"
-        className={`ox-pill fixed top-[calc(var(--phone-pin-top)-4px)] left-1/2 z-[62] flex h-[48px] max-w-[calc(100vw-2*(var(--phone-pin-right)+48px))] items-center rounded-[24px] p-[2px] [box-shadow:0_8px_26px_rgb(0_0_0/32%)] [transform:translateX(-50%)] ${DARK}`}
+        className="ox-pill glass-clear fixed top-(--phone-pin-top) right-[calc(var(--phone-pin-right)+48px)] z-[62] flex h-[40px] rounded-pill"
       >
-        <Step row={previous} side="previous" />
-        <span className="flex-none px-[2px] text-md font-semibold whitespace-nowrap tabular-nums">
-          {count}
-        </span>
-        <Step row={next} side="next" />
+        <Arrow row={previous} side="previous" />
+        <Arrow row={next} side="next" />
       </nav>
     );
   return <Bar receipt={receipt} queue={queue} loaded={loaded} />;

@@ -12,7 +12,7 @@
     gap: var(--space-3);
   }
 
-  /* The pill between Back and ⋯ goes while a sheet is open, and takes the simulator's place. */
+  /* The arrows beside ⋯ go while a sheet is open, and take the simulator's place. */
   body:has([role="dialog"]) .ox-pill {
     visibility: hidden;
   }

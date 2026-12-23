@@ -159,7 +159,7 @@ Exit when:
 - Counted, not timed: no request for the strip's own people; stepping to a held neighbour
   makes no request for its order or main pictures; five quick steps leave one event stream open;
   a held picture is let go when it stops being a neighbour.
-- On a phone the pill clears Back and ⋯ at 360 px, on an iPhone in WebKit too.
+- On a phone the arrows sit beside ⋯ at 360 px, on an iPhone in WebKit too.
 - S1, S2, S10 and S11 pass. G1, G2 and G3 pass.
 
 ### PR 5 — Versions side by side, and a button that names what goes

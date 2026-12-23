@@ -73,8 +73,8 @@ the seller.
 - On an order that doesn't need the seller, it reads *6 need you* and Next is the first of them.
 - When no other order needs the seller, the strip isn't there.
 
-On a phone it is a pill at the top, between Back and ⋯, with a back arrow, the count, and the next
-person's photo and name. It has no panel.
+On a phone it is a small glass pill at the top, beside ⋯, with an arrow to the previous order and
+one to the next. It has no count, names or panel. An arrow with nowhere to go is dimmed.
 
 The last line of the left column can always be scrolled clear of the strip.
 

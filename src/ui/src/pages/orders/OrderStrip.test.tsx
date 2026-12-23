@@ -201,14 +201,18 @@ describe("J and K", () => {
 describe("on a phone", () => {
   beforeEach(() => onPhone());
 
-  it("is a pill with a back arrow, the count and the next person, and no panel", async () => {
+  it("is two arrows that say who they go to, and nothing else", async () => {
     open(2);
 
-    expect(await link(/^Previous: Jo/)).toHaveTextContent("");
-    expect(await link(/^Next/)).toHaveTextContent("NextThe buyer");
-    expect(await strip()).toHaveTextContent("2 of 3");
+    expect(await link("Previous: Jo, Approve in Printify")).toBeInTheDocument();
+    expect(await strip()).toHaveTextContent("");
     expect(within(await strip()).queryByRole("button")).toBeNull();
     expect(within(await strip()).queryByRole("list")).toBeNull();
+    await userEvent.click(await link("Next: The buyer, Send check-in"));
+
+    await shown(3);
+    expect(within(await strip()).queryByRole("link", { name: /^Next/ })).toBeNull();
+    expect(await link(/^Previous: Marco/)).toBeInTheDocument();
   });
 });
 
