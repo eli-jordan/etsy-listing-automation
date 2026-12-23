@@ -1916,6 +1916,12 @@ and CI fail when either differs from a fresh export. Only the modules
 under `src/ui/src/api/` call the server: everything above them works in domain
 types and never touches `fetch`, URLs or the generated schema.
 
+`index.html` names the files every page loads, and the main pages are in them, so a
+reload takes one round trip. The image editor with its canvas, a phone's layer
+editing and the search box are in files of their own (`src/ui/src/lazyChunk.tsx`),
+loaded once the first page that may need them is quiet. `everyPageLoads.test.ts` builds
+the app and fails when one of them is pulled back in.
+
 `hatch_build.py` is a wheel-only hook configured in `pyproject.toml`. For a
 release wheel it always runs `npm ci` and `npm run build` in `src/ui`, so an
 existing `dist/` cannot hide stale source, and maps the result to
@@ -2021,6 +2027,15 @@ wiring units. The live Phase 3 publish cycle is one self-contained journey
 (`test_the_full_cycle_from_nothing_to_a_media_complete_draft`) rather than
 nine ordered cases, because the cases depended on each other's shop state and
 could not be selected alone.
+
+The speed check, `tests/browser/test_speed.py`, is left out the same way, behind the
+`speed` marker. It times presses and reloads of the built app in headless Chromium, on a
+local and a slow link, and holds them to limits. It needs a machine with nothing else
+running and compares only with runs on that machine, so CI never runs it; what makes a
+number true, a request not made or a file not loaded, is also held by an ordinary test.
+`tests/support/page_timer.py` times from the press to the frame after the result is
+painted. Some of Chromium's headless pages on Windows turn slow to draw, so `timed_runs` checks a
+page's idle frames after each run and replaces a slow page with all its runs, whatever they took.
 
 Vitest has three projects in `src/ui/vitest.config.ts`:
 

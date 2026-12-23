@@ -31,6 +31,8 @@ The UI mockup is the prototype on `prototype/faster-orders-new-look` (commit `9d
 
 ## Delivery sequence
 
+The PRs stack in this order.
+
 | PR | Title | Difficulty |
 |---|---|---|
 | 0 | Stack base: docs and mockup screenshots | — |
@@ -38,16 +40,15 @@ The UI mockup is the prototype on `prototype/faster-orders-new-look` (commit `9d
 | 2 | The new look: colours, contrast and Zilla Slab | standard |
 | 3 | The order page in two full-height columns | standard |
 | 4 | The strip: from order to order | hard |
-| 5 | Versions side by side, and a button that names what goes | hard |
 | 6 | Mockups drawn before the order is opened | standard |
+| 5 | Versions side by side, and a button that names what goes | hard |
 | 7 | Search and jump with Ctrl K | standard |
 | 8 | Shirt in view, the pencil, More, and the last speed check | standard |
 
 Size: under about 1,000 changed lines per PR, not counting regenerated OpenAPI and client files,
 lockfiles and screenshots. A PR that can't fit splits at a seam the orchestrator agrees.
 
-PR 6 doesn't depend on PRs 3–5, but keep it in the line: the stack stays simple, and it finishes
-the numbers for PR 5's page.
+PR 6 sits under PR 5, though it was numbered after it: PR 5's page shows the mockups PR 6 draws.
 
 ### PR 0 — Stack base: docs and mockup screenshots
 
