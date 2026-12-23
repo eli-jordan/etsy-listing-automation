@@ -90,13 +90,13 @@ function followUpHandOff(
   const linked = conversation !== null;
   if (phone) {
     // Etsy has no link that starts a conversation, so before the first message the order's
-    // Message buyer button does.
+    // Message buyer button does (Reply, once the order holds a message such as a ship-by note).
     const before = linked
       ? `Copies the message and opens your conversation with ${name}. Paste it and send it; this moves on once the app reads the conversation.`
-      : "Copies the message and opens the order on Etsy. Tap Message buyer, then paste and send it.";
+      : "Copies the message and opens the order on Etsy. Tap Message buyer (or Reply), then paste and send it.";
     const paste = linked
       ? `Paste it into your conversation with ${name} and send it.`
-      : "On the order, tap Message buyer, then paste it and send it.";
+      : "On the order, tap Message buyer (or Reply), then paste it and send it.";
     return {
       how: "copy_and_open",
       label: "Copy & open in Etsy",

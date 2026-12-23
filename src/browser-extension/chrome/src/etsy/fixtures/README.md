@@ -36,6 +36,10 @@ buyer* button, which opens a reply box in the drawer (`textarea[name="message"]`
 conversation. What the drawer shows after Send hasn't been seen: nobody has sent from it with
 the extension watching.
 
+Once the order holds a message, such as the note an *Update ship by date* sends, the drawer
+shows that message with a *Reply* button instead (seen 2026-12-23 on a completed order). *Reply*
+opens the same reply box, prefilled with the purchase link, and the page stays put.
+
 How Etsy shows a buyer's photo attachment has not been seen on a real page: the image inside the
 buyer's bubble, and the link to a full-size file, are guesses until the launch checklist's
 real-conversation check.

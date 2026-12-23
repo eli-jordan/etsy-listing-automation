@@ -104,9 +104,9 @@ describe("etsyHandOff", () => {
       url: `https://www.etsy.com/your/orders/sold?order_id=${RECEIPT}`,
       copies: "Hi Meagan,",
       before:
-        "Copies the message and opens the order on Etsy. Tap Message buyer, then paste and send it.",
+        "Copies the message and opens the order on Etsy. Tap Message buyer (or Reply), then paste and send it.",
       after:
-        "Copied. On the order, tap Message buyer, then paste it and send it. This moves on once the app reads the conversation.",
+        "Copied. On the order, tap Message buyer (or Reply), then paste it and send it. This moves on once the app reads the conversation.",
       done: "Copied",
     },
     {

@@ -50,8 +50,10 @@ export const SEL = {
   shipByConfirm: 'button[type="submit"]', // pressed only for a date approved in the app
   // The order drawer's button when the buyer has no conversation yet (seen 2026-12-21): it opens
   // a reply box in the drawer, `compose` above. The order rows' speech-bubble icon is another
-  // button, labelled only "Message" inside its shadow root.
-  messageBuyer: /^message buyer$/i,
+  // button, labelled only "Message" inside its shadow root. Once the order holds a message, such
+  // as a ship-by note, the drawer shows it with a *Reply* in its place, which opens the same
+  // reply box (seen 2026-12-23 on a completed order).
+  messageBuyer: /^(message buyer|reply)$/i,
 
   uploadError: "Something went wrong", // Etsy's banner, e.g. for a 32x32 image
 } as const;

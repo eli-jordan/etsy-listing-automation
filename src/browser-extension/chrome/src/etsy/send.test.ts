@@ -326,6 +326,17 @@ describe("a buyer's first message", () => {
     expect(outcome).toEqual({ ok: true, message: null, messages: [] });
   });
 
+  it("goes from the drawer's Reply when the order already holds a message, such as a ship-by note", async () => {
+    etsy = fakeOrderPage();
+    document.querySelector("#drawer-messages")!.innerHTML =
+      '<div class="flag"><p>Order update</p><button type="button" class="btn btn-secondary btn-small text-left">Reply</button></div>';
+
+    const outcome = await run(drawer());
+
+    expect(etsy.sent).toEqual([TEXT]);
+    expect(outcome).toEqual({ ok: true, message: null, messages: [] });
+  });
+
   it("sends nothing for an order the page doesn't show", async () => {
     etsy = fakeOrderPage();
 
