@@ -13,6 +13,9 @@ import { useNeedsYouQueue } from "./orders/needsYouQueue";
 import { OrderGlass } from "./orders/OrderGlass";
 import { OrderSides } from "./orders/OrderSides";
 import { OrderStrip } from "./orders/OrderStrip";
+import { Outgoing } from "./orders/Outgoing";
+import { useShipByDraft } from "./orders/review";
+import { ReviewProvider } from "./orders/ReviewButton";
 import { ShipByCard } from "./orders/ShipBy";
 import { Timeline } from "./orders/Timeline";
 import { ToolDialog } from "./orders/ToolDialog";
@@ -80,6 +83,7 @@ function OrderView({ receipt, stepped }: { receipt: number; stepped: boolean }) 
   usePageUsable(Boolean(page));
   const [tool, setTool] = useState<Tool | null>(null);
   const phone = useIsPhone();
+  const { shipBy } = useShipByDraft();
   if (error)
     return (
       <p className="app__status" role="alert">
@@ -111,6 +115,8 @@ function OrderView({ receipt, stepped }: { receipt: number; stepped: boolean }) 
       rerun={custom !== null}
       versionLabels={custom?.custom.presentation.version_labels ?? {}}
       place={phone ? "phone" : "desktop"}
+      delivered={page.delivered}
+      outgoing={(page.outgoing || page.draft || shipBy) && <Outgoing page={page} />}
     />
   );
   const left = <OrderLeft page={page} onTool={setTool} />;
@@ -170,7 +176,11 @@ export function OrderPage() {
   const stepped = useStepped(receipt);
   const queue = useNeedsYouQueue(receipt);
   const phone = useIsPhone();
-  const order = <OrderView key={receipt} receipt={receipt} stepped={stepped} />;
+  const order = (
+    <ReviewProvider key={receipt}>
+      <OrderView receipt={receipt} stepped={stepped} />
+    </ReviewProvider>
+  );
   const strip = queue && <OrderStrip receipt={receipt} queue={queue} />;
   if (phone)
     return (

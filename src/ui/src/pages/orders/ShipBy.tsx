@@ -1,16 +1,14 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { dismissShipBy, getShipByNote, recordShipBy, type OrderPage } from "../../api/orders";
-import { copyText } from "../../clipboard";
 import { ErrorText } from "../../components/ui/ErrorText";
-import { useIsPhone } from "../../phone/usePhone";
-import { useData } from "../../shell/query";
+import { errorMessage } from "../../errors";
 import { blocked, type ShipBy } from "./extension";
-import { etsyShipByUrl } from "./links";
+import { scrollToOutgoing, useShipByDraft } from "./review";
+import { ReviewButton } from "./ReviewButton";
 import { dayHeading } from "./orderText";
-import { NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE, WARN_ICON } from "./ui";
+import { NEXT, NEXT_BODY, NEXT_TITLE, WARN_ICON } from "./ui";
 import { useReceiptAction } from "./useOrderPage";
 
 const DAY = 86_400_000;
@@ -20,75 +18,68 @@ function choice(from: string, to: string): string {
   return `${dayHeading(to)} (+${days} day${days === 1 ? "" : "s"})`;
 }
 
-/** Picks the new date, opens Etsy's dialog for it, and takes the seller's word for a change
- * the extension didn't see. A phone has no extension to fill in the note to the buyer, so it
- * copies the note on the way to Etsy's app. */
-export function ExtendShipBy({ receipt, shipBy }: { receipt: number; shipBy: ShipBy }) {
+/** Picks the new date and puts its note at the timeline's end, where **Move date and send**
+ * has the extension move the date on Etsy and message the buyer. The seller's
+ * word covers a change made on Etsy by hand. */
+export function ExtendShipBy({ page, shipBy }: { page: OrderPage; shipBy: ShipBy }) {
+  const receipt = page.receipt;
   const { busy, refusal, run } = useReceiptAction(receipt);
-  const phone = useIsPhone();
+  const { shipBy: drafted, review } = useShipByDraft();
   const [picked, setPicked] = useState<string | null>(null);
-  const [opened, setOpened] = useState<{ copied: boolean } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState("");
   const why = blocked(shipBy);
   const to = picked ?? shipBy.suggested;
-  // Loaded before the tap: iOS only copies inside the tap itself, not after a load.
-  const note = useData({
-    queryKey: ["ship-by-note", receipt, to],
-    queryFn: () => getShipByNote(receipt, to ?? ""),
-    enabled: phone && !why && Boolean(to),
-  }).data;
   if (why || !to) return <p className={NEXT_BODY}>{why}</p>;
-  const pick = `In Etsy, open the order's menu, choose Update ship by date and pick ${dayHeading(to)}`;
-  const onPhone = opened?.copied
-    ? `Copied your message. ${pick}, then paste it over Etsy's note.`
-    : `${pick}.`;
-  const after = phone
-    ? onPhone
-    : "The Listings extension fills in the date and your message. Check them, then press Update and message buyer.";
-  const open = () => {
-    if (!phone || !note) return setOpened({ copied: false });
-    void copyText(note).then((copied) => setOpened({ copied }));
+  const waits = shipBy.held ?? null;
+  const pick = (date: string) => {
+    setPicked(date);
+    if (drafted) review(null); // the note named the date it replaces
+  };
+  const draft = () => {
+    setLoading(true);
+    setFailed("");
+    getShipByNote(receipt, to)
+      .then((note) => {
+        review({ from: shipBy.due, to, note });
+        requestAnimationFrame(() => scrollToOutgoing());
+      })
+      .catch((error: unknown) => setFailed(errorMessage(error, "The note didn't load.")))
+      .finally(() => setLoading(false));
   };
   return (
     <>
-      <div className={`items-center ${NEXT_ACTIONS}`}>
-        <label className="inline-flex items-center gap-2 text-md font-semibold">
-          <span>New date</span>
-          <select className="input" value={to} onChange={(event) => setPicked(event.target.value)}>
-            {shipBy.dates.map((date) => (
-              <option key={date} value={date}>
-                {choice(shipBy.due, date)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <a
-          className="btn btn-primary"
-          href={etsyShipByUrl(receipt, to)}
-          target="_blank"
-          rel="noreferrer"
-          onClick={open}
+      <label className="inline-flex items-center gap-2 text-md font-semibold">
+        <span>New date</span>
+        <select
+          className="input min-w-0 flex-1"
+          value={to}
+          disabled={waits !== null}
+          onChange={(event) => pick(event.target.value)}
         >
-          <ArrowSquareOutIcon aria-hidden="true" /> Extend on Etsy
-        </a>
-      </div>
-      <p className={NEXT_BODY} role={opened ? "status" : undefined}>
-        {opened
-          ? after
-          : "Etsy messages the buyer with the new date, and takes one change per order."}
+          {shipBy.dates.map((date) => (
+            <option key={date} value={date}>
+              {choice(shipBy.due, date)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ReviewButton label="Review the note" disabled={loading || waits !== null} onPress={draft} />
+      <p className={NEXT_BODY}>
+        {waits ?? "Etsy messages the buyer with the new date, and takes one change per order."}
       </p>
-      {opened && (
-        <div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={busy}
-            onClick={() => void run(() => recordShipBy(receipt, to))}
-          >
-            <CheckIcon aria-hidden="true" /> I changed it on Etsy
-          </button>
-        </div>
-      )}
-      {refusal && <ErrorText>{refusal}</ErrorText>}
+      <div className="quiet-ways">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy}
+          title="You moved it on Etsy yourself"
+          onClick={() => void run(() => recordShipBy(receipt, to))}
+        >
+          <CheckIcon aria-hidden="true" /> I changed it on Etsy
+        </button>
+      </div>
+      {(refusal || failed) && <ErrorText>{refusal || failed}</ErrorText>}
     </>
   );
 }
@@ -119,7 +110,7 @@ export function ShipByCard({ page }: { page: OrderPage }) {
         </button>
       </div>
       {shipBy.why && <p className={NEXT_BODY}>{shipBy.why}.</p>}
-      <ExtendShipBy receipt={page.receipt} shipBy={shipBy} />
+      <ExtendShipBy page={page} shipBy={shipBy} />
       {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
   );

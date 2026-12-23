@@ -73,7 +73,10 @@ export function Simulator() {
         <View page={page} overview={overview} refresh={refresh} say={say} />
       </div>
       {toast && (
-        <div className={toast.error ? "sim-toast sim-toast--error" : "sim-toast"} role="status">
+        <div
+          className={toast.error ? "sim-toast sim-toast--error" : "sim-toast"}
+          role={toast.error ? "alert" : "status"}
+        >
           {toast.text}
         </div>
       )}
@@ -93,7 +96,8 @@ function View({
   say: (toast: Toast) => void;
 }) {
   if (page.kind === "purchase") return <PurchasePage say={say} />;
-  if (page.kind === "order") return <OrderPage receipt={page.receipt} overview={overview} />;
+  if (page.kind === "order")
+    return <OrderPage receipt={page.receipt} overview={overview} refresh={refresh} say={say} />;
   return (
     <div className="sim-etsy">
       <header className="sim-etsy__header">

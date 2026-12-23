@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from etsy_listings.core.application.receipts import outbox
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.orders.model import Order, PrintifyShip
 from etsy_listings.core.push.alerts import AlertId
@@ -240,6 +241,30 @@ def test_a_ship_by_date_at_risk_pushes_even_when_the_order_already_needed_the_se
     assert push.title == "⏰ Sarah's order may ship late"
     assert push.body == f"⚠️ Ship by 9 Dec · It's still on hold in Printify\n{ITEM}"
     assert push.path == f"/orders/{receipt}"
+    assert seeded.check() == []
+
+
+def test_a_send_pushes_once_it_is_given_up_and_never_while_it_is_retried(seeded: Shop) -> None:
+    jo = seeded.orders.send_failed("Jo", maybe_sent=False)
+    assert seeded.check() == [], "a note the seller approved isn't ready for them again"
+    pushed: list[Push] = []
+
+    for minutes in (1, 3, 7, 15, 30):
+        seeded.now = NOW + timedelta(minutes=minutes)
+        seeded.orders.fails_to_send(jo, at=seeded.now, maybe_sent=False)
+        pushed += seeded.check()
+
+    assert pushed == [
+        Push(
+            title="❗ A message to Jo didn't send",
+            body=ITEM,
+            path=f"/orders/{jo}",
+            badge=1,
+            tag=f"order-{jo}",
+        )
+    ]
+    assert seeded.check() == []
+    outbox.approve(seeded.workspace, jo, "shipped", "The shipped message.", now=seeded.now)
     assert seeded.check() == []
 
 

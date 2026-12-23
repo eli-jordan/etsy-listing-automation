@@ -156,7 +156,7 @@ def test_how_late_the_parcel_is_runs_under_both_sides(
     assert _box(line)["y"] > _box(_sides(page).get_by_text("recipient"))["y"]
 
     _sides(page).get_by_role("button", name="Extend").click()
-    expect(_sides(page).get_by_role("link", name="Extend on Etsy")).to_be_in_viewport(ratio=1)
+    expect(_sides(page).get_by_role("button", name="Review the note")).to_be_in_viewport(ratio=1)
 
 
 def test_a_tall_next_card_leaves_the_timeline_within_reach(page, calibrator_server: str) -> None:

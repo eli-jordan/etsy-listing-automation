@@ -86,7 +86,7 @@ export function OrderSides({ page }: { page: OrderPage }) {
       </div>
       {shipBy && extendable && extending && (
         <div className={`grid gap-2 border-t border-divider py-3 ${at.picker}`}>
-          <ExtendShipBy receipt={page.receipt} shipBy={shipBy} />
+          <ExtendShipBy page={page} shipBy={shipBy} />
         </div>
       )}
     </section>

@@ -29,6 +29,8 @@ export type OrderVersion = components["schemas"]["Version"];
 export type NextCard = components["schemas"]["NextCard"];
 /** The one thing to do now for a receipt, as the server decided it for the page and the list. */
 export type NextStep = components["schemas"]["NextStep"];
+/** What the Next step does about its message, and the words for it. */
+export type StepMessage = components["schemas"]["StepMessage"];
 export type NextAction = components["schemas"]["NextAction"];
 export type StartRun = components["schemas"]["StartRunRequest"];
 export type EditorModel = components["schemas"]["EditorModel"];
@@ -93,6 +95,22 @@ export async function getShipByNote(receipt: number, to: string): Promise<string
     }),
   );
   return answer.note;
+}
+
+/** The message the order sends next, as the app drafts it, and one the seller approved on its
+ * way through the extension. */
+export type OrderDraft = components["schemas"]["OrderDraft"];
+export type OrderOutgoing = components["schemas"]["OrderOutgoing"];
+export type Approval = components["schemas"]["Approval"];
+
+/** **Send**: the extension sends these words on Etsy at its next poll. */
+export function approveMessage(receipt: number, body: Approval): OrderAnswer {
+  return client.POST("/api/orders/{receipt}/outbox", { ...orderPath(receipt), body });
+}
+
+/** **Cancel**: the approved message isn't sent, or a failed one is put aside. */
+export function cancelMessage(receipt: number): OrderAnswer {
+  return client.DELETE("/api/orders/{receipt}/outbox", orderPath(receipt));
 }
 
 /** No more late warnings about the order's present ship-by date. */

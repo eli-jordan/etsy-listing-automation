@@ -1238,10 +1238,15 @@ pictures under the order's `photo/`, `versions/` and `print/` only (`Workspace.o
 (`OrderPage`, parts in `src/ui/src/pages/orders/`) read the orders API. The
 order page follows its order's stream from the last event it loaded and loads
 the page again on each event, numbering loads so a slow answer never replaces
-a newer one. A status event, or an action the page took, announces that the
-orders changed, and the list and the nav's needs-you badge (`useOrderList`)
-load again then and whenever the window regains focus. Send buttons open the
-receipt on Etsy; nothing on the page sends there.
+a newer one. An event, or an action the page took, announces that the orders
+changed, and the list and the nav's needs-you badge (`useOrderList`) load again
+then, whenever the window regains focus, and every ten seconds while an
+approved message is on its way, since the extension reports to the server
+alone. An event stream (`api/sse.ts`) closes when the browser puts its page in
+the back/forward cache and resumes from its last event when the page returns:
+held open, six such pages would take every connection Chrome allows the app.
+**Send** approves the message at the timeline's end for the extension
+(ADR-0080).
 
 **The mockup picker**. `src/ui/src/mockups/` holds what the Listing Images
 tab shares with the custom-design screens: `TemplateLocator` and
@@ -1264,7 +1269,38 @@ unauthenticated like the rest of the app, through `/api/extension/*`, typed from
 generated OpenAPI schema so a changed endpoint breaks its type check. Every Etsy selector
 is in `src/etsy/selectors.ts`. The content script renders the panel in a shadow root on a
 conversation; *Insert proof* attaches through Etsy's file input and fills the reply box,
-and the seller presses Send. The next capture reports a seller message the worker hasn't
+and the seller presses Send. A message the seller approved on the order's timeline is sent by
+the extension itself (ADR-0080): the per-minute send-watch poll lists the app's outbox, the
+worker claims one, decides once which Etsy page it goes from (`sendPlace` in `etsy/send.ts`:
+the buyer's conversation, the order's *Update ship by date* dialog, or before the buyer has a
+conversation the order drawer's *Message buyer*, which opens a reply box there) and opens that
+page in a background tab. The content script there (`content/outbox.ts`) hands the job to the
+**send run** (`runSend` in `etsy/send.ts`), which owns the order of steps on every page: the
+page must name the order; nothing is pressed when the page already shows the words went since
+the approval, or when this claim was pressed before; the worker notes the press, then the run
+presses once and waits for Etsy's answer. The three pages are adapters (`etsy/send-pages.ts`)
+that find the order, fill the message in and read the answer; only the run presses. The press
+is noted in the worker's outbox task, keyed by the claim (`chrome.storage.local`), not in the
+tab's `sessionStorage`: Etsy's own scripts share and can clear the page's storage, the
+worker's write lands before the tab is told it may press, and the same record tells a tab that
+went quiet after a press (maybe sent) from one that never pressed (not sent). A reload hands
+the tab its job again, marked pressed: the conversation counts it sent when the thread shows
+the words, and the dialog and the drawer, which can't tell, report *maybe sent*. The tab
+reports the message it reads back, with the claim's token, to `/outbox/{receipt}/sent`, which
+moves the order as the approved kind; the conversation's next read places a message sent from
+the drawer. Which app goes with which Etsy pages is decided in one place, the **shop**
+(`background/shop.ts`): an app, the Etsy pages it acts on, its running send and its own hold
+on reloading, always together. A tab or a poll resolves to a shop or to none, never to an
+app without its pages. The app says whether it is a buyer simulator (`/version`'s
+`simulator`); one that doesn't say, or doesn't answer, has no shop and nothing is sent for
+it, because a simulator holds a copy of the real orders and a guess could message a real
+buyer. A simulator's app is paired only with its own Etsy-shaped pages (the drawer, the reply
+box and the *Update ship by date* dialog): an etsy.com tab has no shop while the seller's app
+is a simulator, and a simulator page whose app says it is the real shop has none either. The
+minute poll sends for the seller's app and for a simulator whose page Chrome showed in the
+last twelve hours, each shop with its own outbox task. A send's tab finds the shop that
+opened it from the worker's record of that tab, so its report is kept while the app
+restarts. The next capture reports a seller message the worker hasn't
 seen to `/sent`, with the inserted kind, before posting the thread to `/messages`. The
 hourly check follows inbox pages in a background tab, captures read and unread conversations
 through the latest order date shown on each thread, and restores any unread marks it found.
@@ -1357,7 +1393,15 @@ while it owns the receipt (`card`) or the follow-up's view once that does (`foll
 the custom part's `presentation` and the follow-up's view in either phase for their own
 pages, the stepper (`stages`), the timeline (`entries`), the thread link and the asking
 card. An unplaced seller message turns any receipt's status into *What was this message?*
-and puts it in *Needs you*. The routes for the Orders list, the order page and the
+and puts it in *Needs you*. Its `next_step` also says what to do about the order's message
+(`StepMessage`): `review` it at the timeline's end, `hand_off` to Etsy when the order page
+drafted nothing, `wait` while an approved one is on its way, or `settle` one that failed for
+good, with the review button's words, the line for where the send is and a failure's error.
+The approved message wins over the step's own, so a failed send shows beside any step. The
+Orders list reads no drafts and takes a message the step sends as drafted whenever its kind is
+known; the order page passes its draft (`next_step_beside`). The Next card, the Orders row, the
+phone's swipe and the ship-by card (`ship_by_held`) draw that answer and keep no rule of their
+own. The routes for the Orders list, the order page and the
 follow-up page, the extension and the simulator only translate it to their HTTP models. `sendable.py` is the one answer to what the seller may send now, which the
 panel and the classifier both read so they never disagree: the message due (a reminder or
 printing notice the deadlines job drafted, else the one the custom part's status allows,

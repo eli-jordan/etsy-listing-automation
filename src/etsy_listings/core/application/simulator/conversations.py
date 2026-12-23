@@ -100,6 +100,24 @@ def send(  # noqa: PLR0913 -- the conversation, who sends, what, and when
     return state.apply(add)
 
 
+def move_ship_by(
+    state: SimulatorState, receipt: int, *, to: datetime, note: str, now: datetime
+) -> SimMessage:
+    """Etsy's *Update ship by date*: the receipt's ship-by date moves to ``to``, and the note
+    goes to the buyer as the seller's message."""
+
+    def move(records: SimRecords) -> None:
+        found = next((r for r in records.receipts if r.get("receipt_id") == receipt), None)
+        if found is None:
+            raise MissingError(f"The simulator has no receipt {receipt}.")
+        for transaction in found.get("transactions", []):
+            transaction["expected_ship_date"] = int(to.timestamp())
+        found["updated_timestamp"] = int(now.timestamp())
+
+    state.apply(move)
+    return send(state, receipt, sender="seller", text=note, files=[], now=now)
+
+
 def mark(state: SimulatorState, receipts: list[int], *, unread: bool) -> None:
     def change(records: SimRecords) -> None:
         for receipt in receipts:
