@@ -184,11 +184,15 @@ class Presentation(_Frozen):
     send_labels: dict[str, str] = {}
     """Version id → the Next card's button when that version is the current one: which goes, and
     to whom. Empty unless the seller has more than one to pick from."""
+    review_labels: dict[str, str] = {}
+    """Version id → the same button while the order page has drafted the message, which it leads
+    to."""
 
 
 _GENERATING_NOW = NextAction(label="Generating…", does="wait")
 _ADJUST_MOCKUP = NextTool(label="Adjust mockup", tool="mockup")
 _EDIT_AGAIN = NextTool(label="Edit again", tool="design")
+_GENERATE_ANYWAY = NextTool(label="Generate anyway", tool="design")
 
 
 def present(
@@ -197,23 +201,32 @@ def present(
     *,
     shop_currency: str,
     shared: ReceiptFields,
+    asked: BuyerMessageKind | None = None,
 ) -> Presentation:
     """``shop_currency`` is what Etsy prices the seller's custom orders in; ``shared`` is the
-    order's own fields, its buyer, Printify order and parcels (plan P2)."""
+    order's own fields, its buyer, Printify order and parcels (plan P2). ``asked`` is the
+    message the status calls for once the buyer has it and hasn't answered."""
     blocked_at = order.blocked_reason.resume if order.blocked_reason else None
     stage = _STAGE[blocked_at] if order.status == "blocked" and blocked_at else _STAGE[order.status]
     name = shared.buyer_first_name or "the buyer"
-    card = _card(order, shared, name, settings, shop_currency)
+    awaits_photo = asked == "photo-request"
+    if awaits_photo:
+        card = _photo_asked_card(name)
+    elif asked == "extra-revision-price":
+        card = _priced_card(name, settings, shop_currency)
+    else:
+        card = _card(order, shared, name, settings, shop_currency)
     return Presentation(
         label=_label(order),
-        tone=_TONE[order.status],
-        group=_group(order),
+        tone="neutral" if awaits_photo else _TONE[order.status],
+        group="waiting" if awaits_photo else _group(order),
         stage=stage,
-        stage_warning=order.status in ("needs_photo", "blocked"),
+        stage_warning=order.status in ("needs_photo", "blocked") and not awaits_photo,
         next=card,
         tools=_tools(order, settings),
         version_labels=_version_labels(order),
         send_labels=_send_labels(order, name),
+        review_labels=_review_labels(order),
     )
 
 
@@ -298,11 +311,19 @@ def _version_labels(order: CustomPart) -> dict[str, str]:
     return labels
 
 
-def _send_labels(order: CustomPart, name: str) -> dict[str, str]:
+def _to_pick_from(order: CustomPart) -> dict[str, str]:
+    """Each version's name while the seller has more than one to pick from."""
     labels = _version_labels(order)
-    if len(labels) <= 1 or not transitions.allows(order, "version_picked"):
-        return {}
-    return {version: f"Send {label} to {name}" for version, label in labels.items()}
+    several = len(labels) > 1 and transitions.allows(order, "version_picked")
+    return labels if several else {}
+
+
+def _send_labels(order: CustomPart, name: str) -> dict[str, str]:
+    return {version: f"Send {label} to {name}" for version, label in _to_pick_from(order).items()}
+
+
+def _review_labels(order: CustomPart) -> dict[str, str]:
+    return {version: f"Review {label}" for version, label in _to_pick_from(order).items()}
 
 
 def _label(order: CustomPart) -> str:
@@ -333,7 +354,16 @@ def _photo_card(order: CustomPart, name: str, _settings: CustomDesignsSettings) 
         body=f"{order.photo_problem or 'The photo check failed.'} Nothing was generated. Send "
         "the drafted message, or generate anyway if you think the photo is good enough.",
         primary=NextAction(label="Ask for a new photo", does="etsy"),
-        secondary=[NextTool(label="Generate anyway", tool="design")],
+        secondary=[_GENERATE_ANYWAY],
+    )
+
+
+def _photo_asked_card(name: str) -> NextCard:
+    return NextCard(
+        title=f"Waiting for {_possessive(name)} new photo",
+        body="You asked for one on Etsy. The app checks it when it arrives. You can also "
+        "generate anyway if you think the photo you have is good enough.",
+        secondary=[_GENERATE_ANYWAY],
     )
 
 
@@ -352,9 +382,8 @@ def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) ->
     if not order.proofs_sent:
         return NextCard(
             title=f"Pick the design for {_possessive(name)} proof",
-            body=f"Pick a version and check the mockup. Sending opens the order on Etsy: open "
-            f"{_possessive(name)} conversation from it, and the Etsy extension attaches both "
-            "images and fills in the message; you press Send there.",
+            body="Pick a version and check the mockup, then review the message that goes with "
+            "both images. Once you press Send, Chrome sends it on Etsy.",
             primary=NextAction(label=named or "Send proof for approval", does="etsy"),
             secondary=[NextTool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
         )
@@ -433,6 +462,16 @@ def _extra_revision_card(
         f"{_custom_order_price(settings, shop_currency)}, with free shipping. Once {name} has "
         "paid, press Make it anyway.",
         primary=NextAction(label="Reply with price", does="etsy"),
+        make_anyway=True,
+    )
+
+
+def _priced_card(name: str, settings: CustomDesignsSettings, shop_currency: str) -> NextCard:
+    return NextCard(
+        title=f"Create {_possessive(name)} custom order",
+        body=f"{name} has the price. Create a custom order in the conversation "
+        f"{_custom_order_price(settings, shop_currency)}, with free shipping. Once {name} has "
+        "paid, press Make it anyway.",
         make_anyway=True,
     )
 

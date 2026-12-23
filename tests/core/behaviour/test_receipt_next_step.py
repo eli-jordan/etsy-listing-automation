@@ -196,7 +196,10 @@ def test_the_custom_step_is_the_custom_parts_next_card(workspace: Workspace) -> 
 
     assert shown is not None
     assert shown.presentation is not None
-    assert shown.next_step.model_dump(exclude={"kind"}) == shown.presentation.next.model_dump()
+    assert (
+        shown.next_step.model_dump(exclude={"kind", "message"})
+        == shown.presentation.next.model_dump()
+    )
 
 
 def test_the_due_step_carries_the_message_filled_for_the_order(workspace: Workspace) -> None:

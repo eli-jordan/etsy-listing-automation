@@ -374,3 +374,16 @@ describe("a write whose result is known before the server answers", () => {
     expect(view.result.current.one.refusal).toBe("The proof was already sent.");
   });
 });
+
+describe("the order's event stream", () => {
+  it("tells the Orders list and the nav badge about each event", async () => {
+    const { stream } = mount();
+    await waitFor(() => expect(stream.opened).toBe(1));
+    seedOrdersList();
+
+    const event = orderEvent("changed", { what: "outbox" });
+    act(() => stream.send({ ...event, seq: PAGE.timeline.length + 1 }));
+
+    await waitFor(() => expect(ordersListStale()).toBe(true));
+  });
+});

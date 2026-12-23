@@ -20,6 +20,7 @@ import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
 import { READING_LABEL, who } from "./followUpText";
 import { EtsyHandOffButton } from "../orders/EtsyHandOffButton";
 import { useEtsyHandOff } from "../orders/etsyHandOff";
+import { ReviewButton } from "../orders/ReviewButton";
 import { type RunOnReceipt, useReceiptAction } from "../orders/useOrderPage";
 import {
   FOLLOW_UP_NEXT,
@@ -119,7 +120,40 @@ function PrintifyApproval({ step, receipt }: { step: NextStep; receipt: number }
   );
 }
 
+/** The due message waits at the end of the timeline, below the conversation, where the seller
+ * reads it, edits it and sends it, unless the server hands it off to Etsy. */
 function DueMessage({ page, kind }: { page: OrderPage; kind: FollowUpKind }) {
+  const { title, message } = page.next_step;
+  const { busy } = useContext(Running);
+  return (
+    <>
+      <div>
+        <span className="eyebrow text-accent-700">Next</span>
+        <h2 className={NEXT_TITLE}>{title}</h2>
+      </div>
+      {message?.review ? (
+        <ReviewButton label={message.review} error={message.error} disabled={busy} />
+      ) : (
+        <HandOff page={page} kind={kind} />
+      )}
+      <div className="quiet-ways">
+        <Act
+          look="quiet"
+          icon={CheckIcon}
+          title="You sent it another way"
+          action={() => markSent(page.receipt, kind)}
+        >
+          Mark as sent
+        </Act>
+        <Act look="quiet" action={() => skipMessage(page.receipt, kind)}>
+          Skip this message
+        </Act>
+      </div>
+    </>
+  );
+}
+
+function HandOff({ page, kind }: { page: OrderPage; kind: FollowUpKind }) {
   const { title, body: message } = page.next_step;
   const { busy } = useContext(Running);
   const [copied, setCopied] = useState(false);
@@ -130,10 +164,6 @@ function DueMessage({ page, kind }: { page: OrderPage; kind: FollowUpKind }) {
   const { how } = sending.handOff;
   return (
     <>
-      <div>
-        <span className="eyebrow text-accent-700">Next</span>
-        <h2 className={NEXT_TITLE}>{title}</h2>
-      </div>
       <p className="m-0 max-h-[300px] overflow-auto whitespace-pre-wrap rounded-sm border border-divider bg-bg px-4 py-3 text-md leading-[1.5] [overflow-wrap:anywhere]">
         {message}
       </p>
@@ -157,19 +187,6 @@ function DueMessage({ page, kind }: { page: OrderPage; kind: FollowUpKind }) {
       >
         {sending.told}
       </p>
-      <div className={QUIET}>
-        <Act
-          look="quiet"
-          icon={CheckIcon}
-          title="You sent it another way"
-          action={() => markSent(page.receipt, kind)}
-        >
-          Mark as sent
-        </Act>
-        <Act look="quiet" action={() => skipMessage(page.receipt, kind)}>
-          Skip this message
-        </Act>
-      </div>
     </>
   );
 }

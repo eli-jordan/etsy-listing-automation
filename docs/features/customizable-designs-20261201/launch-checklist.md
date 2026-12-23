@@ -97,6 +97,14 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
      through the order drawer's message-date link all worked.
    - Never exercised on the live page: the popup, **Check now**, the hourly check and
      Mark Unread. Exercise each once here.
+   - [ ] **Send an approved message from the timeline** (ADR-0080). On a test order with
+     the extension online, press **Send** on the drafted message at the timeline's end;
+     within a minute a background tab opens the conversation, attaches any proof images,
+     presses Send and closes, and the entry shows *Sent*. Then a ship-by date with
+     **Move date and send**. Then a first message, on an order with no conversation yet: the
+     tab opens the order's drawer, where *Message buyer* opens a reply box (seen 2026-12-21).
+     Check what the drawer shows once Send is pressed, which nobody has seen: the box should
+     go, the entry show *Sent*, and the conversation's next read place the message.
 5. [ ] **A change request and a revision.** The buyer asks for a change. The reply is
    captured, classified as changes, and an edit run adds a revised version. Send the
    revised proof.

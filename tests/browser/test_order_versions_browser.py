@@ -76,8 +76,13 @@ def _radio(page, label: str):
     return _versions(page).get_by_role("radio", name=label, exact=True)
 
 
-def _send(page, label: str):
-    return page.get_by_role("button", name=f"Send {label} to Hannah")
+def _review(page, label: str):
+    return page.get_by_role("button", name=f"Review {label}")
+
+
+def _send(page):
+    message = page.get_by_role("listitem", name="Message to send")
+    return message.get_by_role("button", name="Send", exact=True)
 
 
 class _Held:
@@ -123,19 +128,22 @@ def test_a_pick_shows_before_the_server_answers_and_sending_waits_for_it(
 ) -> None:
     held = _Held(page, PICK_URL)
     _open(page, calibrator_server)
-    expect(_send(page, A)).to_be_enabled()
+    expect(_review(page, A)).to_be_visible()
+    expect(_send(page)).to_be_enabled()
 
     _radio(page, B).click()
 
     expect(_radio(page, B)).to_be_checked()
     expect(_radio(page, A)).not_to_be_checked()
     expect(_tile(page, B).locator("svg").first).to_be_visible()
-    expect(_send(page, B)).to_be_disabled()
+    expect(_review(page, B)).to_be_visible()
+    expect(_send(page)).to_be_disabled()
     held.until_sent(1)
     assert _store(workspace_root).require_custom(orders.PICK).current_version == "v1"
 
     held.routes[0].continue_()
-    expect(_send(page, B)).to_be_enabled()
+    expect(_review(page, B)).to_be_visible()
+    expect(_send(page)).to_be_enabled()
     expect(_radio(page, B)).to_be_checked()
     assert _store(workspace_root).require_custom(orders.PICK).current_version == "v2"
 
@@ -146,7 +154,8 @@ def test_a_refused_pick_is_taken_back_and_says_why(
     held = _Held(page, PICK_URL)
     _open(page, calibrator_server)
     _radio(page, B).click()
-    expect(_send(page, B)).to_be_disabled()
+    expect(_review(page, B)).to_be_visible()
+    expect(_send(page)).to_be_disabled()
     held.until_sent(1)
 
     held.routes[0].fulfill(status=409, json={"detail": "This order was just cancelled."})
@@ -156,7 +165,8 @@ def test_a_refused_pick_is_taken_back_and_says_why(
     expect(_radio(page, B)).not_to_be_checked()
     expect(_tile(page, A).get_by_role("button", name=f"Refine {A}")).to_be_visible()
     expect(_tile(page, B).get_by_role("button", name=f"Refine {B}")).to_be_hidden()
-    expect(_send(page, A)).to_be_enabled()
+    expect(_review(page, A)).to_be_visible()
+    expect(_send(page)).to_be_enabled()
 
 
 def test_the_last_of_quick_picks_wins_and_no_older_one_comes_back(
@@ -183,7 +193,8 @@ def test_the_last_of_quick_picks_wins_and_no_older_one_comes_back(
     held.until_sent(2)
     held.routes[1].continue_()
 
-    expect(_send(page, D)).to_be_enabled()
+    expect(_review(page, D)).to_be_visible()
+    expect(_send(page)).to_be_enabled()
     assert held.versions() == ["v2", "v4"]
     assert _store(workspace_root).require_custom(orders.PICK).current_version == "v4"
     page.wait_for_timeout(500)
@@ -289,7 +300,7 @@ def test_arrow_keys_pick_and_keep_the_version_clear_of_the_strip(
         page.keyboard.press("ArrowRight")
         expect(_radio(page, label)).to_be_focused()
         expect(_radio(page, label)).to_be_checked()
-        expect(_send(page, label)).to_be_visible()
+        expect(_review(page, label)).to_be_visible()
         strip = page.get_by_role("navigation", name="Orders that need you").bounding_box()
         tile = _tile(page, label).bounding_box()
         assert tile["y"] >= 0
@@ -297,7 +308,8 @@ def test_arrow_keys_pick_and_keep_the_version_clear_of_the_strip(
 
     page.keyboard.press("ArrowRight")
     expect(_radio(page, A)).to_be_checked()
-    expect(_send(page, A)).to_be_enabled()
+    expect(_review(page, A)).to_be_visible()
+    expect(_send(page)).to_be_enabled()
     assert _store(workspace_root).require_custom(orders.PICK).current_version == "v1"
 
 

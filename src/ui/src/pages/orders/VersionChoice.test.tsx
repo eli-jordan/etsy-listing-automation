@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { delivered, refusal } from "../../test/api";
 import { answerOrder, fakeOrderPage, renderOrderPage } from "../../test/orderPage";
-import { choosingPage, orderPage, presentation, TWO_VERSIONS } from "../../test/orders";
+import {
+  choosingPage,
+  orderPage,
+  presentation,
+  stepMessage,
+  TWO_VERSIONS,
+} from "../../test/orders";
 
 /** Choosing between an order's versions: every one on the shirt, one picked, and the Next card's
  * button naming it. */
@@ -71,6 +77,35 @@ describe("an order with more than one version to pick from", () => {
     expect(server.sent("POST", SENT)[0]?.body).toEqual({ version: "v2" });
     expect(radio("Candidate B")).toBeChecked();
     expect(nextStep().getByRole("button", { name: "Send Candidate B to Hannah" })).toBeEnabled();
+  });
+
+  it("names the picked version on the button to its message, which goes only once saved", async () => {
+    const attachments = [{ role: "design" as const, url: "/the-full-size-design" }];
+    const drafted = (current: string, name: string) => {
+      const page = choosingPage(current);
+      const message = stepMessage("review", { kind: "proof", review: `Review ${name}` });
+      return {
+        ...page,
+        next_step: { ...page.next_step, message },
+        draft: { kind: "proof" as const, tag: "Proof", text: `Here is ${name}`, attachments },
+      };
+    };
+    const answer = byHand(renderOrderPage(drafted("v1", "Candidate A")));
+    await versions();
+    const send = () => screen.getByRole("button", { name: "Send" });
+    const picture = () => screen.getByRole("img", { name: "The design" }).getAttribute("src");
+    expect(picture()).toMatch(/v1\.png\?thumbnail/);
+    expect(nextStep().getByRole("button", { name: "Review Candidate A ↓" })).toBeEnabled();
+    expect(send()).toBeEnabled();
+
+    await userEvent.click(radio("Candidate B"));
+
+    expect(nextStep().getByRole("button", { name: "Review Candidate B ↓" })).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+    expect(picture()).toMatch(/v2\.png\?thumbnail/);
+    await answer(drafted("v2", "Candidate B"));
+    expect(send()).toBeEnabled();
+    expect(screen.getByText("Here is Candidate B")).toBeInTheDocument();
   });
 
   it("goes back to the version before when the server refuses, and says why", async () => {

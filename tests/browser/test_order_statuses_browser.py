@@ -1,6 +1,6 @@
 """The statuses the seller agreed on 2026-12-03, through the built SPA: Preparing print waits
-in its own status, and an extra revision request offers Reply with price and Make it anyway,
-on a laptop and on a phone (design.md, *Revision limits*)."""
+in its own status, and an extra revision request offers the price reply to review and Make it
+anyway, on a laptop and on a phone (design.md, *Revision limits*)."""
 
 from __future__ import annotations
 
@@ -114,7 +114,9 @@ def test_the_list_shows_the_new_statuses_and_make_it_anyway_runs_the_stored_chan
     page.goto(f"{calibrator_server}/orders/{EXTRA}")
     card = page.get_by_role("region", name="Next step")
     card.get_by_role("heading", name="Ines asked for an extra revision").wait_for()
-    assert card.get_by_role("button", name="Reply with price").is_enabled()
+    card.get_by_role("button", name="Review the message ↓").click()
+    draft = page.get_by_role("listitem", name="Message to send")
+    assert draft.get_by_role("button", name="Send", exact=True).is_enabled()
 
     card.get_by_role("button", name="Make it anyway").click()
 
@@ -125,17 +127,16 @@ def test_the_list_shows_the_new_statuses_and_make_it_anyway_runs_the_stored_chan
     assert (run.job, run.notes) == ("edit", NOTES)
 
 
-def test_on_a_phone_reply_with_price_waits_for_the_computer_and_make_it_anyway_works(
+def test_on_a_phone_the_price_reply_is_sent_from_the_timeline_and_make_it_anyway_works(
     phone_page, calibrator_server: str, workspace_root: Path
 ) -> None:
     phone_page.goto(f"{calibrator_server}/orders/{EXTRA}")
     card = phone_page.get_by_role("region", name="Next step")
     card.get_by_role("heading", name="Ines asked for an extra revision").wait_for()
 
-    card.get_by_role("button", name="Send from your computer").tap()
-    card.get_by_text(
-        "Ready on your computer: open this order there and press Reply with price.", exact=False
-    ).wait_for()
+    card.get_by_role("button", name="Review the message ↓").tap()
+    draft = phone_page.get_by_role("listitem", name="Message to send")
+    assert draft.get_by_role("button", name="Send", exact=True).is_enabled()
     card.get_by_role("button", name="Make it anyway").tap()
 
     card.get_by_role("heading", name="The design agent is working").wait_for()

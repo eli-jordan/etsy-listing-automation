@@ -127,7 +127,7 @@ describe("staying on the app's build", () => {
   });
 
   it("does nothing before any build, or when the app can't be reached", async () => {
-    const none = fakeApp({ version: async () => ({ version: null }) });
+    const none = fakeApp({ version: async () => ({ version: null, simulator: false }) });
     expect(await checkForUpdate(deps({ app: none.app }))).toBe("current");
     const down = fakeApp({
       version: async () => {
@@ -188,6 +188,7 @@ describe("the hourly check", () => {
       })),
       health: vi.fn(async () => {}),
       ready: vi.fn(async () => {}),
+      inbox: "https://www.etsy.com/messages/all",
     };
     return { deps, visits };
   }
@@ -260,7 +261,7 @@ describe("the hourly check", () => {
       [`${SIM}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
     });
 
-    const result = await runHourly({ ...deps, inboxUrl: SIM });
+    const result = await runHourly({ ...deps, inbox: SIM });
 
     expect(visits).toEqual([
       `${SIM}#studio-assist-refresh`,

@@ -13,6 +13,7 @@ import { useNow } from "../hooks/useNow";
 import { useIsPhone } from "../phone/usePhone";
 import { MessagesTab } from "./followUps/MessagesTab";
 import { NextCell, OrderKind } from "./orders/NextCell";
+import { reviewPath } from "./orders/review";
 import { type OpenOrderMenu, OrderMenu } from "./orders/OrderMenu";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { CompactStageChain, StageChain } from "./orders/StageChain";
@@ -191,11 +192,12 @@ function OrderCard({
   showMenu,
 }: {
   row: OrderRow;
-  acts: Omit<ListActs, "open">;
+  acts: Omit<ListActs, "open" | "review">;
   showMenu: ShowMenu;
 }) {
   const navigate = useNavigate();
   const open = () => navigate(`/orders/${row.receipt}`);
+  const review = () => navigate(reviewPath(row.receipt));
   const who = buyerName(row.buyer_first_name) || `#${row.receipt}`;
   const next = nextLine(row);
   return (
@@ -205,7 +207,7 @@ function OrderCard({
       tint={cardTint(row)}
       open={`/orders/${row.receipt}`}
       openLabel={`${who}: ${row.label}`}
-      actions={orderActions(row, { ...acts, open })}
+      actions={orderActions(row, { ...acts, open, review })}
       onHold={(x, y) => showMenu({ row, x, y })}
     >
       <span className="relative flex flex-none self-start">

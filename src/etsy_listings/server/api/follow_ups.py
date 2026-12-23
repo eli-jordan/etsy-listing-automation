@@ -1,8 +1,8 @@
 """Order follow-ups (order follow-ups spec, *Order page*): one order's shipped message,
 delivered check-in and review request, and what the seller does with them. Nothing here sends
-on Etsy: **Send on Etsy** hands the message to the extension and the seller presses Send
-there. Each action answers with the order page (ADR-0074); the Orders page lists follow-ups
-with the orders (``order_list``)."""
+on Etsy: the seller approves a message on the order's timeline and the extension sends it
+(``orders``' outbox routes). Each action answers with the order page (ADR-0074);
+the Orders page lists follow-ups with the orders (``order_list``)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from etsy_listings.core.application import message_files
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.messages import draft, preview
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
-from etsy_listings.core.application.receipts import readings
+from etsy_listings.core.application.receipts import outbox, readings
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
@@ -110,13 +110,16 @@ def mark_sent(request: Request, receipt: int, body: FollowUpKindBody) -> OrderPa
     f = FollowUp.of(OrderStore(workspace).require(receipt))
     text = draft(workspace, f, body.kind, workspace.capture_settings().follow_ups)
     actions.mark_sent_by_hand(workspace, receipt, body.kind, text=text, at=utc_now())
-    return order_page(app_state.workspace(request), receipt)
+    outbox.withdraw(workspace, receipt, body.kind, now=utc_now())
+    return order_page(workspace, receipt)
 
 
 @router.post("/{receipt}/skip", responses=refusals(_REFUSED))
 def skip(request: Request, receipt: int, body: FollowUpKindBody) -> OrderPage:
-    actions.skip(app_state.workspace(request), receipt, body.kind)
-    return order_page(app_state.workspace(request), receipt)
+    workspace = app_state.workspace(request)
+    actions.skip(workspace, receipt, body.kind)
+    outbox.withdraw(workspace, receipt, body.kind, now=utc_now())
+    return order_page(workspace, receipt)
 
 
 @router.post("/{receipt}/prepare-review-request", responses=refusals(_REFUSED))

@@ -137,6 +137,7 @@ def test_the_button_names_the_revision_that_goes() -> None:
         "v2": "Send Revision 1 to Hannah",
     }
     assert _button(shown) == "Send Revision 1 to Hannah"
+    assert shown.review_labels == {"v1": "Review Revision 0", "v2": "Review Revision 1"}
 
 
 @pytest.mark.parametrize("sent", range(4))
@@ -162,6 +163,7 @@ def test_one_version_leaves_nothing_to_choose() -> None:
     )
 
     assert shown.send_labels == {}
+    assert shown.review_labels == {}
     assert _button(shown) == "Send proof for approval"
 
 

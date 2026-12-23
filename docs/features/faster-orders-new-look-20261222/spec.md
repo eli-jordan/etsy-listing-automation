@@ -87,8 +87,10 @@ warning from the checks.
 - Clicking a shirt picks it. Clicking the picked one opens it full size.
 - The picked one has **Adjust** on its mockup and **Refine** beside its design. They open the
   same tools as *Adjust mockup* and *Refine design* in the Next card.
-- The Next card's button names what goes and to whom: **Send Candidate A to Hannah**, or **Send
-  Revision 1 to Marco**. The Orders list says the same.
+- The Next card's button names the version: **Review Candidate A**, or **Review Revision 1**. It
+  leads to the message at the timeline's end, where **Send** approves it. *Send* waits until the
+  pick is saved. Where the page drafted no message, the button hands off to Etsy and also says to
+  whom: **Send Candidate A to Hannah**. The Orders list says the same.
 - With one version, or once the choice is made, the page shows the design beside its mockup as
   today, and the button keeps today's words.
 

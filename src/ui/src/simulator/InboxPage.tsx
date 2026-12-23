@@ -111,7 +111,13 @@ function Row({
         checked={picked}
         onChange={() => toggle(row.receipt)}
       />
-      <a className="convo-card-link sim-row__link" href={path} onClick={onLink(path)}>
+      {/* Etsy lists a conversation only once someone writes: before that the row is the
+          simulator's own, which the extension's hourly check doesn't open. */}
+      <a
+        className={row.last_message === null ? "sim-row__link" : "convo-card-link sim-row__link"}
+        href={path}
+        onClick={onLink(path)}
+      >
         <span className="screen-reader-only">{row.unread ? "unread message" : "read message"}</span>
         <span className="sim-avatar" aria-hidden="true">
           {row.buyer.charAt(0).toUpperCase()}
