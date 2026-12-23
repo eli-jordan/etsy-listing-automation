@@ -4,7 +4,7 @@
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { Link } from "react-router-dom";
 import { useData } from "../../shell/query";
-import { PinImage } from "./pieces";
+import { PinImage } from "./PinImage";
 import { toReview, weekQuery } from "./week";
 import "./pinterest.css";
 

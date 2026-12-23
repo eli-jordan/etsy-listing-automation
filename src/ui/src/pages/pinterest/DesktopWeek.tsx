@@ -10,7 +10,8 @@ import { LoadingLine } from "../../components/ui/EmptyState";
 import { Tabs } from "../../components/ui/Tabs";
 import { useData } from "../../shell/query";
 import { PinDetails } from "./PinDetails";
-import { PatternLabel, PinChips, PinImage, PinStatusTag, PostingNote } from "./pieces";
+import { PinImage } from "./PinImage";
+import { PatternLabel, PinChips, PinStatusTag, PostingNote } from "./pieces";
 import {
   canApprove,
   fillListingsQuery,

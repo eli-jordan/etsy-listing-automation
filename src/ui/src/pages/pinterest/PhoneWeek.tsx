@@ -23,13 +23,13 @@ import { useReorder } from "../../phone/useReorder";
 import { PinnedScreen } from "../editor/phone/PinnedScreen";
 import { FillPanel, WeekAlerts } from "./DesktopWeek";
 import { PinDetails } from "./PinDetails";
+import { PinImage } from "./PinImage";
 import {
   ChangeImageOptions,
   DayChips,
   EditText,
   PatternLabel,
   PinChips,
-  PinImage,
   PinStatusTag,
   PostingNote,
 } from "./pieces";
