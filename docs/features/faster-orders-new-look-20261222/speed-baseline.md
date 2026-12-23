@@ -79,6 +79,66 @@ each page's quickest by up to 9%.
   even three times in four, still counts with its quick one. One that is slow every time, or for as
   long as it stays open, shows.
 
+## The whole feature
+
+The same check on the last branch of the stack, on the same machine with nothing else running:
+2026-12-23, app `2d73c62a1`. *Record* is the median above. The limits are the check's own, from the
+[spec](spec.md)'s *Speed*.
+
+| Id | What | Link | Record | Median | Middle half | Slowest | Limit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S1 | Next order, pressed in the list: page readable | local | 46.0 ms | 45.8 ms | 45.2-46.3 | 46.6 | none |
+| S1 | Next order, pressed in the list: page readable | slow | 262.5 ms | 45.7 ms | 45.0-46.4 | 46.7 | none |
+| S1 | Next order, pressed in the strip: page readable | local | 46.0 ms, in the list | 30.3 ms | 29.3-30.7 | 32.6 | median 50, slowest 100 |
+| S1 | Next order, pressed in the strip: page readable | slow | 262.5 ms, in the list | 30.0 ms | 29.5-30.8 | 32.2 | median 50, slowest 100 |
+| S2 | Next order, pressed in the list: its design and mockup showing | local | 84.5 ms, both kinds | 61.2 ms | 50.2-61.6 | 62.6 | none |
+| S2 | Next order, pressed in the list: its photo showing | local | - | 54.0 ms | 46.4-61.4 | 61.7 | none |
+| S2 | Next order, pressed in the list: its design and mockup showing | slow | 829.5 ms, both kinds | 520.3 ms | 162.2-616.9 | 646.4 | none |
+| S2 | Next order, pressed in the list: its photo showing | slow | - | 162.5 ms | 46.0-278.5 | 278.9 | none |
+| S2 | Next order, pressed in the strip: its design and mockup showing | local | 84.5 ms, in the list | 46.0 ms | 45.4-46.8 | 47.4 | slowest 100 |
+| S2 | Next order, pressed in the strip: its photo showing | local | - | 30.2 ms | 29.7-31.1 | 46.0 | slowest 100 |
+| S2 | Next order, pressed in the strip: its design and mockup showing | slow | 829.5 ms, in the list | 45.9 ms | 31.7-46.2 | 47.1 | slowest 100 |
+| S2 | Next order, pressed in the strip: its photo showing | slow | - | 30.3 ms | 29.4-31.0 | 47.0 | slowest 100 |
+| S3 | Pick a version, ring and button changed | local | 47.0 ms | 31.0 ms | 30.2-31.0 | 31.0 | median 50, slowest 100 |
+| S3 | Pick a version, ring and button changed | slow | 262.9 ms | 30.0 ms | 29.2-31.0 | 31.0 | median 50, slowest 100 |
+| S4 | A new version's mockup, first request | local | 264.5 ms | 32.2 ms | 31.4-33.0 | 38.5 | median 100 |
+| S4 | The same mockup, second request | local | 16.0 ms | 14.1 ms | 13.7-14.5 | 17.8 | none |
+| S5 | Ctrl K, the box ready for typing: first | local | - | 27.2 ms | 25.8-28.7 | 32.1 | median 150, slowest 300 |
+| S5 | Ctrl K, the box ready for typing: again | local | - | 29.4 ms | 28.3-30.2 | 30.5 | median 50, slowest 100 |
+| S5 | Ctrl K, the box ready for typing: first | slow | - | 26.3 ms | 26.0-27.9 | 32.3 | median 150, slowest 300 |
+| S5 | Ctrl K, the box ready for typing: again | slow | - | 29.3 ms | 28.4-30.0 | 31.3 | median 50, slowest 100 |
+| S6 | A letter typed, the results changed, 500 listings | local | - | 26.8 ms | 24.1-27.4 | 28.8 | median 32 |
+| S6 | A letter typed, the results changed, 500 listings | slow | - | 26.9 ms | 21.6-27.5 | 28.2 | median 32 |
+| S7 | Enter on a result highlighted for 300 ms, the page readable: an order | local | - | 15.4 ms | 12.9-22.5 | 48.5 | median 100 |
+| S7 | Enter on a result highlighted for 300 ms, the page readable: a listing | local | - | 19.6 ms | 17.0-31.9 | 33.7 | median 100 |
+| S8 | Reload Dashboard: first paint | local | 28.3 ms | 29.0 ms | 28.9-29.1 | 29.5 | median 31.1 |
+| S8 | Reload Orders: first paint | local | 30.1 ms | 30.1 ms | 30.0-30.6 | 31.1 | median 33.1 |
+| S8 | Reload an order: first paint | local | 28.1 ms | 29.7 ms | 29.1-30.0 | 30.6 | median 30.9 |
+| S8 | Reload Listings: first paint | local | 37.2 ms | 37.9 ms | 37.6-38.1 | 38.5 | median 40.9 |
+| S8 | Reload Dashboard: first paint | slow | 250.0 ms | 251.0 ms | 250.5-252.0 | 253.0 | median 275 |
+| S8 | Reload Orders: first paint | slow | 245.1 ms | 247.0 ms | 246.8-251.0 | 255.0 | median 269.6 |
+| S8 | Reload an order: first paint | slow | 243.9 ms | 245.0 ms | 244.5-246.0 | 247.0 | median 268.3 |
+| S8 | Reload Listings: first paint | slow | 257.8 ms | 259.0 ms | 252.9-260.5 | 262.0 | median 283.6 |
+| S9 | JavaScript every page loads | local | 1279.1 KB | 1196.1 KB | - | - | 1291.1 KB |
+| S9 | CSS every page loads | local | 308.9 KB | 311.7 KB | - | - | none |
+| S10 | Next order, pressed in the list: layout shift | local | 0.0000 | 0.0000 | 0.0000-0.0000 | 0.0000 | slowest 0.0200 |
+| S10 | Next order, pressed in the list: layout shift | slow | 0.0000 | 0.0000 | 0.0000-0.0000 | 0.0000 | slowest 0.0200 |
+| S10 | Next order, pressed in the strip: layout shift | local | - | 0.0000 | 0.0000-0.0000 | 0.0001 | slowest 0.0200 |
+| S10 | Next order, pressed in the strip: layout shift | slow | - | 0.0000 | 0.0000-0.0000 | 0.0001 | slowest 0.0200 |
+| S10 | Reload an order: layout shift | local | 0.0003 | 0.0004 | 0.0004-0.0004 | 0.0004 | slowest 0.0200 |
+| S10 | Reload an order: layout shift | slow | 0.0003 | 0.0004 | 0.0004-0.0004 | 0.0004 | slowest 0.0200 |
+| S11 | The strip's panel opens: longest task, 0 when under 50 ms | local | - | 0.0 ms | 0.0-0.0 | 0.0 | slowest 50 |
+| S11 | Scroll the colour list to its end: longest task | local | - | 0.0 ms | 0.0-0.0 | 0.0 | slowest 50 |
+
+- **Every row is within its limit,** in one run with nothing run again.
+- **No row without a limit is slower than the record** by more than 10%. The nearest is the CSS,
+  2.8 KB or 0.9% over.
+- **The record had no strip,** so the strip's rows stand beside the old way to the next order, a
+  click in the list. The list's own S2 is now split by what the order has to show; the record had
+  both kinds in one row.
+- **S3's record is the ring alone.** The row now waits for the button as well.
+- **S5, S6, S7 and S11 are new.** Nothing in the old app answers to them.
+
 ## Reading it
 
 - **S1 and S2 are today's way to the next order:** back to the list, then a click on its row. The

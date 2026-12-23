@@ -1,8 +1,8 @@
 # Faster orders and a new look implementation plan
 
 Written 2026-12-22 from the [spec](spec.md), the [interactions document](interactions.md) and the
-[technical design](technical-design.md). Status: in progress since 2026-12-22. This plan owns the delivery
-sequence:
+[technical design](technical-design.md). Status: built as stacked PRs #605, #607 and
+#609–#615, and waiting for the seller to try it. This plan owns the delivery sequence:
 
 - **spec.md** owns what the feature does, and the speed limits S1–S11;
 - **interactions.md** owns UI behaviour, and its *What to copy and what not to* says which
