@@ -42,6 +42,7 @@ import { HeadAlertSlot } from "./editor/headAlertSlot";
 import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
 import { GalleryConflict } from "./editor/GalleryConflict";
+import { imageEditor, phoneLayers } from "./editor/lazyEditors";
 import { useImageEditorRoute } from "./editor/useImageEditorRoute";
 import { SaveMeta } from "./editor/saveMeta";
 import { listingBatchQuery, useListingBatch } from "./editor/useListingBatch";
@@ -93,6 +94,15 @@ function forRoute(doc: ListingDetail | null, routeName: string | null): ListingD
   return doc !== null && (doc.name || null) === routeName ? doc : null;
 }
 
+/** Starts loading an image's editor alongside the listing when the address opens on the image, so
+ * that no round trip is added for it. */
+function useImageEditorBeside(entryId: string | undefined) {
+  const editor = useIsPhone() ? phoneLayers : imageEditor;
+  useEffect(() => {
+    if (entryId !== undefined) editor.ahead();
+  }, [entryId, editor]);
+}
+
 /** Starts the reads the editor's tabs make alongside the listing's own, rather than once it
  * has loaded and the tabs mount. Not while the image editor is open over the page: there they
  * would only compete with its own reads. */
@@ -126,6 +136,7 @@ export function ListingEditorPage() {
   );
   const initial = forRoute(read.data ?? null, routeName);
   useEditorReadsBeside(routeName, entryId === undefined);
+  useImageEditorBeside(entryId);
   // The image editor opens over this page at an address of its own.
   usePageUsable(initial !== null && entryId === undefined);
   const failure =

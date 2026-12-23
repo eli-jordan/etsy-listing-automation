@@ -2,7 +2,7 @@ import { modelInfo } from "../../api/customListings";
 import { preferredProof, type Sample } from "../../api/samples";
 import { isCanvas } from "../../media";
 import type { ListingDetail } from "../../types";
-import type { EditableImage } from "./imageLayers";
+import type { EditableImage } from "./entryLayers";
 import {
   type SampleChoice,
   choiceValue,

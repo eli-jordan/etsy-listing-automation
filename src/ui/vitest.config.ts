@@ -28,6 +28,7 @@ const NODE_TESTS = [
   "renderer/**/*.test.ts",
   "src/api/client.test.ts",
   "src/dates.test.ts",
+  "src/everyPageLoads.test.ts",
   "src/hooks/listingAutosave.test.ts",
   "src/hooks/writeLoop.test.ts",
   "src/media.test.ts",

@@ -7,8 +7,8 @@ import { useIsPhone } from "../../phone/usePhone";
 import { queryClient } from "../../shell/query";
 import type { ListingDetail } from "../../types";
 import { LoadingLine } from "../../components/ui/EmptyState";
-import { editButtonId } from "./entryLayers";
-import { ImageEditorDialog } from "./lazyEditors";
+import { editButtonId, isEditable, isLayered } from "./entryLayers";
+import { ImageEditorDialog, imageEditor, phoneLayers } from "./lazyEditors";
 
 export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
 
@@ -73,6 +73,10 @@ export function useImageEditorRoute({
   useEffect(() => {
     if (open) showImages();
   }, [open, showImages]);
+
+  const layers = phone ? phoneLayers : imageEditor;
+  const opens = editable && detail.media.some(phone ? isLayered : isEditable);
+  useEffect(() => (opens ? layers.whenQuiet() : undefined), [opens, layers]);
 
   const edited = useRef<string>(undefined);
   useEffect(() => {

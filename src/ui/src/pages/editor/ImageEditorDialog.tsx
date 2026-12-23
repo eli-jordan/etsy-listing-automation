@@ -10,17 +10,9 @@ import { Clipboard, type LayerEditor } from "../../layers/editor/store";
 import { galleryPicture, isCanvas, mediaLabel } from "../../media";
 import type { ListingDetail } from "../../types";
 import { rememberPreviewImage } from "../components/usePreviewImage";
-import { useLayerCounts } from "./entryLayers";
-import {
-  type EditedImage,
-  type KeptEdits,
-  isEditable,
-  type LoadedLayers,
-  useImageEditor,
-  useImageLayers,
-  useLayerContext,
-  useEditableImage,
-} from "./imageLayers";
+import { isEditable, useLayerCounts } from "./entryLayers";
+import { type EditedImage, type KeptEdits, useImageEditor, useEditableImage } from "./imageLayers";
+import { type LoadedLayers, useImageLayers, useLayerContext } from "./imageReads";
 import { EntrySample, type EntrySampleProps } from "./SampleSelect";
 import { usePageUsable } from "../../telemetry/usable";
 

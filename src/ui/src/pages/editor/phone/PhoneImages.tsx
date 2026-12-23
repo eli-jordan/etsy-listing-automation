@@ -1,13 +1,13 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, Suspense, useState } from "react";
 import type { Sample } from "../../../api/samples";
 import { Lightbox } from "../../../components/Lightbox";
 import type { LayerEditor } from "../../../layers/editor/store";
-import { isCanvas, isMockup, pictureFor, suppliesSwatch, templateEntries } from "../../../media";
+import { isMockup, pictureFor, suppliesSwatch, templateEntries } from "../../../media";
 import { PhoneSheet } from "../../../phone/PhoneSheet";
 import type { ListingDetail, MediaEntry, TemplateSummary } from "../../../types";
-import { imagesWithIssues } from "../entryLayers";
+import { imagesWithIssues, isLayered } from "../entryLayers";
 import type { Gallery } from "../gallery";
-import { type EditableImage, isEditable } from "../imageLayers";
+import { LayerBoxes } from "../lazyEditors";
 import { type TemplateActions, TemplateBody } from "../LocatorTemplate";
 import { useShirtColours } from "../shirtColours";
 import { type GalleryEdits, takenColours } from "../mediaEdits";
@@ -17,7 +17,6 @@ import { ImagesList } from "./ImagesList";
 import { AddTemplatePage } from "./AddTemplatePage";
 import { ColourPicker } from "./ColourPicker";
 import { LOCATOR_SHEET } from "./locatorSheet";
-import { LayerBoxes } from "./LayerBoxes";
 import { LayersCard } from "./LayersCard";
 import type { ImagePageAddress } from "./phoneAddress";
 import { SampleCard } from "./SampleCard";
@@ -76,7 +75,7 @@ export function PhoneImages({
   const [actualSize, setActualSize] = useState(false);
   const pageIndex = page.index;
   const entry = pageIndex === null ? undefined : detail.media[pageIndex];
-  const layered = pageEdits !== undefined && entry !== undefined ? layeredImage(entry) : null;
+  const layered = pageEdits !== undefined && entry !== undefined && isLayered(entry) ? entry : null;
   const addFrom = templates.find((template) => template.name === page.adding);
   const swatchTemplate = detail.etsy.variation_images ?? null;
   const { swatches } = useShirtColours(detail.garment_profile, detail.colors);
@@ -148,7 +147,11 @@ export function PhoneImages({
           onSlideshow={() => setShown(pageIndex)}
           overlay={
             layered !== null &&
-            editor !== null && <LayerBoxes detail={detail} entry={layered} editor={editor} />
+            editor !== null && (
+              <Suspense>
+                <LayerBoxes detail={detail} entry={layered} editor={editor} />
+              </Suspense>
+            )
           }
           sample={
             pageEdits !== undefined &&
@@ -207,12 +210,6 @@ export function PhoneImages({
       )}
     </div>
   );
-}
-
-/** A saved image with layers, whose values the Layers card edits: a canvas always has them. */
-function layeredImage(entry: MediaEntry): EditableImage | null {
-  if (!isEditable(entry)) return null;
-  return isCanvas(entry) || typeof entry.layers === "string" ? entry : null;
 }
 
 /** A colour-matrix template's card, the locator's own (plan P9), with this image's colour picker

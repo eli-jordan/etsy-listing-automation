@@ -5,7 +5,9 @@ import type { LayerEditor } from "../../../layers/editor/store";
 import { useDragMove } from "../../../phone/useDragMove";
 import { useData } from "../../../shell/query";
 import type { ListingDetail } from "../../../types";
-import { componentsOf, copiesOf, type EditableImage, useLayerContext } from "../imageLayers";
+import type { EditableImage } from "../entryLayers";
+import { copiesOf } from "../imageLayers";
+import { componentsOf, useLayerContext } from "../imageReads";
 
 /**
  * A box over each of the image's component copies on the page's picture (interactions.md,
