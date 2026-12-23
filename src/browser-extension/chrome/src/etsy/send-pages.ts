@@ -119,6 +119,21 @@ export function inShipByDialog(
 const NO_MESSAGE_BUYER = "The order on Etsy had no Message buyer, so nothing was sent.";
 
 /**
+ * The buyer's conversation, when order `receipt` already has one: its drawer then shows the
+ * latest message beside a date link to `/conversations/<id>` (seen 2026-12-23, also when the app
+ * hadn't read the conversation, as after a ship-by note). A send goes from there rather than the
+ * drawer, where Etsy's read-back is the conversation's own.
+ */
+export async function conversationOfOrder(doc: Document, receipt: number, timing: Timing = {}): Promise<string | null> {
+  const scope = await waitFor(() => {
+    const order = orderScope(doc, receipt);
+    return order && messageBuyer(order) ? order : null;
+  }, { timeoutMs: 20_000, ...timing });
+  const link = scope?.querySelector(SEL.drawerConversation)?.getAttribute("href");
+  return /\/conversations\/(\d+)/.exec(link ?? "")?.[1] ?? null;
+}
+
+/**
  * A buyer's first message, from order `receipt`'s drawer: its *Message buyer* opens a reply box
  * there, which Etsy fills with a link to the order and the seller's words replace. The drawer
  * shows no conversation to read back, so it went once the box empties or goes, and the app

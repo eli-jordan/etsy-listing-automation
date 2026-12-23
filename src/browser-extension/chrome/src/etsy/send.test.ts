@@ -267,6 +267,20 @@ describe("sending in the conversation", () => {
   });
 });
 
+describe("Etsy's loading spinners", () => {
+  it("aren't taken as Etsy refusing the press, which would send it again", async () => {
+    etsy = fakeConversation("ignores");
+    document.addEventListener("click", () => {
+      document.body.insertAdjacentHTML("beforeend", '<div role="alert">Loading</div>');
+    }, { once: true });
+
+    const outcome = await run(conversation());
+
+    expect(etsy.presses).toBe(1);
+    expect(outcome).toMatchObject({ ok: false, maybeSent: true });
+  });
+});
+
 describe("moving the ship-by date", () => {
   it("picks the date, fills the note and presses Etsy's button", async () => {
     etsy = fakeOrderPage();

@@ -57,6 +57,7 @@ export const SEL = {
   // The order's latest message in the drawer, beside a date link to /conversations/<id>
   // (seen 2026-12-23 on a fresh load of a completed order).
   drawerMessage: "pre.note",
+  drawerConversation: 'a[href*="/conversations/"]',
 
   uploadError: "Something went wrong", // Etsy's banner, e.g. for a 32x32 image
 } as const;
