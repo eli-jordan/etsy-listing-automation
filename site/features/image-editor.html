@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Image editor, Platen</title>
+    <meta
+      name="description"
+      content="Add a caption, a sticker, a shape or a photo card to any mockup in the gallery. The layers stay linked to the listing, so they keep up when the listing changes."
+    />
+    <meta name="theme-color" content="#ffc929" />
+    <meta property="og:title" content="Image editor, Platen" />
+    <meta
+      property="og:description"
+      content="Add a caption, a sticker, a shape or a photo card to any mockup in the gallery. The layers stay linked to the listing, so they keep up when the listing changes."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:url"
+      content="https://eli-jordan.github.io/etsy-listing-automation/features/image-editor.html"
+    />
+    <meta
+      property="og:image"
+      content="https://eli-jordan.github.io/etsy-listing-automation/assets/share.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../assets/icon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="../assets/fonts/dela-gothic-one.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../assets/site.css" />
+    <script src="../assets/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main" style="--spot: #ffc929; --spot-on: #1b1856">
+      <div class="f-hero ground" style="--ground: #ffc929; --on: #1b1856">
+        <header class="top">
+          <div class="wrap">
+            <a class="brand" href="../index.html"
+              ><svg viewBox="0 0 40 40" aria-hidden="true">
+                <path d="M5 4h20v32H11a6 6 0 0 1-6-6Z" fill="#ffc929" />
+                <path
+                  d="M15 4h14a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H15Z"
+                  fill="#ff4a5c"
+                  style="mix-blend-mode: multiply"
+                />
+                <path d="M15 4h10a5 5 0 0 1-10 0Z" fill="#fff" /></svg
+              >Platen</a
+            >
+            <nav aria-label="Main">
+              <a href="../index.html#features" aria-current="page">Features</a
+              ><a href="../privacy.html">Privacy</a><a href="../about.html">Contact</a>
+            </nav>
+          </div>
+        </header>
+        <div class="wrap main">
+          <div class="f-copy">
+            <p class="f-name">Image editor</p>
+            <h1 class="reg">Put things on the picture.</h1>
+            <p class="lead">
+              Add a caption, a sticker, a shape or a photo card to any mockup in the gallery. The
+              layers stay linked to the listing, so they keep up when the listing changes.
+            </p>
+          </div>
+          <div class="f-tee">
+            <svg
+              class="tee"
+              viewBox="0 0 400 440"
+              aria-hidden="true"
+              style="--shirt: #ffc929; view-transition-name: shirt-image-editor"
+            >
+              <g class="cloth">
+                <path
+                  class="body"
+                  d="M138 34C118 40 96 48 78 58 52 72 34 120 14 176c-2 7 1 12 7 15l53 21c6 2 11-1 13-7l13-37c3 62 2 152-3 236 0 8 4 12 11 13 60 7 124 7 184 0 7-1 11-5 11-13-5-84-6-174-3-236l13 37c2 6 7 9 13 7l53-21c6-3 9-8 7-15C366 120 348 72 322 58 304 48 282 40 262 34 246 62 154 62 138 34Z"
+                />
+                <path
+                  class="body"
+                  d="M138 34C154 62 246 62 262 34l-10-4C238 52 162 52 148 30ZM148 30c14 22 90 22 104 0-22-6-82-6-104 0Z"
+                />
+                <path d="M148 30c14 22 90 22 104 0-22-6-82-6-104 0Z" fill="#1b1856" opacity=".55" />
+                <path
+                  d="M138 34C154 62 246 62 262 34l-10-4C238 52 162 52 148 30Z"
+                  fill="#1b1856"
+                  opacity=".2"
+                />
+                <path
+                  d="M100 168c-1-18 0-34 5-50M300 168c1-18 0-34-5-50"
+                  stroke="#1b1856"
+                  stroke-opacity=".3"
+                  stroke-width="2"
+                  fill="none"
+                />
+              </g>
+              <svg x="108" y="98" width="184" height="184" viewBox="0 0 200 200" class="print over">
+                <path d="M100 88l84 44-84 44-84-44Z" fill="#2b44e0" />
+                <path d="M100 56l84 44-84 44-84-44Z" fill="#ff4a5c" />
+                <path d="M100 24l84 44-84 44-84-44Z" fill="#ffc929" />
+                <path d="M100 44l9 14 20 3-15 10 3 14-17-7-17 7 3-14-15-10 20-3Z" fill="#1b1856" />
+              </svg>
+              <image class="cloth" href="../assets/tee-shade.svg" width="400" height="440" />
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div style="background: #ffc929; color: #f6f5ff">
+        <svg class="edge" fill="currentColor" aria-hidden="true">
+          <defs>
+            <pattern id="e70" x="0" width="16" height="84" patternUnits="userSpaceOnUse">
+              <circle cx="8" cy="6" r="1.1" />
+            </pattern>
+            <pattern id="e71" x="8" width="16" height="84" patternUnits="userSpaceOnUse">
+              <circle cx="8" cy="18" r="2.3" />
+            </pattern>
+            <pattern id="e72" x="0" width="16" height="84" patternUnits="userSpaceOnUse">
+              <circle cx="8" cy="30" r="3.5" />
+            </pattern>
+            <pattern id="e73" x="8" width="16" height="84" patternUnits="userSpaceOnUse">
+              <circle cx="8" cy="42" r="4.6" />
+            </pattern>
+            <pattern id="e74" x="0" width="16" height="84" patternUnits="userSpaceOnUse">
+              <circle cx="8" cy="54" r="5.8" />
+            </pattern>
+            <pattern id="e75" x="8" width="16" height="84" patternUnits="userSpaceOnUse">
+              <circle cx="8" cy="66" r="7" />
+            </pattern>
+            <pattern id="e76" x="0" width="16" height="84" patternUnits="userSpaceOnUse">
+              <circle cx="8" cy="78" r="8.2" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="84" fill="url(#e70)" />
+          <rect width="100%" height="84" fill="url(#e71)" />
+          <rect width="100%" height="84" fill="url(#e72)" />
+          <rect width="100%" height="84" fill="url(#e73)" />
+          <rect width="100%" height="84" fill="url(#e74)" />
+          <rect width="100%" height="84" fill="url(#e75)" />
+          <rect width="100%" height="84" fill="url(#e76)" />
+          <rect y="83" width="100%" height="1" />
+        </svg>
+      </div>
+      <div class="wrap demo" style="">
+        <div class="win">
+          <div class="layers3d">
+            <svg
+              viewBox="0 0 800 520"
+              role="img"
+              aria-label="Four layers lifted off a mockup photo: a sticker, a caption, a photo card and the mockup itself"
+            >
+              <g transform="translate(270 405) scale(1 .5) rotate(45)">
+                <rect
+                  x="-130"
+                  y="-130"
+                  width="260"
+                  height="260"
+                  rx="14"
+                  fill="#ffb3c7"
+                  fill-opacity="1"
+                  stroke="#1b1856"
+                  stroke-width="2.5"
+                />
+                <g transform="rotate(-45)">
+                  <g transform="translate(-92 -92) scale(.92)">
+                    <g class="plate p1"><circle cx="100" cy="82" r="64" fill="#ffc929" /></g>
+                    <g class="plate p2">
+                      <g fill="none" stroke="#ff4a5c" stroke-linecap="round">
+                        <path
+                          stroke-width="3.1"
+                          d="M112.6 20.7h0M105.8 22.5h0M99 24.3h0M92.3 26.1h0M121.1 25.6h0"
+                        />
+                        <path
+                          stroke-width="5.1"
+                          d="M85.5 27.9h0M78.7 29.7h0M72 31.5h0M65.2 33.3h0M58.5 35.2h0M114.4 27.4h0M107.6 29.2h0M100.8 31h0M94.1 32.9h0M87.3 34.7h0M80.6 36.5h0M73.8 38.3h0M67 40.1h0M60.3 41.9h0M53.5 43.7h0M129.7 30.6h0M122.9 32.4h0M116.2 34.2h0M109.4 36h0M102.7 37.8h0M95.9 39.6h0M89.1 41.4h0M82.4 43.2h0M75.6 45.1h0M138.3 35.5h0M131.5 37.3h0M124.7 39.1h0M118 40.9h0M111.2 42.8h0M104.5 44.6h0M146.8 40.5h0M140.1 42.3h0M133.3 44.1h0"
+                        />
+                        <path
+                          stroke-width="6.5"
+                          d="M68.8 46.9h0M62.1 48.7h0M55.3 50.5h0M48.6 52.3h0M97.7 46.4h0M90.9 48.2h0M84.2 50h0M77.4 51.8h0M70.7 53.6h0M63.9 55.4h0M57.1 57.3h0M50.4 59.1h0M43.6 60.9h0M126.6 45.9h0M119.8 47.7h0M113 49.5h0M106.3 51.3h0M99.5 53.1h0M92.8 55h0M86 56.8h0M79.2 58.6h0M72.5 60.4h0M65.7 62.2h0M148.7 47.2h0M141.9 49h0M135.1 50.8h0M128.4 52.7h0M121.6 54.5h0M114.8 56.3h0M108.1 58.1h0M101.3 59.9h0M94.6 61.7h0M87.8 63.5h0M150.5 54h0M143.7 55.8h0M136.9 57.6h0M130.2 59.4h0M123.4 61.2h0M116.7 63h0M152.3 60.7h0M145.5 62.6h0"
+                        />
+                        <path
+                          stroke-width="7.7"
+                          d="M58.9 64h0M52.2 65.8h0M45.4 67.6h0M38.7 69.4h0M81 65.3h0M74.3 67.2h0M67.5 69h0M60.8 70.8h0M54 72.6h0M47.2 74.4h0M40.5 76.2h0M109.9 64.9h0M103.1 66.7h0M96.4 68.5h0M89.6 70.3h0M82.9 72.1h0M76.1 73.9h0M69.3 75.7h0M62.6 77.5h0M55.8 79.3h0M49 81.2h0M138.8 64.4h0M132 66.2h0M125.2 68h0M118.5 69.8h0M111.7 71.6h0M104.9 73.4h0M98.2 75.2h0M91.4 77.1h0M84.7 78.9h0M77.9 80.7h0M154.1 67.5h0M147.3 69.3h0M140.6 71.1h0M133.8 72.9h0M127 74.8h0M120.3 76.6h0M113.5 78.4h0M106.8 80.2h0M100 82h0M155.9 74.3h0M149.1 76.1h0M142.4 77.9h0M135.6 79.7h0M128.9 81.5h0M157.7 81h0"
+                        />
+                        <path
+                          stroke-width="8.7"
+                          d="M42.3 83h0M71.1 82.5h0M64.4 84.3h0M57.6 86.1h0M50.9 87.9h0M44.1 89.7h0M93.2 83.8h0M86.5 85.6h0M79.7 87.4h0M73 89.2h0M66.2 91.1h0M59.4 92.9h0M52.7 94.7h0M45.9 96.5h0M122.1 83.3h0M115.3 85.1h0M108.6 86.9h0M101.8 88.8h0M95.1 90.6h0M88.3 92.4h0M81.5 94.2h0M74.8 96h0M68 97.8h0M61.2 99.6h0M151 82.8h0M144.2 84.7h0M137.4 86.5h0M130.7 88.3h0M123.9 90.1h0M117.1 91.9h0M110.4 93.7h0M103.6 95.5h0M96.9 97.3h0M90.1 99.1h0M159.5 87.8h0M152.8 89.6h0M146 91.4h0M139.2 93.2h0M132.5 95h0M125.7 96.8h0M119 98.7h0M112.2 100.5h0M161.3 94.6h0M154.6 96.4h0M147.8 98.2h0M141.1 100h0"
+                        />
+                        <path
+                          stroke-width="9.6"
+                          d="M54.5 101.4h0M47.7 103.3h0M83.3 101h0M76.6 102.8h0M69.8 104.6h0M63.1 106.4h0M56.3 108.2h0M49.5 110h0M105.4 102.3h0M98.7 104.1h0M91.9 105.9h0M85.2 107.7h0M78.4 109.5h0M71.6 111.3h0M64.9 113.2h0M58.1 115h0M51.3 116.8h0M134.3 101.8h0M127.5 103.6h0M120.8 105.4h0M114 107.2h0M107.2 109h0M100.5 110.9h0M93.7 112.7h0M87 114.5h0M80.2 116.3h0M73.4 118.1h0M66.7 119.9h0M59.9 121.7h0M53.2 123.5h0M156.4 103.1h0M149.6 104.9h0M142.9 106.7h0M136.1 108.6h0M129.3 110.4h0M122.6 112.2h0M115.8 114h0M109.1 115.8h0M102.3 117.6h0M95.5 119.4h0M88.8 121.2h0M82 123.1h0M75.3 124.9h0M68.5 126.7h0M61.7 128.5h0M151.4 111.7h0M144.7 113.5h0M137.9 115.3h0M131.2 117.1h0M124.4 118.9h0M117.6 120.8h0M110.9 122.6h0M104.1 124.4h0M97.3 126.2h0M90.6 128h0M83.8 129.8h0M77.1 131.6h0M70.3 133.4h0M146.5 120.3h0M139.7 122.1h0M133 123.9h0M126.2 125.7h0M119.4 127.5h0M112.7 129.3h0M105.9 131.1h0M99.2 133h0M92.4 134.8h0M85.6 136.6h0M78.9 138.4h0M141.5 128.8h0M134.8 130.7h0M128 132.5h0M121.3 134.3h0M114.5 136.1h0M107.7 137.9h0M101 139.7h0M94.2 141.5h0M87.4 143.3h0"
+                        />
+                      </g>
+                    </g>
+                    <g class="plate p3" fill="#2b44e0">
+                      <path
+                        d="M18 122c22-20 38 10 60-4s36 12 58-2 30-4 46 8l-8 16c-24-14-34 6-54 2s-34-10-52 2-32-6-46 2Z"
+                      />
+                      <path
+                        d="M30 152c20-12 34 8 52-2s34 10 52 0 24-2 34 4l-12 14c-18-8-26 6-42 2s-30-6-42 2-24-4-30-4Z"
+                      />
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <g transform="translate(270 305) scale(1 .5) rotate(45)">
+                <rect
+                  x="-130"
+                  y="-130"
+                  width="260"
+                  height="260"
+                  rx="14"
+                  fill="#ffffff"
+                  fill-opacity=".8"
+                  stroke="#1b1856"
+                  stroke-width="2.5"
+                />
+                <g transform="rotate(-45)">
+                  <rect
+                    x="-62"
+                    y="-84"
+                    width="124"
+                    height="150"
+                    rx="6"
+                    fill="#fff"
+                    stroke="#1b1856"
+                    stroke-width="4"
+                  />
+                  <g transform="translate(-50 -72) scale(.5)">
+                    <rect width="200" height="200" fill="#9ccbff" />
+                    <path
+                      d="M44 40C20 44 10 92 22 124c12 10 28 0 34-22ZM156 40c24 4 34 52 22 84-12 10-28 0-34-22Z"
+                      fill="#ff4a5c"
+                    />
+                    <path
+                      d="M100 26c44 0 62 26 62 62 0 52-26 92-62 92s-62-40-62-92c0-36 18-62 62-62Z"
+                      fill="#ffc929"
+                    />
+                    <g fill="none" stroke="#ff4a5c" stroke-linecap="round">
+                      <path
+                        stroke-width="3.1"
+                        d="M75.3 28.8h0M70.3 33.7h0M75.3 38.7h0M70.3 43.6h0M75.3 48.6h0M70.3 53.5h0M75.3 58.5h0M70.3 63.4h0M75.3 68.4h0M70.3 73.3h0M75.3 78.3h0M70.3 83.2h0M75.3 88.2h0M70.3 93.1h0M75.3 98.1h0M70.3 103h0M75.3 107.9h0M70.3 112.9h0M75.3 117.8h0M70.3 122.8h0M75.3 127.7h0M70.3 132.7h0M75.3 137.6h0M70.3 142.6h0M75.3 147.5h0M70.3 152.5h0M75.3 157.4h0M70.3 162.4h0M75.3 167.3h0"
+                      />
+                      <path
+                        stroke-width="5.1"
+                        d="M65.4 38.7h0M60.4 43.6h0M55.5 48.6h0M65.4 48.6h0M60.4 53.5h0M55.5 58.5h0M65.4 58.5h0M60.4 63.4h0M55.5 68.4h0M65.4 68.4h0M60.4 73.3h0M55.5 78.3h0M65.4 78.3h0M60.4 83.2h0M55.5 88.2h0M65.4 88.2h0M60.4 93.1h0M55.5 98.1h0M65.4 98.1h0M60.4 103h0M55.5 107.9h0M65.4 107.9h0M60.4 112.9h0M55.5 117.8h0M65.4 117.8h0M60.4 122.8h0M55.5 127.7h0M65.4 127.7h0M60.4 132.7h0M55.5 137.6h0M65.4 137.6h0M60.4 142.6h0M55.5 147.5h0M65.4 147.5h0M60.4 152.5h0M65.4 157.4h0"
+                      />
+                      <path
+                        stroke-width="6.5"
+                        d="M50.5 63.4h0M45.6 68.4h0M50.5 73.3h0M45.6 78.3h0M50.5 83.2h0M45.6 88.2h0M50.5 93.1h0M45.6 98.1h0M50.5 103h0M45.6 107.9h0M50.5 112.9h0M45.6 117.8h0M50.5 122.8h0M45.6 127.7h0M50.5 132.7h0"
+                      />
+                    </g>
+                    <path
+                      d="M100 26c-9 30-9 56 0 78 9-22 9-48 0-78Z"
+                      fill="#ffffff"
+                      style="mix-blend-mode: normal"
+                    />
+                    <ellipse
+                      cx="100"
+                      cy="136"
+                      rx="36"
+                      ry="32"
+                      fill="#ffffff"
+                      style="mix-blend-mode: normal"
+                    />
+                    <g fill="#1b1856">
+                      <circle cx="70" cy="90" r="10" />
+                      <circle cx="130" cy="90" r="10" />
+                      <path d="M82 116h36c0 14-10 22-18 22s-18-8-18-22Z" />
+                    </g>
+                    <circle cx="73" cy="87" r="3" fill="#fff" style="mix-blend-mode: normal" />
+                    <circle cx="133" cy="87" r="3" fill="#fff" style="mix-blend-mode: normal" />
+                    <path
+                      d="M100 138v10c-4 10-18 10-22 2M100 148c4 10 18 10 22 2"
+                      stroke="#1b1856"
+                      stroke-width="5"
+                      fill="none"
+                      stroke-linecap="round"
+                    />
+                  </g>
+                </g>
+              </g>
+              <g transform="translate(270 205) scale(1 .5) rotate(45)">
+                <rect
+                  x="-130"
+                  y="-130"
+                  width="260"
+                  height="260"
+                  rx="14"
+                  fill="#ffffff"
+                  fill-opacity=".72"
+                  stroke="#1b1856"
+                  stroke-width="2.5"
+                />
+                <g transform="rotate(-45)">
+                  <text
+                    y="16"
+                    text-anchor="middle"
+                    font-family="Dela Gothic One"
+                    font-size="46"
+                    fill="#2b44e0"
+                  >
+                    Good dog
+                  </text>
+                </g>
+              </g>
+              <g transform="translate(270 105) scale(1 .5) rotate(45)">
+                <rect
+                  x="-130"
+                  y="-130"
+                  width="260"
+                  height="260"
+                  rx="14"
+                  fill="#ffffff"
+                  fill-opacity=".6"
+                  stroke="#1b1856"
+                  stroke-width="2.5"
+                />
+                <g transform="rotate(-45)">
+                  <path
+                    d="M0-92l24 50 55 7-40 38 10 55-49-27-49 27 10-55-40-38 55-7Z"
+                    fill="#ff4a5c"
+                    stroke="#1b1856"
+                    stroke-width="4"
+                  />
+                </g>
+              </g>
+              <path d="M458 105h54" stroke="#1b1856" stroke-width="2" />
+              <text x="524" y="104" font-weight="750" font-size="20" fill="#1b1856">Sticker</text>
+              <text x="524" y="127" font-size="17" fill="#56528c">Your own, or emoji art</text>
+              <path d="M458 205h54" stroke="#1b1856" stroke-width="2" />
+              <text x="524" y="204" font-weight="750" font-size="20" fill="#1b1856">Text</text>
+              <text x="524" y="227" font-size="17" fill="#56528c">
+                Google Fonts, straight or curved
+              </text>
+              <path d="M458 305h54" stroke="#1b1856" stroke-width="2" />
+              <text x="524" y="304" font-weight="750" font-size="20" fill="#1b1856">
+                Photo card
+              </text>
+              <text x="524" y="327" font-size="17" fill="#56528c">A shared component</text>
+              <path d="M458 405h54" stroke="#1b1856" stroke-width="2" />
+              <text x="524" y="404" font-weight="750" font-size="20" fill="#1b1856">Mockup</text>
+              <text x="524" y="427" font-size="17" fill="#56528c">Locked at the bottom</text>
+            </svg>
+          </div>
+          <div class="split">
+            <div class="pane">
+              <h3>Photo card</h3>
+              <p>Caption: <strong>Good dog</strong></p>
+              <p>Photo: <strong>from the sample</strong></p>
+            </div>
+            <div class="pane">
+              <h3>Change it once</h3>
+              <p>Edit the card and every picture that uses it follows.</p>
+            </div>
+          </div>
+        </div>
+        <p class="fine">Drawn for this page. The names, numbers and designs are invented.</p>
+      </div>
+      <div class="wrap f-body">
+        <section class="use">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>Open a picture</h3>
+              <p>Press Edit on any mockup in the gallery.</p>
+            </li>
+            <li>
+              <h3>Add layers</h3>
+              <p>Text, pictures, stickers, shapes, or a shared component.</p>
+            </li>
+            <li>
+              <h3>Link them</h3>
+              <p>
+                Point a caption at the listing's name or a sample's answer instead of typing it.
+              </p>
+            </li>
+            <li>
+              <h3>Close it</h3>
+              <p>Changes save as they're made. Platen renders the finished picture.</p>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>Worth knowing</h2>
+          <div class="points">
+            <div>
+              <h3>Shared components</h3>
+              <p>
+                Build a badge or a photo card once and place it anywhere. Edit the original and
+                every copy follows. Detach a copy when it needs to go its own way.
+              </p>
+            </div>
+            <div>
+              <h3>The tools you'd expect</h3>
+              <p>Groups, locked layers, undo, curved text, outlines and shadows.</p>
+            </div>
+            <div>
+              <h3>Blank canvases</h3>
+              <p>
+                A picture doesn't need a mockup behind it. Start from a white square for size guides
+                and info cards.
+              </p>
+            </div>
+            <div>
+              <h3>Values on the phone</h3>
+              <p>
+                Arranging layers needs a big screen. Changing a caption or a colour doesn't, and
+                works on the phone.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section class="why">
+          <h2>Why it helps</h2>
+          <div>
+            <p class="lead">
+              Info pictures made in another program go stale the moment the design changes. These
+              don't, because Platen draws them from the listing each time.
+            </p>
+          </div>
+        </section>
+        <nav class="nexts" aria-label="More features">
+          <a href="mockups.html"
+            ><svg class="tee" viewBox="0 0 400 440" aria-hidden="true" style="--shirt: #2f55f0">
+              <g class="cloth">
+                <path
+                  class="body"
+                  d="M138 34C118 40 96 48 78 58 52 72 34 120 14 176c-2 7 1 12 7 15l53 21c6 2 11-1 13-7l13-37c3 62 2 152-3 236 0 8 4 12 11 13 60 7 124 7 184 0 7-1 11-5 11-13-5-84-6-174-3-236l13 37c2 6 7 9 13 7l53-21c6-3 9-8 7-15C366 120 348 72 322 58 304 48 282 40 262 34 246 62 154 62 138 34Z"
+                />
+                <path
+                  class="body"
+                  d="M138 34C154 62 246 62 262 34l-10-4C238 52 162 52 148 30ZM148 30c14 22 90 22 104 0-22-6-82-6-104 0Z"
+                />
+                <path d="M148 30c14 22 90 22 104 0-22-6-82-6-104 0Z" fill="#1b1856" opacity=".55" />
+                <path
+                  d="M138 34C154 62 246 62 262 34l-10-4C238 52 162 52 148 30Z"
+                  fill="#1b1856"
+                  opacity=".2"
+                />
+                <path
+                  d="M100 168c-1-18 0-34 5-50M300 168c1-18 0-34-5-50"
+                  stroke="#1b1856"
+                  stroke-opacity=".3"
+                  stroke-width="2"
+                  fill="none"
+                />
+              </g>
+              <svg x="108" y="98" width="184" height="184" viewBox="0 0 200 200" class="print">
+                <path
+                  d="M12 22L16 22L20 22L24 22L28 22L32 22L36 22L40 22L44 22L48 22L52 22L56 22L60 22L64 21.7L68 21.3L72 20.9L76 20.3L80 19.8L84 19.5L88 19.3L92 19.4L96 19.7L100 20.3L104 21.2L108 22.4L112 23.7L116 25.1L120 26.5L124 27.8L128 28.9L132 29.7L136 30.1L140 30L144 29.4L148 28.2L152 26.6L156 24.5L160 22.1L164 19.5L168 16.9L172 14.3L176 12L180 10.1L184 8.8L188 8.2"
+                  stroke="#ffc929"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 39L16 39L20 39L24 39L28 39L32 39L36 39L40 39L44 39L48 39L52 39L56 39L60 39L64 38.6L68 38.2L72 37.7L76 37.3L80 37.1L84 37.1L88 37.3L92 37.7L96 38.5L100 39.4L104 40.6L108 41.8L112 43L116 44.2L120 45.2L124 45.9L128 46.2L132 46.1L136 45.5L140 44.5L144 43L148 41.1L152 38.8L156 36.4L160 34L164 31.6L168 29.5L172 27.8L176 26.6L180 26.1L184 26.4L188 27.3"
+                  stroke="#ff4a5c"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 56L16 56L20 56L24 56L28 56L32 56L36 56L40 56L44 56L48 56L52 56L56 56L60 56L64 55.6L68 55.2L72 54.9L76 54.7L80 54.8L84 55.1L88 55.7L92 56.4L96 57.4L100 58.4L104 59.5L108 60.5L112 61.4L116 62L120 62.3L124 62.2L128 61.7L132 60.8L136 59.4L140 57.6L144 55.6L148 53.4L152 51.1L156 48.9L160 47L164 45.5L168 44.4L172 44L176 44.3L180 45.3L184 47L188 49.3"
+                  stroke="#ffc929"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 73L16 73L20 73L24 73L28 73L32 73L36 73L40 73L44 73L48 73L52 73L56 73L60 73L64 72.6L68 72.4L72 72.3L76 72.5L80 72.8L84 73.4L88 74.2L92 75L96 75.9L100 76.8L104 77.6L108 78.2L112 78.4L116 78.4L120 77.9L124 77.1L128 75.8L132 74.2L136 72.4L140 70.4L144 68.3L148 66.3L152 64.6L156 63.2L160 62.3L164 61.9L168 62.2L172 63.2L176 64.8L180 67.1L184 69.8L188 72.9"
+                  stroke="#ff4a5c"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 90L16 90L20 90L24 90L28 90L32 90L36 90L40 90L44 90L48 90L52 90L56 90L60 90L64 89.8L68 89.8L72 89.9L76 90.3L80 90.9L84 91.6L88 92.3L92 93.1L96 93.8L100 94.3L104 94.6L108 94.5L112 94.2L116 93.4L120 92.3L124 90.9L128 89.2L132 87.4L136 85.5L140 83.8L144 82.2L148 80.9L152 80.1L156 79.8L160 80.2L164 81.1L168 82.7L172 84.8L176 87.4L180 90.3L184 93.4L188 96.5"
+                  stroke="#ffc929"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 107L16 107L20 107L24 107L28 107L32 107L36 107L40 107L44 107L48 107L52 107L56 107L60 107L64 107L68 107.2L72 107.6L76 108.1L80 108.7L84 109.4L88 110L92 110.4L96 110.7L100 110.7L104 110.4L108 109.8L112 108.8L116 107.6L120 106.1L124 104.5L128 102.8L132 101.2L136 99.8L140 98.7L144 98L148 97.7L152 98.1L156 99L160 100.4L164 102.4L168 104.9L172 107.6L176 110.5L180 113.4L184 116.2L188 118.5"
+                  stroke="#ff4a5c"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 124L16 124L20 124L24 124L28 124L32 124L36 124L40 124L44 124L48 124L52 124L56 124L60 124L64 124.2L68 124.6L72 125.1L76 125.6L80 126.1L84 126.6L88 126.9L92 126.9L96 126.7L100 126.2L104 125.4L108 124.4L112 123.1L116 121.7L120 120.2L124 118.7L128 117.5L132 116.5L136 115.8L140 115.6L144 116L148 116.8L152 118.2L156 120.1L160 122.3L164 124.9L168 127.6L172 130.3L176 132.8L180 135L184 136.7L188 137.7"
+                  stroke="#ffc929"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 141L16 141L20 141L24 141L28 141L32 141L36 141L40 141L44 141L48 141L52 141L56 141L60 141L64 141.4L68 141.8L72 142.3L76 142.7L80 143L84 143.2L88 143.1L92 142.7L96 142.1L100 141.2L104 140.1L108 138.9L112 137.6L116 136.3L120 135.1L124 134.2L128 133.7L132 133.5L136 133.8L140 134.6L144 135.9L148 137.7L152 139.8L156 142.1L160 144.6L164 147.1L168 149.5L172 151.5L176 153L180 153.9L184 154.1L188 153.6"
+                  stroke="#ff4a5c"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 158L16 158L20 158L24 158L28 158L32 158L36 158L40 158L44 158L48 158L52 158L56 158L60 158L64 158.4L68 158.9L72 159.2L76 159.4L80 159.4L84 159.2L88 158.7L92 158L96 157.1L100 156.1L104 155L108 153.9L112 152.9L116 152.1L120 151.6L124 151.4L128 151.7L132 152.4L136 153.6L140 155.2L144 157.1L148 159.3L152 161.6L156 163.9L160 166.1L164 167.9L168 169.3L172 170.1L176 170.2L180 169.6L184 168.3L188 166.3"
+                  stroke="#ffc929"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M12 175L16 175L20 175L24 175L28 175L32 175L36 175L40 175L44 175L48 175L52 175L56 175L60 175L64 175.4L68 175.7L72 175.8L76 175.8L80 175.5L84 175L88 174.2L92 173.4L96 172.4L100 171.5L104 170.6L108 169.9L112 169.4L116 169.3L120 169.5L124 170.2L128 171.3L132 172.7L136 174.5L140 176.4L144 178.6L148 180.7L152 182.6L156 184.3L160 185.5L164 186.2L168 186.3L172 185.7L176 184.4L180 182.5L184 180L188 177"
+                  stroke="#ff4a5c"
+                  stroke-width="10"
+                  fill="none"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <image class="cloth" href="../assets/tee-shade.svg" width="400" height="440" /></svg
+            ><span>Mockups</span></a
+          ><a href="search-wording.html"
+            ><span>Search wording</span
+            ><svg class="tee" viewBox="0 0 400 440" aria-hidden="true" style="--shirt: #ff7a66">
+              <g class="cloth">
+                <path
+                  class="body"
+                  d="M138 34C118 40 96 48 78 58 52 72 34 120 14 176c-2 7 1 12 7 15l53 21c6 2 11-1 13-7l13-37c3 62 2 152-3 236 0 8 4 12 11 13 60 7 124 7 184 0 7-1 11-5 11-13-5-84-6-174-3-236l13 37c2 6 7 9 13 7l53-21c6-3 9-8 7-15C366 120 348 72 322 58 304 48 282 40 262 34 246 62 154 62 138 34Z"
+                />
+                <path
+                  class="body"
+                  d="M138 34C154 62 246 62 262 34l-10-4C238 52 162 52 148 30ZM148 30c14 22 90 22 104 0-22-6-82-6-104 0Z"
+                />
+                <path d="M148 30c14 22 90 22 104 0-22-6-82-6-104 0Z" fill="#1b1856" opacity=".55" />
+                <path
+                  d="M138 34C154 62 246 62 262 34l-10-4C238 52 162 52 148 30Z"
+                  fill="#1b1856"
+                  opacity=".2"
+                />
+                <path
+                  d="M100 168c-1-18 0-34 5-50M300 168c1-18 0-34-5-50"
+                  stroke="#1b1856"
+                  stroke-opacity=".3"
+                  stroke-width="2"
+                  fill="none"
+                />
+              </g>
+              <svg x="108" y="98" width="184" height="184" viewBox="0 0 200 200" class="print over">
+                <path
+                  d="M24 168v-42h26v42ZM58 168V98h26v70ZM92 168V60h26v108ZM126 168v-84h26v84Z"
+                  fill="#2b44e0"
+                />
+                <g fill="none" stroke="#ffc929" stroke-linecap="round">
+                  <path
+                    stroke-width="8.8"
+                    d="M51.4 63.8h0M67.1 44h0M64.4 51.5h0M61.6 59.1h0M58.9 66.6h0M56.2 74.1h0M53.4 81.6h0M50.7 89.1h0M80.1 31.7h0M77.4 39.2h0M74.6 46.8h0M71.9 54.3h0M69.1 61.8h0M66.4 69.3h0M63.7 76.8h0M60.9 84.4h0M58.2 91.9h0M55.5 99.4h0M87.6 34.5h0M84.9 42h0M82.1 49.5h0M79.4 57h0M76.7 64.5h0M73.9 72.1h0M71.2 79.6h0M68.5 87.1h0M65.7 94.6h0M63 102.1h0M60.2 109.6h0M97.9 29.7h0M95.1 37.2h0M92.4 44.7h0M89.7 52.2h0M86.9 59.8h0M84.2 67.3h0M81.4 74.8h0M78.7 82.3h0M76 89.8h0M73.2 97.3h0M70.5 104.9h0M67.8 112.4h0M65 119.9h0M105.4 32.4h0M102.6 39.9h0M99.9 47.5h0M97.2 55h0M94.4 62.5h0M91.7 70h0M89 77.5h0M86.2 85h0M83.5 92.6h0M80.8 100.1h0M78 107.6h0M75.3 115.1h0M72.5 122.6h0M115.6 27.6h0M112.9 35.2h0M110.2 42.7h0M107.4 50.2h0M104.7 57.7h0M102 65.2h0M99.2 72.7h0M96.5 80.3h0M93.7 87.8h0M91 95.3h0M88.3 102.8h0M85.5 110.3h0M82.8 117.9h0M80.1 125.4h0M123.2 30.4h0M120.4 37.9h0M117.7 45.4h0M114.9 52.9h0M112.2 60.4h0M109.5 68h0M106.7 75.5h0M104 83h0M101.3 90.5h0M98.5 98h0M95.8 105.6h0M93.1 113.1h0M90.3 120.6h0M87.6 128.1h0M130.7 33.1h0M127.9 40.6h0M125.2 48.1h0M122.5 55.7h0M119.7 63.2h0M117 70.7h0M114.3 78.2h0M111.5 85.7h0M108.8 93.3h0M106 100.8h0M103.3 108.3h0M100.6 115.8h0M97.8 123.3h0M95.1 130.8h0M135.5 43.4h0M132.7 50.9h0M130 58.4h0M127.2 65.9h0M124.5 73.4h0M121.8 81h0M119 88.5h0M116.3 96h0M113.6 103.5h0M110.8 111h0M108.1 118.5h0M105.4 126.1h0M102.6 133.6h0M143 46.1h0M140.2 53.6h0M137.5 61.1h0M134.8 68.7h0M132 76.2h0M129.3 83.7h0M126.6 91.2h0M123.8 98.7h0M121.1 106.2h0M118.3 113.8h0M115.6 121.3h0M112.9 128.8h0M110.1 136.3h0M147.8 56.4h0M145 63.9h0M142.3 71.4h0M139.5 78.9h0M136.8 86.4h0M134.1 93.9h0M131.3 101.5h0M128.6 109h0M125.9 116.5h0M123.1 124h0M120.4 131.5h0M152.5 66.6h0M149.8 74.1h0M147.1 81.6h0M144.3 89.2h0M141.6 96.7h0M138.9 104.2h0M136.1 111.7h0M133.4 119.2h0M130.6 126.8h0M157.3 76.9h0M154.6 84.4h0M151.8 91.9h0M149.1 99.4h0M146.4 106.9h0M143.6 114.5h0M140.9 122h0"
+                  />
+                </g>
+                <circle cx="104" cy="82" r="60" fill="none" stroke="#1b1856" stroke-width="13" />
+                <path
+                  d="M147 125l38 40"
+                  stroke="#1b1856"
+                  stroke-width="19"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <image class="cloth" href="../assets/tee-shade.svg" width="400" height="440" /></svg
+          ></a>
+        </nav>
+      </div>
+    </main>
+    <footer class="foot ground">
+      <div class="wrap">
+        <div class="foot-grid">
+          <div>
+            <a class="brand" href="../index.html"
+              ><svg viewBox="0 0 40 40" aria-hidden="true">
+                <path d="M5 4h20v32H11a6 6 0 0 1-6-6Z" fill="#ffc929" />
+                <path
+                  d="M15 4h14a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H15Z"
+                  fill="#ff4a5c"
+                  style="mix-blend-mode: multiply"
+                />
+                <path d="M15 4h10a5 5 0 0 1-10 0Z" fill="#fff" /></svg
+              >Platen</a
+            >
+            <p style="margin-top: 18px; max-width: 30ch">
+              A private tool made by Naturally Inked Studio for its own shop. It isn't for sale and
+              has no sign-up.
+            </p>
+          </div>
+          <div>
+            <h2>Features</h2>
+            <ul class="cols">
+              <li><a href="../features/listing-creation.html">Listing creation</a></li>
+              <li><a href="../features/review-and-deploy.html">Review and deploy</a></li>
+              <li><a href="../features/mockups.html">Mockups</a></li>
+              <li><a href="../features/image-editor.html">Image editor</a></li>
+              <li><a href="../features/search-wording.html">Search wording</a></li>
+              <li><a href="../features/design-research.html">Design research</a></li>
+              <li><a href="../features/custom-orders.html">Custom orders</a></li>
+              <li><a href="../features/buyer-messages.html">Buyer messages</a></li>
+              <li><a href="../features/orders.html">Orders</a></li>
+              <li><a href="../features/phone.html">On the phone</a></li>
+              <li><a href="../features/backups-and-timings.html">Backups and timings</a></li>
+              <li><a href="../features/pinterest-pins.html">Pinterest pins</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>The studio</h2>
+            <ul>
+              <li><a href="../about.html">About and contact</a></li>
+              <li><a href="../privacy.html">Privacy policy</a></li>
+              <li><a href="https://www.etsy.com/shop/NaturallyInkedStudio">The shop on Etsy</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="notice">
+          <p>
+            The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API but is
+            not endorsed or certified by Etsy, Inc.
+          </p>
+          <p>
+            Platen is not affiliated with, endorsed by or sponsored by Pinterest, Inc. or Printify,
+            Inc. Their names belong to them.
+          </p>
+          <p>&copy; 2026 Naturally Inked Studio, Eli Jordan.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
