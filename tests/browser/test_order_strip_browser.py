@@ -223,6 +223,28 @@ def test_a_step_to_an_order_read_ahead_asks_for_nothing_it_shows(
     assert len(asked.order(orders.REVISION)) == 1
 
 
+@pytest.mark.parametrize(
+    "press",
+    [
+        "document.querySelector('a[aria-label^=\"Next: \"]').click()",
+        f"document.querySelector('ol a[href=\"/orders/{orders.NEEDS_PHOTO}\"]').click()",
+        "document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'j', bubbles: true}))",
+    ],
+    ids=["Next", "a person", "J"],
+)
+def test_an_order_read_ahead_is_on_the_page_before_its_press_is_over(
+    page, calibrator_server: str, press: str
+) -> None:
+    """A browser puts work that is left for later off until after its next frame, or several."""
+    asked = _Asked(page)
+    _open(page, calibrator_server, orders.PICK)
+    asked.until(page, lambda: asked.pictures(orders.NEEDS_PHOTO))
+
+    shown = page.evaluate(f"() => {{ {press}; return document.querySelector('h1').textContent }}")
+
+    assert shown == f"#{orders.NEEDS_PHOTO}"
+
+
 def test_five_quick_steps_leave_one_event_stream_open(page, calibrator_server: str) -> None:
     asked = _Asked(page)
     _open(page, calibrator_server, IN_TURN[0])
