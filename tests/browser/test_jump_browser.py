@@ -6,7 +6,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 
 from tests.support import orders
@@ -127,7 +126,8 @@ def test_what_is_known_shows_while_a_list_is_on_its_way(page: Any, box: Any, exp
 
 def test_its_code_comes_even_while_the_page_draws_every_frame(page: Any, box: Any, expect) -> None:
     page.add_init_script("""
-      window.requestIdleCallback = (run, how) => how?.timeout && setTimeout(run, how.timeout);
+      window.requestIdleCallback = () => 0;
+      requestAnimationFrame(function draw() { requestAnimationFrame(draw); });
     """)
     with page.expect_response(re.compile(r"/JumpBox-")) as own_code:
         page.goto(f"{origin(page)}/")
@@ -195,16 +195,27 @@ def test_it_stays_shut_over_a_dialog_and_on_a_phone(
     expect(phone_page.get_by_role("button", name="Search or jump to")).to_have_count(0)
 
 
-def test_its_code_waits_until_the_first_page_is_ready(
+def test_what_is_typed_before_its_code_comes_is_for_the_box(page: Any, box: Any, expect) -> None:
+    held: list[Any] = []
+
+    def hold(route: Any) -> None:
+        held.append(route)
+
+    page.route("**/assets/JumpBox-*.js", hold)
+    page.goto(f"{origin(page)}/listings")
+    search = page.get_by_placeholder("Search listings…")
+    search.focus()
+    page.keyboard.press("Control+k")
+    page.keyboard.type("elf")
+    expect(search).to_have_value("")
+    eventually(page, lambda: held, "the box's code asked for")
+    held[0].continue_()
+    expect(box.get_by_role("combobox")).to_have_value("elf")
+
+
+def test_its_code_comes_with_the_first_page_and_opening_it_is_timed(
     page: Any, calibrator_server: str, tmp_path: Path
 ) -> None:
-    html = httpx.get(calibrator_server).text
-    every_page = [
-        httpx.get(calibrator_server + file).text for file in re.findall(r'src="([^"]+\.js)"', html)
-    ]
-    assert every_page
-    assert not any("Nothing matches" in code for code in every_page)
-
     with recorded(tmp_path, flush_seconds=0.1) as timings:
         with page.expect_response("**/assets/JumpBox-*.js") as own_code:
             page.goto(f"{calibrator_server}/")

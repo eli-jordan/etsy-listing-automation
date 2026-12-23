@@ -6,8 +6,12 @@ import { pendingReads } from "./telemetry/session";
 export interface LazyChunk<M> {
   /** Loads it now, for a page that is about to need it. */
   ahead: () => void;
+  /** Loads it now and gives it. What failed is tried again. */
+  load: () => Promise<M>;
+  /** It, once it has been loaded, for what shows it in the press that asks for it. */
+  arrived: () => M | undefined;
   /** Loads it once the page's reads and pictures are in and have been for half a second. Answers
-   * what calls that off. */
+   * what calls that off. It goes by timers: a page that draws every frame may never be idle. */
   whenQuiet: () => () => void;
   /** A component of it. Rendered inside `Suspense`: it waits for the code when that hasn't
    * arrived, and shows at once, with no wait drawn, when it has. */
@@ -35,6 +39,8 @@ export function lazyChunk<M>(load: () => Promise<M>): LazyChunk<M> {
 
   return {
     ahead,
+    load: get,
+    arrived: () => arrived,
     whenQuiet: () => {
       const watch = new QuietWatch(performance.now(), {
         loading: () => pendingReads() > 0 || picturesLoading(),

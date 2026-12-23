@@ -2,8 +2,8 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
+import { lazyChunk } from "../lazyChunk";
 import { deviceName } from "../push/support";
-import { whenPageReady } from "../telemetry/pageView";
 import { startWait, type Wait } from "../telemetry/waits";
 import type { JumpBox } from "./JumpBox";
 import { remember, thingAt } from "./recents";
@@ -11,9 +11,7 @@ import { KEY } from "./ui";
 
 const MODAL = '[aria-modal="true"]:not([aria-hidden="true"])';
 
-// A page that draws every frame may never be idle. Safari has no idle callback.
-const whenIdle = (run: () => void) =>
-  "requestIdleCallback" in window ? requestIdleCallback(run, { timeout: 1000 }) : setTimeout(run);
+const jumpBox = lazyChunk(() => import("./JumpBox"));
 
 /** The sidebar's search button, its shortcut, and the box they open. The box's code is loaded once
  * the first page is ready, or on the first press if that comes sooner. */
@@ -30,11 +28,7 @@ export function JumpButton() {
     if (thing) remember(thing);
   }, [pathname]);
 
-  const load = useCallback(
-    () => import("./JumpBox").then((module) => setBox(() => module.JumpBox)),
-    [],
-  );
-  useEffect(() => whenPageReady(() => whenIdle(() => void load().catch(() => undefined))), [load]);
+  useEffect(() => jumpBox.whenQuiet(), []);
 
   const hide = useCallback(() => {
     wait.current?.unfinished();
@@ -44,7 +38,10 @@ export function JumpButton() {
     wait.current = startWait("open jump");
     setTyped("");
     setOpen(true);
-    load().catch(hide);
+    const come = (module: { JumpBox: typeof JumpBox }) => setBox(() => module.JumpBox);
+    const here = jumpBox.arrived();
+    if (here) come(here);
+    else jumpBox.load().then(come, hide);
   };
   const onShown = useCallback(() => wait.current?.done(), []);
 

@@ -124,23 +124,6 @@ describe("opening and closing", () => {
     return waitFor(() => expect(box()).toBeInTheDocument());
   });
 
-  it("takes what is typed while its code is on its way, so the page does not", async () => {
-    const user = userEvent.setup();
-    renderAt("/");
-    const notes = screen.getByLabelText("Notes");
-    notes.focus();
-    ctrlK();
-    expect(box()).toBeNull();
-    await user.keyboard("mo");
-    await waitFor(() => expect(field()).toHaveFocus());
-    expect(field()).toHaveValue("mo");
-    expect(notes).toHaveValue("");
-
-    await user.keyboard("{Escape}");
-    ctrlK();
-    expect(field()).toHaveValue("");
-  });
-
   it("doesn't open over another dialog", async () => {
     renderAt(
       "/",

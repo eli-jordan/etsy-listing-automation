@@ -17,15 +17,6 @@ export interface Resumed {
   shown: boolean;
 }
 
-const onceReady = new Set<() => void>();
-
-/** Runs `load` once, when a page is ready: for what may be wanted later, so that no page waits for
- * it. Gives what takes it back. */
-export function whenPageReady(load: () => void): () => void {
-  onceReady.add(load);
-  return () => onceReady.delete(load);
-}
-
 /**
  * One page opened, or returned to, until it is ready: its content is on screen, and no call or
  * visible picture has been loading for half a second.
@@ -118,8 +109,5 @@ export class PageView {
         ...(this.start === 0 ? this.paints() : {}),
       },
     });
-    if (!settled) return;
-    for (const load of onceReady) load();
-    onceReady.clear();
   }
 }
