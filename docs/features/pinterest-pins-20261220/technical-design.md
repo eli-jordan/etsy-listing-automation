@@ -524,9 +524,35 @@ titles of up to 100 characters and descriptions of up to 500 that lead with the 
 
 ## When the API arrives
 
-Out of scope, recorded so this design doesn't block it: an OAuth token stored like the Etsy
-token with a refresh job; the Create Pin reference showed no scheduled-publish field when
-checked on 2026-12-21, so a job would create each pin at its slot time; boards would be created
-with `POST /v5/boards`; read-back would become a daily job with daily stats. The posting and
-read-back code in this design gets rewritten rather than abstracted now (the seller's call,
-2026-12-21).
+Out of scope until Pinterest grants access. The posting and read-back code in this design gets
+rewritten rather than abstracted now (the seller's call, 2026-12-21). The rules below come from
+the Pinterest policy review of 2026-12-23 and the seller's answers to it.
+
+- **Only the app calls Pinterest.** OAuth with the loopback redirect Etsy uses (ADR-0026). The
+  token is stored like the Etsy token, outside git, with a refresh job. Agents and the pin-media
+  repo never see it. Scopes: `boards:read`, `boards:write`, `pins:read`, `pins:write`, plus
+  `user_accounts:read` only if account-level stats are read.
+- **Posting.** Create Pin (`POST /v5/pins`) has no future-publish field (checked 2026-12-21 and
+  2026-12-23), so a job creates each `approved` pin at its slot time. A pin with `new_board` gets
+  its board created first (`POST /v5/boards`). The week page shows the new board before the
+  seller approves the pin, so the board is the seller's choice too. Video goes through
+  `POST /v5/media` first. Pins are approved one at a time: Pinterest's developer guidelines say
+  the user must choose each pin to be published, so there is no Approve all.
+- **AI scenes are declared.** The posting job fills Create Pin's `ai_disclosures` on `model` and
+  `flatlay` pins. The reference doesn't list its values yet; check them when building.
+- **Stats aren't stored.** The guidelines forbid storing information from the API except campaign
+  analytics, and don't mention organic pin stats. Until Pinterest confirms in writing that
+  keeping the account's own pin stats is allowed, the app reads them live from
+  `GET /v5/pins/{id}/analytics`, which looks back at most 90 days. The weekly plan needs about
+  4 weeks. Pin stats and This year show only what the 90-day window holds.
+- **The agent gets a ranking, not stats.** Data from the API may not be shared with third
+  parties, and the weekly agent runs on an outside AI service. The app scores each listing and
+  each pattern from clicks and saves into strong, average or weak, and the brief carries that
+  ranking and the board names, never raw Pinterest numbers.
+- **Deletion.** When the seller disconnects Pinterest, or access is removed, the app deletes the
+  token and any Pinterest data within 30 days (Developer and API terms §4.4). The privacy policy
+  says so.
+- **Chrome steps go.** Posting, verifying and read-back move to the API. They are not kept as a
+  fallback.
+- **Volume.** Seven pins a week and one daily stats read sit far below Trial's 1,000 calls a day
+  and 300 writes a day.

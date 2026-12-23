@@ -62,7 +62,7 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
 
 **Settles:** how pin stats are gathered before approval, and how long until posting can be automated.
 
-**Result:** blocked on Pinterest (2026-12-20).
+**Result:** denied (2026-12-23). The seller will ask for a re-review through a ticket; the API design below follows the policy review of 2026-12-23 (https://claude.ai/artifact/PvAig4to2wEFWYSRM3ypam).
 - App "Naturally Inked Studio Pin Scheduler" submitted 2026-12-20, id 1658836. Company website and privacy policy on https://eli-jordan.github.io/naturallyinkedstudio-pins/.
 - The form's code requires the privacy URL to contain the company website's second-level domain label (`hostname.split(".").slice(-2,-1)[0]`), so etsy.com as the website needed "etsy" in the privacy URL. Both now sit on the same github.io site.
 - The app page shows "Trial access pending" and hides the app secret until approval, so OAuth can't start yet. Pinterest states no wait time.
@@ -70,7 +70,9 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
   - Every production call returned 401 with code 3, "Your application consumer type is not supported, please contact support." That covered user_account, boards, pins, a single pin, user and pin analytics, and creating a board.
   - The same token against api-sandbox.pinterest.com returned 401 "Authentication failed", as expected, since sandbox and production tokens are separate.
   - So the API, sandbox included, can't be used before Trial approval. Pinterest's sandbox docs require Trial or Standard access to write in the sandbox.
-- **Blocked on:** Pinterest approving Trial access (still "Trial access pending" on 2026-12-21 17:20 UTC; no new Pinterest email since the 2026-12-20 receipt).
+- **Denied 2026-12-23 12:02 UTC:** Pinterest's email ("Update to your application status") gives no reason; it links the developer guidelines and asks for a ticket under "Pinterest API and Developer Tools" for questions.
+  - Likely causes a reviewer could see: the company website is a one-line "pin media" page; the privacy policy sits on github.io, gives only Etsy "Message seller" as contact, has no retention or deletion terms, and says pin stats are stored locally (the guidelines allow storing only campaign analytics); the form marked "Personal API access (single, personal use)".
+  - Guideline gaps in the app itself: the guidelines forbid "automated means or scraping" to access Pinterest information, which the interim route uses (Chrome reads stats and uploads the bulk CSV); competitor research needs Pinterest's written OK. Approve all breaks the "choose each Pin" rule; the seller decided on 2026-12-23 to remove it, so pins are approved one by one.
 
 ## S2 – Link format and Rich Pins
 
@@ -87,7 +89,7 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
 
 **Settles:** the pin link format, and whether link creation needs Chrome.
 
-**Result:** running; app-built links settled, Rich Pins due 2026-12-22.
+**Result: pass (2026-12-22).** The share-link pin got the Rich Pin, and the app builds share links itself.
 - **Share links:** Shop Manager's Share button gives `https://naturallyinkedstudio.etsy.com/<locale>/listing/<id>/<slug>` with no tracking parameters. Etsy's Share & Save FAQ: orders from any URL on `naturallyinkedstudio.etsy.com` are eligible. The subdomain link redirects to `www.etsy.com/listing/<id>/<slug>?etsrc=sdt`. So the app builds `https://naturallyinkedstudio.etsy.com/listing/<id>/<slug>` itself, with no Chrome step (drop the viewer's locale segment).
 - **Enrolment:** the seller joined on 2026-12-20 (answered on the report page at 17:20 UTC). Before that the page showed "Join now". Holiday offer: 6.5% back until 2027-01-04 09:00 EST, then 4%. 30-day click window; a later Offsite Ads click takes priority.
 - **Test pins (2026-12-20)** for Starry New Year (listing 4625812958) on a new public board "New Years Eve Shirts" (mirrors the shop's New Years Eve section), both marked AI-modified:
@@ -96,7 +98,10 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
 - **Rich Pins:** none yet on pin A or on the relinked Canary pin (about 4 h after relinking). Check all six on or after 2026-12-22.
 - **Bonus for S1:** pin pages now load in Chrome and show 30-day impressions, saves and clicks, so Chrome can read stats if the API can't.
 - **Stats 2026-12-21 17:20 UTC** (profile grid: impressions / saves / outbound clicks): B 5/0/2, A 6/0/0, Canary 19/0/1, Duke Java 17/0/0, Serving The Algorithm 19/0/1, It works on my cluster 20/0/0. Profile: 26 monthly views.
-- **Blocked on:** Pinterest's 24–48 h scrape (check on or after 2026-12-22).
+- **Rich Pins, 2026-12-22 05:20 UTC** (read from Pinterest's pin resource in Chrome): product Rich Pins (site Etsy, price NOK 282.00) on A (share link), B (www link), Duke Java and It works on my cluster. Not yet on Canary or Serving The Algorithm, both relinked the same day. The S3 image pin (share link, published 10 h earlier) has only "classifier data" so far. The profile grid marks Rich Pins with an Etsy label.
+- **Stats 2026-12-22 05:20 UTC** (impressions / saves / outbound clicks): B 13/0/2, A 13/0/0, Canary 26/0/1, Duke Java 22/0/0, Serving The Algorithm 24/0/1, It works on my cluster 25/0/0, S3 image 8/0/0. Profile: 26 monthly views.
+- **Check-in 2026-12-22 17:20 UTC:** no change on Canary, Serving The Algorithm or the S3 image (still "classifier data"). The first live app pin (Groovy, linked without a slug) now has the Etsy label in the profile grid. Stats: B 17/0/2, A 17/0/0, Canary 28/0/1, Duke Java 24/0/0, Serving The Algorithm 26/0/1, It works on my cluster 27/0/0, S3 image 13/0/0, live Groovy pin 12/0/0.
+- **Check-in 2026-12-23 05:20 UTC:** the S3 image and video pins now have the product Rich Pin (NOK 282.00); Canary and Serving The Algorithm still don't (their links are plain www URLs relinked on 2026-12-20). Stats: B 18/0/2, A 18/0/0, Canary 29/0/1, Duke Java 25/0/0, Serving The Algorithm 27/0/1, It works on my cluster 28/0/0, S3 image 14/0/0, S3 video 0/0/0, live Groovy pin 13/0/0. Profile: 249 monthly views (26 the day before).
 
 ## S3 – CSV bulk upload via GitHub Pages, driven by Claude in Chrome
 
@@ -116,7 +121,7 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
 
 **Settles:** the interim posting route.
 
-**Result: running (uploaded 2026-12-20).**
+**Result: pass (2026-12-23).** Both pins published on time from GitHub Pages media, and Chrome did the upload without help. A publish date with no time zone is read as UTC.
 - **Media:** commit 565447c in the Pages repo, under `media/s3/`:
   - a plain 2:3 mockup with a small logo top left (pattern 3);
   - the S6 slideshow re-rendered without text overlays, which opens on the model shot (pattern 1);
@@ -128,7 +133,9 @@ Answers now come in through the report artifact (https://claude.ai/artifact/3GpR
 - **Upload:** Chrome found the page at Settings → Bulk create Pins (`/settings/bulk-create-pins`); the Create menu and the pin builder have no bulk option. The upload needed no help, and Pinterest replied "Upload successful… usually takes about 2 hours", with errors sent by email.
 - **Check-in 2026-12-21 05:20 UTC:** both pins appear under profile → Created → Scheduled Pins ("2 Pins · Only visible to you", marked 0d and 1d), each showing its media: the plain mockup and the video's model-shot cover. No error email from Pinterest (Gmail, last 3 days: only the developer-app receipt).
 - **Check-in 2026-12-21 17:20 UTC:** both still under Scheduled Pins (0d and 1d), not yet due; still no error email.
-- **Still to check:** that both publish on their dates (the image is due 2026-12-21 19:00 in whatever zone Pinterest applies) with the right link, board and media, and that the video's cover comes from the thumbnail URL.
+- **Image published 2026-12-21 19:07:24 UTC** (pin 1095289571915840577) for a CSV time of `2026-12-21T19:00:00`, so Pinterest reads a time with no zone as UTC (not Oslo, the browser's country, and not New York). It went to New Years Eve Shirts, links to `naturallyinkedstudio.etsy.com/listing/4625812958/new-years-eve-shirt-starry-night-shirt`, and shows the plain 1000×1500 mockup.
+- **Effect on the live app:** `bulk_csv` writes New York wall-clock times with no zone, so Pinterest posts every live pin 5 h early (20:00 UTC = 15:00 New York). The first live week shows it: Monday's pin (`2026-12-21T22:00:00`, meant as 22:00 New York) published as soon as the upload was processed, at 22:38 UTC, because 22:00 UTC had already passed. Fix: write the CSV time in UTC.
+- **Video published 2026-12-22 19:05:40 UTC** (pin 1095289571915920519) for `2026-12-22T19:00:00`: board New Years Eve Shirts, the same Share & Save link, a 9.5 s video, and the cover is the model shot from the Thumbnail URL (Pinterest's 1000×1500 cover image matches `starry-new-year-slideshow-cover.jpg`). Pinterest stores it as an Idea-style video pin (`story_pin_data`, `is_video` false), so a read-back can't rely on `is_video`.
 - **Side finding:** the account switcher still shows "EKJTees" under the display name, probably the business name in account settings.
 
 
