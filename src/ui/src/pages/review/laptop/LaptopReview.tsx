@@ -9,6 +9,7 @@ import { arranged } from "../images";
 import { Board, newBoard } from "../pictureBoard";
 import { SetupLine } from "../parts/SetupLine";
 import { Words } from "../parts/Words";
+import { hasFlag } from "../reviewRules";
 import { useAhead } from "../useAhead";
 import { keepEnterFree, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
@@ -131,11 +132,16 @@ export function LaptopReview({
     if (next) onGo(next.row);
   };
   useAhead(listing, listings, at);
+
+  const flag = (id: string) => reviewing.flag(listing, id, !hasFlag(listing, id));
+  // One every listing has is changed in the template, for all of them.
+  const flagNow = now && now.kind !== "shared" ? () => flag(now.id) : null;
   useKeys({
     j: () => go(1),
     k: () => go(-1),
     ArrowLeft: () => step(-1),
     ArrowRight: () => step(1),
+    ...(flagNow && { f: flagNow }),
     ...(look && { Escape: () => lookAt(null) }),
   });
 
@@ -167,6 +173,7 @@ export function LaptopReview({
                   first={images.first}
                   onFirst={() => lookAt(null)}
                   onStep={images.shown.length > 1 ? step : null}
+                  onFlag={flagNow}
                 />
               ) : (
                 <NoImages blocked={listing.blocked} />
@@ -179,6 +186,7 @@ export function LaptopReview({
               images={images}
               now={now}
               onLook={lookAt}
+              onFlag={flag}
             />
             <footer className="sticky bottom-0 flex items-center gap-[16px] bg-bg text-md whitespace-nowrap max-[1360px]:gap-[12px]">
               <Link

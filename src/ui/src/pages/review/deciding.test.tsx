@@ -1,7 +1,6 @@
 import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { ReviewListing } from "../../api/batches";
 import { type FakeApi, refusal } from "../../test/api";
 import {
   lookedAt,
@@ -9,36 +8,21 @@ import {
   picturesCome,
   review,
   reviewListing,
-  serveBatch,
   setupWith,
 } from "../../test/review";
-import { renderAt } from "../../test/router";
-import { ReviewPage } from "./ReviewPage";
+import { openReview, press } from "../../test/reviewPage";
 
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => void vi.useRealTimers());
 
 const REVIEWED = "/api/batches/{batch_id}/rows/{row}/reviewed";
 
-const press = (key: string, init = {}) => fireEvent.keyDown(document.body, { key, ...init });
 const title = (name: string) => screen.queryByRole("heading", { name: `The title of ${name}` });
 const main = (name: string) => screen.getByRole("button", { name });
 const count = () => screen.getByRole("banner").textContent;
 
-/** Opens a listing of the batch, with every picture there and the listing looked at. */
-async function opened(listings: ReviewListing[], at = listings[0]?.name) {
-  const batch = serveBatch(listings);
-  renderAt(`/batches/spring/review/row-${at}`, {
-    "/batches/:id": <p>the batch page</p>,
-    "/batches/:id/review/:row?": <ReviewPage />,
-  });
-  await screen.findByRole("heading", { name: "Cottage & trail, spring" });
-  await lookedAt();
-  return batch;
-}
-
 const three = () => [reviewListing("moth"), reviewListing("rain"), reviewListing("lake")];
-const approvedOn = ({ listings }: Awaited<ReturnType<typeof opened>>) =>
+const approvedOn = ({ listings }: Awaited<ReturnType<typeof openReview>>) =>
   listings()
     .filter(({ reviewed }) => reviewed)
     .map(({ name }) => name);
@@ -59,7 +43,7 @@ function holdApprovals(server: FakeApi) {
 
 describe("approving", () => {
   it("opens the next listing that waits, by a click or by Enter", async () => {
-    const batch = await opened([
+    const batch = await openReview([
       reviewListing("moth"),
       reviewListing("done", { reviewed: true }),
       reviewListing("rain"),
@@ -74,7 +58,7 @@ describe("approving", () => {
   });
 
   it("shows before the server has answered", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     holdApprovals(batch.server);
     press("Enter");
     expect(title("rain")).toBeInTheDocument();
@@ -84,7 +68,7 @@ describe("approving", () => {
   });
 
   it("doesn't wait for the listing before to be answered", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     const { waiting } = holdApprovals(batch.server);
     press("Enter");
     await lookedAt();
@@ -94,7 +78,7 @@ describe("approving", () => {
   });
 
   it("goes round to a listing passed over, and finishes on the batch page", async () => {
-    const batch = await opened(three(), "lake");
+    const batch = await openReview(three(), "lake");
     press("Enter");
     expect(title("moth")).toBeInTheDocument();
     await lookedAt();
@@ -109,7 +93,7 @@ describe("approving", () => {
 
 describe("a listing nobody has looked at", () => {
   it("isn't approved by a second press right after the first", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     press("Enter");
     picturesCome();
     await passes(100);
@@ -121,7 +105,7 @@ describe("a listing nobody has looked at", () => {
   });
 
   it("isn't approved by an Enter that is held down", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     press("Enter");
     picturesCome();
     for (let held = 0; held < 2000; held += 100) {
@@ -133,13 +117,13 @@ describe("a listing nobody has looked at", () => {
   });
 
   it("isn't approved by an Enter held on the button itself", async () => {
-    await opened(three());
+    await openReview(three());
     const held = fireEvent.keyDown(main("Approve and next"), { key: "Enter", repeat: true });
     expect(held).toBe(false);
   });
 
   it("isn't approved before its images are there, which the button says after a moment", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     press("Enter");
     expect(main("Approve and next")).toBeInTheDocument();
     await passes(600);
@@ -153,7 +137,7 @@ describe("a listing nobody has looked at", () => {
   });
 
   it("is one the seller has seen, though an image of it is still coming large", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     press("ArrowRight");
     press("Enter");
     expect(title("rain")).toBeInTheDocument();
@@ -161,7 +145,10 @@ describe("a listing nobody has looked at", () => {
   });
 
   it("isn't approved in the moment an approval elsewhere was taken back", async () => {
-    const batch = await opened([reviewListing("moth", { reviewed: true }), reviewListing("rain")]);
+    const batch = await openReview([
+      reviewListing("moth", { reviewed: true }),
+      reviewListing("rain"),
+    ]);
     batch.change("row-moth", (listing) => ({ ...listing, reviewed: false }));
     fireEvent.focus(window);
     await screen.findByRole("button", { name: "Approve and next" });
@@ -184,7 +171,7 @@ describe("a listing there is nothing to approve on", () => {
     ["Held back until it's fixed", FLAGGED],
     ["Can't go to Etsy without a title", NO_TITLE],
   ])("says %s, and has Next go on", async (says, over) => {
-    const batch = await opened([reviewListing("moth", over), reviewListing("rain")]);
+    const batch = await openReview([reviewListing("moth", over), reviewListing("rain")]);
     expect(screen.getByText(says)).toBeInTheDocument();
     const before = approvedOn(batch);
     press("Enter");
@@ -193,14 +180,14 @@ describe("a listing there is nothing to approve on", () => {
   });
 
   it("finishes when no other listing waits", async () => {
-    await opened([reviewListing("moth", FLAGGED), reviewListing("rain", { reviewed: true })]);
+    await openReview([reviewListing("moth", FLAGGED), reviewListing("rain", { reviewed: true })]);
     fireEvent.click(main("Finish"));
     expect(screen.getByText("the batch page")).toBeInTheDocument();
   });
 
   it("says which part isn't the batch's in the button's place, and Enter does nothing", async () => {
     const setup = setupWith({ pricing: { state: "open", name: "Launch sale" } });
-    const batch = await opened([reviewListing("moth", { setup }), reviewListing("rain")]);
+    const batch = await openReview([reviewListing("moth", { setup }), reviewListing("rain")]);
     expect(screen.getByText("The price isn't the batch's")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /next|finish/i, description: "" })).toBeNull();
     press("Enter");
@@ -209,7 +196,7 @@ describe("a listing there is nothing to approve on", () => {
   });
 
   it("passes over one with an image that didn't load, until it does", async () => {
-    await opened(three());
+    await openReview(three());
     const wall = within(screen.getByRole("region", { name: "Images" }));
     const tile = wall.getByRole("button", { name: "Look at Folded, Crimson" });
     const picture = tile.querySelector("img");
@@ -223,7 +210,10 @@ describe("a listing there is nothing to approve on", () => {
 
   it("isn't approved while a mockup lacks its layers, which buyers would see", async () => {
     const versions = { "folded-ivory": { scene: "s1", layered: "l1" } };
-    await opened([reviewListing("moth", { picture_versions: versions }), reviewListing("rain")]);
+    await openReview([
+      reviewListing("moth", { picture_versions: versions }),
+      reviewListing("rain"),
+    ]);
     const large = screen.getByRole("group", { name: "The image" });
     fireEvent.error(within(large).getByRole("img"));
     picturesCome();
@@ -231,7 +221,7 @@ describe("a listing there is nothing to approve on", () => {
   });
 
   it("doesn't wait for what every listing of the batch has", async () => {
-    await opened(three());
+    await openReview(three());
     const guide = screen.getByRole("button", { name: "Size guide" });
     fireEvent.error(guide.querySelector("img") as HTMLImageElement);
     expect(main("Approve and next")).toBeInTheDocument();
@@ -240,7 +230,7 @@ describe("a listing there is nothing to approve on", () => {
 
 describe("Undo", () => {
   it("takes the last approval back and returns to that listing", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     press("Enter");
     expect(await screen.findByText("Moth approved")).toBeInTheDocument();
     fireEvent.click(main("Undo"));
@@ -256,7 +246,7 @@ describe("Undo", () => {
   });
 
   it("is there for eight seconds", async () => {
-    await opened(three());
+    await openReview(three());
     press("Enter");
     picturesCome();
     await passes(7_900);
@@ -266,7 +256,10 @@ describe("Undo", () => {
   });
 
   it("stays on an approved listing for as long as that is on screen", async () => {
-    const batch = await opened([reviewListing("moth", { reviewed: true }), reviewListing("rain")]);
+    const batch = await openReview([
+      reviewListing("moth", { reviewed: true }),
+      reviewListing("rain"),
+    ]);
     await passes(10_000);
     fireEvent.click(main("Undo"));
     await waitFor(() => expect(approvedOn(batch)).toEqual([]));
@@ -275,7 +268,7 @@ describe("Undo", () => {
   });
 
   it("goes to the server after the approval it takes back", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     const { waiting } = holdApprovals(batch.server);
     press("Enter");
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
@@ -290,7 +283,7 @@ describe("Undo", () => {
 
 describe("a press the server refuses", () => {
   it("is put back after the seller has gone on, with its name and the way back", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     const { refuse } = holdApprovals(batch.server);
     press("Enter");
     await waitFor(() => expect(count()).toContain("1 of 3 approved"));
@@ -305,7 +298,7 @@ describe("a press the server refuses", () => {
   });
 
   it("can be pressed again after a lost connection, which clears the message", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     onlineManager.setOnline(false);
     onTestFinished(() => onlineManager.setOnline(true));
     batch.server.on("PUT", REVIEWED, () => {
@@ -322,7 +315,7 @@ describe("a press the server refuses", () => {
   });
 
   it("counts the others that failed with it", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     const { waiting, refuse } = holdApprovals(batch.server);
     press("Enter");
     await lookedAt();
@@ -334,7 +327,7 @@ describe("a press the server refuses", () => {
   });
 
   it("is forgotten once the seller has been back to it", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     const { refuse } = holdApprovals(batch.server);
     press("Enter");
     await refuse("No.");
@@ -344,7 +337,7 @@ describe("a press the server refuses", () => {
   });
 
   it("has no way back to a listing that has left the batch", async () => {
-    const batch = await opened(three());
+    const batch = await openReview(three());
     batch.server
       .on("PUT", REVIEWED, () => refusal(404, "It was deleted."))
       .on("GET", "/api/batches/{batch_id}/review", () => review(batch.listings().slice(1)));
@@ -356,7 +349,7 @@ describe("a press the server refuses", () => {
 });
 
 it("isn't put back by an older read that arrives after it, whose news is asked for again", async () => {
-  const batch = await opened(three());
+  const batch = await openReview(three());
   batch.change("row-lake", (listing) => ({ ...listing, reviewed: true }));
   const old = review(batch.listings());
   const reads: ((answer: unknown) => void)[] = [];

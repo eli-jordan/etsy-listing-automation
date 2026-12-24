@@ -36,7 +36,7 @@ function Failed({
   const isHere = row === at.row;
   const what = isHere ? HERE[deed] : `${words(name)} ${ELSEWHERE[deed]}`;
   const more = others.length > 0 ? ` ${others.length} more failed too.` : "";
-  const says = `${what} ${why}${more}`;
+  const says = `${what} ${why.replace(/[^.!?]$/, "$&.")}${more}`;
   return (
     <ErrorText className="flex min-w-0 items-center gap-[8px] leading-[1.3]">
       <span title={says} className="line-clamp-3 whitespace-normal">
