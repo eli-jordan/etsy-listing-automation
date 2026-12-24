@@ -34,9 +34,9 @@ function Count({
         <span>
           <b className="text-text">{approved}</b> of {listings.length} approved
         </span>
-        {needs && (
-          <span title={needs} className="truncate font-semibold text-[#8a5f06]">
-            {needs}
+        {needs.short && (
+          <span title={needs.all} className="truncate font-semibold text-[#8a5f06]">
+            {needs.short}
           </span>
         )}
       </span>

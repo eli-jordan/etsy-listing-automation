@@ -44,11 +44,11 @@ describe("the header", () => {
   it("counts what is approved and, under it, what waits for the seller", async () => {
     const batch = await openReview(batchOf());
     expect(count()).toHaveTextContent("1 of 6 approved");
-    expect(count()).toHaveTextContent(
-      "1 flagged, 1 garment to check, 1 price to check, 1 can't go to Etsy",
-    );
+    expect(count()).toHaveTextContent("4 need a look");
+    const all = "1 flagged, 1 garment to check, 1 price to check, 1 can't go to Etsy";
+    expect(within(count()).getByTitle(all)).toBeInTheDocument();
     press("f");
-    expect(count()).toHaveTextContent("2 flagged");
+    expect(count()).toHaveTextContent("5 need a look");
     expect(strip().getByRole("button", { name: "Moth, flagged" })).toBeInTheDocument();
     await waitFor(() => expect(batch.listings()[0]?.flags).toHaveLength(1));
   });

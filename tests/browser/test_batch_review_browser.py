@@ -525,6 +525,44 @@ def test_the_question_and_the_note_over_it_are_whole(
     assert page.evaluate(CUT) == []
 
 
+@pytest.mark.parametrize("size", [(1280, 720), (1440, 900)])
+def test_a_price_that_costs_the_same_and_what_waits_are_told_apart(
+    page: Page, undecided: Batch, review: str, workspace_root: Path, size: tuple[int, int]
+) -> None:
+    own, flagged = undecided.rows[1], undecided.rows[2]
+    _edit(workspace_root, own.name, {"price_overrides": {"crimson": {"S": "25.99 USD"}}})
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    page.goto(f"{review}/{own.id}")
+    _on(page, own.name)
+    question = page.get_by_role("group", name="Which price?")
+    prices = "$24.99 to $29.99"
+    names = [f"Use Standard tee, {prices}", f"Keep Colour prices, {prices}"]
+    for name in names:
+        expect(question.get_by_role("button", name=name, exact=True)).to_be_visible()
+    assert question.evaluate(TRUNCATED) == []
+    assert page.evaluate(CUT) == []
+
+    count = page.get_by_role("button", name="approved", expanded=False)
+    before = _box(count), _box(_strip(page))
+
+    def waits(words: str) -> None:
+        says = count.get_by_text(words, exact=True)
+        expect(says).to_be_visible()
+        assert says.evaluate(IS_CUT) is False
+        assert (_box(count), _box(_strip(page))) == before
+
+    waits("1 price to check")
+    page.goto(f"{review}/{flagged.id}")
+    _on(page, flagged.name)
+    page.keyboard.press("f")
+    waits("1 flagged, 1 to check")
+    _edit(workspace_root, undecided.rows[3].name, {"etsy": {"title": ""}})
+    page.reload()
+    waits("3 need a look")
+    page.keyboard.press("f")
+    waits("1 to check, 1 not ready")
+
+
 def _field(page: Page, name: str) -> Locator:
     return page.get_by_role("textbox", name=name, exact=True)
 

@@ -40,6 +40,9 @@ const isFlagged = (listing: ReviewListing) => listing.flags.some((flag) => !flag
 
 const openLines = (listing: ReviewListing) => listing.setup.filter(({ state }) => state === "open");
 
+const isAsked = (listing: ReviewListing) => openLines(listing).length > 0;
+const isBlocked = ({ blocked }: ReviewListing) => blocked.length > 0;
+
 /** The words Etsy wouldn't take, which the server lists among what blocks the listing. */
 function wrongWords({ title, blocked }: ReviewListing) {
   if (isTooLong(title)) return "long title";
@@ -168,7 +171,7 @@ export function besideOf(applies: Case): string | null {
 
 /** The seller put it aside, or something keeps it from Etsy: the review doesn't come back to it by
  * itself. A flag on an image that has changed since holds nothing back. */
-const isSetAside = (listing: ReviewListing) => isFlagged(listing) || listing.blocked.length > 0;
+const isSetAside = (listing: ReviewListing) => isFlagged(listing) || isBlocked(listing);
 
 /** Still to be looked at. An open setup question is asked while it is. */
 const isWaiting = (listing: ReviewListing) => !listing.reviewed && !isSetAside(listing);
@@ -219,23 +222,40 @@ export function markOf(listing: ReviewListing): Mark | null {
       sign: line.part === "pricing" ? "price" : "warning",
       says: `${PART[line.part]} to check`,
     };
-  return listing.blocked.length > 0 ? { sign: "warning", says: "can't go to Etsy yet" } : null;
+  return isBlocked(listing) ? { sign: "warning", says: "can't go to Etsy yet" } : null;
 }
 
-/** *1 flagged, 1 price to check*: what the batch needs of the seller besides looking at it. */
-export function needsOf(listings: readonly ReviewListing[]): string {
+export interface Needs {
+  /** For the width of the count. */
+  short: string;
+  all: string;
+}
+
+const say = (count: number, one: string, many = one) =>
+  count === 0 ? [] : [`${count} ${count === 1 ? one : many}`];
+
+/** What the batch needs of the seller besides looking at it: *1 flagged, 1 price to check*. One
+ * kind is short as it is, two are said in fewer words, and more only by how many listings. */
+export function needsOf(listings: readonly ReviewListing[]): Needs {
   const left = listings.filter((listing) => !listing.reviewed);
+  const count = (is: (listing: ReviewListing) => boolean) => left.filter(is).length;
   const asks = (part: SetupPart) =>
-    left.filter((listing) => openLines(listing).some((line) => line.part === part)).length;
-  const kinds: [number, string][] = [
-    [left.filter(isFlagged).length, "flagged"],
-    [asks("garment"), `${PART.garment} to check`],
-    [asks("description"), `${PART.description} to check`],
-    [asks("pricing"), `${PART.pricing} to check`],
-    [left.filter((listing) => listing.blocked.length > 0).length, "can't go to Etsy"],
+    say(
+      count((listing) => openLines(listing).some((line) => line.part === part)),
+      `${PART[part]} to check`,
+      `${PART[part]}s to check`,
+    );
+  const flagged = say(count(isFlagged), "flagged");
+  const blocked = count(isBlocked);
+  const all = [
+    ...flagged,
+    ...asks("garment"),
+    ...asks("description"),
+    ...asks("pricing"),
+    ...say(blocked, "can't go to Etsy"),
   ];
-  return kinds
-    .filter(([count]) => count > 0)
-    .map(([count, says]) => `${count} ${says}`)
-    .join(", ");
+  const kinds = [...flagged, ...say(count(isAsked), "to check"), ...say(blocked, "not ready")];
+  const needing = count((each) => isFlagged(each) || isAsked(each) || isBlocked(each));
+  const several = kinds.length < 3 ? kinds : say(needing, "needs a look", "need a look");
+  return { short: (all.length < 2 ? all : several).join(", "), all: all.join(", ") };
 }
