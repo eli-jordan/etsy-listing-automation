@@ -53,9 +53,10 @@ class HeldPictures {
 /** Keeps pictures the page may show next decoded, so showing one asks the server for nothing: one
  * that is only in the browser's cache is checked with the server when its answer said `no-cache`,
  * as every mockup's does. `decoded: false` keeps them as they came, a twentieth of the memory, for
- * those that can take the few milliseconds when they are shown. Loads them in order, a few at a time, and lets go of those no longer
- * given; `null` leaves them as they are. No page waits for them, and timings leave them out: they
- * are in no document. Answers whether all of them have come, or failed to. */
+ * those that can take the few milliseconds when they are shown. Loads them in order, a few at a
+ * time, and lets go of those no longer given; `null` leaves them as they are. No page waits for
+ * them, and timings leave them out: they are in no document. Answers whether all of them have
+ * come, or failed to. */
 export function useHeldPictures(
   urls: readonly string[] | null,
   { most = MOST_HELD, atOnce = PRELOAD_CONCURRENCY, decoded = true } = {},
