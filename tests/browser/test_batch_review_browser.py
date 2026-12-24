@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import pytest
 from playwright.sync_api import Page, Route, expect
@@ -35,6 +36,10 @@ SCROLLS = """() => [...document.querySelectorAll('main, main *')].filter(el => {
     || (/auto|scroll/.test(overflowX) && el.scrollWidth > el.clientWidth);
 }).map(el => el.getAttribute('aria-label') ?? el.className)"""
 
+CUT = """() => [...document.querySelectorAll('main header li span')]
+  .filter(el => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth)
+  .map(el => el.textContent)"""
+
 
 @pytest.fixture
 def batch(workspace_root: Path) -> Batch:
@@ -44,6 +49,12 @@ def batch(workspace_root: Path) -> Batch:
     refused = edit_listing(workspace, LONG, {"etsy": etsy}, batches=BatchStore(workspace))
     assert refused is None, refused
     return batch
+
+
+@pytest.fixture
+def app_options(batch: Batch) -> dict[str, Any]:
+    """The server reads the shop's currency when it starts, so the batch and its shop come first."""
+    return {}
 
 
 @pytest.fixture
@@ -97,6 +108,7 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
         _on(page, row.name)
         assert page.evaluate(SCROLLS) == [], row.name
         assert places() == before, row.name
+        assert page.evaluate(CUT) == [], row.name
         lead = _box(page.get_by_role("region", name="First image, title and lead").locator("p"))
         assert lead["y"] + lead["height"] <= height, row.name
         last = _box(page.locator("figcaption").last)

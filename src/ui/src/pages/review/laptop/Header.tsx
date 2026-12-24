@@ -83,7 +83,7 @@ export function Header({
         <ArrowLeftIcon weight="bold" aria-hidden="true" />
       </Link>
       {/* As wide as the longest setup line, whatever this listing's says, so the strip stays put. */}
-      <div className="min-w-0 flex-[1_0_546px] max-[1360px]:flex-[1_0_505px]">
+      <div className="min-w-0 flex-[1_0_550px] max-[1360px]:flex-[1_0_510px]">
         <h1 className="m-0 truncate text-lg leading-[1.15]">{label}</h1>
         <SetupLine setup={listing.setup} />
       </div>
