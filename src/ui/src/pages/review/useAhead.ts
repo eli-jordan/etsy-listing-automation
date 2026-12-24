@@ -5,13 +5,13 @@ import { useHeldPictures } from "../../hooks/useHeldPictures";
 import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
 import { galleryPicture } from "../../media";
 import { queryClient } from "../../shell/query";
-import { useHeldClips } from "./heldClips";
+import { useHeldStills } from "./heldStills";
 import { arranged } from "./images";
 import { addressNow, sceneCheckQuery } from "./sceneCheck";
 
-/** Three large pictures and a wall or more: a tile is about 0.5 MB decoded, so about as much as
+/** A wall or more: a tile is about 0.5 MB decoded, so with three large pictures about as much as
  * `MOST_HELD` large ones. */
-const MOST = 32;
+const MOST_WALL = 29;
 
 const isPicture = (image: ReviewImage) => image.kind !== "video";
 
@@ -31,8 +31,8 @@ const clipsOf = (listing: ReviewListing) =>
     .map((image) => galleryPicture(listing, image.entry));
 
 /** Has what the seller is likely to want next ready, once `listing` itself has loaded: the first
- * images of those `beside` it, the likeliest first, then the walls of the first and the last of
- * them, their clips, and `listing`'s other images at the size they have at the left. */
+ * images of those `beside` it, the likeliest first, then the walls and the clips of the first and
+ * the last of them, and then `listing`'s other images at the size they have at the left. */
 export function useAhead(listing: ReviewListing, beside: readonly ReviewListing[]): void {
   const loaded = useAllLoaded(listing.row);
   const firsts = beside.flatMap((each) => largeOf(each, [arranged(each).first]));
@@ -43,17 +43,13 @@ export function useAhead(listing: ReviewListing, beside: readonly ReviewListing[
     queryClient,
   );
   const checked = loaded && !checks.some((check) => check.isPending);
-  const walls = [...new Set([beside[0], beside.at(-1)])].flatMap((each) =>
-    each ? wallOf(each) : [],
-  );
   // What was held for the listing before stays until this one has loaded: it may be loading it.
-  const ready = useHeldPictures(
-    checked
-      ? [...new Set([...firsts.map((url, at) => addressNow(url, checks[at]?.data)), ...walls])]
-      : null,
-    MOST,
+  const firstsReady = useHeldPictures(
+    checked ? firsts.map((url, at) => addressNow(url, checks[at]?.data)) : null,
   );
-  useHeldClips(loaded ? [listing, ...beside].flatMap(clipsOf) : null);
+  const nearest = [...new Set([beside[0], beside.at(-1)])].flatMap((each) => each ?? []);
+  const ready = useHeldPictures(firstsReady ? nearest.flatMap(wallOf) : null, MOST_WALL);
+  useHeldStills(firstsReady ? [listing, ...nearest].flatMap(clipsOf) : null);
   // Into the browser's cache only, and after the rest: there are up to twenty of them.
   const { first, shown } = arranged(listing);
   const others = shown.filter((image) => image !== first);

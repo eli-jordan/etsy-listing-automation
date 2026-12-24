@@ -560,7 +560,8 @@ def review_wall(at: int) -> str:
     return (
         f"{review_words(at)} && [...document.querySelectorAll('main img')]"
         ".every((image) => image.complete && image.naturalWidth > 0)"
-        " && [...document.querySelectorAll('main video')].every((clip) => clip.readyState >= 2)"
+        " && [...document.querySelectorAll('main button[aria-label^=\"Look at\"]')]"
+        ".every((tile) => tile.querySelector('img, canvas'))"
         " && Promise.all([...document.querySelectorAll('main img')].map((i) => i.decode()))"
     )
 

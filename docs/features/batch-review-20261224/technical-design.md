@@ -220,7 +220,7 @@ The page then keeps ahead of the seller, once the listing on screen has its own 
 |---|---|---|
 | The next listing's first image, the one after that's, and the one before's | `useHeldPictures` | editor, 900 px |
 | The next listing's wall, then the one before's | `useHeldPictures` | tile, 360 px |
-| Their clips | `useHeldClips`, as `video` elements | - |
+| A still of their clips | `useHeldStills`, drawn on a canvas | 480 px |
 | The other images of the listing on screen, for a press on the wall | `usePreloadedPictures` | editor |
 
 `useHeldPictures` stops at eight, counted for 900 px pictures. It gets a second argument, the most to
@@ -228,6 +228,11 @@ hold, and the review passes 32: a tile decodes to about 0.5 MB, so 20 tiles and 
 are about 20 MB, less than eight editor pictures today. On a phone only the next listing is held. It
 answers whether all it was given have come, and the listing's own other images load only then: the next
 listing is worth more to the seller than a larger tile.
+
+They come in that order: the first images, and only then the walls and the clips. A `video` element keeps
+its connection open for as long as it exists, and a browser gives a page six, so a few held clips stop
+every picture behind them. A clip is therefore let go as soon as its frame is drawn, and the wall shows
+the drawing.
 
 An image drawn more than 1.3 times its own pixels changes to the next size once that has loaded: a
 zoomed tile to `editor`, a zoomed first image and the large view to `full`. The picture on screen stays
@@ -270,7 +275,7 @@ and one more for what the buyer simulator's pages share.
 | `useReview.ts` | what the seller can do: approve, flag, answer, write, go. Sends the writes and shows them at once |
 | `reviewRules.ts` | pure: waiting and set aside, next, the main button's case, the counts, the last screen's cards, the sentences |
 | `useWall.ts` | the layout's sizes, for the whole batch at once |
-| `useAhead.ts`, `sceneCheck.ts`, `heldClips.ts` | the pictures and clips kept ready |
+| `useAhead.ts`, `sceneCheck.ts`, `heldStills.ts` | the pictures and the clips' stills kept ready |
 | `useLook.ts` | the image at the left, and its place in the address |
 | `useKeys.ts` | the keys, given as a map from key to what it does |
 | `laptop/`, `phone/` | the two layouts |

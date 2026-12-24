@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { galleryPicture } from "../../media";
 import { image, review, reviewListing, serveReview } from "../../test/review";
 import { renderAt } from "../../test/router";
@@ -18,14 +18,19 @@ class FakePicture {
     this.address = address;
     if (address) held.push(address);
   }
-  decode = () => Promise.resolve();
+  decode() {
+    return Promise.resolve();
+  }
 }
 
 beforeEach(() => {
   held = [];
   vi.stubGlobal("Image", FakePicture);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const IMAGES = [
   image("colour", "Folded", "Ivory"),
@@ -93,15 +98,59 @@ it("holds the address the page then shows, when the picture was out of date", as
   expect(leftImage()).toBe(fresh);
 });
 
-it("keeps the next listing's clip ready, and shows that very one", async () => {
-  const made = vi.spyOn(document, "createElement");
-  const clips = () => made.mock.calls.filter(([tag]) => tag === "video").length;
-  await opened();
-  await waitFor(() => expect(held).toContain(large(hike)));
-  // The one on the wall, and one for each listing beside it.
-  await waitFor(() => expect(clips()).toBe(4));
-  fireEvent.keyDown(document.body, { key: "j" });
-  const tile = screen.getByRole("button", { name: "Look at Clip" });
-  expect(tile.querySelector("video")?.getAttribute("src")).toContain("rain");
-  expect(clips()).toBe(4);
+describe("a clip beside", () => {
+  let made: HTMLVideoElement[];
+  /** The browser has the frame half a second in. */
+  const comes = (clip: HTMLVideoElement | undefined) => clip && fireEvent.seeked(clip);
+  const clipOf = (name: string) =>
+    made.find((clip) => clip.getAttribute("src")?.includes(`/${name}/`));
+  const tile = () => screen.getByRole("button", { name: "Look at Clip" });
+
+  beforeEach(() => {
+    made = [];
+    const create = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tag: string, options) => {
+      const element = create(tag, options);
+      if (element instanceof HTMLVideoElement) made.push(element);
+      return element;
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+
+  it("is there as a still in the press that goes to its listing", async () => {
+    await opened();
+    await waitFor(() => expect(clipOf("rain")).toBeDefined());
+    comes(clipOf("rain"));
+    const before = made.length;
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(tile().querySelector("canvas")).not.toBeNull();
+    expect(made).toHaveLength(before);
+  });
+
+  it("gives its connection back once its still is drawn, the one on screen too", async () => {
+    await opened();
+    await waitFor(() => expect(clipOf("rain")).toBeDefined());
+    const clips = [clipOf("moth"), clipOf("rain")];
+    clips.forEach(comes);
+    expect(clips.map((clip) => clip?.getAttribute("src"))).toEqual([null, null]);
+    expect(tile().querySelector("canvas")).not.toBeNull();
+  });
+
+  it("waits for the first images beside it, and only the nearest two are drawn", async () => {
+    const waiting: (() => void)[] = [];
+    vi.spyOn(FakePicture.prototype, "decode").mockImplementation(
+      () => new Promise((done) => waiting.push(done)),
+    );
+    await opened();
+    await waitFor(() => expect(held).toContain(large(rain)));
+    expect(clipOf("rain")).toBeUndefined();
+    await act(async () => waiting.shift()?.());
+    await act(async () => waiting.shift()?.());
+    expect(held).toEqual([large(rain), large(lake), large(hike)]);
+    expect(clipOf("rain")).toBeUndefined();
+    await act(async () => waiting.shift()?.());
+    expect(clipOf("rain")).toBeDefined();
+    expect(clipOf("hike")).toBeDefined();
+    expect(clipOf("lake")).toBeUndefined();
+  });
 });

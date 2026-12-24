@@ -153,10 +153,11 @@ def test_a_low_window_scrolls_under_the_header_and_the_foot(
     assert page.evaluate("document.querySelector('main').scrollTop") > 0
 
 
-SHOWN = """() => [...document.querySelectorAll('main img, main video')].map(el => el.src)"""
+SHOWN = """() => [...document.querySelectorAll('main img')].map(img => img.src)"""
 PICTURES_SHOWN = """() => [...document.querySelectorAll('main img')]
     .every(img => img.complete && img.naturalWidth > 0)
-  && [...document.querySelectorAll('main video')].every(clip => clip.readyState >= 2)"""
+  && [...document.querySelectorAll('main button[aria-label^="Look at"]')]
+    .every(tile => tile.querySelector('img, canvas'))"""
 
 
 def test_going_to_the_next_listing_asks_the_server_for_nothing_it_shows(
@@ -178,10 +179,11 @@ def test_going_to_the_next_listing_asks_the_server_for_nothing_it_shows(
         page.wait_for_timeout(1000)
         page.remove_listener("request", note)
 
-        shown = {src.split("#")[0] for src in page.evaluate(SHOWN)}
-        assert len(shown) > 15
+        shown = set(page.evaluate(SHOWN))
+        assert len(shown) > 14
         assert sorted(shown & set(asked)) == [], row.name
         assert not [url for url in asked if f"/{row.name}/scene-preview/check" in url]
+        assert not [url for url in asked if f"/{row.name}/clip.mp4" in url]
         assert not [url for url in asked if url.endswith("/review")]
 
 
