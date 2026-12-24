@@ -1,5 +1,5 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
@@ -13,41 +13,15 @@ import { useAhead } from "../useAhead";
 import { keepEnterFree, type Keys, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
 import type { Reviewing } from "../useReview";
-import { GAP, isLong, LONG_STEP, NAME, useWall, type Wall } from "../useWall";
+import { useWall } from "../useWall";
 import { type Wording, writeIn } from "../useWords";
 import { useZoom } from "../useZoom";
 import { Decision } from "./Decision";
 import { FirstImage } from "./FirstImage";
 import { Header } from "./Header";
 import { ImageWall } from "./ImageWall";
+import { SCREEN, styleOf } from "./look";
 import { TagsButton } from "./TagsButton";
-
-/** A big monitor is further away. */
-const FAR =
-  "min-[1700px]:[--text-lg:24px] min-[1700px]:[--text-md:16.5px] min-[1700px]:[--text-sm:15px] min-[1700px]:[--text-xs:14px]";
-
-/** The batch's sizes as the custom properties the layout's classes read. */
-function styleOf(sizes: Wall, listing: Pick<ReviewListing, "title" | "lead">): CSSProperties {
-  const step = isLong(listing) ? LONG_STEP : { title: 1, lead: 1 };
-  const px = {
-    "--head": sizes.head,
-    "--foot": sizes.foot,
-    "--edge": sizes.edge,
-    "--picture": sizes.picture,
-    "--between": sizes.between,
-    "--wall": sizes.wall,
-    "--colour": sizes.colour,
-    "--gap": GAP,
-    "--name": NAME,
-    "--title": sizes.title * step.title,
-    "--lead": sizes.lead * step.lead,
-  };
-  return Object.fromEntries([
-    ...Object.entries(px).map(([name, size]) => [name, `${size}px`]),
-    ["--photos-across", sizes.photosAcross],
-    ["--colours-across", sizes.coloursAcross],
-  ]);
-}
 
 /** What stands at the left for a listing without images: one whose file can't be read says why. */
 function NoImages({ blocked }: Pick<ReviewListing, "blocked">) {
@@ -217,7 +191,7 @@ export function LaptopReview({
         ref={ref}
         onMouseDown={keepEnterFree}
         style={styleOf(sizes, sized.find(({ row }) => row === listing.row) ?? listing)}
-        className={`relative flex min-h-0 flex-[1_0_640px] flex-col bg-bg text-text ${FAR}`}
+        className={SCREEN}
       >
         <div ref={page} tabIndex={-1} className="flex min-h-0 flex-1 flex-col [outline:none]">
           <p role="status" className="sr-only">

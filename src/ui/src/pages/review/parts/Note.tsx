@@ -1,53 +1,30 @@
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import type { ReviewListing } from "../../../api/batches";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { words } from "../../../words";
-import { besideOf, type Case } from "../reviewRules";
-import type { Deed, Refusal, Reviewing } from "../useReview";
-
-const HERE: Record<Deed, string> = {
-  approve: "Not approved.",
-  unapprove: "Still approved.",
-  flag: "Not flagged.",
-  unflag: "Still flagged.",
-  batch: "Not changed.",
-  listing: "Not kept.",
-  ask: "Not asked again.",
-  tag: "Not added:",
-  untag: "Not taken out:",
-};
-const ELSEWHERE: Record<Deed, string> = {
-  approve: "wasn't approved.",
-  unapprove: "is still approved.",
-  flag: "wasn't flagged.",
-  unflag: "is still flagged.",
-  batch: "wasn't changed.",
-  listing: "still waits for your answer.",
-  ask: "is still settled.",
-  tag: "didn't get",
-  untag: "still has",
-};
+import { answeredSays, besideOf, type Case } from "../reviewRules";
+import { refusalSays } from "../refusalSays";
+import type { Refusal, Reviewing } from "../useReview";
+import { Says, Undo } from "./Undo";
 
 /** A press that failed: on this listing, or on one the seller has gone on from, with the way back
  * to it unless it has left the batch. */
-function Failed({
+export function Failed({
   refusals: [first, ...others],
   at,
   listings,
   onGo,
 }: {
   refusals: readonly Refusal[];
-  at: ReviewListing;
+  /** The listing on screen, if there is one. */
+  at?: ReviewListing;
   listings: readonly ReviewListing[];
   onGo: (row: string) => void;
 }) {
   if (!first) return null;
-  const { row, name, deed, of, why } = first;
-  const isHere = row === at.row;
-  const did = isHere ? HERE[deed] : `${words(name)} ${ELSEWHERE[deed]}`;
-  const what = of ? `${did} ${of}.` : did;
+  const { row } = first;
+  const isHere = row === at?.row;
   const more = others.length > 0 ? ` ${others.length} more failed too.` : "";
-  const says = `${what} ${why.replace(/[^.!?]$/, "$&.")}${more}`;
+  const says = `${refusalSays(first, isHere)}${more}`;
   return (
     <ErrorText className="flex min-w-0 items-center gap-[8px] leading-[1.3]">
       <span title={says} className="line-clamp-3 whitespace-normal">
@@ -70,25 +47,6 @@ interface Saying {
   onUndo?: () => void;
 }
 
-function Undo({ says, onUndo }: { says: string | null; onUndo: () => void }) {
-  return (
-    <>
-      <CheckIcon weight="bold" className="flex-none text-accent-2-700" aria-hidden="true" />
-      <Says>{says}</Says>
-      <button type="button" className="btn-link ml-[4px]" onClick={onUndo}>
-        Undo
-      </button>
-    </>
-  );
-}
-
-const Says = ({ children }: { children: string | null }) =>
-  children && (
-    <span title={children} className="line-clamp-2 leading-[1.3] whitespace-normal">
-      {children}
-    </span>
-  );
-
 /** What holds this listing back, its last answer or the last approval, with what Undo takes back. */
 function noteOf(
   applies: Case,
@@ -109,7 +67,7 @@ function noteOf(
   const answer = answeredOn(listing);
   if (answer && applies.is !== "asks")
     return {
-      says: answer.state === "kept" ? `${answer.name} kept` : `Using ${answer.name}`,
+      says: answeredSays(answer),
       // Where a second press on the question lands.
       onUndo: () => once(() => settle(listing, answer, "ask")),
     };

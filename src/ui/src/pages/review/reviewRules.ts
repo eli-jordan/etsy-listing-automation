@@ -211,6 +211,10 @@ export function answersOf(
     : [keep, { does: "editor", words: "Full editor", about: null }];
 }
 
+/** What a part's answer did, beside its *Undo*. */
+export const answeredSays = ({ name, state }: ReviewSetupLine) =>
+  state === "kept" ? `${name} kept` : `Using ${name}`;
+
 export interface Mark {
   sign: "approved" | "flagged" | "price" | "warning";
   says: string;

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect } from "react";
 import type { ReviewListing } from "../../api/batches";
 import {
   type Button,
@@ -10,9 +10,8 @@ import {
   type Pictures,
 } from "./reviewRules";
 import { useLasting } from "./useLasting";
+import { useSettled } from "./useSettled";
 
-/** A press this soon after the page changed was meant for what was there before. */
-const SETTLED_MS = 450;
 const SLOW_MS = 300;
 
 /** The one button: which row of the spec's table applies, what it says, and `press`, which Enter
@@ -56,22 +55,13 @@ export function useMainButton({
   const slow = useLasting(applies.is === "loading", SLOW_MS);
   const slowSave = useLasting(saving, SLOW_MS);
 
-  const since = useRef(0);
-  const settle = () => {
-    since.current = performance.now();
-  };
-  const asks = applies.is === "asks" ? applies.line.part : null;
-  useLayoutEffect(settle, [listing.row, covered, asks, closed]);
+  const asks = applies.is === "asks" ? applies.line.part : "";
+  const { settle, once } = useSettled([listing.row, covered, asks, closed].join(" "));
   // Not when it turns from Approve to Next: F and then Enter is flag and go on.
   useLayoutEffect(() => {
     if (approves) settle();
-  }, [approves]);
+  }, [approves, settle]);
 
-  const once = (act: () => void) => {
-    if (performance.now() - since.current < SETTLED_MS) return;
-    settle();
-    act();
-  };
   const says = (slowSave && "Saving") || (slow && "Loading images") || button?.words || "";
   const press = () => {
     if (saving || !button?.does) return;

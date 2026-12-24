@@ -1,7 +1,6 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { Link } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
+import { BackToBatch } from "../parts/BackToBatch";
 import { SetupLine } from "../parts/SetupLine";
 import { needsOf } from "../reviewRules";
 import type { Reviewing } from "../useReview";
@@ -84,13 +83,7 @@ export function Header({
     <header
       className={`sticky top-0 z-2 flex h-(--head) flex-none items-center gap-[16px] px-(--edge) whitespace-nowrap ${open ? DIMMED : CREAM}`}
     >
-      <Link
-        to={batchUrl}
-        aria-label="Back to the batch"
-        className="-mr-[6px] -ml-[10px] grid size-[36px] flex-none place-items-center rounded-[50%] text-[17px] text-ink-muted hover:bg-neutral-200"
-      >
-        <ArrowLeftIcon weight="bold" aria-hidden="true" />
-      </Link>
+      <BackToBatch url={batchUrl} />
       {/* As wide as the longest setup line, whatever this listing's says, so the strip stays put. */}
       <div className="min-w-0 flex-[1_0_550px] max-[1360px]:flex-[1_0_510px]">
         <h1 className="m-0 truncate text-lg leading-[1.15]">{label}</h1>
