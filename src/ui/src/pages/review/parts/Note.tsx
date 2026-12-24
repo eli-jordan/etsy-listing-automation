@@ -84,7 +84,7 @@ function Undo({ says, onUndo }: { says: string | null; onUndo: () => void }) {
 
 const Says = ({ children }: { children: string | null }) =>
   children && (
-    <span title={children} className="truncate">
+    <span title={children} className="line-clamp-2 leading-[1.3] whitespace-normal">
       {children}
     </span>
   );

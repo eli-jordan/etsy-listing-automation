@@ -50,6 +50,8 @@ CUT = """() => [...document.querySelectorAll('main header li span')]
   .filter(el => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth)
   .map(el => el.textContent)"""
 
+IS_CUT = "el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1"
+
 TRUNCATED = """group => [...group.querySelectorAll('b')]
   .filter(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1)
   .map(el => el.textContent)"""
@@ -510,6 +512,16 @@ def test_the_question_and_the_note_over_it_are_whole(
     assert asked["x"] + asked["width"] <= size[0]
     assert note["y"] + note["height"] <= asked["y"]
     assert question.evaluate(TRUNCATED) == []
+    assert page.evaluate(CUT) == []
+
+    # And so is what was kept: in the setup line, and beside its Undo.
+    for part in ("description", "price"):
+        _looked_at(page)
+        page.keyboard.press("2")
+        expect(page.get_by_role("group", name=f"Which {part}?")).to_have_count(0)
+    kept = page.locator("main footer").get_by_text("Launch sale kept")
+    expect(kept).to_be_visible()
+    assert kept.evaluate(IS_CUT) is False
     assert page.evaluate(CUT) == []
 
 
