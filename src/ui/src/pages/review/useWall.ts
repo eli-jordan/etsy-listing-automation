@@ -202,6 +202,18 @@ export function wallSizes(listings: readonly Sized[], { width, height }: Size): 
   };
 }
 
+/** Between approved listings on the last screen. */
+export const READY_GAP = 16;
+/** Under each, for its name. */
+const READY_NAME = 46;
+
+/** How many approved listings stand in a row: as few as have all of them show, and at least three. */
+export function readyAcross(count: number, { width, height }: Size): number {
+  const highIn = (across: number) =>
+    Math.ceil(count / across) * ((width - (across - 1) * READY_GAP) / across + READY_NAME);
+  return range(3, 8).find((across) => highIn(across) <= height) ?? 9;
+}
+
 /** The lowest the review lays itself out for. In a lower window the page scrolls. */
 const HEIGHT_LEAST = 640;
 
@@ -219,6 +231,8 @@ export function useWall<T extends Sized>(
 ): {
   ref: RefCallback<HTMLElement>;
   sizes: Wall;
+  /** The element's own. */
+  room: Size;
   /** The listings the sizes are for. */
   listings: readonly T[];
 } {
@@ -242,5 +256,5 @@ export function useWall<T extends Sized>(
     return () => watch.disconnect();
   }, []);
   const sizes = useMemo(() => wallSizes(listings, room), [listings, room]);
-  return { ref, sizes, listings };
+  return { ref, sizes, room, listings };
 }

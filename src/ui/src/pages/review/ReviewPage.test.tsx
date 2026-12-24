@@ -40,11 +40,11 @@ describe("the review's addresses", () => {
     expect(pathOf(page)).toBe("/batches/spring/review/row-rain");
   });
 
-  it.each(["", "/end"])("go to the batch once no listing waits, from review%s", async (at) => {
+  it.each(["", "/end"])("open the last screen once no listing waits, from review%s", async (at) => {
     serveReview(() => review([reviewListing("moth", { reviewed: true })]));
     const page = open(at);
-    expect(await screen.findByText("the batch page")).toBeInTheDocument();
-    expect(pathOf(page)).toBe("/batches/spring");
+    expect(await screen.findByRole("heading", { name: "1 approved" })).toBeInTheDocument();
+    expect(pathOf(page)).toBe("/batches/spring/review/end");
   });
 
   it("open a listing of the batch, and one of its images", async () => {

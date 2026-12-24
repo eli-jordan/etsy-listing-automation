@@ -293,6 +293,8 @@ and one more for what the buyer simulator's pages share.
 | `reviewRules.ts` | pure: waiting and set aside, next, the main button's case, the counts, the last screen's cards, the sentences |
 | `useWall.ts` | the layout's sizes, for the whole batch at once |
 | `useAhead.ts`, `sceneCheck.ts`, `heldStills.ts` | the pictures and the clips' stills kept ready |
+| `useEnd.ts`, `useSettled.ts` | the last screen: held back and approved, the focus after a card goes, and presses that came too soon |
+| `refusalSays.ts` | what a press the server didn't take left as it was |
 | `useWords.ts` | the title and the lead while they are written, and going on once they are saved |
 | `useZoom.ts`, `useSharper.ts`, `printZoom.ts` | prints close up, and larger pictures for them |
 | `useCover.ts` | the focus and Esc of what is open over the page |

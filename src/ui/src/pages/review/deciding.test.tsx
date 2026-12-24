@@ -70,7 +70,7 @@ describe("approving", () => {
     expect(count()).toContain("2 of 3 approved");
   });
 
-  it("goes round to a listing passed over, and finishes on the batch page", async () => {
+  it("goes round to a listing passed over, and finishes on the last screen", async () => {
     const batch = await openReview(three(), "lake");
     press("Enter");
     expect(title("moth")).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe("approving", () => {
     expect(title("rain")).toBeInTheDocument();
     await lookedAt();
     fireEvent.click(main("Approve and finish"));
-    expect(screen.getByText("the batch page")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "All 3 approved" })).toBeInTheDocument();
     await waitFor(() => expect(approvedOn(batch)).toHaveLength(3));
   });
 });
@@ -199,7 +199,9 @@ describe("a listing there is nothing to approve on", () => {
   it("finishes when no other listing waits", async () => {
     await openReview([reviewListing("moth", FLAGGED), reviewListing("rain", { reviewed: true })]);
     fireEvent.click(main("Finish"));
-    expect(screen.getByText("the batch page")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "1 approved, 1 listing flagged" }),
+    ).toBeInTheDocument();
   });
 
   it("passes over one with an image that didn't load, until it does", async () => {

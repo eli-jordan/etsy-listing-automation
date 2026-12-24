@@ -31,17 +31,18 @@ export const imageEditorUrl = (opened: Opened & { image: string }, isPhone: bool
 
 /** The editor's addresses for the listing and the image on screen. */
 export function useEditorLinks(listing: ReviewListing, image: string | null) {
-  const { id: batch = "" } = useParams();
+  const { id: batch = "", row } = useParams();
   const navigate = useNavigate();
   const isPhone = useIsPhone();
-  const opened = { batch, listing };
+  const end = row === "end";
+  const opened = { batch, listing, end };
   return {
     full: fullEditorUrl({ ...opened, image }),
     image: image === null ? null : imageEditorUrl({ ...opened, image }, isPhone),
-    /** Before going to one of them: the review's own address gets the image, so the browser's Back
+    /** Before going to one of them: a listing's own address gets the image, so the browser's Back
      * finds it as the editor's way back does. */
     remember: () => {
-      if (image === null) return;
+      if (image === null || end) return;
       void navigate({ search: new URLSearchParams({ image }).toString() }, { replace: true });
     },
   };
