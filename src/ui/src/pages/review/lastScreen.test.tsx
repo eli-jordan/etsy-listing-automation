@@ -184,6 +184,30 @@ describe("a card", () => {
     await allSaved();
   });
 
+  it("has what else to do about an image after what comes first", async () => {
+    await openEnd([asks("moth", { flags: [flag(FOLDED, true)] }), flagged("rain")]);
+    const offers = (name: string) =>
+      [...screen.getByRole("article", { name }).querySelectorAll("a, button")]
+        .map((each) => each.textContent)
+        .filter((words) => words !== "");
+    expect(offers("Moth")).toEqual([
+      expect.stringContaining("Use Standard tee"),
+      expect.stringContaining("Keep Launch sale"),
+      "Pick a price first",
+      "Edit again",
+      "See the listing",
+    ]);
+    expect(offers("Rain").map((words) => words?.trim())).toEqual([
+      "Edit this image",
+      "Remove flag",
+      "See the listing",
+    ]);
+    fireEvent.click(card("Rain").getByRole("button", { name: "Remove flag" }));
+    await screen.findByText("Flag removed");
+    expect(offers("Rain")).toEqual(["Approve", "Put the flag back", "See the listing"]);
+    await allSaved();
+  });
+
   it("waits with Approve for the answer to its question, and points at it", async () => {
     const page = await openEnd([asks("moth"), done("lake")]);
     click("Moth", "Pick a price first");

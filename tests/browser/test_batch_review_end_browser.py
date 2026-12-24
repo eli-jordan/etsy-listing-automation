@@ -233,6 +233,34 @@ def test_a_flag_is_taken_off_and_put_back_at_once_and_a_reload_keeps_what_was_do
     _heading(page, "9 approved, 1 to approve")
 
 
+def test_tab_goes_through_a_card_from_its_top_to_its_bottom(
+    page: Page, batch: Batch, batch_page: str
+) -> None:
+    """In a card with a question and an image that was just unflagged."""
+    asks = batch.rows[ASKS]
+    _approve_all_but(page, batch, batch_page, ASKS)
+    image = {"image": "woman-at-a-cafe", "flagged": True}
+    _write(page, batch_page, asks.id, "flags", image)
+    page.goto(f"{batch_page}/review/end")
+    card = page.get_by_role("article", name=_named(asks.name))
+    card.get_by_role("button", name="Remove flag").wait_for()
+    looked_at(page)
+    card.get_by_role("button", name="Remove flag").press("Space")
+    expect(card.get_by_role("button", name="Put the flag back")).to_be_focused()
+
+    card.focus()
+    page.keyboard.press("Tab")
+    tops = []
+    while page.evaluate("document.activeElement.closest('article') !== null"):
+        page.keyboard.press("Tab")
+        focused = page.locator("article :focus")
+        if focused.count():
+            box = _box(focused)
+            tops.append((round(box["y"]), round(box["x"])))
+    assert len(tops) == 5
+    assert tops == sorted(tops)
+
+
 def test_the_flagged_chip_opens_the_image(page: Page, batch: Batch, batch_page: str) -> None:
     held = batch.rows[HELD]
     _write(page, batch_page, held.id, "flags", {"image": "man-by-blue-tiles", "flagged": True})
