@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -381,3 +382,109 @@ def test_a_swap_the_listing_refuses_is_neither_written_nor_remembered(
     saved = BatchStore(workspace).load(batch.id)
     assert saved is not None
     assert not any(row.setup for row in saved.rows)
+
+
+# ---------------------------------------------------------------- words
+
+
+def test_each_of_the_words_is_written_by_itself_and_the_description_stays(
+    review: Reviewer, workspace_root: Path
+) -> None:
+    before = _document(workspace_root, APPROVED)
+
+    review.write(APPROVED, "words", {"title": "A new title"})
+    review.write(APPROVED, "words", {"lead": "A new lead"})
+    answer = review.write(APPROVED, "words", {"tags": ["one", "two"]})
+
+    assert (answer["title"], answer["lead"], answer["tags"]) == (
+        "A new title",
+        "A new lead",
+        ["one", "two"],
+    )
+    assert answer["reviewed"]
+    etsy = {
+        **before["etsy"],
+        "title": "A new title",
+        "tags": ["one", "two"],
+        "description": {"lead": "A new lead", "ref": DESCRIPTION},
+    }
+    assert _document(workspace_root, APPROVED) == {**before, "etsy": etsy}
+
+
+def test_a_new_lead_leaves_a_listings_own_text_as_it_was(
+    review: Reviewer, workspace_root: Path
+) -> None:
+    edit_listing(workspace_root, LISTING, etsy=_etsy({"text": "Its own text"}))
+
+    review.write(LISTING, "words", {"lead": "A new lead"})
+
+    description = _document(workspace_root, LISTING)["etsy"]["description"]
+    assert description == {"lead": "A new lead", "text": "Its own text"}
+
+
+@pytest.mark.parametrize(
+    ("words", "reason"),
+    [
+        ({"title": "x" * 141}, "141 characters, over Etsy's 140-character limit"),
+        ({"tags": ["x" * 21]}, "21 characters, over Etsy's 20-character-per-tag limit"),
+        ({"tags": [f"tag {n}" for n in range(14)]}, "14 tags, over Etsy's 13-tag limit"),
+    ],
+)
+def test_words_etsy_would_not_take_are_refused_as_the_editor_refuses_them(
+    review: Reviewer, workspace_root: Path, words: dict[str, Any], reason: str
+) -> None:
+    before = listing_file(workspace_root, LISTING).read_bytes()
+
+    refused = review.put(LISTING, "words", words)
+
+    assert refused.status_code == 422
+    in_editor = review.client.patch(f"/api/listings/{LISTING}", json={"etsy": words}).json()
+    assert refused.json()["field_errors"] == in_editor["field_errors"]
+    assert reason in refused.json()["field_errors"]["etsy"]
+    assert listing_file(workspace_root, LISTING).read_bytes() == before
+
+
+def test_a_title_already_too_long_in_the_file_can_be_mended(
+    review: Reviewer, workspace_root: Path
+) -> None:
+    long = {**_document(workspace_root, LISTING)["etsy"], "title": "x" * 160}
+    edit_listing(workspace_root, LISTING, etsy=long)
+    assert [line["part"] for line in review.listing(LISTING)["blocked"]] == ["title"]
+
+    still = review.put(LISTING, "words", {"lead": "Another lead"})
+    assert (still.status_code, list(still.json()["field_errors"])) == (422, ["etsy"])
+
+    mended = review.write(LISTING, "words", {"title": "A title that fits"})
+
+    assert (mended["title"], mended["blocked"]) == ("A title that fits", [])
+    assert mended["images"]
+    assert _document(workspace_root, LISTING)["etsy"] == {**long, "title": "A title that fits"}
+
+
+def test_words_written_at_the_same_time_all_land_with_a_rename_between_them(
+    review: Reviewer,
+) -> None:
+    writes: list[Callable[[], Any]] = [
+        lambda: review.write(LISTING, "words", {"title": "Title"}),
+        lambda: review.write(LISTING, "words", {"lead": "Lead"}),
+        lambda: review.client.post(f"/api/listings/{LISTING}/rename", json={"new_name": "lake"}),
+        lambda: review.write(LISTING, "words", {"tags": ["tag"]}),
+        lambda: review.flag(LISTING, CAFE),
+        lambda: review.write(SOURDOUGH, "setup", {"part": "pricing", "choice": "batch"}),
+        lambda: review.flag(SOURDOUGH, CAFE),
+    ]
+
+    with ThreadPoolExecutor(max_workers=len(writes)) as pool:
+        for write in [pool.submit(write) for write in writes]:
+            write.result(timeout=60)
+
+    lake, sourdough = review.listing(LISTING), review.listing(SOURDOUGH)
+    assert (lake["name"], lake["title"], lake["lead"], lake["tags"]) == (
+        "lake",
+        "Title",
+        "Lead",
+        ["tag"],
+    )
+    assert _part(sourdough, "pricing")["state"] == "same"
+    flag = [{"image": CAFE, "changed": False}]
+    assert (lake["flags"], sourdough["flags"]) == (flag, flag)

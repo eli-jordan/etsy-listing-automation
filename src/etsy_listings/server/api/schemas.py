@@ -793,6 +793,14 @@ class ReviewedRequest(ApiModel):
     reviewed: bool
 
 
+class WordsRequest(ApiModel):
+    """Only what is given is written."""
+
+    title: str | None = None
+    lead: str | None = None
+    tags: list[str] | None = None
+
+
 class SetupRequest(ApiModel):
     part: Literal["garment", "description", "pricing"]
     choice: Literal["batch", "listing", "ask"]

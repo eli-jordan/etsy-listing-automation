@@ -64,7 +64,7 @@ def with_setup_fields(
     replaced = {**rest, **fields}
     if part != "description":
         return replaced
-    return {**document, "etsy": {**_mapping(document.get("etsy")), "description": replaced}}
+    return {**document, "etsy": {**as_mapping(document.get("etsy")), "description": replaced}}
 
 
 def setup_values(
@@ -105,10 +105,11 @@ def offers_batch(part: SetupPart, *, same_garment: bool) -> bool:
 
 
 def _description(document: Mapping[str, Any]) -> Mapping[str, Any]:
-    return _mapping(_mapping(document.get("etsy")).get("description"))
+    return as_mapping(as_mapping(document.get("etsy")).get("description"))
 
 
-def _mapping(value: object) -> Mapping[str, Any]:
+def as_mapping(value: object) -> Mapping[str, Any]:
+    """A document may leave a mapping out, or empty."""
     return value if isinstance(value, dict) else {}
 
 

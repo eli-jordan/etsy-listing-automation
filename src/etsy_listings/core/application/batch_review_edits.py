@@ -21,6 +21,7 @@ from etsy_listings.core.application.refusals import (
 )
 from etsy_listings.core.batches import Batch, BatchRow, BatchStore, SetupAnswer, SetupPart
 from etsy_listings.core.batches.reviewing import (
+    as_mapping,
     offers_batch,
     setup_fields,
     setup_values,
@@ -33,6 +34,23 @@ from etsy_listings.core.workspace.listing_documents import Document, ListingDocu
 from etsy_listings.core.workspace.workspace import Workspace
 
 SetupChoice = Literal["batch", "listing", "ask"]
+
+
+@dataclass(frozen=True)
+class Words:
+    """``None`` leaves what the listing has."""
+
+    title: str | None = None
+    lead: str | None = None
+    tags: list[str] | None = None
+
+    def put_on(self, document: Document) -> Document:
+        etsy = as_mapping(document.get("etsy"))
+        written: dict[str, object] = {"title": self.title, "tags": self.tags}
+        if self.lead is not None:
+            written["description"] = {**as_mapping(etsy.get("description")), "lead": self.lead}
+        given = {name: value for name, value in written.items() if value is not None}
+        return {**document, "etsy": {**etsy, **given}}
 
 
 @dataclass(frozen=True)
@@ -115,7 +133,13 @@ class ReviewedRow:
             self._change(row, put_back)
         self.batches.answer(batch.id, row.id, part, None)
 
+    def write_words(self, words: Words) -> None:
+        with self._held() as (_, row):
+            self._change(row, words.put_on)
+
     def _change(self, row: BatchRow, change: Callable[[Document], Document]) -> None:
+        # Never the gallery or the lifecycle: change_listing locks every batch of a listing whose
+        # images or deletion changed, and one batch is locked already.
         refused = change_listing(self.workspace, row.name, change, batches=self.batches)
         if refused is not None:
             raise InvalidDocumentEditError(refused.field_errors)

@@ -66,7 +66,8 @@ def change_listing(
 def _images(document: Document) -> set[str]:
     media = document.get("media")
     entries = media if isinstance(media, list) else []
-    return {str(e.get("id") if isinstance(e, dict) else e) for e in entries}
+    ids = [entry.get("id") if isinstance(entry, dict) else entry for entry in entries]
+    return {image for image in ids if isinstance(image, str)}
 
 
 def _restore_rows_if_undeleted(
