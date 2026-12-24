@@ -48,7 +48,7 @@ def test_it_finds_a_listing_from_inside_a_field_and_opens_it(page: Any, box: Any
     search = page.get_by_placeholder("Search listings…")
     search.fill("elf")
 
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     expect(box.get_by_role("combobox")).to_be_focused()
     page.keyboard.type("elfie")
     expect(box.get_by_role("option")).to_have_text(
@@ -59,7 +59,7 @@ def test_it_finds_a_listing_from_inside_a_field_and_opens_it(page: Any, box: Any
     expect(search).to_be_focused()
     expect(search).to_have_value("elf")
 
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     page.keyboard.type("christmas elfie")
     expect(_highlighted(page)).to_contain_text("christmas-2026-elfie")
     page.keyboard.press("Enter")
@@ -92,7 +92,7 @@ def test_it_goes_back_to_what_was_opened_after_a_reload(page: Any, box: Any, exp
 def test_typing_asks_for_nothing_and_a_still_pointer_leaves_the_highlight(
     page: Any, box: Any, expect
 ) -> None:
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     third = box.get_by_role("option").nth(2).bounding_box()
     page.mouse.move(third["x"] + 40, third["y"] + 20)
     page.wait_for_load_state("networkidle")
@@ -115,10 +115,10 @@ def test_what_is_known_shows_while_a_list_is_on_its_way(page: Any, box: Any, exp
     page.route("**/api/listings", hold)
     page.goto(f"{origin(page)}/batches")
     page.get_by_role("button", name="Search or jump to").wait_for()
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     page.keyboard.type("new")
     expect(_highlighted(page)).to_contain_text("New listing")
-    page.keyboard.press("Control+a")
+    page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("elfie")
     expect(box.get_by_role("status")).to_contain_text("Loading")
     eventually(page, lambda: held, "the listings asked for")
@@ -147,7 +147,7 @@ def test_a_result_loaded_ahead_is_on_the_page_before_its_press_is_over(
     page.on("requestfinished", lambda r: r.url.endswith(order) and answers.append(r))
     if not loaded:
         page.route(f"**{order}", lambda route: None)
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     expect(box.get_by_role("combobox")).to_be_focused()
     page.keyboard.type(str(orders.PICK))
     expect(_highlighted(page)).to_contain_text(f"#{orders.PICK}")
@@ -170,10 +170,10 @@ def test_its_keys_never_step_from_an_order_to_the_next(page: Any, box: Any, expe
     strip.get_by_role("link", name="Next: ").wait_for()
     here = page.url
     # Some letters may come before the box's code.
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     page.keyboard.type("jk")
     expect(box.get_by_role("combobox")).to_have_value("jk")
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     expect(box).to_have_count(0)
     page.wait_for_timeout(300)
     assert page.url == here
@@ -188,11 +188,11 @@ def test_it_stays_shut_over_a_dialog_and_on_a_phone(
     page.goto(f"{origin(page)}/listings")
     page.get_by_role("row", name=re.compile("gnome")).get_by_role("button", name="Delete").click()
     expect(page.get_by_role("dialog")).to_have_count(1)
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     page.wait_for_timeout(300)
     expect(box).to_have_count(0)
 
-    phone_page.keyboard.press("Control+k")
+    phone_page.keyboard.press("ControlOrMeta+k")
     phone_page.wait_for_timeout(300)
     expect(phone_page.get_by_role("dialog")).to_have_count(0)
     expect(phone_page.get_by_role("button", name="Search or jump to")).to_have_count(0)
@@ -208,7 +208,7 @@ def test_what_is_typed_before_its_code_comes_is_for_the_box(page: Any, box: Any,
     page.goto(f"{origin(page)}/listings")
     search = page.get_by_placeholder("Search listings…")
     search.focus()
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     page.keyboard.type("elf")
     expect(search).to_have_value("")
     eventually(page, lambda: held, "the box's code asked for")
@@ -223,7 +223,7 @@ def test_its_code_comes_with_the_first_page_and_opening_it_is_timed(
         with page.expect_response("**/assets/JumpBox-*.js") as own_code:
             page.goto(f"{calibrator_server}/")
         assert own_code.value.ok
-        page.keyboard.press("Control+k")
+        page.keyboard.press("ControlOrMeta+k")
         page.get_by_role("combobox").wait_for()
         page.wait_for_timeout(200)
         page.evaluate("window.dispatchEvent(new Event('pagehide'))")
@@ -234,14 +234,14 @@ def test_its_code_comes_with_the_first_page_and_opening_it_is_timed(
 
 
 def test_it_moves_nothing_for_people_who_ask_for_less_motion(page: Any, box: Any) -> None:
-    page.keyboard.press("Control+k")
+    page.keyboard.press("ControlOrMeta+k")
     box.wait_for()
     page.keyboard.press("Escape")
     runs = []
     for motion in ("no-preference", "reduce"):
         page.emulate_media(reduced_motion=motion)
         page.evaluate(f"() => {{ {MOVING} }}")
-        page.keyboard.press("Control+k")
+        page.keyboard.press("ControlOrMeta+k")
         runs.append(page.evaluate("window.moved"))
         page.keyboard.press("Escape")
     moved, still = runs

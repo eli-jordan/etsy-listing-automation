@@ -387,7 +387,8 @@ def listing_shown(name: str) -> str:
 
 
 def _open_jump(timed: TimedPage) -> float:
-    took = timed.press(lambda: timed.page.keyboard.press("Control+k"), ready=JUMP_READY)["ready"]
+    shortcut = partial(timed.page.keyboard.press, "ControlOrMeta+k")
+    took = timed.press(shortcut, ready=JUMP_READY)["ready"]
     timed.quiet()
     return took
 
