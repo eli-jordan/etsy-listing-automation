@@ -130,12 +130,33 @@ function heldPicturesCome() {
   onTestFinished(() => decode.mockRestore());
 }
 
+type Part = ReviewSetupLine["part"];
+
+/** Answers the setup's questions as the server does. It remembers what a listing had before it was
+ * given the batch's, which `ask` puts back. */
+function setupAnswers() {
+  const had = new Map<string, ReviewSetupLine>();
+  const batchs = review([]).setup;
+  return (listing: ReviewListing, part: Part, choice: "batch" | "listing" | "ask") => {
+    const key = `${listing.row} ${part}`;
+    const answered = (line: ReviewSetupLine): ReviewSetupLine => {
+      if (line.part !== part) return line;
+      if (choice === "listing") return { ...line, state: "kept" };
+      if (choice === "ask") return { ...(had.get(key) ?? line), state: "open" };
+      had.set(key, line);
+      return { ...line, ...batchs[part], state: "same" };
+    };
+    return { ...listing, setup: listing.setup.map(answered) };
+  };
+}
+
 /** Serves the review of `listings` and takes its writes as the server does: an approval clears the
  * flags, and a flag the approval. `listings()` is what the server has now. */
 export function serveBatch(listings: ReviewListing[]) {
   clipsCome();
   heldPicturesCome();
   let now = listings;
+  const settled = setupAnswers();
   function change(row: string | undefined, over: (listing: ReviewListing) => ReviewListing) {
     now = now.map((listing) => (listing.row === row ? over(listing) : listing));
     return now.find((listing) => listing.row === row);
@@ -161,6 +182,10 @@ export function serveBatch(listings: ReviewListing[]) {
           ...(flagged ? [{ image, changed: false }] : []),
         ],
       }));
+    })
+    .on("PUT", "/api/batches/{batch_id}/rows/{row}/setup", ({ params, body }) => {
+      const { part, choice } = body as { part: Part; choice: "batch" | "listing" | "ask" };
+      return change(params["row"], (listing) => settled(listing, part, choice));
     });
   return { server, listings: () => now, change };
 }

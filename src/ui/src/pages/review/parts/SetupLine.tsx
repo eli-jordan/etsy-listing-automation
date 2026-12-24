@@ -64,24 +64,56 @@ function Part({ line }: { line: ReviewSetupLine }) {
 
 const OPEN =
   "-mx-[4px] rounded-pill px-[8px] font-bold text-warning-ink bg-[color-mix(in_srgb,var(--color-warning)_22%,var(--color-neutral-100))]";
+/** Open, it has the look of its place. */
+const PRESSED =
+  "flex min-w-0 cursor-pointer items-center gap-[6px] rounded-pill border-0 py-0 text-[length:inherit] leading-[inherit] font-[inherit]";
+/** As wide as its words alone, so what is beside it stays where it is. */
+const AGAIN = `${PRESSED} -mx-[8px] bg-transparent px-[8px] text-[color:inherit] hover:[background:var(--color-neutral-200)]`;
 
 /** What a listing is made with. When it doesn't fit, the garment and the description are cut
- * and the price stays whole. */
-export function SetupLine({ setup }: { setup: readonly ReviewSetupLine[] }) {
+ * and the price stays whole. A part that isn't the batch's points at the question about it, and one
+ * the seller has settled asks again. */
+export function SetupLine({
+  setup,
+  canAsk,
+  onAsk,
+  onPoint,
+}: {
+  setup: readonly ReviewSetupLine[];
+  canAsk: (line: ReviewSetupLine) => boolean;
+  onAsk: (line: ReviewSetupLine) => void;
+  /** None while nothing is asked, as on an approved listing. */
+  onPoint: (() => void) | null;
+}) {
+  const pressOf = (line: ReviewSetupLine) => {
+    if (line.state === "open") return onPoint && { onClick: onPoint, className: `${PRESSED} px-0` };
+    if (!canAsk(line)) return null;
+    const title = `${PART[line.part]}. Press to choose again.`;
+    return { onClick: () => onAsk(line), className: AGAIN, title };
+  };
   return (
     <ul
       aria-label="Made with"
       className="m-0 mt-[2px] flex h-[1.4em] list-none items-center gap-[14px] p-0 text-md leading-[1.4] whitespace-nowrap max-[1360px]:gap-[11px] max-[1360px]:text-sm"
     >
-      {setup.map((line) => (
-        <li
-          key={line.part}
-          title={PART[line.part]}
-          className={`flex items-center gap-[6px] ${line.part === "pricing" ? "flex-none" : "min-w-0"} ${line.state === "open" ? OPEN : ""}`}
-        >
-          <Part line={line} />
-        </li>
-      ))}
+      {setup.map((line) => {
+        const press = pressOf(line);
+        return (
+          <li
+            key={line.part}
+            title={PART[line.part]}
+            className={`flex items-center gap-[6px] ${line.part === "pricing" ? "flex-none" : "min-w-0"} ${line.state === "open" ? OPEN : ""}`}
+          >
+            {press ? (
+              <button type="button" {...press}>
+                <Part line={line} />
+              </button>
+            ) : (
+              <Part line={line} />
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

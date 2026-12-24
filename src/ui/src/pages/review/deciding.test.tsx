@@ -2,14 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { type FakeApi, refusal } from "../../test/api";
-import {
-  lookedAt,
-  passes,
-  picturesCome,
-  review,
-  reviewListing,
-  setupWith,
-} from "../../test/review";
+import { lookedAt, passes, picturesCome, review, reviewListing } from "../../test/review";
 import { openReview, press } from "../../test/reviewPage";
 
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
@@ -208,16 +201,6 @@ describe("a listing there is nothing to approve on", () => {
     await openReview([reviewListing("moth", FLAGGED), reviewListing("rain", { reviewed: true })]);
     fireEvent.click(main("Finish"));
     expect(screen.getByText("the batch page")).toBeInTheDocument();
-  });
-
-  it("says which part isn't the batch's in the button's place, and Enter does nothing", async () => {
-    const setup = setupWith({ pricing: { state: "open", name: "Launch sale" } });
-    const batch = await openReview([reviewListing("moth", { setup }), reviewListing("rain")]);
-    expect(screen.getByText("The price isn't the batch's")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /next|finish/i, description: "" })).toBeNull();
-    press("Enter");
-    expect(title("moth")).toBeInTheDocument();
-    expect(batch.server.sent("PUT", "/api/batches/spring/rows/row-moth/reviewed")).toEqual([]);
   });
 
   it("passes over one with an image that didn't load, until it does", async () => {

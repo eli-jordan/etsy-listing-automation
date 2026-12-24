@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ReviewListing } from "../../api/batches";
+import type { ReviewListing, ReviewSetupLine } from "../../api/batches";
 import { reviewListing, setupWith } from "../../test/review";
 import {
+  answersOf,
   besideOf,
   buttonOf,
   caseOf,
@@ -112,6 +113,33 @@ describe("the main button", () => {
 
   it("counts a title's characters as Etsy does, an emoji as one", () => {
     expect(of({ title: "🌲".repeat(140) }).is).toBe("ready");
+  });
+});
+
+describe("the question about a part of the setup", () => {
+  const BATCHS = { name: "Standard tee", about: "$24.99 to $30.99" };
+  const [garment, , pricing] = setupWith({
+    garment: { state: "open", name: "Light tee" },
+    pricing: { state: "open", name: "Launch sale", about: "$19.99 to $25.99" },
+  }) as [ReviewSetupLine, ReviewSetupLine, ReviewSetupLine];
+
+  it("offers the batch's and the listing's own, each by its name", () => {
+    expect(answersOf(pricing, BATCHS)).toEqual([
+      { does: "batch", words: "Use Standard tee", about: "$24.99 to $30.99" },
+      { does: "listing", words: "Keep Launch sale", about: "$19.99 to $25.99" },
+    ]);
+  });
+
+  it("leaves a change of the garment to the full editor", () => {
+    expect(answersOf(garment, { name: "Heavy tee", about: null })).toEqual([
+      { does: "listing", words: "Keep Light tee", about: null },
+      { does: "editor", words: "Full editor", about: null },
+    ]);
+  });
+
+  it("doesn't offer the batch's price while the garment is another", () => {
+    const answers = answersOf({ ...pricing, offer_batch: false }, BATCHS);
+    expect(answers.map(({ does }) => does)).toEqual(["listing", "editor"]);
   });
 });
 

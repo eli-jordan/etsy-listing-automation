@@ -1,4 +1,10 @@
-import type { ReviewImage, ReviewListing, ReviewSetupLine } from "../../api/batches";
+import type {
+  BatchReview,
+  ReviewImage,
+  ReviewListing,
+  ReviewSetupLine,
+  SetupPart,
+} from "../../api/batches";
 
 /** Etsy's most characters in a title. */
 export const TITLE_MOST = 140;
@@ -121,6 +127,26 @@ export const nextWaiting = (listings: readonly ReviewListing[], at: number) =>
 /** What a part of the setup is called in a sentence. */
 export const PART = { garment: "garment", description: "description", pricing: "price" } as const;
 
+/** An answer to the question about a part, as its button says it. */
+export interface Answer {
+  /** What it writes; the full editor writes nothing by itself. */
+  does: "batch" | "listing" | "editor";
+  words: string;
+  about: string | null;
+}
+
+/** The two answers there are, first and second. What can't be put on the listing from here is
+ * changed in the full editor. */
+export function answersOf(
+  { name, about, offer_batch: offered }: ReviewSetupLine,
+  batchs: BatchReview["setup"][SetupPart],
+): [Answer, Answer] {
+  const keep: Answer = { does: "listing", words: `Keep ${name}`, about };
+  return offered
+    ? [{ does: "batch", words: `Use ${batchs.name}`, about: batchs.about }, keep]
+    : [keep, { does: "editor", words: "Full editor", about: null }];
+}
+
 export interface Mark {
   sign: "approved" | "flagged" | "price" | "warning";
   says: string;
@@ -143,7 +169,7 @@ export function markOf(listing: ReviewListing): Mark | null {
 /** *1 flagged, 1 price to check*: what the batch needs of the seller besides looking at it. */
 export function needsOf(listings: readonly ReviewListing[]): string {
   const left = listings.filter((listing) => !listing.reviewed);
-  const asks = (part: ReviewSetupLine["part"]) =>
+  const asks = (part: SetupPart) =>
     left.filter((listing) => openLines(listing).some((line) => line.part === part)).length;
   const kinds: [number, string][] = [
     [left.filter(isFlagged).length, "flagged"],

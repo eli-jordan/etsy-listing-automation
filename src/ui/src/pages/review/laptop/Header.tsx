@@ -1,9 +1,10 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { Link } from "react-router-dom";
-import type { BatchReview, ReviewListing } from "../../../api/batches";
+import type { ReviewListing } from "../../../api/batches";
 import { SetupLine } from "../parts/SetupLine";
 import { needsOf } from "../reviewRules";
+import type { Reviewing } from "../useReview";
 import { Strip } from "./Strip";
 import { WholeBatch } from "./WholeBatch";
 
@@ -55,18 +56,25 @@ const DIMMED =
   "[background:linear-gradient(color-mix(in_srgb,var(--color-bg)_70%,rgb(32_30_29))_0_0)_top/100%_calc(100%-3px)_no-repeat]";
 
 export function Header({
-  review: { label, listings },
+  reviewing: {
+    review: { label, listings },
+    canAsk,
+    settle,
+  },
   at,
   listing,
   batchUrl,
+  onPoint,
   onGo,
   open,
   onOpen,
 }: {
-  review: BatchReview;
+  reviewing: Reviewing;
   at: number;
   listing: ReviewListing;
   batchUrl: string;
+  /** The amber part was pressed, whose question is in the foot. */
+  onPoint: () => void;
   onGo: (row: string) => void;
   /** The whole batch is over the page. */
   open: boolean;
@@ -86,7 +94,12 @@ export function Header({
       {/* As wide as the longest setup line, whatever this listing's says, so the strip stays put. */}
       <div className="min-w-0 flex-[1_0_550px] max-[1360px]:flex-[1_0_510px]">
         <h1 className="m-0 truncate text-lg leading-[1.15]">{label}</h1>
-        <SetupLine setup={listing.setup} />
+        <SetupLine
+          setup={listing.setup}
+          canAsk={(line) => !listing.reviewed && canAsk(listing, line)}
+          onAsk={(line) => settle(listing, line, "ask")}
+          onPoint={listing.reviewed ? null : onPoint}
+        />
       </div>
       <Strip listings={listings} at={at} onGo={onGo} />
       <Count listings={listings} open={open} onOpen={onOpen} />

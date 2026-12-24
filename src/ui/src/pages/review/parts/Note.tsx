@@ -10,12 +10,18 @@ const HERE: Record<Deed, string> = {
   unapprove: "Still approved.",
   flag: "Not flagged.",
   unflag: "Still flagged.",
+  batch: "Not changed.",
+  listing: "Not kept.",
+  ask: "Not asked again.",
 };
 const ELSEWHERE: Record<Deed, string> = {
   approve: "wasn't approved.",
   unapprove: "is still approved.",
   flag: "wasn't flagged.",
   unflag: "is still flagged.",
+  batch: "wasn't changed.",
+  listing: "still waits for your answer.",
+  ask: "is still settled.",
 };
 
 /** A press that failed: on this listing, or on one the seller has gone on from, with the way back
@@ -51,14 +57,12 @@ function Failed({
   );
 }
 
-/** What holds this listing back, or the last approval, with whose approval Undo takes back. */
-function noteOf(applies: Case, listing: ReviewListing, last: ReviewListing | undefined) {
-  const beside = besideOf(applies);
-  if (applies.is === "approved") return { says: beside, undo: listing };
-  // An image that didn't load says so in its own place too, and the way back lasts eight seconds.
-  if (last && (beside === null || applies.is === "unloaded"))
-    return { says: `${words(last.name)} approved`, undo: last };
-  return { says: beside, undo: undefined };
+const OVER =
+  "absolute right-0 bottom-full z-1 mb-[6px] max-w-full rounded-[10px] px-[14px] py-[7px] [background:var(--color-neutral-100)] [box-shadow:var(--shadow-md)]";
+
+interface Saying {
+  says: string | null;
+  onUndo?: () => void;
 }
 
 function Undo({ says, onUndo }: { says: string | null; onUndo: () => void }) {
@@ -80,39 +84,61 @@ const Says = ({ children }: { children: string | null }) =>
     </span>
   );
 
+/** What holds this listing back, its last answer or the last approval, with what Undo takes back. */
+function noteOf(
+  applies: Case,
+  listing: ReviewListing,
+  { last, approve, answeredOn, settle }: Reviewing,
+  once: (act: () => void) => void,
+  onGo: (row: string) => void,
+): Saying {
+  const says = besideOf(applies);
+  const unapprove = (which: ReviewListing) => () => {
+    approve(which, false);
+    onGo(which.row);
+  };
+  if (applies.is === "approved") return { says, onUndo: unapprove(listing) };
+  // An image that didn't load says so in its own place too.
+  if (says !== null && applies.is !== "unloaded") return { says };
+  const answer = answeredOn(listing);
+  if (answer && applies.is !== "asks")
+    return {
+      says: answer.state === "kept" ? `${answer.name} kept` : `Using ${answer.name}`,
+      // Where a second press on the question lands.
+      onUndo: () => once(() => settle(listing, answer, "ask")),
+    };
+  return last ? { says: `${words(last.name)} approved`, onUndo: unapprove(last) } : { says };
+}
+
 /** What stands beside the main button: a press that failed, else what holds the listing back, else
- * the last approval with the way to take it back. */
+ * the last answer or approval with the way to take it back. A question leaves no room beside it, so
+ * then it is over that. */
 export function Note({
   applies,
   listing,
-  reviewing: { review, refusals, last, approve },
+  reviewing,
+  once,
   onGo,
 }: {
   applies: Case;
   listing: ReviewListing;
   reviewing: Reviewing;
+  once: (act: () => void) => void;
   onGo: (row: string) => void;
 }) {
+  const { refusals, review } = reviewing;
   const here = refusals.filter(({ row }) => row === listing.row);
   const failed = here.length > 0 ? here : refusals;
-  const { says, undo } = noteOf(applies, listing, last);
+  const { says, onUndo } = noteOf(applies, listing, reviewing, once, onGo);
+  const isEmpty = failed.length === 0 && says === null;
+  const over = applies.is === "asks" && !isEmpty ? OVER : "contents";
   return (
-    <>
+    <div className={over}>
       <Failed refusals={failed} at={listing} listings={review.listings} onGo={onGo} />
       <p role="status" className="m-0 flex min-w-0 items-center gap-[8px] text-ink-muted">
         {failed.length === 0 &&
-          (undo ? (
-            <Undo
-              says={says}
-              onUndo={() => {
-                approve(undo, false);
-                onGo(undo.row);
-              }}
-            />
-          ) : (
-            <Says>{says}</Says>
-          ))}
+          (onUndo ? <Undo says={says} onUndo={onUndo} /> : <Says>{says}</Says>)}
       </p>
-    </>
+    </div>
   );
 }
