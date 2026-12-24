@@ -258,6 +258,10 @@ The batch page loads that code when the pointer reaches *Review* or, on a phone,
 bar or search shortcut. The simulator's banner stays, small and in the left margin, and so does the
 backup warning's.
 
+A page with code of its own used to split what every page loads into more files, one for each set of
+pages that share a module, at a cost of about 300 bytes each. `everyPageFiles.ts` keeps them to one file,
+and one more for what the buyer simulator's pages share.
+
 ### Files
 
 | File, in `pages/review/` | Holds |

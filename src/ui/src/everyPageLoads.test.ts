@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL("..", import.meta.url)).replaceAll("\\", "/")
 
 /** Each file of the built app, with the source modules in it. */
 let chunks: Map<string, Rollup.OutputChunk>;
+let indexHtml: string;
 
 const modulesIn = (files: Iterable<string>) =>
   [...files].flatMap((file) =>
@@ -21,8 +22,7 @@ function everyPageLoads(): Set<string> {
     files.add(file);
     chunks.get(file)?.imports.forEach(add);
   };
-  for (const chunk of chunks.values())
-    if (chunk.isEntry && chunk.name === "main") add(chunk.fileName);
+  for (const [, file] of indexHtml.matchAll(/<script[^>]* src="\/([^"]+)"/g)) add(file ?? "");
   return files;
 }
 
@@ -35,6 +35,8 @@ beforeAll(async () => {
   chunks = new Map(
     built.output.flatMap((file) => (file.type === "chunk" ? [[file.fileName, file]] : [])),
   );
+  const html = built.output.find((file) => file.fileName === "index.html");
+  indexHtml = html?.type === "asset" ? String(html.source) : "";
 }, 60_000);
 
 describe("the files every page loads", () => {
@@ -66,6 +68,12 @@ describe("the files every page loads", () => {
     expect(icons.size).toBeGreaterThan(50);
     expect(["bold", "fill", "regular"].map(held)).toEqual(Array(3).fill(icons.size));
     expect(["duotone", "light", "thin"].map(held)).toEqual([0, 0, 0]);
+  });
+
+  // Left alone, a page with code of its own splits what it shares with the others from the rest,
+  // and each file costs a request and the names it passes on.
+  it("are few, however many pages have code of their own", () => {
+    expect(everyPageLoads().size).toBeLessThanOrEqual(5);
   });
 
   it("hold the pages themselves, so reloading one takes no extra round trip", () => {
