@@ -218,16 +218,18 @@ The page then keeps ahead of the seller, once the listing on screen has its own 
 
 | Pictures | How | Size |
 |---|---|---|
-| The next listing's first image, the one after that's, and the one before's | `useHeldPictures` | editor, 900 px |
-| The next listing's wall, then the one before's | `useHeldPictures` | tile, 360 px |
+| The first image of the next listing that waits, of the two after this one, and of the one before | `useHeldPictures` | editor, 900 px |
+| The walls of the next one that waits, the one after this and the one before | `useHeldPictures` | tile, 360 px |
 | A still of their clips | `useHeldStills`, drawn on a canvas | 480 px |
 | The other images of the listing on screen, for a press on the wall | `usePreloadedPictures` | editor |
 
-`useHeldPictures` stops at eight, counted for 900 px pictures. It gets a second argument, the most to
-hold, and the review passes 32: a tile decodes to about 0.5 MB, so 20 tiles and three editor pictures
-are about 20 MB, less than eight editor pictures today. On a phone only the next listing is held. It
-answers whether all it was given have come, and the listing's own other images load only then: the next
-listing is worth more to the seller than a larger tile.
+`useHeldPictures` stops at eight, counted for 900 px pictures, and loads two at a time. The review
+passes other numbers for the walls: 44 at most, and four at a time, since three walls take longer than
+three seconds on a slow link two by two. A tile decodes to about 0.5 MB, so three walls and four editor
+pictures are about 35 MB. Most often the next one that waits is the one after this, and it is two walls
+and three editor pictures, about 25 MB, as much as eight editor pictures. On a phone only the next
+listing is held. It answers whether all it was given have come, and the listing's own other images load
+only then: the next listing is worth more to the seller than a larger tile.
 
 They come in that order: the first images, and only then the walls and the clips. A `video` element keeps
 its connection open for as long as it exists, and a browser gives a page six, so a few held clips stop

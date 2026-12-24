@@ -10,6 +10,8 @@ class HeldPictures {
   private readonly loading = new Set<HTMLImageElement>();
   private onDone = () => {};
 
+  constructor(private readonly atOnce: number) {}
+
   /** `onDone` once every one has loaded or failed, unless others are held before then. */
   hold(urls: string[], onDone = () => {}) {
     this.onDone = onDone;
@@ -25,7 +27,7 @@ class HeldPictures {
   }
 
   private loadNext() {
-    while (this.loading.size < PRELOAD_CONCURRENCY) {
+    while (this.loading.size < this.atOnce) {
       const url = this.waiting.shift();
       if (url === undefined) {
         if (this.loading.size === 0) this.onDone();
@@ -49,8 +51,11 @@ class HeldPictures {
  * as every mockup's does. Loads them in order, a few at a time, and lets go of those no longer
  * given; `null` leaves them as they are. No page waits for them, and timings leave them out: they
  * are in no document. Answers whether all of them have come, or failed to. */
-export function useHeldPictures(urls: readonly string[] | null, most = MOST_HELD): boolean {
-  const [pictures] = useState(() => new HeldPictures());
+export function useHeldPictures(
+  urls: readonly string[] | null,
+  { most = MOST_HELD, atOnce = PRELOAD_CONCURRENCY } = {},
+): boolean {
+  const [pictures] = useState(() => new HeldPictures(atOnce));
   const [done, setDone] = useState<string | null>(null);
   const key = urls?.slice(0, most).join("\n") ?? null;
   useEffect(() => {

@@ -126,14 +126,11 @@ export function LaptopReview({
   const { look, now, lookAt, step } = useLook(listing.row, images);
 
   /** Round the ends. */
-  const from = (by: number) => listings.at((at + by) % listings.length);
   const go = (by: 1 | -1) => {
-    const next = from(by);
+    const next = listings.at((at + by) % listings.length);
     if (next) onGo(next.row);
   };
-  const beside = new Set([from(1), from(2), from(-1)].flatMap((each) => each ?? []));
-  beside.delete(listing);
-  useAhead(listing, [...beside]);
+  useAhead(listing, listings, at);
   useKeys({
     j: () => go(1),
     k: () => go(-1),

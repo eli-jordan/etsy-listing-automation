@@ -27,8 +27,8 @@ class FakePicture {
 const settle = (url: string, how: "done" | "fail" = "done") =>
   act(async () => decoding.get(url)?.[how]());
 
-function hold(urls: string[], most?: number) {
-  return renderHook((props: { urls: string[] | null }) => useHeldPictures(props.urls, most), {
+function hold(urls: string[], limits?: Parameters<typeof useHeldPictures>[1]) {
+  return renderHook((props: { urls: string[] | null }) => useHeldPictures(props.urls, limits), {
     initialProps: { urls: urls as string[] | null },
   });
 }
@@ -88,9 +88,10 @@ describe("useHeldPictures", () => {
     expect(asked).toEqual(urls.slice(0, MOST_HELD));
   });
 
-  it("holds as many as a page with small ones asks for", async () => {
+  it("holds and loads at once as many as a page with small ones asks for", async () => {
     const urls = Array.from({ length: 14 }, (_, n) => `/${n}`);
-    hold(urls, 12);
+    hold(urls, { most: 12, atOnce: 3 });
+    expect(asked).toEqual(urls.slice(0, 3));
 
     for (const url of urls) await settle(url);
 

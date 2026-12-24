@@ -55,8 +55,8 @@ const wall = (listing: typeof moth) => [
   pictureOf(listing, 0, "tile"),
 ];
 
-async function opened(changed: string[] = []) {
-  const server = serveReview(() => review(listings)).on(
+async function opened(changed: string[] = [], batch = listings) {
+  const server = serveReview(() => review(batch)).on(
     "GET",
     "/api/listings/{name}/scene-preview/check",
     ({ params }) => ({ changed: changed.includes(params["name"] ?? "") }),
@@ -77,6 +77,18 @@ it("holds what is likely to be wanted next, the likeliest first", async () => {
   await opened();
   await waitFor(() => expect(held).toContain(wall(hike)[1]));
   expect(held).toEqual([large(rain), large(lake), large(hike), ...wall(rain), ...wall(hike)]);
+});
+
+it("holds where Enter goes before the listing beside it", async () => {
+  const approved = [moth, { ...rain, reviewed: true }, { ...lake, reviewed: true }, hike];
+  const fern = reviewListing("fern", { images: IMAGES });
+  const sage = reviewListing("sage", { images: IMAGES, reviewed: true });
+  await opened([], [...approved, fern, sage]);
+  await waitFor(() => expect(held).toContain(wall(sage)[1]));
+  expect(held).toEqual([
+    ...[hike, rain, lake, sage].map(large),
+    ...[hike, rain, sage].flatMap(wall),
+  ]);
 });
 
 it("checks a first image before it is wanted, so going to it asks nothing", async () => {
