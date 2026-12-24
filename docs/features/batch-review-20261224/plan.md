@@ -21,7 +21,7 @@ The UI mockup is the marver scene
 |---|---|
 | P0 | Every delegate, builder and finisher, runs on `claudeAgent` `claude-opus-5-6` with `effort: high`, whatever the PR's difficulty. This replaces the implement-stack skill's model table. There is no fallback: when Claude has no headroom, hold the launch, tell the seller when it resets, and wait. It is carried over from the last stack. The seller was asked about it and started the stack without changing it. |
 | P1 | The seller was asked about C1–C7 and started the stack without changing any, so it is built as the spec is written. PR 11 still needs a yes to C7. |
-| P2 | The server comes first (PRs 1a, 1b and 2), then the laptop, then the phone. The review can be reached by its address from PR 3. The batch page's button comes when that layout is complete: PR 8 for the laptop, PR 9 for the phone. |
+| P2 | The server comes first (PRs 1a, 1b, 2a and 2b), then the laptop, then the phone. The review can be reached by its address from PR 3. The batch page's button comes when that layout is complete: PR 8 for the laptop, PR 9 for the phone. |
 | P3 | Until PR 8, *Finish* and *Approve and finish* go to the batch page. |
 | P4 | Speed is an exit condition, not a follow-up. A PR that misses a limit it owns isn't finished. If a limit can't be met, the delegate reports the measurement and the reason, and the seller decides. Nobody raises a limit. |
 | P5 | Speed runs happen one at a time with no other suite running. The orchestrator says when a finisher may take its turn. |
@@ -40,7 +40,8 @@ The PRs stack in this order.
 | 0 | Stack base: docs, mockup and today's speed | — |
 | 1a | Draw a new batch's pictures before anyone opens them | standard |
 | 1b | A whole batch in one answer | standard |
-| 2 | Flags, setup answers and words on a batch row | standard |
+| 2a | Flag an image while reviewing a batch | standard |
+| 2b | Setup answers and words while reviewing a batch | standard |
 | 3 | The review page on a laptop: every image, the title and the lead | hard |
 | 4 | Approve, flag and go on | standard |
 | 5 | Looking closer: zoom and the large view | standard |
@@ -114,6 +115,10 @@ Exit when:
 - R5 passes. G1 and G3 pass.
 
 ### PR 2 — Flags, setup answers and words on a batch row
+
+Split for size into two PRs. **2a** has what a batch row remembers, `PUT …/flags`, and the *Flagged*
+chip. **2b** has `PUT …/setup` and `PUT …/words`, and gives the laptop's chip the phone's amber, on one
+line with *Mark reviewed*. Between them they cover everything below.
 
 Spec: *Flags*, *Setup questions*, *Title and lead*, *Tags*. Technical design: *What a batch row
 remembers*, *Flags against the gallery*, *Setup*, *The review's one answer* (the writes). Meets A4, A5
