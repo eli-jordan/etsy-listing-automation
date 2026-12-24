@@ -29,7 +29,7 @@ function unseenRunAction(run: RunSummary): ReviewRunAction | null {
   if (run.kind === "apply" && run.phase === "stale") {
     return { label: "View batch result", prefix: "Deploy failed" };
   }
-  if (run.phase === "ready") return { label: "View batch review", prefix: "Review ready" };
+  if (run.phase === "ready") return { label: "View changes", prefix: "Plan ready" };
   if (run.phase === "failed") return { label: "View batch result", prefix: "Deploy failed" };
   return null;
 }

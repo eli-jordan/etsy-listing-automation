@@ -161,7 +161,9 @@ describe("a deploy of the batch", () => {
     await screen.findByRole("button", { name: /Planning…/ });
     runs.latest.mockResolvedValue(runSummary({ scope: "batch", phase: "ready", finished: true }));
     await passes(5_100);
-    expect(await screen.findByRole("button", { name: /Review ready/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Plan ready · View changes →" }),
+    ).toBeInTheDocument();
     runs.latest.mockResolvedValue(
       runSummary({ scope: "batch", phase: "ready", finished: true, seen: true }),
     );
