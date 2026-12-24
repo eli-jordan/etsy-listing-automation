@@ -1,15 +1,16 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import type { ReviewListing } from "../../../api/batches";
-import { useModal } from "../../../hooks/useModal";
 import { words } from "../../../words";
 import { Key } from "../parts/Key";
 import { ListingThumb } from "../parts/ListingThumb";
 import { markOf } from "../reviewRules";
+import { useCover } from "../useCover";
 
 const KEYS = [
   ["↵", "main button"],
   ["F", "flag"],
   ["Z", "zoom all prints"],
+  ["Space", "larger"],
   ["← →", "previous, next image"],
   ["K", "previous listing"],
   ["J", "next listing"],
@@ -36,14 +37,7 @@ export function WholeBatch({
   onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  useModal(panel, onClose);
-  useEffect(() => {
-    const opener = document.activeElement;
-    panel.current?.focus({ preventScroll: true });
-    return () => {
-      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
-    };
-  }, []);
+  useCover(panel, onClose);
   const few = listings.length <= FEW;
   return (
     <div

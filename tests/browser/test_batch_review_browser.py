@@ -460,3 +460,130 @@ def test_zoomed_every_print_is_in_the_middle_of_its_place(page, askew: Batch, re
         (large_across, large_down), _, _ = _where(left)
         assert large_across == pytest.approx(across, abs=0.06), f"{where}, at the left"
         assert large_down == pytest.approx(0.5, abs=0.05), f"{where}, at the left"
+
+        page.keyboard.press("Space")
+        dialog = page.get_by_role("dialog")
+        page.wait_for_function(PICTURES_SHOWN)
+        (large_across, large_down), _, _ = _where(dialog.locator("[style*='--shape']"))
+        assert large_across == pytest.approx(across, abs=0.06), f"{where}, large"
+        assert large_down == pytest.approx(0.5, abs=0.05), f"{where}, large"
+        page.keyboard.press("Space")
+        expect(dialog).to_have_count(0)
+
+
+CLIPS_KEPT = """() => {
+  window.clips = [];
+  new MutationObserver(all => {
+    for (const { addedNodes } of all)
+      for (const node of addedNodes)
+        if (node instanceof Element)
+          window.clips.push(...(node.matches('video') ? [node] : node.querySelectorAll('video')));
+  }).observe(document.body, { childList: true, subtree: true });
+}"""
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (1440, 900), (1000, 900)])
+def test_an_image_opens_as_large_as_the_window_allows(
+    page, batch: Batch, review: str, size: tuple[int, int]
+) -> None:
+    """Uncut and in its own shape, with its name and every image of the listing beside it."""
+    width, height = size
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"{review}/{batch.rows[4].id}")
+    _on(page, batch.rows[4].name)
+    page.keyboard.press("Space")
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_focused()
+    page.set_viewport_size({"width": width, "height": height})
+    page.wait_for_function(PICTURES_SHOWN)
+    shown = _box(dialog)
+    assert (shown["width"], shown["height"]) == (width, height)
+    row = _box(dialog.get_by_role("group", name="All images"))
+    said = _box(dialog.get_by_role("status"))
+    assert row["x"] > 0
+    assert row["x"] + row["width"] < width
+    assert row["y"] + row["height"] <= height
+    place = dialog.locator("[style*='--shape']")
+    for _ in range(3):
+        picture = _box(place)
+        shape = place.get_by_role("img").first.evaluate("it => it.naturalWidth / it.naturalHeight")
+        assert picture["width"] / picture["height"] == pytest.approx(shape, abs=0.01)
+        # As high as the room over the row, or as wide as the room beside its name.
+        as_high = picture["height"] == pytest.approx(row["y"] - 12 - 16, abs=8)
+        as_wide = picture["width"] == pytest.approx(width - 48 - 234, abs=1)
+        assert as_high or as_wide, picture
+        assert picture["x"] + picture["width"] <= said["x"]
+        assert said["x"] + said["width"] <= width
+        page.keyboard.press("ArrowRight")
+        page.wait_for_function(PICTURES_SHOWN)
+        said = _box(dialog.get_by_role("status"))
+
+
+def test_the_large_view_takes_the_focus_and_gives_it_back(
+    page, undecided: Batch, review: str
+) -> None:
+    """However it is opened and closed, and a press too many decides nothing."""
+    # Where the count of the approved ones is under *Close*.
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"{review}/{undecided.rows[0].id}")
+    _on(page, undecided.rows[0].name)
+    _looked_at(page)
+    left = page.get_by_role("group", name="The image")
+    dialog = page.get_by_role("dialog")
+    before = _decided(page, review)
+    opener = left.get_by_role("button", name=re.compile("larger$"))
+    for opens, closes in [("Space", "Space"), ("Enter", "Enter"), ("Space", "Escape")]:
+        opener.focus()
+        page.keyboard.press(opens)
+        expect(dialog).to_be_focused()
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press(closes)
+        expect(dialog).to_have_count(0)
+        expect(opener).to_be_focused()
+    opener.evaluate("it => it.blur()")
+
+    page.keyboard.press("Space")
+    page.keyboard.press("Tab")
+    expect(dialog.locator(":focus")).to_have_count(1)
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Shift+Tab")
+    expect(dialog.locator(":focus")).to_have_count(1)
+    page.keyboard.press("Escape")
+    page.keyboard.press("Enter")
+
+    page.keyboard.press("Space")
+    dialog.get_by_role("button", name="Close").dblclick()
+    expect(dialog).to_have_count(0)
+    page.wait_for_timeout(300)
+    expect(dialog).to_have_count(0)
+    _on(page, undecided.rows[0].name)
+    assert _decided(page, review) == before
+
+
+def test_a_video_plays_in_one_place_at_a_time(page, batch: Batch, review: str) -> None:
+    """Each one there is keeps one of the six connections a page has."""
+    page.goto(f"{review}/{batch.rows[0].id}")
+    _on(page, batch.rows[0].name)
+    _looked_at(page)
+    page.evaluate(CLIPS_KEPT)
+    clip = page.locator("video")
+    plays = "() => { const it = document.querySelector('video'); return it && it.currentTime > 0; }"
+    page.get_by_role("region", name="Images").get_by_role(
+        "button", name=re.compile("Look at .*clip", re.IGNORECASE)
+    ).click()
+    page.wait_for_function(plays)
+    assert clip.evaluate("it => it.muted && it.loop")
+    for _ in range(2):
+        page.keyboard.press("Space")
+        expect(page.get_by_role("dialog").locator("video")).to_have_count(1)
+        expect(clip).to_have_count(1)
+        page.wait_for_function(plays)
+        page.keyboard.press("Space")
+        expect(page.get_by_role("group", name="The image").locator("video")).to_have_count(1)
+        expect(clip).to_have_count(1)
+        page.wait_for_function(plays)
+    page.keyboard.press("j")
+    _on(page, batch.rows[1].name)
+    expect(clip).to_have_count(0)
+    assert page.evaluate("() => window.clips.filter(it => it.src && !it.isConnected).length") == 0
+    assert page.evaluate("() => window.clips.length") >= 5

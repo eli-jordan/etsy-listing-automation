@@ -1,4 +1,4 @@
-import type { ReviewListing, ReviewSetupLine } from "../../api/batches";
+import type { ReviewImage, ReviewListing, ReviewSetupLine } from "../../api/batches";
 
 /** Etsy's most characters in a title. */
 export const TITLE_MOST = 140;
@@ -22,6 +22,9 @@ export type Case =
 /** Whether an image is flagged. One that has changed since isn't any more. */
 export const hasFlag = (listing: ReviewListing, image: string) =>
   listing.flags.some((flag) => flag.image === image && !flag.changed);
+
+/** One every listing has isn't what is wrong with this one. */
+export const canFlag = ({ kind }: ReviewImage) => kind !== "shared";
 
 const isFlagged = (listing: ReviewListing) => listing.flags.some((flag) => !flag.changed);
 

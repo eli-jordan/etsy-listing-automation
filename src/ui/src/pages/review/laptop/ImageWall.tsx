@@ -13,18 +13,18 @@ import type { Wall } from "../useWall";
 function SharedLink({
   listing,
   image,
-  onLook,
+  onLarge,
 }: {
   listing: ReviewListing;
   image: ReviewImage;
-  onLook: (id: string) => void;
+  onLarge: (id: string) => void;
 }) {
   const picture = usePicture(galleryPicture(listing, image.entry, { size: "tile" }));
   return (
     <button
       type="button"
       title="The same on every listing"
-      onClick={() => onLook(image.id)}
+      onClick={() => onLarge(image.id)}
       className="mb-[-4px] inline-flex cursor-pointer items-center gap-[6px] border-0 bg-transparent p-0 whitespace-nowrap text-ink-muted [font:600_var(--text-sm)/1.4_var(--font-body)] hover:text-accent-700"
     >
       {!picture.failed && (
@@ -72,6 +72,7 @@ export function ImageWall({
   sharpen,
   onZoom,
   onLook,
+  onLarge,
   onFlag,
 }: {
   listing: ReviewListing;
@@ -84,6 +85,7 @@ export function ImageWall({
   /** None when no image has a known print. */
   onZoom: (() => void) | null;
   onLook: (id: string) => void;
+  onLarge: (id: string) => void;
   onFlag: (id: string) => void;
 }) {
   const tile = (image: ReviewImage) => (
@@ -116,7 +118,7 @@ export function ImageWall({
               </h2>
             )}
             {shared.map((image) => (
-              <SharedLink key={image.id} listing={listing} image={image} onLook={onLook} />
+              <SharedLink key={image.id} listing={listing} image={image} onLarge={onLarge} />
             ))}
             {onZoom && <ZoomAll zoomed={zoomed} onZoom={onZoom} />}
           </div>

@@ -1,18 +1,16 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { called } from "../images";
-import { hasFlag } from "../reviewRules";
-import { Flag } from "../parts/Flag";
+import { called, describe } from "../images";
+import { ImageTools, PILL } from "../parts/ImageTools";
 import { Key } from "../parts/Key";
 import { LookedAt } from "../parts/LookedAt";
 
-const FLOATS = "[box-shadow:0_1px_3px_rgb(32_30_29/14%)] border-0";
 const PLAIN = "bg-[rgb(255_254_251/94%)] text-text";
-const SHAPE = `${FLOATS} inline-flex min-h-[30px] items-center gap-[6px] rounded-pill px-[11px] py-[3px] whitespace-nowrap [font:600_var(--text-md)/1.3_var(--font-body)]`;
-const PILL = `${SHAPE} ${PLAIN} min-w-0`;
-const ROUND = `${FLOATS} ${PLAIN} grid size-[34px] cursor-pointer place-items-center rounded-[50%] p-0 text-[14px] hover:text-accent-600`;
+const NAME = `${PILL} ${PLAIN} min-w-0`;
+const ROUND = `${PLAIN} grid size-[34px] cursor-pointer place-items-center rounded-[50%] border-0 p-0 text-[14px] [box-shadow:0_1px_3px_rgb(32_30_29/14%)] hover:text-accent-600`;
 
 /** The large image at the left, with its name and the way back to the first one at its top, and
  * the arrows at its foot. Nothing covers its middle, where the print is. */
@@ -22,6 +20,8 @@ export function FirstImage({
   first,
   zoomed,
   side,
+  covered,
+  onLarge,
   onFirst,
   onStep,
   onFlag,
@@ -32,11 +32,13 @@ export function FirstImage({
   zoomed: boolean;
   /** Its place's width in CSS pixels. */
   side: number;
+  /** It is open large over the page. */
+  covered: boolean;
+  onLarge: () => void;
   onFirst: () => void;
   /** None for a listing with one image. */
   onStep: ((by: 1 | -1) => void) | null;
-  /** None for an image every listing has. */
-  onFlag: (() => void) | null;
+  onFlag: (id: string) => void;
 }) {
   const name = called(image, first);
   const isFirst = image.id === first?.id;
@@ -44,7 +46,7 @@ export function FirstImage({
     <div
       role="group"
       aria-label="The image"
-      className="relative mb-[12px] aspect-square w-(--picture) overflow-hidden rounded-[10px] bg-surface"
+      className="group/picture relative mb-[12px] aspect-square w-(--picture) overflow-hidden rounded-[10px] bg-surface"
     >
       <LookedAt
         key={`${listing.row} ${image.id}`}
@@ -53,10 +55,24 @@ export function FirstImage({
         isFirst={isFirst}
         zoomed={zoomed}
         side={side}
+        covered={covered}
       />
+      {/* One button whatever the image is, so it is still there to get the focus back. */}
+      <button
+        type="button"
+        aria-label={`${describe(image)}, larger`}
+        onClick={onLarge}
+        className={`group/larger absolute border-0 bg-transparent p-0 ${image.kind === "video" ? "right-[12px] bottom-[82px] cursor-pointer rounded-pill" : "inset-0 cursor-zoom-in rounded-[10px] [outline-offset:-4px]"}`}
+      >
+        <span
+          className={`${PLAIN} inline-flex items-center gap-[6px] rounded-pill px-[11px] py-[5px] opacity-0 [box-shadow:0_1px_3px_rgb(32_30_29/14%)] [font:600_var(--text-sm)/1.3_var(--font-body)] group-hover/picture:opacity-100 group-focus-visible/larger:opacity-100 ${image.kind === "video" ? "" : "absolute right-[12px] bottom-[12px]"}`}
+        >
+          <ArrowsOutIcon weight="bold" aria-hidden="true" /> Larger <Key>Space</Key>
+        </span>
+      </button>
       <div className="absolute inset-[12px_12px_auto] flex items-start justify-between gap-[10px]">
         {isFirst ? (
-          <span className={PILL}>
+          <span className={NAME}>
             <span className="truncate">{name}</span>
           </span>
         ) : (
@@ -64,7 +80,7 @@ export function FirstImage({
             type="button"
             aria-label={`${name}. Back to the first image`}
             onClick={onFirst}
-            className={`group ${PILL} cursor-pointer hover:text-accent-600`}
+            className={`group ${NAME} cursor-pointer hover:text-accent-600`}
           >
             <ArrowUUpLeftIcon
               weight="bold"
@@ -77,9 +93,7 @@ export function FirstImage({
             </span>
           </button>
         )}
-        {onFlag && (
-          <Flag on={hasFlag(listing, image.id)} onFlag={onFlag} className={`${SHAPE} flex-none`} />
-        )}
+        <ImageTools listing={listing} image={image} onFlag={onFlag} />
       </div>
       {onStep && (
         <div className="absolute bottom-[10px] left-[10px] flex gap-[6px]">

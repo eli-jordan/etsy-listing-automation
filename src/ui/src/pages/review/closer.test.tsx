@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { image, picturesCome, reviewListing } from "../../test/review";
+import { image, passes, picturesCome, reviewListing } from "../../test/review";
 import { openReview, press } from "../../test/reviewPage";
 
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
@@ -124,6 +124,7 @@ describe("a picture drawn larger than its pixels", () => {
     expect(screen.getByRole("button", { name: "Approve and next" })).not.toHaveAttribute(
       "aria-disabled",
     );
+    await passes(160);
     await act(async () => come.forEach((done) => done()));
     expect(sizesIn(left())).toEqual(["editor", "full"]);
     expect(screen.getByRole("button", { name: "Approve and next" })).not.toHaveAttribute(
@@ -131,6 +132,19 @@ describe("a picture drawn larger than its pixels", () => {
     );
     press("z");
     expect(sizesIn(left())).toEqual(["editor"]);
+  });
+
+  it("changes in the large view without a zoom, but not on an image passed by", async () => {
+    await openReview(printed("moth", "rain"));
+    press(" ");
+    press("ArrowRight");
+    await passes(50);
+    press("ArrowLeft");
+    await passes(160);
+    expect(come).toHaveLength(1);
+    await act(async () => come.forEach((done) => done()));
+    const picture = screen.getByRole("dialog").querySelector("[style*='--shape']");
+    expect(sizesIn(picture as HTMLElement)).toEqual(["tile", "editor", "full"]);
   });
 
   it("changes on the wall once the listings beside this one are ready", async () => {

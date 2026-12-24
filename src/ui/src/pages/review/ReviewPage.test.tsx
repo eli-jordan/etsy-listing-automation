@@ -246,6 +246,8 @@ describe("the image at the left", () => {
     fireEvent.click(tiles().getByRole("button", { name: "Size guide" }));
     expect(shown()).toBe("Size guide");
     press("Escape");
+    expect(shown()).toBe("Size guide");
+    press("Escape");
     expect(shown()).toBe("Folded, Ivory");
   });
 
