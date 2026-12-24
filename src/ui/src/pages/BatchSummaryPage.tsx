@@ -90,7 +90,7 @@ const DELETE_DETAILS =
 function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
   if (!row.reviewable) return <span className="text-ink-soft">—</span>;
   return (
-    <span className="flex items-center gap-2 whitespace-nowrap">
+    <span className="flex items-center gap-2 whitespace-nowrap max-[900px]:flex-wrap">
       <Chip
         on={row.reviewed}
         title={row.reviewed ? "Mark needs review" : "Mark reviewed"}
