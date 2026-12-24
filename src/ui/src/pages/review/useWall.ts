@@ -1,0 +1,233 @@
+import { useCallback, useMemo, useState } from "react";
+import type { ReviewListing } from "../../api/batches";
+
+/** What the sizes depend on: how many images of each kind a listing has, and how long its words are. */
+export type Sized = Pick<ReviewListing, "title" | "lead"> & {
+  images: readonly Pick<ReviewListing["images"][number], "kind">[];
+};
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/** Every size of the laptop layout, in pixels. */
+export interface Wall {
+  head: number;
+  foot: number;
+  edge: number;
+  picture: number;
+  between: number;
+  wall: number;
+  photo: number;
+  photosAcross: number;
+  colour: number;
+  coloursAcross: number;
+  /** Font sizes. */
+  title: number;
+  lead: number;
+}
+
+/** Between tiles, both ways. */
+export const GAP = 8;
+/** Under a colour, for its name. */
+export const NAME = 24;
+const EDGE = 24;
+const BETWEEN = 28;
+/** The heading over the colours, and a pixel for what the browser rounds up. */
+const HEADING = 45;
+const PICTURE_LEAST = 400;
+const PICTURE_MOST = 1000;
+/** The wall's column when no listing has a second image: room for what stands in the foot. */
+const FOOT_LEAST = 480;
+/** Around the words, down to the edge of the window. */
+const ROUND = 58;
+/** A print can't be judged on a tile much smaller than this. */
+const TILE_LEAST = 104;
+/** Words longer than this are set a step smaller, so they don't take their room from every
+ * listing's first image. */
+const TITLE_LONG = 115;
+const LEAD_LONG = 215;
+export const LONG_STEP = { title: 0.86, lead: 0.93 };
+
+/** A font size, the width of its average letter and the height of its line. */
+interface Type {
+  size: number;
+  letter: number;
+  line: number;
+  /** Beside the text, which it can't use. */
+  aside: number;
+}
+
+interface Look {
+  /** For windows up to this high. */
+  upTo: number;
+  head: number;
+  foot: number;
+  title: Type;
+  lead: Type;
+}
+
+const title = (size: number, letter: number, line: number): Type => ({
+  size,
+  letter,
+  line,
+  aside: 44,
+});
+const lead = (size: number, letter: number, line: number): Type => ({
+  size,
+  letter,
+  line,
+  aside: 34,
+});
+
+const TALLEST: Look = {
+  upTo: Infinity,
+  head: 68,
+  foot: 78,
+  title: title(25, 11, 31),
+  lead: lead(18, 7.75, 27),
+};
+const LOOKS: Look[] = [
+  { upTo: 780, head: 62, foot: 68, title: title(19, 8.4, 23.6), lead: lead(15, 6.4, 22.5) },
+  { upTo: 840, head: 68, foot: 78, title: title(20, 8.85, 25), lead: lead(15.5, 6.7, 23.5) },
+  { upTo: 979, head: 68, foot: 78, title: title(22, 9.7, 27.3), lead: lead(16.5, 7.1, 24.8) },
+];
+
+export const isLong = (words: Pick<Sized, "title" | "lead">) =>
+  words.title.length > TITLE_LONG || words.lead.length > LEAD_LONG;
+
+/** How high a text stands in a column. */
+function textHeight(text: string, type: Type, column: number, step: number): number {
+  const lines = Math.ceil((text.length * type.letter * step) / ((column - type.aside) * 0.94));
+  return lines * type.line * step;
+}
+
+function wordsHeight(listings: readonly Sized[], look: Look, column: number): number {
+  return Math.max(
+    0,
+    ...listings.map((words) => {
+      const step = isLong(words) ? LONG_STEP : { title: 1, lead: 1 };
+      return (
+        textHeight(words.title, look.title, column, step.title) +
+        textHeight(words.lead, look.lead, column, step.lead)
+      );
+    }),
+  );
+}
+
+/** A listing's only image is the first one, at the left: the wall has nothing to show. */
+const count = (listing: Sized, ...kinds: string[]) =>
+  listing.images.length > 1
+    ? listing.images.filter((image) => kinds.includes(image.kind)).length
+    : 0;
+
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+const gaps = (rows: number) => GAP * Math.max(0, rows - 1);
+
+const WAYS = range(3, 8).flatMap((photosAcross) =>
+  range(4, 10).map((coloursAcross) => ({ photosAcross, coloursAcross })),
+);
+
+/** One set of sizes for the whole batch, from its fullest listing and its longest words, so
+ * nothing moves from one listing to the next and everything shows without scrolling. Photos and
+ * colours each fill the wall's width, the first image takes the width and the height they leave,
+ * and what is over goes to the margins. */
+export function wallSizes(listings: readonly Sized[], { width, height }: Size): Wall {
+  const look = LOOKS.find((each) => height <= each.upTo) ?? TALLEST;
+  const room = { width: width - 2 * EDGE - BETWEEN, height: height - look.head - look.foot };
+  const photos = Math.max(0, ...listings.map((each) => count(each, "photo", "video")));
+  const colours = Math.max(0, ...listings.map((each) => count(each, "colour")));
+
+  const under = new Map<number, number>();
+  /** The widest first image with the words under it still in the window. */
+  function pictureIn(space: number): number {
+    const known = under.get(space);
+    if (known !== undefined) return known;
+    let picture = Math.min(space, PICTURE_MOST);
+    while (
+      picture > 200 &&
+      picture + wordsHeight(listings, look, picture) + ROUND > height - look.head
+    )
+      picture -= 2;
+    under.set(space, picture);
+    return picture;
+  }
+
+  /** The widest wall whose rows still fit the height. */
+  function wallOf(photoRows: number, photosAcross: number, colourRows: number, across: number) {
+    if (photoRows + colourRows === 0) return FOOT_LEAST;
+    const fixed = HEADING + NAME * colourRows + gaps(photoRows) + gaps(colourRows);
+    const inTiles =
+      (photoRows * gaps(photosAcross)) / photosAcross + (colourRows * gaps(across)) / across;
+    const high = (room.height - fixed + inTiles) / (photoRows / photosAcross + colourRows / across);
+    return Math.max(0, Math.floor(Math.min(high, room.width - PICTURE_LEAST)));
+  }
+
+  const ways = WAYS.map(({ photosAcross, coloursAcross }) => {
+    const photoRows = Math.ceil(photos / photosAcross);
+    const colourRows = Math.ceil(colours / coloursAcross);
+    const wall = wallOf(photoRows, photosAcross, colourRows, coloursAcross);
+    const photo = (wall - gaps(photosAcross)) / photosAcross;
+    const colour = (wall - gaps(coloursAcross)) / coloursAcross;
+    const picture = pictureIn(room.width - wall);
+    const over = room.width - wall - picture;
+    const holes =
+      (photoRows * photosAcross - photos) * photo + (colourRows * coloursAcross - colours) * colour;
+    const small = Math.max(0, TILE_LEAST - Math.min(photo, colour));
+    // The mockup's weights: a larger first image, photo or colour is worth more, and empty
+    // margins, empty places at a row's end and tiles too small to judge cost.
+    const score = picture * 1.8 + photo * 1.6 + colour * 2 - over * 0.4 - holes * 0.45 - small * 8;
+    return { photosAcross, coloursAcross, wall, photo, colour, picture, over, score };
+  });
+  const best = ways.reduce((a, b) => (b.score > a.score ? b : a));
+  const wider = Math.min(16, Math.floor(best.over / 4));
+  return {
+    picture: best.picture,
+    wall: best.wall,
+    photo: best.photo,
+    photosAcross: best.photosAcross,
+    colour: best.colour,
+    coloursAcross: best.coloursAcross,
+    head: look.head,
+    foot: look.foot,
+    edge: EDGE + Math.floor((best.over - wider) / 2),
+    between: BETWEEN + wider,
+    title: look.title.size,
+    lead: look.lead.size,
+  };
+}
+
+/** The lowest the review lays itself out for. In a lower window the page scrolls. */
+const HEIGHT_LEAST = 640;
+
+const windowSize = (): Size => ({
+  width: window.innerWidth,
+  height: Math.max(HEIGHT_LEAST, window.innerHeight),
+});
+
+/** The batch's sizes in the element `ref` is given to, and again when that changes size. */
+export function useWall(listings: readonly Sized[]): {
+  ref: (element: HTMLElement) => () => void;
+  sizes: Wall;
+} {
+  // The review fills the window unless a warning stands over it, so the first guess is right.
+  const [room, setRoom] = useState(windowSize);
+  const ref = useCallback((element: HTMLElement) => {
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      // jsdom lays nothing out.
+      if (width === 0 || height === 0) return;
+      setRoom((was) => (was.width === width && was.height === height ? was : { width, height }));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return () => undefined;
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
+  const sizes = useMemo(() => wallSizes(listings, room), [listings, room]);
+  return { ref, sizes };
+}
