@@ -1,0 +1,48 @@
+import { useNavigate, useParams } from "react-router-dom";
+import type { ReviewListing } from "../../api/batches";
+import { useIsPhone } from "../../phone/usePhone";
+
+/** A listing of the review opened in the editor, and where the editor's way back leads
+ * (`editor/wayBack.ts` reads it). */
+interface Opened {
+  batch: string;
+  listing: Pick<ReviewListing, "row" | "name">;
+  /** The image that is looked at when the seller comes back. */
+  image: string | null;
+  /** It was opened on the last screen, and leads back there. */
+  end?: boolean;
+}
+
+function urlOf({ batch, listing, image, end = false }: Opened, page = ""): string {
+  const back = new URLSearchParams({
+    review: `${batch}/${listing.row}`,
+    ...(image !== null && { image }),
+    ...(end && { end: "1" }),
+  });
+  return `/listings/${encodeURIComponent(listing.name)}${page}?${back.toString()}`;
+}
+
+/** *Full editor*: the whole listing. */
+export const fullEditorUrl = (opened: Opened) => urlOf(opened);
+
+/** *Edit*: the image in the listing's gallery, or on a phone its own page. */
+export const imageEditorUrl = (opened: Opened & { image: string }, isPhone: boolean) =>
+  urlOf(opened, isPhone ? `/images/${encodeURIComponent(opened.image)}` : "/images");
+
+/** The editor's addresses for the listing and the image on screen. */
+export function useEditorLinks(listing: ReviewListing, image: string | null) {
+  const { id: batch = "" } = useParams();
+  const navigate = useNavigate();
+  const isPhone = useIsPhone();
+  const opened = { batch, listing };
+  return {
+    full: fullEditorUrl({ ...opened, image }),
+    image: image === null ? null : imageEditorUrl({ ...opened, image }, isPhone),
+    /** Before going to one of them: the review's own address gets the image, so the browser's Back
+     * finds it as the editor's way back does. */
+    remember: () => {
+      if (image === null) return;
+      void navigate({ search: new URLSearchParams({ image }).toString() }, { replace: true });
+    },
+  };
+}

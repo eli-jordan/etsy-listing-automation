@@ -219,6 +219,9 @@ button. The app's own search, Ctrl K, isn't in the review.
 - The way back survives a reload, and going from image to image or tab to tab in the editor.
 - The changed picture is drawn when the review shows again. While it is on its way, its place shows
   the usual loading state and never the old picture.
+- A flagged image that was edited reads *Image changed* with a check: under its name at the left, and
+  under *Edit* and *Flag* in the large view. The wall says *Changed* on it, and the large view's row
+  has the check. It goes when the listing is approved or the image is flagged again.
 - The browser's Back does the same as *Back to review*.
 
 ## On a phone

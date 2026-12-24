@@ -1,9 +1,10 @@
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture, type PictureSize } from "../../../media";
 import { describe } from "../images";
 import { useOnBoard } from "../pictureBoard";
-import { hasFlag } from "../reviewRules";
+import { hasChanged, hasFlag } from "../reviewRules";
 import { ClipStill } from "./ClipStill";
 import { CornerFlag } from "./Flag";
 import { GrowingPicture } from "./GrowingPicture";
@@ -55,12 +56,13 @@ export function Tile({
   const watch = useOnBoard(image.id, picture);
   const isVideo = image.kind === "video";
   const isFlagged = hasFlag(listing, image.id);
+  const isChanged = hasChanged(listing, image.id);
   const isPhoto = image.kind === "photo";
   return (
     <span className="group relative block">
       <button
         type="button"
-        aria-label={`Look at ${describe(image)}`}
+        aria-label={`Look at ${describe(image)}${isChanged ? ", changed" : ""}`}
         aria-current={now ? "true" : undefined}
         onClick={() => onLook(image.id)}
         className={`relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border-0 bg-surface p-0 font-body text-text after:absolute after:inset-0 after:rounded-[8px] after:content-[''] ${edgeOf(now, isFlagged)}`}
@@ -93,6 +95,13 @@ export function Tile({
         {isPhoto && !isFirst && !now && image.colour !== null && (
           <span className={`${CHIP} ${CREAM} opacity-0 group-hover:opacity-100`}>
             {image.colour}
+          </span>
+        )}
+        {isChanged && (
+          <span
+            className={`${CHIP} ${CREAM} top-auto bottom-[7px] inline-flex items-center gap-[4px] font-semibold`}
+          >
+            <CheckIcon weight="bold" className="text-accent-2-700" aria-hidden="true" /> Changed
           </span>
         )}
       </button>

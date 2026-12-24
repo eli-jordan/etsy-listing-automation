@@ -2,7 +2,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
-import { editorUrl } from "../../batches/rowKinds";
+import type { useEditorLinks } from "../editorUrls";
 import { Key } from "../parts/Key";
 import { Note } from "../parts/Note";
 import { Question } from "../parts/Question";
@@ -53,6 +53,7 @@ export function Decision({
   at,
   listing,
   reviewing,
+  editor,
   wording,
   covered,
   pointed,
@@ -62,6 +63,7 @@ export function Decision({
   at: number;
   listing: ReviewListing;
   reviewing: Reviewing;
+  editor: ReturnType<typeof useEditorLinks>;
   wording: Wording;
   covered: boolean;
   /** How often the seller was pointed at the question. */
@@ -84,13 +86,14 @@ export function Decision({
     onNext: goOn,
     onWrite: writeIn,
   });
-  const editor = editorUrl(review.id, listing);
   const line = applies.is === "asks" ? applies.line : null;
   const answer = ({ does }: Answer) => {
     if (!line) return;
     once(() => {
-      if (does === "editor") void navigate(editor);
-      else reviewing.settle(listing, line, does);
+      if (does === "editor") {
+        editor.remember();
+        void navigate(editor.full);
+      } else reviewing.settle(listing, line, does);
     });
   };
   const [first, second] = line ? answersOf(line, review.setup[line.part]) : [];
@@ -116,7 +119,7 @@ export function Decision({
           key={line.part}
           line={line}
           batchs={review.setup[line.part]}
-          editor={editor}
+          editor={editor.full}
           pointed={pointed}
           onAnswer={answer}
         />

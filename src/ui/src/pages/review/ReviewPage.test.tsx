@@ -120,11 +120,11 @@ describe("a listing", () => {
     expect(tiles().getByText(", first").parentElement).toHaveTextContent("Ivory, first");
   });
 
-  it("opens in the full editor, which knows the batch", async () => {
+  it("opens in the full editor, which knows the way back", async () => {
     await opened(three());
     expect(screen.getByRole("link", { name: "Full editor" })).toHaveAttribute(
       "href",
-      "/listings/moth?batch=spring",
+      "/listings/moth?review=spring%2Frow-moth&image=folded-ivory",
     );
   });
 

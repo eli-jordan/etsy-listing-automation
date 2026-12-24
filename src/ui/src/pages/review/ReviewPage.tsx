@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { reviewQuery } from "../../api/batchReview";
 import type { BatchReview, ReviewListing } from "../../api/batches";
@@ -9,6 +9,7 @@ import { BackLink } from "../../components/ui/PageHead";
 import { PHONE_LANDSCAPE_QUERY, useMedia } from "../../phone/usePhone";
 import { loadFailure, useData } from "../../shell/query";
 import { usePageUsable } from "../../telemetry/usable";
+import { reviewLeaving } from "../editor/lazyEditors";
 import { LaptopReview } from "./laptop/LaptopReview";
 import { firstWaiting } from "./reviewRules";
 import { useReview } from "./useReview";
@@ -202,6 +203,8 @@ export function ReviewPage() {
   });
   const batchUrl = `/batches/${encodeURIComponent(id)}`;
   usePageUsable(isNarrow || read.data !== undefined);
+  // The editor's part that saves before the way back here.
+  useEffect(() => reviewLeaving.whenQuiet(), []);
 
   if (read.data)
     return <Opened id={id} served={read.data} row={row} batchUrl={batchUrl} isNarrow={isNarrow} />;

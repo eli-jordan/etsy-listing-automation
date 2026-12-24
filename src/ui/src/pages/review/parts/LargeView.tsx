@@ -7,9 +7,10 @@ import { type CSSProperties, useRef, useState } from "react";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
 import { arranged, called, describe } from "../images";
-import { canFlag } from "../reviewRules";
+import { canFlag, hasChanged } from "../reviewRules";
 import { useCover } from "../useCover";
 import { useKeys } from "../useKeys";
+import { Changed } from "./Changed";
 import { ImageTools } from "./ImageTools";
 import { Key } from "./Key";
 import { LookedAt } from "./LookedAt";
@@ -115,6 +116,7 @@ export function LargeView({
               </b>
             </p>
             <ImageTools listing={listing} image={image} onFlag={onFlag} />
+            {hasChanged(listing, image.id) && <Changed className="text-md font-semibold" />}
           </div>
         </div>
       </div>

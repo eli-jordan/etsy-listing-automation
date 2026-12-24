@@ -192,7 +192,7 @@ describe("another garment", () => {
     const asked = within(question("Which garment?") as HTMLElement);
     expect(asked.getByRole("link", { name: "Full editor" })).toHaveAttribute(
       "href",
-      "/listings/moth?batch=spring",
+      "/listings/moth?review=spring%2Frow-moth&image=folded-ivory",
     );
     press("1");
     await passes(500);
