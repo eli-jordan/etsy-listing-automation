@@ -101,4 +101,20 @@ describe("useHeldPictures", () => {
     rerender({ urls: ["/a", "/b", "/c"] });
     expect(asked).toEqual(["/a", "/b", "/c"]);
   });
+
+  it("says when every one has loaded or failed", async () => {
+    const { result, rerender } = hold(["/a", "/b", "/c"]);
+    await settle("/a");
+    await settle("/b", "fail");
+    expect(result.current).toBe(false);
+    await settle("/c");
+    expect(result.current).toBe(true);
+
+    rerender({ urls: ["/c", "/d"] });
+    expect(result.current).toBe(false);
+    await settle("/d");
+    expect(result.current).toBe(true);
+    rerender({ urls: ["/d"] });
+    expect(result.current).toBe(true);
+  });
 });

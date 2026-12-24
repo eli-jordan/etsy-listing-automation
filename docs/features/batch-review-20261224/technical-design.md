@@ -219,19 +219,25 @@ The page then keeps ahead of the seller, once the listing on screen has its own 
 | Pictures | How | Size |
 |---|---|---|
 | The next listing's first image, the one after that's, and the one before's | `useHeldPictures` | editor, 900 px |
-| The next listing's wall | `useHeldPictures` | tile, 360 px |
+| The next listing's wall, then the one before's | `useHeldPictures` | tile, 360 px |
+| Their clips | `useHeldClips`, as `video` elements | - |
 | The other images of the listing on screen, for a press on the wall | `usePreloadedPictures` | editor |
 
 `useHeldPictures` stops at eight, counted for 900 px pictures. It gets a second argument, the most to
 hold, and the review passes 32: a tile decodes to about 0.5 MB, so 20 tiles and three editor pictures
-are about 20 MB, less than eight editor pictures today. On a phone only the next listing is held.
+are about 20 MB, less than eight editor pictures today. On a phone only the next listing is held. It
+answers whether all it was given have come, and the listing's own other images load only then: the next
+listing is worth more to the seller than a larger tile.
 
 An image drawn more than 1.3 times its own pixels changes to the next size once that has loaded: a
 zoomed tile to `editor`, a zoomed first image and the large view to `full`. The picture on screen stays
 until then, so nothing goes blank.
 
-The first image and the large view go through `useCheckedPicture` and `useLayersShown`, as the Images
-tab's preview does.
+The first image is checked for a scene drawn from stale pixels, as the Images tab's preview is, but not
+through `useCheckedPicture`: that asks the server about each new address, and going to the next listing
+must ask for nothing. The check is a cached query instead (`sceneCheck.ts`), asked ahead for the listings
+whose first image is held, and the picture is held at the address the check answers with, which is the
+one the page then shows. `usePicture` follows one picture's loading, failing, *Retry* and missing layers.
 
 ## The page
 
@@ -249,7 +255,8 @@ is one entry in `DEFERRED_PAGES`, with a guard in `everyPageLoads.test.ts` for `
 The batch page loads that code when the pointer reaches *Review* or, on a phone, when the page is quiet.
 
 `AppShell` gets a third look beside `shell` and `shell--detail`: `shell--whole`, with no sidebar, tab
-bar or search shortcut. The simulator's banner stays, and so does the backup warning's.
+bar or search shortcut. The simulator's banner stays, small and in the left margin, and so does the
+backup warning's.
 
 ### Files
 
@@ -259,6 +266,9 @@ bar or search shortcut. The simulator's banner stays, and so does the backup war
 | `useReview.ts` | what the seller can do: approve, flag, answer, write, go. Sends the writes and shows them at once |
 | `reviewRules.ts` | pure: waiting and set aside, next, the main button's case, the counts, the last screen's cards, the sentences |
 | `useWall.ts` | the layout's sizes, for the whole batch at once |
+| `useAhead.ts`, `sceneCheck.ts`, `heldClips.ts` | the pictures and clips kept ready |
+| `useLook.ts` | the image at the left, and its place in the address |
+| `useKeys.ts` | the keys, given as a map from key to what it does |
 | `laptop/`, `phone/` | the two layouts |
 | `parts/` | image, tile, words, tags, setup line, question, note, large view, cards |
 

@@ -8,8 +8,11 @@ class HeldPictures {
   private readonly held = new Map<string, HTMLImageElement>();
   private waiting: string[] = [];
   private loading = 0;
+  private onDone = () => {};
 
-  hold(urls: string[]) {
+  /** `onDone` once every one has loaded or failed, unless others are held before then. */
+  hold(urls: string[], onDone = () => {}) {
+    this.onDone = onDone;
     for (const [url, picture] of this.held) {
       if (urls.includes(url)) continue;
       this.held.delete(url);
@@ -23,7 +26,10 @@ class HeldPictures {
   private loadNext() {
     while (this.loading < PRELOAD_CONCURRENCY) {
       const url = this.waiting.shift();
-      if (url === undefined) return;
+      if (url === undefined) {
+        if (this.loading === 0) this.onDone();
+        return;
+      }
       const picture = new Image();
       picture.fetchPriority = "low";
       picture.src = url;
@@ -42,12 +48,14 @@ class HeldPictures {
  * that is only in the browser's cache is checked with the server when its answer said `no-cache`,
  * as every mockup's does. Loads them in order, a few at a time, and lets go of those no longer
  * given; `null` leaves them as they are. No page waits for them, and timings leave them out: they
- * are in no document. */
-export function useHeldPictures(urls: readonly string[] | null, most = MOST_HELD): void {
+ * are in no document. Answers whether all of them have come, or failed to. */
+export function useHeldPictures(urls: readonly string[] | null, most = MOST_HELD): boolean {
   const [pictures] = useState(() => new HeldPictures());
+  const [done, setDone] = useState<string | null>(null);
   const key = urls?.slice(0, most).join("\n") ?? null;
   useEffect(() => {
-    if (key !== null) pictures.hold(key === "" ? [] : key.split("\n"));
+    if (key !== null) pictures.hold(key === "" ? [] : key.split("\n"), () => setDone(key));
   }, [pictures, key]);
   useEffect(() => () => pictures.hold([]), [pictures]);
+  return key !== null && done === key;
 }

@@ -4,6 +4,7 @@ next, at an address of its own."""
 from __future__ import annotations
 
 import re
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -150,3 +151,39 @@ def test_a_low_window_scrolls_under_the_header_and_the_foot(
         assert _box(header)["y"] == pytest.approx(0, abs=1)
         assert _box(foot)["y"] + _box(foot)["height"] == pytest.approx(540, abs=1)
     assert page.evaluate("document.querySelector('main').scrollTop") > 0
+
+
+SHOWN = """() => [...document.querySelectorAll('main img, main video')].map(el => el.src)"""
+PICTURES_SHOWN = """() => [...document.querySelectorAll('main img')]
+    .every(img => img.complete && img.naturalWidth > 0)
+  && [...document.querySelectorAll('main video')].every(clip => clip.readyState >= 2)"""
+
+
+def test_going_to_the_next_listing_asks_the_server_for_nothing_it_shows(
+    page, batch: Batch, review: str
+) -> None:
+    """Its pictures, its clip and whether its first image is up to date were all asked for while
+    the listing before it was on screen."""
+    page.goto(f"{review}/{batch.rows[0].id}")
+    page.wait_for_function(PICTURES_SHOWN)
+    page.wait_for_load_state("networkidle")
+    for row in batch.rows[1:4]:
+        asked: list[str] = []
+        note = partial(_note, asked)
+        page.on("request", note)
+        page.keyboard.press("j")
+        _on(page, row.name)
+        page.wait_for_function(PICTURES_SHOWN)
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(1000)
+        page.remove_listener("request", note)
+
+        shown = {src.split("#")[0] for src in page.evaluate(SHOWN)}
+        assert len(shown) > 15
+        assert sorted(shown & set(asked)) == [], row.name
+        assert not [url for url in asked if f"/{row.name}/scene-preview/check" in url]
+        assert not [url for url in asked if url.endswith("/review")]
+
+
+def _note(asked: list[str], request) -> None:
+    asked.append(request.url)

@@ -1,8 +1,8 @@
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { MutedClip } from "../../../components/MutedClip";
 import { galleryPicture } from "../../../media";
 import { describe } from "../images";
+import { ClipStill } from "./ClipStill";
 import { Trouble } from "./Trouble";
 import { usePicture } from "./usePicture";
 
@@ -39,10 +39,10 @@ export function Tile({
         aria-label={`Look at ${describe(image)}`}
         aria-current={now ? "true" : undefined}
         onClick={() => onLook(image.id)}
-        className={`relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border-0 bg-surface p-0 font-body text-text after:absolute after:inset-0 after:rounded-[8px] after:content-[''] [&>img]:block [&>img]:size-full [&>img]:object-cover [&>video]:block [&>video]:size-full [&>video]:object-cover ${now ? NOW : POINTED}`}
+        className={`relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border-0 bg-surface p-0 font-body text-text after:absolute after:inset-0 after:rounded-[8px] after:content-[''] [&>img]:block [&>img]:size-full [&>img]:object-cover ${now ? NOW : POINTED}`}
       >
         {isVideo ? (
-          <MutedClip key={picture.key} src={picture.src} onError={picture.onError} />
+          <ClipStill key={picture.key} url={picture.src} onError={picture.onError} />
         ) : (
           <img
             key={picture.key}
