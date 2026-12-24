@@ -2,6 +2,7 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
 import { describe } from "../images";
+import { useOnBoard } from "../pictureBoard";
 import { ClipStill } from "./ClipStill";
 import { Trouble } from "./Trouble";
 import { usePicture } from "./usePicture";
@@ -30,6 +31,7 @@ export function Tile({
   onLook: (id: string) => void;
 }) {
   const picture = usePicture(galleryPicture(listing, image.entry, { size: "tile" }));
+  const watch = useOnBoard(image.id, picture);
   const isVideo = image.kind === "video";
   const isPhoto = image.kind === "photo";
   return (
@@ -42,10 +44,16 @@ export function Tile({
         className={`relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border-0 bg-surface p-0 font-body text-text after:absolute after:inset-0 after:rounded-[8px] after:content-[''] [&>img]:block [&>img]:size-full [&>img]:object-cover ${now ? NOW : POINTED}`}
       >
         {isVideo ? (
-          <ClipStill key={picture.key} url={picture.src} onError={picture.onError} />
+          <ClipStill
+            key={picture.key}
+            url={picture.src}
+            place={image.id}
+            onError={picture.onError}
+          />
         ) : (
           <img
             key={picture.key}
+            ref={watch}
             src={picture.src}
             alt=""
             draggable={false}
