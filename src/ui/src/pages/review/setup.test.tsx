@@ -40,6 +40,18 @@ describe("the price of a listing that isn't the batch's", () => {
     expect(screen.queryByRole("button", { name: /approve and/i })).toBeNull();
   });
 
+  it("says which is the listing's own when both cost the same", async () => {
+    const own = { name: "Colour prices", about: "$24.99", state: "open" } as const;
+    await openReview([asking({ pricing: own })]);
+    const asked = within(question("Which price?") as HTMLElement);
+    expect(asked.getAllByRole("button").map((answer) => answer.getAttribute("aria-label"))).toEqual(
+      ["Use Standard tee, $24.99", "Keep Colour prices, $24.99"],
+    );
+    press("2");
+    expect(screen.getByText("Colour prices kept")).toBeInTheDocument();
+    await allSaved();
+  });
+
   const byKey = (key: string) => () => press(key);
   const byPress = (name: string) => () => fireEvent.click(button(name));
 

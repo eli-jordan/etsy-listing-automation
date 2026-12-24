@@ -17,7 +17,13 @@ from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
-from tests.support.batch_review import SALE_PLAN, SIZES, seed_full_batch, seed_review_batch
+from tests.support.batch_review import (
+    SALE_PLAN,
+    SIZES,
+    STANDARD_PLAN,
+    seed_full_batch,
+    seed_review_batch,
+)
 from tests.support.builders import edit_listing, listing_file
 from tests.support.clients import FakeClients
 from tests.support.listings import applied
@@ -129,6 +135,93 @@ def test_a_listings_own_choices_are_named_as_its_own(
 
     assert (setup["description"]["name"], setup["description"]["state"]) == ("Own text", "open")
     assert (setup["pricing"]["name"], setup["pricing"]["about"]) == ("Own prices", "$31.50")
+
+
+COLOUR_PRICES = {"crimson": {"S": "25.99 USD"}}
+
+
+@pytest.mark.parametrize(
+    ("own", "name"),
+    [
+        ({"price_overrides": COLOUR_PRICES}, "Colour prices"),
+        ({"prices": {"M": "25.99 USD"}}, "Own prices"),
+        ({"prices": {"M": "25.99 USD"}, "price_overrides": COLOUR_PRICES}, "Own prices"),
+        (
+            {"pricing_plan": "pricing-plans/standard-tee-comfort-colors-1717.yaml"},
+            "Standard tee comfort colors 1717",
+        ),
+        ({"pricing_plan": "pricing-plans/standard_tee.yaml"}, "pricing-plans/standard_tee.yaml"),
+    ],
+)
+def test_a_price_that_reads_like_the_batchs_says_what_is_its_own(
+    client: TestClient, workspace_root: Path, batch: Batch, own: dict[str, Any], name: str
+) -> None:
+    for copy in ("standard-tee-comfort-colors-1717", "standard_tee"):
+        shutil.copy(workspace_root / STANDARD_PLAN, workspace_root / f"pricing-plans/{copy}.yaml")
+    edit_listing(workspace_root, "lake-days", **own)
+
+    answer = _review(client, batch)
+
+    pricing = _setup(answer, "lake-days")["pricing"]
+    assert (pricing["name"], pricing["state"]) == (name, "open")
+    assert pricing["about"] == answer["setup"]["pricing"]["about"]
+
+
+def test_a_description_that_reads_like_the_batchs_goes_by_its_file(
+    client: TestClient, workspace_root: Path, batch: Batch
+) -> None:
+    own = {"etsy": {"description": {"lead": "Hi", "ref": "common-copy/everyday_tee.md"}}}
+    edit_listing(workspace_root, "lake-days", **own)
+
+    answer = _review(client, batch)
+
+    assert answer["setup"]["description"]["name"] == "Everyday tee"
+    assert _setup(answer, "lake-days")["description"]["name"] == "common-copy/everyday_tee.md"
+
+
+def test_a_batch_with_words_and_prices_in_its_template_calls_them_the_batchs(
+    client: TestClient, workspace: Workspace, workspace_root: Path, batch: Batch
+) -> None:
+    prices = dict.fromkeys(SIZES, "31.50 USD")
+    batch.template["etsy"]["description"] = {"text": "The batch's words"}
+    batch.template |= {"pricing_plan": None, "prices": prices, "price_overrides": COLOUR_PRICES}
+    BatchStore(workspace).save(batch)
+    same = {"etsy": {"description": {"lead": "Hi", "text": "The batch's words"}}}
+    priced = {"pricing_plan": None, "prices": prices}
+    edit_listing(workspace_root, "lake-days", **same, **priced, price_overrides=COLOUR_PRICES)
+    own = {"etsy": {"description": {"lead": "Hi", "text": "Its own words"}}}
+    edit_listing(workspace_root, "sourdough-era", **own, **priced)
+
+    answer = _review(client, batch)
+
+    def named(name: str) -> dict[str, tuple[str, str]]:
+        setup = _setup(answer, name)
+        return {part: (setup[part]["name"], setup[part]["state"]) for part in setup}
+
+    assert answer["setup"]["description"]["name"] == "Batch's text"
+    assert answer["setup"]["pricing"]["name"] == "Batch's prices"
+    assert named("lake-days") == {
+        "garment": ("Comfort Colors 1717", "same"),
+        "description": ("Batch's text", "same"),
+        "pricing": ("Batch's prices", "same"),
+    }
+    assert named("sourdough-era") == {
+        "garment": ("Comfort Colors 1717", "same"),
+        "description": ("Own text", "open"),
+        "pricing": ("Own prices", "open"),
+    }
+
+
+def test_a_listing_without_the_batchs_colour_prices_says_so(
+    client: TestClient, workspace: Workspace, batch: Batch
+) -> None:
+    batch.template["price_overrides"] = COLOUR_PRICES
+    BatchStore(workspace).save(batch)
+
+    answer = _review(client, batch)
+
+    assert answer["setup"]["pricing"]["name"] == "Standard tee"
+    assert _setup(answer, "lake-days")["pricing"]["name"] == "Plan prices only"
 
 
 def test_another_garment_is_the_listings_to_change_and_its_prices_go_with_it(

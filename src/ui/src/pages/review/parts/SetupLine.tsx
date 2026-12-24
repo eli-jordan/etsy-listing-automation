@@ -94,7 +94,7 @@ export function SetupLine({
   return (
     <ul
       aria-label="Made with"
-      className="m-0 mt-[2px] flex h-[1.4em] list-none items-center gap-[14px] p-0 text-md leading-[1.4] whitespace-nowrap max-[1360px]:gap-[11px] max-[1360px]:text-sm"
+      className="m-0 mt-[2px] flex h-[1.4em] list-none items-center gap-[14px] p-0 text-md leading-[1.4] whitespace-nowrap max-[1360px]:gap-[8px] max-[1360px]:text-sm"
     >
       {setup.map((line) => {
         const press = pressOf(line);

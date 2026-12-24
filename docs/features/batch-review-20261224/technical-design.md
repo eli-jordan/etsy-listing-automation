@@ -78,9 +78,14 @@ listing template's current document isn't read.
 
 | Part | Fields compared | Name | About |
 |---|---|---|---|
-| garment | `garment_profile` | the blank's brand and model (`str(profile.blueprint)`), or the profile's own name when it can't be read or both would read the same | |
-| description | `etsy.description.ref`, `etsy.description.text` | the ref's file name, *Own text*, or *Lead only* with neither | |
-| pricing | `pricing_plan`, `prices`, `price_overrides` | the plan's name without a `-<garment profile>` at its end, or *Own prices* | lowest and highest from `pricing_summary` and `price_overrides` |
+| garment | `garment_profile` | the blank's brand and model (`str(profile.blueprint)`), or the profile's own name when it can't be read | |
+| description | `etsy.description.ref`, `etsy.description.text` | the ref's file name, *Own text* (*Batch's text* in the listing template), or *Lead only* with neither | |
+| pricing | `pricing_plan`, `prices`, `price_overrides` | the plan's name without a `-<garment profile>` at its end, or *Own prices* (*Batch's prices*) | lowest and highest from `pricing_summary` and `price_overrides` |
+
+A part that differs never has the batch's name, so *Use* and *Keep* can't read the same. A garment then
+goes by its profile's own name, and a description by its file. A price goes by its plan's whole file name
+when the plan is another. With the same plan it is *Colour prices*, *Own prices*, or *Plan prices only*
+when it is the batch that adds to the plan.
 
 Compare validated models, not raw YAML, so a missing key and its default are the same. The lead isn't
 part of the description's comparison.
