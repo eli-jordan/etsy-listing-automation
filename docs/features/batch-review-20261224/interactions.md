@@ -213,7 +213,11 @@ button. The app's own search, Ctrl K, isn't in the review.
 ## Edit, and coming back
 
 - *Edit* on a laptop opens the editor's Images tab with that image shown, where *Adjust position* and
-  *Edit image* both are. On a phone it opens that image's page.
+  *Edit image* both are. The page opens scrolled to that image, with its buttons under it, and
+  scrolls by itself only that once. On a phone it opens that image's page.
+- A second *Back to review* stands beside those buttons, so a print is moved and left without
+  scrolling. When the change can't be saved, the reason shows at the bottom of the window. The editor
+  opened any other way has neither, and opens at its top as before.
 - The editor's way back reads **Back to review**. It saves first, as *Back to batch* does, and opens
   the same listing with the same image on screen, or the last screen when *Edit* was pressed there.
 - The way back survives a reload, and going from image to image or tab to tab in the editor.

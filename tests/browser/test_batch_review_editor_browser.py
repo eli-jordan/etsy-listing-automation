@@ -98,6 +98,11 @@ def _look_at_the_cafe(page: Page, review: str, row: BatchRow) -> str:
     return _picture(page)
 
 
+def _back_to_review(page: Page) -> Locator:
+    """The one at the top of the page, on every tab."""
+    return page.get_by_role("link", name="Back to review").first
+
+
 def _is_back(page: Page, review: str, row: BatchRow) -> None:
     expect(page).to_have_url(f"{review}/{row.id}?image={CAFE}")
 
@@ -133,7 +138,7 @@ def test_a_print_moved_in_the_editor_is_moved_on_the_same_image_of_the_review(
     if way == "the browser's Back":
         page.go_back()
     else:
-        page.get_by_role("link", name="Back to review").click()
+        _back_to_review(page).click()
 
     _is_back(page, review, row)
     after = _picture(page)
@@ -143,6 +148,104 @@ def test_a_print_moved_in_the_editor_is_moved_on_the_same_image_of_the_review(
     expect(
         page.get_by_role("button", name=re.compile("^Look at Woman at a cafe"))
     ).to_have_attribute("aria-current", "true")
+
+
+WINDOWS = [{"width": 1440, "height": 900}, {"width": 1280, "height": 720}]
+
+KEEP_THE_PLACE = """() => {
+  window.places = [];
+  const look = () => {
+    const stage = document.querySelector('.images-tab .preview-stage');
+    if (stage) window.places.push(Math.round(stage.getBoundingClientRect().top));
+    requestAnimationFrame(look);
+  };
+  look();
+}"""
+"""Notes where the preview stands in the window, frame by frame."""
+
+
+def _within(page: Page, *shown: Locator) -> None:
+    for one in shown:
+        box = one.bounding_box()
+        assert box is not None
+        assert box["y"] >= 0
+        assert box["y"] + box["height"] <= page.evaluate("innerHeight")
+
+
+@pytest.mark.parametrize("window", WINDOWS, ids=lambda window: f"{window['width']}")
+def test_a_print_is_moved_and_left_without_scrolling(
+    page: Page, review: str, row: BatchRow, window: Any
+) -> None:
+    page.set_viewport_size(window)
+    before = _look_at_the_cafe(page, review, row)
+    page.evaluate(KEEP_THE_PLACE)
+    page.get_by_role("link", name="Edit", exact=True).click()
+    pane = page.locator(".preview-pane")
+    adjust = pane.get_by_role("switch", name="Adjust position")
+    back = pane.get_by_role("link", name="Back to review")
+    adjust.wait_for()
+    expect(page.locator(".preview-stage img")).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    _within(page, page.locator(".preview-stage"), adjust, back)
+    _within(page, pane.get_by_role("button", name="Edit image"))
+    there = page.evaluate("scrollY")
+    # Never seen anywhere else, whatever has loaded since.
+    assert len(set(page.evaluate("window.places"))) == 1
+
+    _move_the_print(page)
+    reset = pane.get_by_role("button", name="Reset to template")
+    reset.wait_for()
+    _within(page, page.locator(".preview-stage"), adjust, reset, back)
+    adjust.click()
+    _within(page, adjust, back, pane.get_by_role("button", name="Edit image"))
+    assert page.evaluate("scrollY") == there
+    back.click()
+
+    _is_back(page, review, row)
+    assert _picture(page) != before
+
+
+def test_the_editor_goes_to_the_image_once(page: Page, review: str, row: BatchRow) -> None:
+    _look_at_the_cafe(page, review, row)
+    page.get_by_role("link", name="Edit", exact=True).click()
+    page.locator(".preview-pane").get_by_role("link", name="Back to review").wait_for()
+    assert page.evaluate("scrollY") > 0
+    page.mouse.move(800, 400)
+    page.mouse.wheel(0, -3000)
+    eventually(page, lambda: page.evaluate("scrollY") == 0, "the top of the page")
+    page.locator(".tabs .line-tab", has_text="Pricing").click()
+    page.locator(".tabs .line-tab", has_text="Listing Images").click()
+    page.get_by_role("switch", name="Adjust position").wait_for()
+    assert page.evaluate("scrollY") == 0
+    page.reload()
+    page.get_by_role("switch", name="Adjust position").wait_for()
+    page.wait_for_load_state("networkidle")
+    assert page.evaluate("scrollY") == 0
+
+
+def test_a_rename_leaves_the_page_where_it_is(page: Page, review: str, row: BatchRow) -> None:
+    _look_at_the_cafe(page, review, row)
+    page.get_by_role("link", name="Edit", exact=True).click()
+    page.locator(".preview-pane").get_by_role("link", name="Back to review").wait_for()
+    page.get_by_role("button", name="Rename").click()
+    page.evaluate(KEEP_THE_PLACE)
+    page.get_by_role("textbox", name="Listing name").fill("sun-and-hills")
+    page.keyboard.press("Enter")
+    page.wait_for_url(re.compile("/listings/sun-and-hills/"))
+    page.wait_for_load_state("networkidle")
+    assert len(set(page.evaluate("window.places"))) == 1
+
+
+@pytest.mark.parametrize("search", ["", f"?image={CAFE}", "?batch={batch}"])
+def test_the_editor_opened_any_other_way_stays_at_its_top(
+    page: Page, review: str, row: BatchRow, batch: Batch, search: str
+) -> None:
+    origin = review.split("/batches/")[0]
+    page.goto(f"{origin}/listings/{row.name}/images{search.format(batch=batch.id)}")
+    page.get_by_role("switch", name="Adjust position").wait_for()
+    page.wait_for_load_state("networkidle")
+    assert page.evaluate("scrollY") == 0
+    expect(page.get_by_role("link", name="Back to review")).to_have_count(0)
 
 
 def _add_a_badge(root: Path, name: str) -> None:
@@ -185,7 +288,7 @@ def test_closing_the_image_editor_keeps_the_way_back(
     editor.get_by_role("navigation", name="Images").get_by_role("button").nth(3).click()
     page.wait_for_url(re.compile(rf"/images/(?!{CAFE})"))
     _editor(page, "Image editor").get_by_role("button", name="Close", exact=True).click()
-    page.get_by_role("link", name="Back to review").click()
+    _back_to_review(page).click()
 
     _is_back(page, review, row)
     assert _picture(page) != before
@@ -196,7 +299,7 @@ def test_the_way_back_is_there_after_all_a_seller_does_in_the_editor(
 ) -> None:
     _look_at_the_cafe(page, review, row)
     page.get_by_role("link", name="Edit", exact=True).click()
-    back = page.get_by_role("link", name="Back to review")
+    back = _back_to_review(page)
     shown = page.locator(".preview-foot")
     expect(shown).to_contain_text(CAFE)
     page.locator(f".rtile img[alt='{FOLDED} · yam']").click()
@@ -230,7 +333,7 @@ def test_a_flagged_image_reads_changed_once_it_is_edited(
     expect(_image(page).get_by_role("button", name="Flagged")).to_be_visible()
     page.get_by_role("link", name="Edit", exact=True).click()
     _move_the_print(page)
-    page.get_by_role("link", name="Back to review").click()
+    _back_to_review(page).click()
 
     expect(_image(page).get_by_text("Image changed")).to_be_visible()
     expect(_image(page).get_by_role("button", name="Flag", exact=True)).to_be_visible()
@@ -248,7 +351,7 @@ def test_an_approved_listing_stays_approved_when_its_image_is_edited(
     before = _look_at_the_cafe(page, review, row)
     page.get_by_role("link", name="Edit", exact=True).click()
     _move_the_print(page)
-    page.get_by_role("link", name="Back to review").click()
+    _back_to_review(page).click()
 
     _is_back(page, review, row)
     assert _picture(page) != before
@@ -264,7 +367,7 @@ def _refuse_saves(route: Route) -> None:
         route.fallback()
 
 
-@pytest.mark.parametrize("way", ["the editor's own", "the browser's Back"])
+@pytest.mark.parametrize("way", ["beside the image", "the browser's Back"])
 def test_an_edit_that_cant_be_saved_keeps_the_seller_in_the_editor(
     page: Page, review: str, row: BatchRow, way: str
 ) -> None:
@@ -275,13 +378,15 @@ def test_an_edit_that_cant_be_saved_keeps_the_seller_in_the_editor(
     if way == "the browser's Back":
         page.go_back()
     else:
-        page.get_by_role("link", name="Back to review").click()
-    expect(page.get_by_role("alert").filter(has_text="Couldn't save")).to_be_visible()
+        page.locator(".preview-pane").get_by_role("link", name="Back to review").click()
+    refusal = page.get_by_role("alert").filter(has_text="Not saved")
+    refusal.wait_for()
+    _within(page, refusal)
     page.wait_for_timeout(300)
     expect(page).to_have_url(re.compile(rf"/listings/{row.name}/images\?"))
 
     page.unroute(f"**/api/listings/{row.name}")
-    page.get_by_role("link", name="Back to review").click()
+    _back_to_review(page).click()
     _is_back(page, review, row)
 
 
@@ -293,7 +398,7 @@ def test_a_title_half_written_is_saved_before_the_editor_opens(
     page.keyboard.press("End")
     page.keyboard.type(" and more")
     page.get_by_role("link", name="Edit", exact=True).click()
-    page.get_by_role("link", name="Back to review").wait_for()
+    page.get_by_role("link", name="Back to review").first.wait_for()
     assert listing_yaml(workspace_root, row.name)["etsy"]["title"].count(" and more") == 1
 
 
@@ -315,7 +420,7 @@ def test_only_the_changed_picture_is_waited_for(page: Page, review: str, row: Ba
             route.continue_()
 
     page.route(re.compile(rf"scene-preview\?.*{CAFE}"), hold)
-    page.get_by_role("link", name="Back to review").click()
+    _back_to_review(page).click()
     _is_back(page, review, row)
     tiles = page.get_by_role("region", name="Images").locator("img")
     page.wait_for_function(

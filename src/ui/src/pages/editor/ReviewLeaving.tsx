@@ -55,14 +55,15 @@ function HeldUntilSaved({ page }: { page: LeavingPage }) {
   return null;
 }
 
-/** Why the page stayed. A phone's image page covers the listing's head, which says it elsewhere. */
+/** Why the page stayed, wherever the seller has scrolled to. A phone's listing says it in its own
+ * head, which only its image page covers. */
 function Refused({ children }: { children: string }) {
   const covers = useMatch("/listings/:name/images/:key") !== null;
-  if (!useIsPhone() || !covers) return null;
+  if (useIsPhone() && !covers) return null;
   return createPortal(
     <Alert
       tone="danger"
-      className="fixed inset-x-[12px] bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-66"
+      className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 z-66 max-w-[560px] [transform:translateX(-50%)] phone:inset-x-[12px] phone:max-w-none phone:[transform:none]"
     >
       {children}
     </Alert>,
@@ -110,7 +111,7 @@ export function ReviewLeaving({
   return (
     <>
       {others === 0 && <HeldUntilSaved page={page} />}
-      {refused && !isSaved && <Refused>{refused}</Refused>}
+      {refused && !isSaved && <Refused>{`Not saved — ${refused}`}</Refused>}
     </>
   );
 }

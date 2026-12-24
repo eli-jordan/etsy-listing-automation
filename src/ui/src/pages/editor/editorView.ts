@@ -71,11 +71,20 @@ function remember(scope: string, slot: string, value: unknown) {
   }
 }
 
+/** Has the page show `element` from its top, now and once it is tall enough: `useViewScroll`,
+ * which starts after the layout effect that calls this, finds it as the place to return to. */
+export function arriveAt(scope: ViewScope, element: HTMLElement) {
+  const top = element.getBoundingClientRect().top + window.scrollY - ARRIVAL_GAP_PX;
+  if (scope !== null) remember(scope, "scroll", top);
+  window.scrollTo(0, top);
+}
+
 function isNumber(value: unknown): value is number {
   return typeof value === "number";
 }
 
 export const SCROLL_RESTORE_MS = 5000;
+const ARRIVAL_GAP_PX = 12;
 
 const USER_SCROLL_INPUTS = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
 
