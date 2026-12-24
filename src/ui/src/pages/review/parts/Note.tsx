@@ -13,6 +13,8 @@ const HERE: Record<Deed, string> = {
   batch: "Not changed.",
   listing: "Not kept.",
   ask: "Not asked again.",
+  tag: "Not added:",
+  untag: "Not taken out:",
 };
 const ELSEWHERE: Record<Deed, string> = {
   approve: "wasn't approved.",
@@ -22,6 +24,8 @@ const ELSEWHERE: Record<Deed, string> = {
   batch: "wasn't changed.",
   listing: "still waits for your answer.",
   ask: "is still settled.",
+  tag: "didn't get",
+  untag: "still has",
 };
 
 /** A press that failed: on this listing, or on one the seller has gone on from, with the way back
@@ -38,9 +42,10 @@ function Failed({
   onGo: (row: string) => void;
 }) {
   if (!first) return null;
-  const { row, name, deed, why } = first;
+  const { row, name, deed, of, why } = first;
   const isHere = row === at.row;
-  const what = isHere ? HERE[deed] : `${words(name)} ${ELSEWHERE[deed]}`;
+  const did = isHere ? HERE[deed] : `${words(name)} ${ELSEWHERE[deed]}`;
+  const what = of ? `${did} ${of}.` : did;
   const more = others.length > 0 ? ` ${others.length} more failed too.` : "";
   const says = `${what} ${why.replace(/[^.!?]$/, "$&.")}${more}`;
   return (

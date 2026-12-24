@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ReviewListing, ReviewSetupLine } from "../../api/batches";
 import { reviewListing, setupWith } from "../../test/review";
 import {
+  addTags,
   answersOf,
   besideOf,
   buttonOf,
@@ -136,6 +137,39 @@ describe("a listing with other words", () => {
   it("has nothing to approve until its images are read, where a long title kept them out", () => {
     const mended = withWords(read({ ...LONG_TITLE, images: [], setup: [] }), { title: "Short" });
     expect(caseOf(mended, "loaded")).toEqual({ is: "loading" });
+  });
+});
+
+describe("tags being added", () => {
+  const add = (text: string, tags = ["moth shirt"]) => addTags(tags, text);
+
+  it("are taken one by one between commas, without the room around them", () => {
+    expect(add(" moon tee ,, witchy gift,")).toEqual({
+      tags: ["moth shirt", "moon tee", "witchy gift"],
+      left: "",
+      why: null,
+    });
+    expect(add("  ")).toEqual({ tags: ["moth shirt"], left: "", why: null });
+  });
+
+  it.each<[text: string, why: string, tags?: string[], left?: string]>([
+    ["Moth Shirt", '"Moth Shirt" is already there.'],
+    ["moon, moon", '"moon" is already there.', ["moth shirt", "moon"], "moon"],
+    ["a tag of 21 characters", "Etsy allows 20 characters in a tag."],
+    [`ok, ${"🌙".repeat(21)}, fine`, "Etsy allows 20 characters in a tag.", ["moth shirt", "ok"]],
+  ])("stay in the field from the first Etsy wouldn't take: %s", (text, why, tags, left) => {
+    const added = add(text);
+    expect(added.why).toBe(why);
+    expect(added.tags).toEqual(tags ?? ["moth shirt"]);
+    expect(added.left).toBe(left ?? text.replace("ok, ", ""));
+  });
+
+  it("are thirteen at most", () => {
+    const twelve = Array.from({ length: 12 }, (_, at) => `tag ${at}`);
+    const added = add("one, two", twelve);
+    expect(added.tags).toHaveLength(13);
+    expect(added).toMatchObject({ left: "two", why: "Etsy allows 13 tags." });
+    expect(add("🌙".repeat(20), twelve).why).toBeNull();
   });
 });
 

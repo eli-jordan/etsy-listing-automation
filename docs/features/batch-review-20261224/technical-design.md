@@ -319,7 +319,7 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
 - What only this visit knows: the image at the left, zoom, what was seen on a phone, a flag just
   taken off, and the last approval for *Undo*.
 
-**What covers the page** (the whole batch, the large view) is one state in the layout, for the listing it was
+**What covers the page** (the whole batch, the large view, the tags) is one state in the layout, for the listing it was
 opened on, so another listing uncovers the page. The page gives up its keys meanwhile and the main button
 waits 450 ms again after it. The large view (`parts/LargeView.tsx`) has keys of its own and is given its
 listing and image, so the last screen can open it too. A video plays there and is a still at the left
@@ -342,7 +342,7 @@ query of its own next to it in `phone/usePhone.ts`.
 ### Existing parts it uses
 
 `useModal` for the large view and the whole batch, `PhoneSheet` for the phone's sheets, `sheetHistory.ts` so Back closes
-them, `useMenuDismiss` for the tags panel, `Chip`, `Tip`, `ErrorText`,
+them, `Chip`, `Tip`, `ErrorText`,
 `LoadingLine`, `MutedClip`, `BatchRunStatus`, `startRun`. Look in `components/ui/` before making a part.
 
 ## Edit, and back

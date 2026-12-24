@@ -9,6 +9,10 @@ import type {
 /** Etsy's most characters in a title. */
 export const TITLE_MOST = 140;
 
+/** Etsy's most tags on a listing, and characters in one. */
+export const TAGS_MOST = 13;
+const TAG_LONG = 20;
+
 /** How the images the seller has to look at have come: `failed` once one of them did. */
 export type Pictures = "loading" | "failed" | "loaded";
 
@@ -57,6 +61,38 @@ export const withWords = (
   ...words,
   blocked: listing.blocked.filter(({ part }) => part === "other" || !words[part]),
 });
+
+/** *13 tags*, as what opens them says it. */
+export function countOf({ length }: readonly string[]): string {
+  if (length === 0) return "No tags";
+  return length === 1 ? "1 tag" : `${length} tags`;
+}
+
+function whyNoTag(tags: readonly string[], tag: string): string | null {
+  if (tags.some((each) => each.toLowerCase() === tag.toLowerCase()))
+    return `"${tag}" is already there.`;
+  if ([...tag].length > TAG_LONG) return `Etsy allows ${TAG_LONG} characters in a tag.`;
+  return tags.length >= TAGS_MOST ? `Etsy allows ${TAGS_MOST} tags.` : null;
+}
+
+/** Tags with those in `text`, between commas, and what is left of it from the first that can't be
+ * one, with the reason. */
+export function addTags(
+  tags: readonly string[],
+  text: string,
+): { tags: string[]; left: string; why: string | null } {
+  const typed = text
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== "");
+  const all = [...tags];
+  for (const [at, tag] of typed.entries()) {
+    const why = whyNoTag(all, tag);
+    if (why !== null) return { tags: all, left: typed.slice(at).join(", "), why };
+    all.push(tag);
+  }
+  return { tags: all, left: "", why: null };
+}
 
 const PICTURES: Record<Pictures, Case> = {
   loading: { is: "loading" },

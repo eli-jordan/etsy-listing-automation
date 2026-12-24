@@ -58,7 +58,10 @@ export function Question({
         const inside = (
           <>
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-md font-semibold text-text max-[1360px]:text-sm">
+              {/* Without a price under it, a long name has the second line. */}
+              <b
+                className={`text-md font-semibold text-text max-[1360px]:text-sm ${answer.about === null ? "line-clamp-2 whitespace-normal" : "block truncate"}`}
+              >
                 {answer.words}
               </b>
               {answer.about}

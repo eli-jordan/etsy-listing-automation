@@ -51,7 +51,8 @@ CUT = """() => [...document.querySelectorAll('main header li span')]
   .map(el => el.textContent)"""
 
 TRUNCATED = """group => [...group.querySelectorAll('b')]
-  .filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent)"""
+  .filter(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1)
+  .map(el => el.textContent)"""
 
 
 @pytest.fixture
@@ -113,7 +114,7 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
 
     def end_of_the_foot() -> list[float]:
         """The main button, or the wider question that stands in its place."""
-        box = _box(page.locator("main footer > div > :last-child"))
+        box = _box(page.locator("main footer > div:last-child > :last-child"))
         return [box["x"] + box["width"], box["y"], box["height"]]
 
     _on(page, batch.rows[0].name)
@@ -391,7 +392,7 @@ def _listing(workspace_root: Path, name: str) -> dict[str, Any]:
 
 
 def _in_the_file(page: Page, workspace_root: Path, name: str, expected: dict[str, object]) -> None:
-    """Its price, title, lead and own text, once the write has got there."""
+    """Its price and its words, once the write has got there."""
     for _ in range(50):
         listing = _listing(workspace_root, name)
         words = {**listing["etsy"]["description"], **listing["etsy"]}
@@ -698,6 +699,47 @@ def test_a_refresh_leaves_the_cursor_and_what_is_typed(
     expect(title).to_be_focused()
     expect(title).to_have_value("Half a thought")
     assert title.evaluate("it => [it.selectionStart, it.selectionEnd]") == [4, 6]
+
+
+def test_tags_are_taken_out_and_added(
+    page: Page, undecided: Batch, review: str, workspace_root: Path
+) -> None:
+    name = undecided.rows[0].name
+    before = _listing(workspace_root, name)["etsy"]["tags"]
+    page.goto(review)
+    _on(page, name)
+    _looked_at(page)
+    page.get_by_role("button", name=f"{len(before)} tags").click()
+    panel = page.get_by_role("dialog", name="Tags")
+    expect(panel).to_contain_text("13 of 13. Take one out to add another.")
+    foot = _box(page.locator("main footer"))
+    assert _box(panel)["y"] + _box(panel)["height"] == pytest.approx(foot["y"], abs=1)
+
+    # By keyboard, which goes on from tag to tag.
+    first = panel.get_by_role("button", name=f"Remove {before[0]}", exact=True)
+    first.focus()
+    page.keyboard.press("Enter")
+    second = panel.get_by_role("button", name=f"Remove {before[1]}", exact=True)
+    expect(second).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(second).to_have_count(0)
+    field = panel.get_by_role("textbox", name="Add a tag")
+    field.fill(before[2].upper())
+    page.keyboard.press("Enter")
+    expect(panel.get_by_role("alert")).to_contain_text("is already there")
+    field.fill("moon gift")
+    page.keyboard.press("Enter")
+    expect(field).to_have_value("")
+    field.fill("left in the field")
+    # The press beside the panel adds that, closes it, and approves nothing.
+    page.get_by_role("button", name="Approve and next").click()
+    expect(panel).to_have_count(0)
+    _on(page, name)
+    expect(page.get_by_role("button", name="13 tags")).to_be_visible()
+    _in_the_file(
+        page, workspace_root, name, {"tags": [*before[2:], "moon gift", "left in the field"]}
+    )
+    assert _decided(page, review) == {}
 
 
 GREY, BLUE = (150, 150, 150), (30, 60, 220)

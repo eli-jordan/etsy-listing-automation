@@ -146,7 +146,10 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 - A pasted line break becomes a space. The lead has a spelling check and the title doesn't.
 - An empty title or lead shows *Write a title* or *Write the lead* in its place, in amber.
 - Tags open in a small panel over the page's foot. × takes one out. The field to add one is there
-  while there are fewer than 13. Enter adds, and a tag that is too long or already there says so.
+  while there are fewer than 13. Enter adds, several between commas too, and a tag that is too long or
+  already there says so and stays in the field.
+- Esc or a press beside the panel closes it. The press adds what is still in the field, and does
+  nothing else on the main button. A tag the server refuses is named beside the button.
 
 ## The main button and what stands beside it
 
