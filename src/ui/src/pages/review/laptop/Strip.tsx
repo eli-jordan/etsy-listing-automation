@@ -58,7 +58,7 @@ export const Strip = memo(function Strip({
       ref={strip}
       aria-label="Listings in this batch"
       onScroll={look}
-      className={`relative -m-[5px] flex min-w-0 flex-[0_1_auto] overflow-auto p-[5px] [scrollbar-width:none] ${few ? "gap-[7px] max-[1360px]:gap-[5px]" : "gap-[8px]"} ${FADES[fade]}`}
+      className={`relative -m-[5px] flex min-w-0 flex-[0_1_auto] overflow-auto p-[5px] [scrollbar-width:none] ${few ? "gap-[7px] max-[1360px]:gap-[5px]" : "ml-[17px] gap-[8px]"} ${FADES[fade]}`}
     >
       {listings.map((listing, place) => (
         <ListingThumb

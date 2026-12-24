@@ -81,7 +81,7 @@ export function WholeBatch({
         {KEYS.map(([keys, does]) => (
           <li key={does} className="flex items-center gap-[3px]">
             {keys.split(" ").map((key) => (
-              <Key key={key} read>
+              <Key key={key} read className="min-w-[21px] bg-ink-8 px-[6px] py-[4px]">
                 {key}
               </Key>
             ))}
