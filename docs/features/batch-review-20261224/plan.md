@@ -53,7 +53,8 @@ The PRs stack in this order.
 | 6a | Settle a price, description or garment that isn't the batch's | standard |
 | 6b | Write a listing's title and lead where they stand | standard |
 | 6c | Change a listing's tags in the review | standard |
-| 7 | Edit an image and come back | standard |
+| 7a | The editor leads back to the review that opened it | standard |
+| 7b | Edit an image from the review and see it changed | standard |
 | 8 | The last screen, Send, and Review on the batch page | standard |
 | 9 | The review on a phone | hard |
 | 10 | The last speed check, and the guides | standard |
@@ -300,6 +301,11 @@ Exit when:
 - R1, R2 and R6 still pass. G1, G2 and G3 pass.
 
 ### PR 7 — Edit an image and come back
+
+Split for size into two PRs. **7a** has the editor's side: `?review=` and `?image=`, *Back to review*,
+saving first by every way back, and the code moved to make room under R8. **7b** has *Edit* and *Image
+changed* in the review, the editor opening at the image with a way back beside it, and the browser
+tests of the round trip. Between them they cover everything below.
 
 Spec: *Everything else*, *Flags* (changed). Interactions: *Edit, and coming back*. Technical design:
 *Edit, and back*. Meets A16.
