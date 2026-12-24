@@ -263,7 +263,7 @@ one the page then shows. `usePicture` follows one picture's loading, failing, *R
 | Address | Shows |
 |---|---|
 | `/batches/:id/review` | replaces itself with the first waiting listing, or the last screen |
-| `/batches/:id/review/:row` | one listing. `?image=<id>` has that image at the left |
+| `/batches/:id/review/:row` | one listing. `?image=<id>` has that image at the left, `?write=title` or `?write=lead` the cursor in that field |
 | `/batches/:id/review/end` | the last screen |
 
 A row's id is 16 hex characters, so `end` can't be one. Going from listing to listing replaces the
@@ -288,6 +288,7 @@ and one more for what the buyer simulator's pages share.
 | `reviewRules.ts` | pure: waiting and set aside, next, the main button's case, the counts, the last screen's cards, the sentences |
 | `useWall.ts` | the layout's sizes, for the whole batch at once |
 | `useAhead.ts`, `sceneCheck.ts`, `heldStills.ts` | the pictures and the clips' stills kept ready |
+| `useWords.ts` | the title and the lead while they are written, and going on once they are saved |
 | `useZoom.ts`, `useSharper.ts`, `printZoom.ts` | prints close up, and larger pictures for them |
 | `useCover.ts` | the focus and Esc of what is open over the page |
 | `useLook.ts` | the image at the left, and its place in the address |
@@ -307,8 +308,12 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
   written until the answer comes, so a refused press leaves nothing to put back.
 - Writes for one listing go in order. Writes for different listings don't wait for each other.
 - After a write the batch page's query is marked stale.
-- **Words** are saved when Enter is pressed or the field is left. Leaving the listing with a field open
-  saves it first. While a save is out or refused, closing the tab asks first (`useUnsavedWarning`).
+- **Words** are saved when Enter is pressed or the field is left. `useWords` holds what is typed, above both
+  layouts, and `leave` is the one way to another listing: it saves, waits for the answer, does what the
+  press was for (an approval) and goes. A refusal puts the words back in the field and cancels that.
+  While words are unsaved, closing the tab and leaving the review ask first (`useUnsavedWarning`).
+- The fields are always there, over the words and see-through until pressed, so the browser itself puts
+  the cursor where the press was.
 - `meta.refresh: "page"` reads it again when the window comes back. While `drafting` is over zero it is
   also read every five seconds, as the batch page does. A read never replaces a word being typed.
 - What only this visit knows: the image at the left, zoom, what was seen on a phone, a flag just

@@ -11,6 +11,7 @@ import { type Answer, answersOf, type Button, nextWaiting } from "../reviewRules
 import { useKeys } from "../useKeys";
 import { useMainButton } from "../useMainButton";
 import type { Reviewing } from "../useReview";
+import { type Wording, writeIn } from "../useWords";
 
 /** One box, whatever the button says. */
 const BOX =
@@ -18,22 +19,30 @@ const BOX =
 const NEXT =
   "btn-secondary [border:1.5px_solid_var(--color-accent)] [background:var(--color-neutral-100)] text-accent-700 hover:[background:color-mix(in_srgb,var(--color-accent)_9%,var(--color-neutral-100))]!";
 
+const WRITE =
+  "border-0 [background:var(--color-neutral-200)] text-ink-soft hover:[background:var(--color-neutral-300)]!";
+const LOOK = { approve: "btn-primary", next: NEXT, write: WRITE };
+
 function MainButton({ button, onPress }: { button: Button; onPress: () => void }) {
-  const approves = button.does !== "next";
+  // It says Approve while the images are on their way.
+  const does = button.does ?? "approve";
+  const approves = does === "approve";
   return (
     <button
       type="button"
       onClick={onPress}
       aria-disabled={button.does === null || undefined}
-      className={`btn ${BOX} gap-[9px] text-[16px] whitespace-nowrap ${approves ? "btn-primary" : NEXT}`}
+      className={`btn ${BOX} gap-[9px] text-[16px] whitespace-nowrap ${LOOK[does]}`}
     >
       {approves && <CheckIcon weight="bold" className="flex-none" aria-hidden="true" />}
       {button.words}
-      <Key
-        className={`min-w-[21px] px-[6px] py-[4px] ${approves ? "bg-[rgb(255_255_255/20%)]" : "bg-ink-8"}`}
-      >
-        ↵
-      </Key>
+      {does !== "write" && (
+        <Key
+          className={`min-w-[21px] px-[6px] py-[4px] ${approves ? "bg-[rgb(255_255_255/20%)]" : "bg-ink-8"}`}
+        >
+          ↵
+        </Key>
+      )}
     </button>
   );
 }
@@ -44,6 +53,7 @@ export function Decision({
   at,
   listing,
   reviewing,
+  wording,
   covered,
   pointed,
   onPoint,
@@ -52,26 +62,27 @@ export function Decision({
   at: number;
   listing: ReviewListing;
   reviewing: Reviewing;
+  wording: Wording;
   covered: boolean;
   /** How often the seller was pointed at the question. */
   pointed: number;
   onPoint: () => void;
-  onGo: (row: string) => void;
+  onGo: (row: string, act?: () => void) => void;
 }) {
   const { review } = reviewing;
   const navigate = useNavigate();
   const next = nextWaiting(review.listings, at);
-  const goOn = () => onGo(next?.row ?? "end");
+  const goOn = (act?: () => void) => onGo(next?.row ?? "end", act);
   const { applies, button, press, once } = useMainButton({
-    listing,
+    listing: wording.listing ?? listing,
     pictures: usePicturesOn(useContext(Board)),
     more: next !== undefined,
     covered,
-    onApprove: () => {
-      reviewing.approve(listing, true);
-      goOn();
-    },
+    closed: wording.closed,
+    saving: wording.leavingTo !== null,
+    onApprove: () => goOn(() => reviewing.approve(listing, true)),
     onNext: goOn,
+    onWrite: writeIn,
   });
   const editor = editorUrl(review.id, listing);
   const line = applies.is === "asks" ? applies.line : null;
@@ -91,7 +102,15 @@ export function Decision({
   useKeys(covered ? {} : keys);
   return (
     <div className="relative ml-auto flex min-w-0 items-center gap-[18px] max-[1360px]:gap-[12px]">
-      <Note applies={applies} listing={listing} reviewing={reviewing} once={once} onGo={onGo} />
+      <Note
+        applies={applies}
+        listing={listing}
+        reviewing={reviewing}
+        isWriting={wording.cursor !== null}
+        once={once}
+        onGo={onGo}
+        onSkip={() => goOn()}
+      />
       {line && (
         <Question
           key={line.part}

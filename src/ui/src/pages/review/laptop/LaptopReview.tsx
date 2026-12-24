@@ -1,6 +1,6 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
 import { editorUrl } from "../../batches/rowKinds";
@@ -14,6 +14,7 @@ import { keepEnterFree, type Keys, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
 import type { Reviewing } from "../useReview";
 import { GAP, isLong, LONG_STEP, NAME, useWall, type Wall } from "../useWall";
+import { type Wording, writeIn } from "../useWords";
 import { useZoom } from "../useZoom";
 import { Decision } from "./Decision";
 import { FirstImage } from "./FirstImage";
@@ -25,7 +26,7 @@ const FAR =
   "min-[1700px]:[--text-lg:24px] min-[1700px]:[--text-md:16.5px] min-[1700px]:[--text-sm:15px] min-[1700px]:[--text-xs:14px]";
 
 /** The batch's sizes as the custom properties the layout's classes read. */
-function styleOf(sizes: Wall, listing: ReviewListing): CSSProperties {
+function styleOf(sizes: Wall, listing: Pick<ReviewListing, "title" | "lead">): CSSProperties {
   const step = isLong(listing) ? LONG_STEP : { title: 1, lead: 1 };
   const px = {
     "--head": sizes.head,
@@ -66,6 +67,7 @@ function Left({
   listing,
   images: { first, shown },
   look: { now, lookAt, step },
+  wording,
   zoomed,
   side,
   covered,
@@ -75,6 +77,7 @@ function Left({
   listing: ReviewListing;
   images: Arranged;
   look: ReturnType<typeof useLook>;
+  wording: Wording;
   zoomed: boolean;
   side: number;
   /** The image is open large. */
@@ -103,7 +106,7 @@ function Left({
       ) : (
         <NoImages blocked={listing.blocked} />
       )}
-      <Words listing={listing} />
+      <Words listing={listing} wording={wording} />
     </section>
   );
 }
@@ -127,17 +130,20 @@ function Scrim({ on, onClose }: { on: boolean; onClose: () => void }) {
  * listing is there on the next. */
 export function LaptopReview({
   reviewing,
+  wording,
   at,
   listing,
   batchUrl,
   onGo,
 }: {
   reviewing: Reviewing;
+  wording: Wording;
   /** `listing`'s place in the batch. */
   at: number;
   listing: ReviewListing;
   batchUrl: string;
-  onGo: (row: string) => void;
+  /** Once the listing's words are saved; `act` is done just before. */
+  onGo: (row: string, act?: () => void) => void;
 }) {
   const { review } = reviewing;
   const { listings } = review;
@@ -147,14 +153,16 @@ export function LaptopReview({
   const [pointed, setPointed] = useState(0);
   const point = () => setPointed((times) => times + 1);
   const page = useRef<HTMLDivElement>(null);
-  const { ref, sizes } = useWall(listings);
+  const { ref, sizes, listings: sized } = useWall(listings, wording.isTouched);
   const images = arranged(listing);
   const look = useLook(listing.row, images);
+  const write = useSearchParams()[0].get("write");
   const { now, lookAt, step } = look;
 
-  /** Round the ends. */
+  /** Round the ends, and from where the seller is going already. */
   const go = (by: 1 | -1) => {
-    const next = listings.at((at + by) % listings.length);
+    const going = listings.findIndex(({ row }) => row === wording.leavingTo);
+    const next = listings.at(((going < 0 ? at : going) + by) % listings.length);
     if (next) onGo(next.row);
   };
   const sharpen = useAhead(listing, listings, at);
@@ -193,13 +201,16 @@ export function LaptopReview({
 
   // Tab begins at the header on each listing, with nothing ringed.
   useEffect(() => page.current?.focus({ preventScroll: true }), [listing.row]);
+  useEffect(() => {
+    if (write === "title" || write === "lead") writeIn(write);
+  }, [write, listing.row]);
 
   return (
     <Board value={board}>
       <div
         ref={ref}
         onMouseDown={keepEnterFree}
-        style={styleOf(sizes, listing)}
+        style={styleOf(sizes, sized.find(({ row }) => row === listing.row) ?? listing)}
         className={`relative flex min-h-0 flex-[1_0_640px] flex-col bg-bg text-text ${FAR}`}
       >
         <div ref={page} tabIndex={-1} className="flex min-h-0 flex-1 flex-col [outline:none]">
@@ -218,13 +229,14 @@ export function LaptopReview({
           />
           <Scrim on={open === "batch"} onClose={uncover} />
           <div
-            data-covered={open !== null || undefined}
+            data-covered={open !== null || wording.cursor !== null || undefined}
             className="grid min-h-0 flex-1 grid-cols-[var(--picture)_var(--wall)] grid-rows-[minmax(0,1fr)_var(--foot)] gap-x-(--between) px-(--edge)"
           >
             <Left
               listing={listing}
               images={images}
               look={look}
+              wording={wording}
               zoomed={zoomed}
               side={sizes.picture}
               covered={open === "large"}
@@ -259,6 +271,7 @@ export function LaptopReview({
                 at={at}
                 listing={listing}
                 reviewing={reviewing}
+                wording={wording}
                 covered={open !== null}
                 pointed={pointed}
                 onPoint={point}

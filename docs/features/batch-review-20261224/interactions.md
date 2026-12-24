@@ -126,11 +126,23 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 ## Title and lead
 
 - They read as text, with a small pencil. Pressing puts the cursor where the press was. The page holds
-  still while they are edited, however many lines they take.
+  still while they are edited, however many lines they take: the field lies over what is under it, down
+  to the window's edge, and scrolls inside after that. The batch's sizes are worked out again on the
+  next listing.
 - While editing, *Enter saves, Esc cancels* stands under the field, and the title shows *132 of 140*.
   Over 140 the count turns red, Enter keeps the cursor in the field, and the main button reads *Shorten
   the title first*.
-- Leaving the field saves too. The pencil becomes a tick once the server has it.
+- Leaving the field saves too. The pencil becomes a tick once the server has it. An emptied field is not
+  saved: what was there comes back.
+- Going on while a save is out waits for it, and the button reads *Saving* after 300 ms. J pressed three
+  times meanwhile goes three listings on. In a field J is a letter, as every key of the page is.
+- Words that can't be saved stay in the field with a red edge, the reason and *Put it back*. Going on
+  tries them again, and stays when they are refused again. Typed over, the refused words come back by Esc
+  first, and a second Esc puts back what the listing has.
+- Leaving the review by its arrow, *Full editor* or the browser's Back saves first and then goes. *Leave
+  without saving?* asks when the words can't be saved, or when the save takes more than two seconds.
+  Closing the tab asks for as long as anything isn't saved.
+- A listing deleted while its words are being written stays on screen until they are given up.
 - A pasted line break becomes a space. The lead has a spelling check and the title doesn't.
 - An empty title or lead shows *Write a title* or *Write the lead* in its place, in amber.
 - Tags open in a small panel over the page's foot. × takes one out. The field to add one is there

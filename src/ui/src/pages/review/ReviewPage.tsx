@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { type BatchReview, reviewQuery } from "../../api/batches";
+import { type BatchReview, type ReviewListing, reviewQuery } from "../../api/batches";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { BackLink } from "../../components/ui/PageHead";
@@ -10,6 +11,7 @@ import { usePageUsable } from "../../telemetry/usable";
 import { LaptopReview } from "./laptop/LaptopReview";
 import { firstWaiting } from "./reviewRules";
 import { useReview } from "./useReview";
+import { useWords, type Wording } from "./useWords";
 
 /** Where there is no room for the two columns, which a phone's width isn't the only one of. */
 const NARROW_QUERY = `(width < 940px), ${PHONE_LANDSCAPE_QUERY}`;
@@ -61,50 +63,64 @@ function NothingYet({ drafting, batchUrl }: { drafting: number; batchUrl: string
   );
 }
 
-/** The listing the address names, or where the address goes instead. */
-function Opened({
-  id,
-  served,
-  row,
-  batchUrl,
-}: {
-  id: string;
-  /** As the server has it. */
-  served: BatchReview;
-  row: string | undefined;
-  batchUrl: string;
-}) {
-  const navigate = useNavigate();
-  const reviewing = useReview(id, served);
-  const { leave } = reviewing;
-  const { listings, drafting } = reviewing.review;
+const NarrowNotice = ({ batchUrl }: { batchUrl: string }) => (
+  <Notice title="The review needs a wider window for now" batchUrl={batchUrl} />
+);
+
+/** Asks whoever leaves the review with words that aren't saved. */
+function Leaving({ asks }: { asks: Wording["asks"] }) {
+  return (
+    asks && (
+      <ConfirmDialog
+        title="Leave without saving?"
+        confirmLabel="Leave"
+        danger
+        onConfirm={asks.proceed}
+        onCancel={asks.stay}
+      >
+        <p className="m-0">What you wrote on this listing isn&apos;t saved.</p>
+      </ConfirmDialog>
+    )
+  );
+}
+
+/** The batch with a listing that has left it, where that was. */
+const withGone = ({ listings, ...batch }: BatchReview, gone: ReviewListing, at: number) => ({
+  ...batch,
+  listings: [...listings.slice(0, at), gone, ...listings.slice(at)],
+});
+
+/** The listing the address names and its place. Once it has left the batch it is `gone`, as it was
+ * last. */
+function useNamed(listings: readonly ReviewListing[], row: string | undefined) {
   const at = listings.findIndex((listing) => listing.row === row);
   const listing = listings[at];
-  const [seen, setSeen] = useState({ row, at });
-  if (listing && (seen.row !== row || seen.at !== at)) setSeen({ row, at });
+  const [seen, setSeen] = useState({ listing, at });
+  if (listing && (seen.listing !== listing || seen.at !== at)) setSeen({ listing, at });
+  if (listing) return { listing, at, gone: false };
+  const last = seen.listing?.row === row ? seen.listing : undefined;
+  return { listing: last, at: seen.at, gone: last !== undefined };
+}
 
-  // Replaces the address, so Back leaves the review. At once, so the listing is in the frame
-  // after the press.
-  const go = useCallback(
-    (next: string) => {
-      if (next === row) return;
-      if (row !== undefined) leave(row);
-      void navigate(`${batchUrl}/review/${next}`, { replace: true, flushSync: true });
-    },
-    [navigate, batchUrl, row, leave],
-  );
-
-  if (listing)
-    return (
-      <LaptopReview reviewing={reviewing} at={at} listing={listing} batchUrl={batchUrl} onGo={go} />
-    );
+/** Where the address goes when the batch has no listing it names. */
+function Elsewhere({
+  row,
+  review: { listings, drafting },
+  after,
+  batchUrl,
+}: {
+  row: string | undefined;
+  review: BatchReview;
+  /** The place of the listing it named until now, or `null`. */
+  after: number | null;
+  batchUrl: string;
+}) {
   if (row === "end") return <Navigate to={batchUrl} replace />;
   if (listings.length === 0) return <NothingYet drafting={drafting} batchUrl={batchUrl} />;
   if (row === undefined)
     return <Navigate to={`${batchUrl}/review/${firstWaiting(listings)?.row ?? "end"}`} replace />;
-  // It was here and has left the batch: the one in its place, or the last.
-  const next =
-    seen.row === row && seen.at >= 0 ? (listings[seen.at] ?? listings.at(-1)) : undefined;
+  // The one in its place, or the last.
+  const next = after === null ? undefined : (listings[after] ?? listings.at(-1));
   if (next) return <Navigate to={`${batchUrl}/review/${next.row}`} replace />;
   return (
     <Notice
@@ -119,6 +135,62 @@ function Opened({
   );
 }
 
+/** The listing the address names, or where the address goes instead. */
+function Opened({
+  id,
+  served,
+  row,
+  batchUrl,
+  isNarrow,
+}: {
+  id: string;
+  /** As the server has it. */
+  served: BatchReview;
+  row: string | undefined;
+  batchUrl: string;
+  isNarrow: boolean;
+}) {
+  const navigate = useNavigate();
+  const reviewing = useReview(id, served);
+  const { review, leave, saveWords } = reviewing;
+  const { listing, at, gone } = useNamed(review.listings, row);
+
+  // Replaces the address, so Back leaves the review. At once, so the listing is in the frame
+  // after the press.
+  const go = useCallback(
+    (next: string) => {
+      if (next === row) return;
+      if (row !== undefined) leave(row);
+      void navigate(`${batchUrl}/review/${next}`, { replace: true, flushSync: true });
+    },
+    [navigate, batchUrl, row, leave],
+  );
+  // Kept here, so a window made narrow for a moment loses no words.
+  const wording = useWords(listing, saveWords, go);
+
+  function page() {
+    if (isNarrow) return <NarrowNotice batchUrl={batchUrl} />;
+    if (!listing || (gone && !wording.isUnsaved))
+      return <Elsewhere row={row} review={review} after={gone ? at : null} batchUrl={batchUrl} />;
+    return (
+      <LaptopReview
+        reviewing={gone ? { ...reviewing, review: withGone(review, listing, at) } : reviewing}
+        wording={wording}
+        at={at}
+        listing={listing}
+        batchUrl={batchUrl}
+        onGo={wording.leave}
+      />
+    );
+  }
+  return (
+    <>
+      {page()}
+      <Leaving asks={wording.asks} />
+    </>
+  );
+}
+
 /** The listings of a batch one after another, to look at each before it goes to Etsy. */
 export function ReviewPage() {
   const { id = "", row } = useParams();
@@ -130,9 +202,9 @@ export function ReviewPage() {
   const batchUrl = `/batches/${encodeURIComponent(id)}`;
   usePageUsable(isNarrow || read.data !== undefined);
 
-  if (isNarrow)
-    return <Notice title="The review needs a wider window for now" batchUrl={batchUrl} />;
-  if (read.data) return <Opened id={id} served={read.data} row={row} batchUrl={batchUrl} />;
+  if (read.data)
+    return <Opened id={id} served={read.data} row={row} batchUrl={batchUrl} isNarrow={isNarrow} />;
+  if (isNarrow) return <NarrowNotice batchUrl={batchUrl} />;
   const failure = loadFailure(read);
   return (
     <div className="p-6">

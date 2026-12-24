@@ -12,9 +12,11 @@ import {
   type ReviewSetupLine,
   type SetupChoice,
   type SetupPart,
+  writeWords,
 } from "../../api/batches";
 import { errorMessage } from "../../errors";
 import { queryClient, showAnswer } from "../../shell/query";
+import { type Field, withWords } from "./reviewRules";
 
 const UNDO_MS = 8_000;
 
@@ -25,7 +27,8 @@ export type Deed = "approve" | "unapprove" | "flag" | "unflag" | SetupChoice;
 
 interface Write {
   row: string;
-  deed: Deed;
+  /** A refused title or lead stays in its field, and is no press to tell of. */
+  deed: Deed | "words";
   /** The listing is shown through this until the server has answered. */
   expected: Change;
   /** Gives what the answer makes of the listing. */
@@ -86,14 +89,14 @@ const writesOut = (id: string, row: string) =>
     .findAll({ mutationKey: writesTo(id), status: "pending" })
     .filter((write) => (write.state.variables as Write).row === row);
 
-const isDeed = (deeds: readonly Deed[]) => (write: Mutation) =>
+const isDeed = (deeds: readonly Write["deed"][]) => (write: Mutation) =>
   deeds.includes((write.state.variables as Write).deed);
 
 /** What changes the listing itself, which an approval goes by. */
 const CHANGES: Deed[] = ["batch", "listing", "ask"];
 
 /** The server names the field first, for a program to read. */
-const reasonOf = (failure: unknown) =>
+export const reasonOf = (failure: unknown) =>
   errorMessage(failure)
     .replace(/^etsy: (Value error, )?/, "")
     .replace(/^etsy\.title/, "The title");
@@ -163,7 +166,7 @@ export function useReview(id: string, served: BatchReview) {
       setRefusals(forget);
       run(id, { row, deed, expected, send }).catch((failure: unknown) => {
         // A later press on the listing has taken this one's place.
-        if (writesOut(id, row).length > 0) return;
+        if (!writesOut(id, row).every(isDeed(["words"]))) return;
         const why = reasonOf(failure);
         setRefusals((all) => [...forget(all), { row, name, deed, why }]);
       });
@@ -211,6 +214,19 @@ export function useReview(id: string, served: BatchReview) {
     },
     [id, write, served.setup, had],
   );
+  const saveWords = useCallback(
+    ({ row }: ReviewListing, words: Partial<Record<Field, string>>) =>
+      run(id, {
+        row,
+        deed: "words",
+        expected: (listing) => withWords(listing, words),
+        send: async () => {
+          const answer = await writeWords(id, row, words);
+          return () => answer;
+        },
+      }),
+    [id],
+  );
   const lineOf = (row: string, part: SetupPart) =>
     review.listings
       .find((listing) => listing.row === row)
@@ -221,6 +237,8 @@ export function useReview(id: string, served: BatchReview) {
     flag,
     /** Answers the question about a part, or has it asked again. */
     settle,
+    /** Saves a title, a lead or both. Rejects when the server refuses them. */
+    saveWords,
     /** Whether a part was settled by the seller, and so can be asked about again. */
     canAsk: ({ row }: ReviewListing, { part, state }: ReviewSetupLine) =>
       state === "kept" || (state === "same" && had[`${row} ${part}`] !== undefined),

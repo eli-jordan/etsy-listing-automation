@@ -98,6 +98,7 @@ function noteOf(
     onGo(which.row);
   };
   if (applies.is === "approved") return { says, onUndo: unapprove(listing) };
+  if (applies.is === "words") return { says };
   // An image that didn't load says so in its own place too.
   if (says !== null && applies.is !== "unloaded") return { says };
   const answer = answeredOn(listing);
@@ -117,19 +118,26 @@ export function Note({
   applies,
   listing,
   reviewing,
+  isWriting,
   once,
   onGo,
+  onSkip,
 }: {
   applies: Case;
   listing: ReviewListing;
   reviewing: Reviewing;
+  /** The cursor is in the title or the lead: nothing else asks to be read. */
+  isWriting: boolean;
   once: (act: () => void) => void;
   onGo: (row: string) => void;
+  /** Goes on from a listing whose words have to be written first. */
+  onSkip: () => void;
 }) {
   const { refusals, review } = reviewing;
   const here = refusals.filter(({ row }) => row === listing.row);
   const failed = here.length > 0 ? here : refusals;
   const { says, onUndo } = noteOf(applies, listing, reviewing, once, onGo);
+  if (isWriting) return null;
   const isEmpty = failed.length === 0 && says === null;
   const over = applies.is === "asks" && !isEmpty ? OVER : "contents";
   return (
@@ -139,6 +147,11 @@ export function Note({
         {failed.length === 0 &&
           (onUndo ? <Undo says={says} onUndo={onUndo} /> : <Says>{says}</Says>)}
       </p>
+      {applies.is === "words" && (
+        <button type="button" className="btn-link" onClick={onSkip}>
+          Skip for now
+        </button>
+      )}
     </div>
   );
 }

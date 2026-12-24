@@ -210,11 +210,21 @@ const windowSize = (): Size => ({
   height: Math.max(HEIGHT_LEAST, window.innerHeight),
 });
 
-/** The batch's sizes in the element `ref` is given to, and again when that changes size. */
-export function useWall(listings: readonly Sized[]): {
+/** The batch's sizes in the element `ref` is given to, and again when that changes size. While
+ * `still`, they are those for the listings as they were, so nothing moves under words being
+ * written. */
+export function useWall<T extends Sized>(
+  now: readonly T[],
+  still: boolean,
+): {
   ref: RefCallback<HTMLElement>;
   sizes: Wall;
+  /** The listings the sizes are for. */
+  listings: readonly T[];
 } {
+  const [held, setHeld] = useState(now);
+  if (!still && held !== now) setHeld(now);
+  const listings = still ? held : now;
   // The review fills the window unless a warning stands over it, so the first guess is right.
   const [room, setRoom] = useState(windowSize);
   const ref = useCallback((element: HTMLElement | null) => {
@@ -232,5 +242,5 @@ export function useWall(listings: readonly Sized[]): {
     return () => watch.disconnect();
   }, []);
   const sizes = useMemo(() => wallSizes(listings, room), [listings, room]);
-  return { ref, sizes };
+  return { ref, sizes, listings };
 }
