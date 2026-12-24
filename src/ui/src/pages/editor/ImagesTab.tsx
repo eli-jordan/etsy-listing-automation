@@ -166,6 +166,13 @@ function Images({
     setPointed(next);
     setRemembered(focusRef(next));
   }
+  // Whoever was sent to an image crosses the templates on the way to its tools, so they take the
+  // stage only once the pointer has been over there, or something was pressed.
+  const [isKept, setIsKept] = useState(isArriving);
+  const release = () => setIsKept(false);
+  function hoverOver(next: Focus) {
+    if (!isKept) pointAt(next);
+  }
 
   const localRead = useData({
     queryKey: ["media-files", directoryKind, directoryName],
@@ -231,7 +238,7 @@ function Images({
     phone && selectedIndex !== null ? positioning : null,
     source,
   );
-  const templateActions = actionsOf(edits, pointAt);
+  const templateActions = actionsOf(edits, hoverOver);
   const locatorFor = (onPickTemplate?: (template: string) => void) => (
     <MediaLocator
       detail={detail}
@@ -242,7 +249,7 @@ function Images({
       {...templateActions}
       onToggleFile={edits.toggleFile}
       {...canvasAdder(detail, onEdit, edits.addCanvas)}
-      onFocus={pointAt}
+      onFocus={hoverOver}
       scope={scope}
       {...(onPickTemplate === undefined ? {} : { onPickTemplate })}
     />
@@ -276,10 +283,10 @@ function Images({
   }
 
   return (
-    <div className="images-tab">
+    <div className="images-tab" onClickCapture={release}>
       {locatorFor()}
 
-      <div className="images-right" ref={right}>
+      <div className="images-right" ref={right} onPointerOver={release}>
         <PreviewPane
           view={view}
           placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
