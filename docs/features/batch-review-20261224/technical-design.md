@@ -221,7 +221,7 @@ The page then keeps ahead of the seller, once the listing on screen has its own 
 | The first image of the next listing that waits, of the two after this one, and of the one before | `useHeldPictures` | editor, 900 px |
 | The walls of the next one that waits, the one after this and the one before | `useHeldPictures` | tile, 360 px |
 | A still of their clips | `useHeldStills`, drawn on a canvas | 480 px |
-| The other images of the listing on screen, for a press on the wall | `usePreloadedPictures` | editor |
+| The other images of the listing on screen, for a press on the wall | `useHeldPictures`, as they came and not decoded | editor |
 
 `useHeldPictures` stops at eight, counted for 900 px pictures, and loads two at a time. The review
 passes other numbers for the walls: 44 at most, and four at a time, since three walls take longer than
@@ -229,7 +229,10 @@ three seconds on a slow link two by two. A tile decodes to about 0.5 MB, so thre
 pictures are about 35 MB. Most often the next one that waits is the one after this, and it is two walls
 and three editor pictures, about 25 MB, as much as eight editor pictures. On a phone only the next
 listing is held. It answers whether all it was given have come, and the listing's own other images load
-only then: the next listing is worth more to the seller than a larger tile.
+only then: the next listing is worth more to the seller than a larger tile. They are held too, because the
+browser's cache alone asks the server about each one again, which is 200 ms on the slow link. Not decoded,
+since up to twenty of them would take 65 MB, and one takes a few milliseconds when it is pressed. Until a
+large picture is there, the one on the wall stands in its place, scaled.
 
 They come in that order: the first images, and only then the walls and the clips. A `video` element keeps
 its connection open for as long as it exists, and a browser gives a page six, so a few held clips stop

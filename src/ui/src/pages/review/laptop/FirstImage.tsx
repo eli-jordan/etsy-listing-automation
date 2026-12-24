@@ -9,6 +9,7 @@ import { FIRST, useOnBoard } from "../pictureBoard";
 import { hasFlag } from "../reviewRules";
 import { useSceneChecked } from "../sceneCheck";
 import { Flag } from "../parts/Flag";
+import { GrowingPicture } from "../parts/GrowingPicture";
 import { Key } from "../parts/Key";
 import { Trouble } from "../parts/Trouble";
 import { usePicture } from "../parts/usePicture";
@@ -53,16 +54,12 @@ function Shown({
           onError={picture.onError}
         />
       ) : (
-        <img
-          key={picture.key}
-          ref={watch}
-          src={picture.src}
+        <GrowingPicture
+          picture={picture}
+          watch={watch}
           alt={describe(image)}
-          draggable={false}
-          decoding="sync"
-          fetchPriority="high"
-          onError={picture.onError}
-          className={picture.failed ? "invisible" : ""}
+          fit="contain"
+          standIn={galleryPicture(listing, image.entry, { size: "tile" })}
         />
       )}
       <Trouble picture={picture} name={describe(image)} />
@@ -95,7 +92,7 @@ export function FirstImage({
     <div
       role="group"
       aria-label="The image"
-      className="relative mb-[12px] aspect-square w-(--picture) overflow-hidden rounded-[10px] bg-surface [&>img]:block [&>img]:size-full [&>img]:object-contain [&>video]:block [&>video]:size-full [&>video]:object-contain"
+      className="relative mb-[12px] aspect-square w-(--picture) overflow-hidden rounded-[10px] bg-surface [&>video]:block [&>video]:size-full [&>video]:object-contain"
     >
       <Shown listing={listing} image={image} isFirst={isFirst} />
       <div className="absolute inset-[12px_12px_auto] flex items-start justify-between gap-[10px]">

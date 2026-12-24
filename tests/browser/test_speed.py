@@ -669,6 +669,56 @@ def test_deciding_on_a_listing_of_a_review(
     )
 
 
+TILES = "main button[aria-label^='Look at']:not(:has(canvas)):not([aria-current])"
+"""The wall's pictures, but for its clip and the one at the left."""
+
+
+def at_the_left(name: str, *, large: bool) -> str:
+    """The image of that name at the left, in any size or in the one that place asks for."""
+    left = "document.querySelector('[role=group][aria-label=\"The image\"]')"
+    picture = "img" if large else "img:last-of-type"
+    return (
+        f"{left}.querySelector('img').alt === {name!r}"
+        f" && {left}.querySelector('{picture}').complete"
+        f" && {left}.querySelector('{picture}').decode().then(() => true)"
+    )
+
+
+def test_pressing_an_image_on_the_wall(
+    browser_type, photo_review: tuple[str, list[str]], link: Link, report: SpeedReport
+) -> None:
+    """One on each listing, a different one each time, once the listing has been open for three
+    seconds. Until its large picture has come the one on the wall stands in for it."""
+    review, rows = photo_review
+    server, _, path = review.partition("/batches/")
+
+    def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
+        timed.open(f"/batches/{path}/{rows[0]}", review_words(0))
+        for at in range(len(rows)):
+            timed.page.wait_for_function(review_wall(at))
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            tile = timed.page.locator(TILES).nth(at)
+            name = (tile.get_attribute("aria-label") or "").removeprefix("Look at ")
+            yield timed.press(
+                tile.click, any=at_the_left(name, large=False), large=at_the_left(name, large=True)
+            )
+            timed.page.keyboard.press("j")
+
+    presses = timed_runs(browser_type, server, link, measure)
+    shows = Limit(median=50) if link is LOCAL else Limit(median=100)
+    pressed = "An image on the wall pressed"
+    report.record(
+        Row("R4", f"{pressed}: it shows", [p["any"] for p in presses], link.name, limit=shows),
+        Row(
+            "R4",
+            f"{pressed}: its large picture",
+            [p["large"] for p in presses],
+            link.name,
+            limit=shows,
+        ),
+    )
+
+
 def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) -> None:
     page = httpx.get(calibrator_server).text
     for kind, suffix in (("JavaScript", "js"), ("CSS", "css")):
