@@ -6,7 +6,7 @@ listing's document lock (``core/workspace/listing_documents.py``).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -27,6 +27,7 @@ from etsy_listings.core.batches import (
     BatchStore,
     StagingSession,
     Upload,
+    has_listing,
     review,
     reviewable,
     standing,
@@ -254,7 +255,14 @@ def confirm_staging(request: Request, session_id: str) -> BatchDetail:
         session_id,
         queue=_queue(request),
     )
+    _warm_scenes(request, batch.rows)
     return _batch_detail(request, batch)
+
+
+def _warm_scenes(request: Request, rows: Iterable[BatchRow]) -> None:
+    warmer = app_state.services(request).scene_warmer
+    for row in filter(has_listing, rows):
+        warmer.request(row.name)
 
 
 @router.get("/api/batches/{batch_id}", response_model=BatchDetail)
@@ -280,6 +288,7 @@ def retry_batch_row(request: Request, batch_id: str, row: str) -> BatchDetail:
         row,
         queue=_queue(request),
     )
+    _warm_scenes(request, (made for made in batch.rows if made.id == row))
     return _batch_detail(request, batch)
 
 
