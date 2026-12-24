@@ -29,6 +29,8 @@ from etsy_listings.core.batches import (
     confirm,
     stage_pngs,
 )
+from etsy_listings.core.pinterest.render import SQUARE_SIZE
+from etsy_listings.core.pinterest.video import encode
 from etsy_listings.core.workspace.sqlite import close_all_dbs
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -78,6 +80,8 @@ class Pictures:
     """(mockup template, colour)"""
     design: Callable[[str], Image.Image]
     card: Callable[[str], Image.Image]
+    clip: Callable[[str, Path], object]
+    """Writes the design's video to the path."""
 
 
 def _plain(size: tuple[int, int], mode: str = "RGB") -> Callable[..., Image.Image]:
@@ -89,7 +93,12 @@ def _plain(size: tuple[int, int], mode: str = "RGB") -> Callable[..., Image.Imag
     return draw
 
 
-PLAIN = Pictures(photo=_plain((100, 100)), design=_plain((90, 108), "RGBA"), card=_plain((40, 40)))
+PLAIN = Pictures(
+    photo=_plain((100, 100)),
+    design=_plain((90, 108), "RGBA"),
+    card=_plain((40, 40)),
+    clip=lambda _, file: shutil.copyfile(FIXTURES / "video" / "valid-3s-512.mp4", file),
+)
 
 
 def seed_review_batch(root: Path, *, drafting: int = 0, pictures: Pictures = PLAIN) -> Batch:
@@ -222,7 +231,7 @@ class _Seed:
     def write(self, row: BatchRow, *, title: str, lead: str, tags: str) -> None:
         """The words, and the listing's own video second in its gallery, where Etsy wants it."""
         clip = self.workspace.listing_dir(row.name) / CLIP.removeprefix("./")
-        shutil.copyfile(FIXTURES / "video" / "valid-3s-512.mp4", clip)
+        self.pictures.clip(row.name, clip)
         first, *rest = self._media(row.name)
         words = {"title": title, "tags": tags.split(", "), "description": _description(lead)}
         self.edit(row.name, {"etsy": words, "media": [first, CLIP, *rest]})
@@ -318,7 +327,20 @@ def _card(name: str) -> Image.Image:
         return card.convert("RGB")
 
 
-PHOTOS = Pictures(photo=_shirt, design=_artwork, card=_card)
+def _film(name: str, file: Path) -> None:
+    """The design on a man's shirt, and then closer: five seconds."""
+    template = "man-by-blue-tiles"
+    _, x, y, width = SCENES[template]
+    scene = _shirt(template, "ivory")
+    print_ = _artwork(name)
+    print_.thumbnail((PHOTO * width // 100, PHOTO))
+    corner = (int(PHOTO * x / 100) - print_.width // 2, int(PHOTO * y / 100) - print_.height // 2)
+    scene.paste(print_, corner, print_)
+    closer = scene.crop((200, 250, 1000, 1050))
+    encode([picture.resize(SQUARE_SIZE) for picture in (scene, closer)], file)
+
+
+PHOTOS = Pictures(photo=_shirt, design=_artwork, card=_card, clip=_film)
 
 
 def main() -> None:
