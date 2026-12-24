@@ -1,13 +1,11 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { BatchReview, ReviewListing } from "../../../api/batches";
+import type { ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
 import { editorUrl } from "../../batches/rowKinds";
-import { arranged } from "../images";
+import { type Arranged, arranged } from "../images";
 import { Board, newBoard } from "../pictureBoard";
-import { SetupLine } from "../parts/SetupLine";
 import { Words } from "../parts/Words";
 import { hasFlag } from "../reviewRules";
 import { useAhead } from "../useAhead";
@@ -17,8 +15,8 @@ import type { Reviewing } from "../useReview";
 import { GAP, isLong, LONG_STEP, NAME, useWall, type Wall } from "../useWall";
 import { Decision } from "./Decision";
 import { FirstImage } from "./FirstImage";
+import { Header } from "./Header";
 import { ImageWall } from "./ImageWall";
-import { Strip } from "./Strip";
 
 /** A big monitor is further away. */
 const FAR =
@@ -61,43 +59,51 @@ function NoImages({ blocked }: Pick<ReviewListing, "blocked">) {
   );
 }
 
-function Header({
-  review,
-  at,
+/** The image being looked at, over the title and the lead. */
+function Left({
   listing,
-  batchUrl,
-  onGo,
+  images: { first, shown },
+  look: { now, lookAt, step },
+  onFlag,
 }: {
-  review: BatchReview;
-  at: number;
   listing: ReviewListing;
-  batchUrl: string;
-  onGo: (row: string) => void;
+  images: Arranged;
+  look: ReturnType<typeof useLook>;
+  onFlag: (() => void) | null;
 }) {
-  const approved = review.listings.filter((each) => each.reviewed).length;
-  // Its background stops short of the ring round an image in the wall's first row.
   return (
-    <header className="sticky top-0 z-2 flex h-(--head) flex-none items-center gap-[16px] px-(--edge) whitespace-nowrap [background:linear-gradient(var(--color-bg)_0_0)_top/100%_calc(100%-3px)_no-repeat]">
-      <Link
-        to={batchUrl}
-        aria-label="Back to the batch"
-        className="-mr-[6px] -ml-[10px] grid size-[36px] flex-none place-items-center rounded-[50%] text-[17px] text-ink-muted hover:bg-neutral-200"
-      >
-        <ArrowLeftIcon weight="bold" aria-hidden="true" />
-      </Link>
-      {/* As wide as the longest setup line, whatever this listing's says, so the strip stays put. */}
-      <div className="min-w-0 flex-[1_0_546px] max-[1360px]:flex-[1_0_505px]">
-        <h1 className="m-0 truncate text-lg leading-[1.15]">{review.label}</h1>
-        <SetupLine setup={listing.setup} />
-      </div>
-      <Strip listings={review.listings} at={at} onGo={onGo} />
-      {/* The room its second line and its arrow will take is kept. */}
-      <p className="m-0 -mr-[10px] flex flex-none items-center py-[6px] pr-[30px] pl-[10px] text-md leading-[1.3] text-ink-muted max-[1360px]:pr-[27px] max-[1360px]:text-sm">
-        <span className="min-h-[calc(2.6em+1px)] min-w-[12.1em] text-right">
-          <b className="text-text">{approved}</b> of {review.listings.length} approved
-        </span>
-      </p>
-    </header>
+    <section
+      aria-label="First image, title and lead"
+      className="row-span-2 -mt-[4px] -mr-[4px] -ml-[14px] overflow-x-hidden overflow-y-auto pt-[4px] pr-[4px] pl-[14px] [scrollbar-width:none]"
+    >
+      {now ? (
+        <FirstImage
+          listing={listing}
+          image={now}
+          first={first}
+          onFirst={() => lookAt(null)}
+          onStep={shown.length > 1 ? step : null}
+          onFlag={onFlag}
+        />
+      ) : (
+        <NoImages blocked={listing.blocked} />
+      )}
+      <Words listing={listing} />
+    </section>
+  );
+}
+
+/** Over the page and under what is open on it: a press beside that closes it. */
+function Scrim({ on, onClose }: { on: boolean; onClose: () => void }) {
+  return (
+    on && (
+      <div
+        data-scrim
+        aria-hidden="true"
+        onClick={onClose}
+        className="absolute inset-0 z-1 bg-[rgb(32_30_29/30%)]"
+      />
+    )
   );
 }
 
@@ -121,10 +127,12 @@ export function LaptopReview({
   const { review } = reviewing;
   const { listings } = review;
   const [board] = useState(newBoard);
+  const [covered, setCovered] = useState(false);
   const page = useRef<HTMLDivElement>(null);
   const { ref, sizes } = useWall(listings);
   const images = arranged(listing);
-  const { look, now, lookAt, step } = useLook(listing.row, images);
+  const look = useLook(listing.row, images);
+  const { now, lookAt, step } = look;
 
   /** Round the ends. */
   const go = (by: 1 | -1) => {
@@ -136,14 +144,26 @@ export function LaptopReview({
   const flag = (id: string) => reviewing.flag(listing, id, !hasFlag(listing, id));
   // One every listing has is changed in the template, for all of them.
   const flagNow = now && now.kind !== "shared" ? () => flag(now.id) : null;
-  useKeys({
-    j: () => go(1),
-    k: () => go(-1),
-    ArrowLeft: () => step(-1),
-    ArrowRight: () => step(1),
-    ...(flagNow && { f: flagNow }),
-    ...(look && { Escape: () => lookAt(null) }),
-  });
+  const choose = useCallback(
+    (row: string) => {
+      setCovered(false);
+      onGo(row);
+    },
+    [onGo],
+  );
+  useKeys(
+    covered
+      ? { "?": () => setCovered(false) }
+      : {
+          "?": () => setCovered(true),
+          j: () => go(1),
+          k: () => go(-1),
+          ArrowLeft: () => step(-1),
+          ArrowRight: () => step(1),
+          ...(flagNow && { f: flagNow }),
+          ...(look.look && { Escape: () => lookAt(null) }),
+        },
+  );
 
   // Tab begins at the header on each listing, with nothing ringed.
   useEffect(() => page.current?.focus({ preventScroll: true }), [listing.row]);
@@ -154,32 +174,27 @@ export function LaptopReview({
         ref={ref}
         onMouseDown={keepEnterFree}
         style={styleOf(sizes, listing)}
-        className={`flex min-h-0 flex-[1_0_640px] flex-col bg-bg text-text ${FAR}`}
+        className={`relative flex min-h-0 flex-[1_0_640px] flex-col bg-bg text-text ${FAR}`}
       >
         <div ref={page} tabIndex={-1} className="flex min-h-0 flex-1 flex-col [outline:none]">
           <p role="status" className="sr-only">
             {words(listing.name)}, {at + 1} of {listings.length}
           </p>
-          <Header review={review} at={at} listing={listing} batchUrl={batchUrl} onGo={onGo} />
-          <div className="grid min-h-0 flex-1 grid-cols-[var(--picture)_var(--wall)] grid-rows-[minmax(0,1fr)_var(--foot)] gap-x-(--between) px-(--edge)">
-            <section
-              aria-label="First image, title and lead"
-              className="row-span-2 -mt-[4px] -mr-[4px] -ml-[14px] overflow-x-hidden overflow-y-auto pt-[4px] pr-[4px] pl-[14px] [scrollbar-width:none]"
-            >
-              {now ? (
-                <FirstImage
-                  listing={listing}
-                  image={now}
-                  first={images.first}
-                  onFirst={() => lookAt(null)}
-                  onStep={images.shown.length > 1 ? step : null}
-                  onFlag={flagNow}
-                />
-              ) : (
-                <NoImages blocked={listing.blocked} />
-              )}
-              <Words listing={listing} />
-            </section>
+          <Header
+            review={review}
+            at={at}
+            listing={listing}
+            batchUrl={batchUrl}
+            onGo={choose}
+            open={covered}
+            onOpen={setCovered}
+          />
+          <Scrim on={covered} onClose={() => setCovered(false)} />
+          <div
+            data-covered={covered || undefined}
+            className="grid min-h-0 flex-1 grid-cols-[var(--picture)_var(--wall)] grid-rows-[minmax(0,1fr)_var(--foot)] gap-x-(--between) px-(--edge)"
+          >
+            <Left listing={listing} images={images} look={look} onFlag={flagNow} />
             <ImageWall
               key={listing.row}
               listing={listing}
@@ -200,7 +215,7 @@ export function LaptopReview({
                 at={at}
                 listing={listing}
                 reviewing={reviewing}
-                covered={false}
+                covered={covered}
                 onGo={onGo}
               />
             </footer>

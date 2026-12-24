@@ -1,10 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { ReviewListing } from "../../../api/batches";
-import { EmptyThumb } from "../../../components/ui/EmptyState";
-import { galleryPicture } from "../../../media";
-import { words } from "../../../words";
-import { arranged } from "../images";
-import { usePicture } from "../parts/usePicture";
+import { ListingThumb } from "../parts/ListingThumb";
 
 /** As many as get smaller pictures before the strip scrolls. */
 const FEW = 12;
@@ -24,29 +20,6 @@ function fadeOf({ scrollLeft, clientWidth, scrollWidth }: HTMLElement): Fade {
   if (before && after) return "both";
   if (before) return "before";
   return after ? "after" : "none";
-}
-
-function Thumb({ url }: { url: string }) {
-  const picture = usePicture(url);
-  if (picture.failed) return <EmptyThumb className="size-full rounded-[8px]" />;
-  return (
-    <img
-      key={picture.key}
-      src={picture.src}
-      alt=""
-      draggable={false}
-      decoding="sync"
-      fetchPriority="low"
-      onError={picture.onError}
-    />
-  );
-}
-
-function thumbUrl(listing: ReviewListing): string | null {
-  const { first } = arranged(listing);
-  // Only a clip is first when the gallery has nothing else, and it has no small picture.
-  if (first === undefined || first.kind === "video") return null;
-  return galleryPicture(listing, first.entry, { size: "tile" });
 }
 
 /** The batch by its first images, in its order, with the one on screen ringed and, in a strip
@@ -87,26 +60,16 @@ export const Strip = memo(function Strip({
       onScroll={look}
       className={`relative -m-[5px] flex min-w-0 flex-[0_1_auto] overflow-auto p-[5px] [scrollbar-width:none] ${few ? "gap-[7px] max-[1360px]:gap-[5px]" : "gap-[8px]"} ${FADES[fade]}`}
     >
-      {listings.map((listing, place) => {
-        const url = thumbUrl(listing);
-        return (
-          <button
-            key={listing.row}
-            type="button"
-            title={words(listing.name)}
-            aria-label={words(listing.name)}
-            aria-current={place === at ? "true" : undefined}
-            onClick={() => onGo(listing.row)}
-            className={`relative aspect-square cursor-pointer rounded-[8px] border-0 bg-surface p-0 hover:[&>img]:opacity-100 [&>img]:block [&>img]:size-full [&>img]:rounded-[8px] [&>img]:object-cover aria-[current]:[outline:3px_solid_var(--color-accent)] aria-[current]:[outline-offset:2px] ${few ? "min-w-[23px] flex-[0_1_40px]" : "w-[40px] flex-none"} ${listing.reviewed && place !== at ? "[&>img]:opacity-72" : ""}`}
-          >
-            {url === null ? (
-              <EmptyThumb className="size-full rounded-[8px]" />
-            ) : (
-              <Thumb url={url} />
-            )}
-          </button>
-        );
-      })}
+      {listings.map((listing, place) => (
+        <ListingThumb
+          key={listing.row}
+          listing={listing}
+          now={place === at}
+          onGo={onGo}
+          className={few ? "min-w-[23px] flex-[0_1_40px]" : "w-[40px] flex-none"}
+          markClass={`border-bg text-[10px] ${few ? "w-[clamp(17px,55%,22px)]" : "w-[20px]"}`}
+        />
+      ))}
     </nav>
   );
 });

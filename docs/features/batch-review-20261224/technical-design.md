@@ -318,8 +318,8 @@ query of its own next to it in `phone/usePhone.ts`.
 
 ### Existing parts it uses
 
-`useModal` for the large view, `PhoneSheet` for the phone's sheets, `sheetHistory.ts` so Back closes
-them, `useMenuDismiss` for the tags panel and the whole batch, `Chip`, `Tip`, `ErrorText`,
+`useModal` for the large view and the whole batch, `PhoneSheet` for the phone's sheets, `sheetHistory.ts` so Back closes
+them, `useMenuDismiss` for the tags panel, `Chip`, `Tip`, `ErrorText`,
 `LoadingLine`, `MutedClip`, `BatchRunStatus`, `startRun`. Look in `components/ui/` before making a part.
 
 ## Edit, and back
