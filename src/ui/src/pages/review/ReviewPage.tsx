@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { type BatchReview, type ReviewListing, reviewQuery } from "../../api/batches";
+import { reviewQuery } from "../../api/batchReview";
+import type { BatchReview, ReviewListing } from "../../api/batches";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
 import { ErrorText } from "../../components/ui/ErrorText";
