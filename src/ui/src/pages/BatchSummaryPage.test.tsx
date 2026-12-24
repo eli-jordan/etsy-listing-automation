@@ -35,6 +35,7 @@ function row(name: string, over: Partial<BatchRow> = {}): BatchRow {
     reviewable: true,
     deleted: false,
     deployable: false,
+    flagged: false,
     lead_picture: null,
     design_backdrop: null,
     design_version: null,

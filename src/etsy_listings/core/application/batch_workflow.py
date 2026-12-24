@@ -313,6 +313,13 @@ def row_proposal(
     return "ready", []
 
 
+def reviewable_row(batch: Batch, row_id: str) -> BatchRow:
+    row = _row(batch, row_id)
+    if not reviewable(row):
+        raise BatchRowNotReviewableError(row.name)
+    return row
+
+
 def _row(batch: Batch, row_id: str) -> BatchRow:
     row = next((r for r in batch.rows if r.id == row_id), None)
     if row is None:

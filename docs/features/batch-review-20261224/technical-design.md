@@ -36,14 +36,17 @@ no caller has to:
 | `BatchStore.unflag(batch, row, image)` | drops the flag, leaves `reviewed` |
 | `BatchStore.review(..., reviewed=True)` | clears `flags` |
 | `BatchStore.mark_deployed(listing)` | clears `flags` as well as setting `reviewed` |
+| `BatchStore.drop_flags(listing, images)` | drops the flags of images that left the listing's gallery |
 | `BatchStore.answer(batch, row, part, answer)` | sets or drops one answer, leaves the rest |
 
-Each of these goes through the batch's lock and refuses a row that isn't `reviewable`, as `review` does.
+Each of these goes through the batch's lock. Those that name a row refuse one that isn't `reviewable`,
+as `review` does.
 A renamed listing keeps its row, so nothing follows a rename. The docstring on `reviewed` says that
 only Mark needs review clears it, and changes with this.
 
 `BatchRowDetail` (`server/api/schemas.py`) extends `BatchRow`, so it must leave `flags` and `setup` out
-(`exclude=True`, as it does `sha256`). It gains `flagged: bool` for the batch page.
+(`exclude=True`, as it does `sha256`). It gains `flagged: bool` for the batch page: true while a flag
+holds the listing back, so a listing whose flagged images all changed is an ordinary one again.
 
 ## Flags against the gallery
 
@@ -52,16 +55,21 @@ out on each read:
 
 | Now | State |
 |---|---|
-| The image isn't in the gallery | left out of the answer, and dropped the next time the row is written |
+| The image isn't in the gallery | left out of the answer |
 | Its version is the one stored | flagged: holds the listing back |
 | Its version is another | changed: the listing waits for Approve, and the answer lists the image as changed |
+
+An edit in the app that takes an image out of the gallery drops its flag then (`change_listing`),
+so an image put back later, under the same id, isn't flagged. A `listing.yaml` edited by hand isn't
+noticed, which is why the answer leaves such flags out as well.
 
 An image's version is its `PictureVersions` value for a mockup or canvas, `layered` when there are
 layers and `scene` when not (`core/application/picture_versions.py`). It changes with everything the
 picture shows and nothing else. For a file it is a digest of `file_version(path)`. Two images with the
 same file ref share a flag.
 
-Flagging an image that isn't in the gallery is a 404. Flagging one that is shared is refused.
+Flagging an image that isn't in the gallery is a 404. Flagging one that is shared is a 409. Taking a
+flag off never fails for the image: one without a flag, or gone, changes nothing.
 
 ## Setup
 

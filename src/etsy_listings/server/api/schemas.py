@@ -647,6 +647,8 @@ class BatchRowDetail(BatchRow):
     deployable: bool = False
     """Whether Deploy reviewed takes this row: reviewed, with changes its
     last apply did not deploy."""
+    flagged: bool = False
+    """The seller flagged one of its images, and that image hasn't changed since."""
     lead_picture: LeadPicture | None = None
     """The listing's first gallery image when open, or ``None`` if it has none."""
     design_backdrop: Literal["light", "dark"] | None = None
@@ -732,6 +734,13 @@ class ReviewImage(ApiModel):
     can't be read."""
 
 
+class ReviewFlag(ApiModel):
+    image: str
+    """The flagged image's ``id``."""
+    changed: bool
+    """The image was changed after it was flagged, so its flag holds nothing back."""
+
+
 class ReviewListing(ApiModel):
     row: str
     """The batch row's id."""
@@ -747,6 +756,8 @@ class ReviewListing(ApiModel):
     blocked: list[ReviewBlocker]
     """For a listing whose file can't be read, the reason; it then has no setup and no images."""
     setup: list[ReviewSetupLine]
+    flags: list[ReviewFlag]
+    """In the order they were put on."""
     images: list[ReviewImage]
     """The whole gallery in its order: the first that isn't a video is what buyers see first."""
     picture_versions: dict[str, PictureVersions]
@@ -779,6 +790,12 @@ class BatchSectionRequest(ApiModel):
 
 class ReviewedRequest(ApiModel):
     reviewed: bool
+
+
+class FlagRequest(ApiModel):
+    image: str
+    """A gallery image's ``id``."""
+    flagged: bool
 
 
 class BatchIndexEntry(ApiModel):

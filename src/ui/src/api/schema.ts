@@ -593,6 +593,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/batches/{batch_id}/rows/{row}/flags": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Flag Image
+     * @description Mark an image as wrong, or take the mark off. A flag takes the listing's approval away, and
+     *     approving it takes its flags off.
+     */
+    put: operations["flag_image_api_batches__batch_id__rows__row__flags_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/batches/{batch_id}/rows/{row}/retry": {
     parameters: {
       query?: never;
@@ -5767,6 +5788,12 @@ export interface components {
       design_version: string | null;
       /** Error */
       error: string | null;
+      /**
+       * Flagged
+       * @description The seller flagged one of its images, and that image hasn't changed since.
+       * @default false
+       */
+      flagged: boolean;
       /** Id */
       id: string;
       /** @description The listing's first gallery image when open, or ``None`` if it has none. */
@@ -8014,6 +8041,16 @@ export interface components {
       kind: "fixed";
       /** Month */
       month: number;
+    };
+    /** FlagRequest */
+    FlagRequest: {
+      /** Flagged */
+      flagged: boolean;
+      /**
+       * Image
+       * @description A gallery image's ``id``.
+       */
+      image: string;
     };
     /** FollowUpItem */
     FollowUpItem: {
@@ -12450,6 +12487,19 @@ export interface components {
       /** Where */
       where: string;
     };
+    /** ReviewFlag */
+    ReviewFlag: {
+      /**
+       * Changed
+       * @description The image was changed after it was flagged, so its flag holds nothing back.
+       */
+      changed: boolean;
+      /**
+       * Image
+       * @description The flagged image's ``id``.
+       */
+      image: string;
+    };
     /** ReviewImage */
     ReviewImage: {
       /** Colour */
@@ -12496,6 +12546,11 @@ export interface components {
        * @description As on a batch row: approved, with changes its last apply did not deploy.
        */
       deployable: boolean;
+      /**
+       * Flags
+       * @description In the order they were put on.
+       */
+      flags: components["schemas"]["ReviewFlag"][];
       /**
        * Images
        * @description The whole gallery in its order: the first that isn't a video is what buyers see first.
@@ -15954,6 +16009,60 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  flag_image_api_batches__batch_id__rows__row__flags_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        row: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FlagRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewListing"];
+        };
+      };
+      /** @description No such batch, row or image */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The row has no listing to review, or this can't be done to it */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing can't be read, or not be so written */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };

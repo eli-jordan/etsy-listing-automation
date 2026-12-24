@@ -1,18 +1,19 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Container, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from operator import attrgetter
 from pathlib import PurePosixPath
 from typing import Any, Literal, get_args
 
+from etsy_listings.core.batches.records import ImageFlag, SetupPart
 from etsy_listings.core.config.description import DescriptionConfig
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate, TemplateDescriptionConfig
 from etsy_listings.core.config.media import MediaEntry, TemplateMediaEntry, media_kind
 from etsy_listings.core.config.money import Money
 
-SetupPart = Literal["garment", "description", "pricing"]
 SETUP_PARTS: tuple[SetupPart, ...] = get_args(SetupPart)
 
 ImageKind = Literal["photo", "video", "colour", "shared"]
@@ -45,6 +46,24 @@ def image_kinds(
     listing, ``matrices`` the mockup templates with a photo for each colour."""
     tiles = listing.etsy.variation_images or _colour_template(listing, matrices)
     return [_kind(entry, shared, tiles) for entry in listing.media]
+
+
+@dataclass(frozen=True)
+class FlaggedImage:
+    image: str
+    changed: bool
+    """Its picture is another than the one flagged, so the flag holds nothing back."""
+
+
+def flagged_images(
+    flags: Iterable[ImageFlag], versions: Mapping[str, str | None]
+) -> list[FlaggedImage]:
+    """``versions``: the pictures of the images still in the gallery."""
+    return [
+        FlaggedImage(flag.image, changed=versions[flag.image] != flag.version)
+        for flag in flags
+        if flag.image in versions
+    ]
 
 
 def _colour_template(listing: Listing, matrices: Container[str]) -> str | None:

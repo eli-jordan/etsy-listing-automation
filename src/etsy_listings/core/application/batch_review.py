@@ -6,21 +6,31 @@ from typing import Literal
 
 import yaml
 
-from etsy_listings.core.application.batch_workflow import deployable, read_batch
+from etsy_listings.core.application.batch_workflow import deployable, read_batch, reviewable_row
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.listing_reads import (
     ListingView,
     PricedSize,
+    image_versions,
     pricing_summary,
     read_listing,
 )
 from etsy_listings.core.application.picture_versions import PictureVersions
-from etsy_listings.core.batches import Batch, BatchRow, BatchStore, drafting, reviewable
+from etsy_listings.core.batches import (
+    Batch,
+    BatchRow,
+    BatchStore,
+    SetupPart,
+    drafting,
+    has_listing,
+    reviewable,
+)
 from etsy_listings.core.batches.reviewing import (
     SETUP_PARTS,
+    FlaggedImage,
     ImageKind,
-    SetupPart,
     description_name,
+    flagged_images,
     image_kinds,
     price_range,
     pricing_name,
@@ -99,6 +109,7 @@ class ReviewListing:
     on_etsy: bool
     blocked: list[Blocker]
     setup: list[SetupLine]
+    flags: list[FlaggedImage]
     images: list[ReviewImage]
     picture_versions: dict[str, PictureVersions]
 
@@ -140,6 +151,39 @@ def review_batch(
         setup=reading.setup,
         listings=[reading.listing(row) for row in batch.rows if reviewable(row)],
     )
+
+
+def review_row(
+    workspace: Workspace,
+    batches: BatchStore,
+    batch_id: str,
+    row_id: str,
+    *,
+    etsy_states: EtsyStates,
+) -> ReviewListing:
+    batch = read_batch(workspace, batches, batch_id)
+    return _Reading(workspace, batch, etsy_states).listing(reviewable_row(batch, row_id))
+
+
+def is_flagged(workspace: Workspace, facts: WorkspaceFacts, row: BatchRow) -> bool:
+    """Whether a flag holds the row's listing back."""
+    if not row.flags or not has_listing(row):
+        return False
+    try:
+        listing = workspace.load_listing(row.name)
+        flags = _flags(workspace, facts, row, listing)
+    except _UNREADABLE:
+        return False
+    return any(not flag.changed for flag in flags)
+
+
+def _flags(
+    workspace: Workspace, facts: WorkspaceFacts, row: BatchRow, listing: Listing
+) -> list[FlaggedImage]:
+    if not row.flags:
+        return []
+    images = {flag.image for flag in row.flags}
+    return flagged_images(row.flags, image_versions(workspace, facts, listing, row.name, images))
 
 
 class _Reading:
@@ -225,6 +269,7 @@ class _Reading:
                 if issue.severity == "block"
             ],
             setup=self._setup(view),
+            flags=_flags(self._workspace, self._facts, row, view.listing),
             images=self._images(view.listing),
             picture_versions=view.pictures,
         )
@@ -251,6 +296,7 @@ class _Reading:
             on_etsy=False,
             blocked=[Blocker(part, layout.LISTING_FILE, message)],
             setup=[],
+            flags=[],
             images=[],
             picture_versions={},
         )

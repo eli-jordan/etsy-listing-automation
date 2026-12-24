@@ -94,6 +94,13 @@ class BatchRowNotReviewableError(ConflictError, ValueError):
         self.name = name
 
 
+class SharedImageFlagError(ConflictError, ValueError):
+    def __init__(self) -> None:
+        super().__init__(
+            "Every listing in the batch has this image, so it can't be flagged on one of them"
+        )
+
+
 class NothingToDeployError(ConflictError, ValueError):
     def __init__(self, label: str) -> None:
         super().__init__(f"{label} has no reviewed listings with changes to deploy")

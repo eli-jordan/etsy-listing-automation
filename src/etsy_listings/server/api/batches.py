@@ -10,16 +10,19 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from etsy_listings.core.application import batch_review, batch_staging, batch_workflow
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
+from etsy_listings.core.application.batch_review_edits import ReviewedRow
 from etsy_listings.core.application.batch_workflow import RecentBatch
+from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
 from etsy_listings.core.application.listing_reads import design_file_version, listing_lead_picture
+from etsy_listings.core.application.refusals import InvalidDocumentEditError
 from etsy_listings.core.batches import (
     Batch,
     BatchRecords,
@@ -37,7 +40,12 @@ from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.etsystate import CachedStates, remembered_states
-from etsy_listings.server.api.refusal_status import StagingRefusal
+from etsy_listings.server.api.refusal_status import (
+    SaveRefusal,
+    StagingRefusal,
+    refusals,
+    save_refused,
+)
 from etsy_listings.server.api.schemas import (
     BatchDetail,
     BatchIndexEntry,
@@ -45,10 +53,12 @@ from etsy_listings.server.api.schemas import (
     BatchReview,
     BatchRowDetail,
     BatchSectionRequest,
+    FlagRequest,
     LeadPicture,
     ListingBatch,
     PictureVersions,
     ReviewedRequest,
+    ReviewListing,
     StagingDetail,
     StagingPatch,
     WorkflowStep,
@@ -133,6 +143,7 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
                     "stale_reasons": stale,
                     "reviewable": reviewable(row),
                     "deployable": batch_workflow.deployable(workspace, row),
+                    "flagged": batch_review.is_flagged(workspace, facts, row),
                     "lead_picture": _lead_picture(workspace, facts, row),
                     "design_backdrop": backdrop,
                     "design_version": design_version,
@@ -279,13 +290,11 @@ def get_batch(request: Request, batch_id: str) -> BatchDetail:
 def review_batch(request: Request, batch_id: str) -> BatchReview:
     """The whole batch, for going from listing to listing without another read. Etsy is never
     asked: a state nobody has read yet counts as not published."""
-    workspace = app_state.workspace(request)
-    states = CachedStates(workspace.cache_db_file())
     review = batch_review.review_batch(
-        workspace,
+        app_state.workspace(request),
         _batch_store(request),
         batch_id,
-        etsy_states=lambda ids: remembered_states(workspace.root, ids, states),
+        etsy_states=_known_states(request),
     )
     # sorted() keeps the batch's order: the listings still waiting, then the approved ones.
     shown = sorted(review.listings, key=lambda listing: listing.reviewed)
@@ -320,6 +329,13 @@ def _records(request: Request) -> BatchRecords:
 
 def _batch_store(request: Request) -> BatchStore:
     return app_state.services(request).batch_store
+
+
+def _known_states(request: Request) -> EtsyStates:
+    """Without asking Etsy."""
+    workspace = app_state.workspace(request)
+    states = CachedStates(workspace.cache_db_file())
+    return lambda ids: remembered_states(workspace.root, ids, states)
 
 
 _BATCH_ACTIONS: dict[str, tuple[Callable[..., Batch], Callable[[Request], object], str]] = {
@@ -439,6 +455,49 @@ def set_reviewed(request: Request, batch_id: str, row: str, body: ReviewedReques
         reviewed=body.reviewed,
     )
     return _batch_detail(request, batch)
+
+
+_REVIEW_WRITE: dict[int | str, dict[str, Any]] = {
+    **refusals(
+        {
+            404: "No such batch, row or image",
+            409: "The row has no listing to review, or this can't be done to it",
+        }
+    ),
+    422: {"model": SaveRefusal, "description": "The listing can't be read, or not be so written"},
+}
+
+
+def _review_write(
+    request: Request, batch_id: str, row: str, write: Callable[[ReviewedRow], None]
+) -> ReviewListing | JSONResponse:
+    workspace, batches = app_state.workspace(request), _batch_store(request)
+    try:
+        write(ReviewedRow(workspace, batches, batch_id, row))
+    except InvalidDocumentEditError as exc:
+        return save_refused(exc, {})
+    listing = batch_review.review_row(
+        workspace, batches, batch_id, row, etsy_states=_known_states(request)
+    )
+    return from_object(ReviewListing, listing)
+
+
+@router.put(
+    "/api/batches/{batch_id}/rows/{row}/flags",
+    response_model=ReviewListing,
+    responses=_REVIEW_WRITE,
+)
+def flag_image(
+    request: Request, batch_id: str, row: str, body: FlagRequest
+) -> ReviewListing | JSONResponse:
+    """Mark an image as wrong, or take the mark off. A flag takes the listing's approval away, and
+    approving it takes its flags off."""
+
+    def write(reviewed: ReviewedRow) -> None:
+        change = reviewed.flag if body.flagged else reviewed.unflag
+        change(body.image)
+
+    return _review_write(request, batch_id, row, write)
 
 
 @router.get("/api/listings/{name}/batch", response_model=ListingBatch | None)
