@@ -46,9 +46,14 @@ SCROLLS = """() => [...document.querySelectorAll('main, main *')].filter(el => {
     || (/auto|scroll/.test(overflowX) && el.scrollWidth > el.clientWidth);
 }).map(el => el.getAttribute('aria-label') ?? el.className)"""
 
-CUT = """() => [...document.querySelectorAll('main header li span')]
-  .filter(el => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth)
-  .map(el => el.textContent)"""
+CUT = """() => [...document.querySelectorAll('main header li .truncate')].filter(el => {
+  // Half a pixel too little is an ellipsis too, and scrollWidth is in whole ones.
+  const whole = el.parentElement.appendChild(el.cloneNode(true));
+  whole.style.cssText = 'position: absolute; width: max-content';
+  const needs = whole.getBoundingClientRect().width;
+  whole.remove();
+  return needs > el.getBoundingClientRect().width + 0.05;
+}).map(el => el.textContent)"""
 
 IS_CUT = "el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1"
 

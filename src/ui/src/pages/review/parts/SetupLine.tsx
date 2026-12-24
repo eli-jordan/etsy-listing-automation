@@ -63,7 +63,7 @@ function Part({ line }: { line: ReviewSetupLine }) {
 }
 
 const OPEN =
-  "-mx-[4px] rounded-pill px-[8px] font-bold text-warning-ink bg-[color-mix(in_srgb,var(--color-warning)_22%,var(--color-neutral-100))]";
+  "-mx-[4px] rounded-pill px-[8px] max-[1360px]:px-[7px] font-bold text-warning-ink bg-[color-mix(in_srgb,var(--color-warning)_22%,var(--color-neutral-100))]";
 /** Open, it has the look of its place. */
 const PRESSED =
   "flex min-w-0 cursor-pointer items-center gap-[6px] rounded-pill border-0 py-0 text-[length:inherit] leading-[inherit] font-[inherit] [font-weight:inherit] max-[1360px]:gap-[5px]";
