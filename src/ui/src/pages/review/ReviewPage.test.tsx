@@ -54,6 +54,25 @@ describe("the review's addresses", () => {
     expect(within(large()).getByRole("img", { name: "Folded, Crimson" })).toBeInTheDocument();
   });
 
+  it("open a listing at what is flagged on it, which the batch page can't name", async () => {
+    const flags = [
+      { image: "woman-at-a-cafe-ivory", changed: true },
+      { image: "folded-crimson", changed: false },
+    ];
+    serveReview(() => review([reviewListing("moth", { flags }), reviewListing("rain")]));
+    const page = open("/row-moth?flagged=1");
+    await waitFor(() => expect(title("moth")).toBeInTheDocument());
+    expect(within(large()).getByRole("img", { name: "Folded, Crimson" })).toBeInTheDocument();
+    expect(page.router.state.location.search).toBe("?image=folded-crimson");
+  });
+
+  it("open a listing whose flag is gone meanwhile at its first image", async () => {
+    serveReview(() => review(three()));
+    const page = open("/row-rain?flagged=1");
+    await waitFor(() => expect(title("rain")).toBeInTheDocument());
+    expect(page.router.state.location.search).toBe("");
+  });
+
   it("say when there is no such batch, with the way to the others", async () => {
     serveReview(() => review([]));
     renderAt("/batches/autumn/review", { "/batches/:id/review/:row?": <ReviewPage /> });

@@ -547,6 +547,56 @@ describe("BatchSummaryPage, a created listing's name", () => {
   });
 });
 
+describe("BatchSummaryPage, the review", () => {
+  const review = () => screen.queryByRole("link", { name: /^Review/ });
+  const deploy = () => screen.getByRole("button", { name: /^Deploy reviewed/ });
+
+  async function withRows(...rows: BatchRow[]) {
+    batches.getBatch.mockResolvedValue(batch(rows, { status: "in_review" }));
+    renderPage();
+    await screen.findByRole("table");
+  }
+
+  it("opens from the page's first button, which says how many listings are left", async () => {
+    await withRows(
+      row("night-hike-club", { reviewed: true, deployable: true }),
+      row("lake-loop"),
+      row("after-rain-trail-2", { flagged: true }),
+      row("pine-ridge-run", { ai: "queued", reviewable: false }),
+    );
+    expect(review()).toHaveTextContent("Review 2 listings");
+    expect(review()).toHaveAttribute("href", "/batches/b1/review");
+    expect(review()).toHaveClass("btn-primary");
+    expect(deploy()).toHaveClass("btn-secondary");
+  });
+
+  it("counts one listing as one", async () => {
+    await withRows(row("lake-loop"));
+    expect(review()).toHaveTextContent("Review 1 listing");
+  });
+
+  it("steps back for the deploy once none is left", async () => {
+    await withRows(row("night-hike-club", { reviewed: true, deployable: true }));
+    expect(review()).toHaveTextContent(/^Review$/);
+    expect(review()).toHaveClass("btn-secondary");
+    expect(deploy()).toHaveClass("btn-primary");
+  });
+
+  it("isn't offered while there is nothing to review", async () => {
+    await withRows(row("pine-ridge-run", { ai: "queued", reviewable: false }));
+    expect(review()).toBeNull();
+    expect(deploy()).toHaveClass("btn-primary");
+  });
+
+  it("opens at the flagged image from a listing's chip", async () => {
+    await withRows(row("night-hike-club", { flagged: true }));
+    expect(screen.getByRole("link", { name: "Flagged" })).toHaveAttribute(
+      "href",
+      "/batches/b1/review/night-hike-club?flagged=1",
+    );
+  });
+});
+
 describe("BatchSummaryPage, adding designs", () => {
   afterEach(() => vi.unstubAllGlobals());
 

@@ -32,11 +32,14 @@ export function BatchDeployButton({
   deployable,
   onError,
   compact = false,
+  isNext = true,
 }: {
   batchId: string;
   deployable: number;
   onError: (message: string) => void;
   compact?: boolean;
+  /** It is what comes next on its page, and so the filled one. */
+  isNext?: boolean;
 }) {
   const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
@@ -56,7 +59,7 @@ export function BatchDeployButton({
   return (
     <button
       type="button"
-      className={`btn btn-primary ${compact ? "min-h-[44px] rounded-pill whitespace-nowrap" : ""}`}
+      className={`btn ${isNext ? "btn-primary" : "btn-secondary"} ${compact ? "min-h-[44px] rounded-pill whitespace-nowrap" : ""}`}
       disabled={deployable === 0 || starting}
       title={deployable === 0 ? "No reviewed listings have changes to deploy" : undefined}
       aria-label={`Deploy reviewed (${deployable})`}

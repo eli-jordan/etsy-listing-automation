@@ -268,7 +268,7 @@ one the page then shows. `usePicture` follows one picture's loading, failing, *R
 | Address | Shows |
 |---|---|
 | `/batches/:id/review` | replaces itself with the first waiting listing, or the last screen |
-| `/batches/:id/review/:row` | one listing. `?image=<id>` has that image at the left, `?write=title` or `?write=lead` the cursor in that field |
+| `/batches/:id/review/:row` | one listing. `?image=<id>` has that image at the left, `?write=title` or `?write=lead` the cursor in that field. `?flagged=1`, which the batch page's chip has, replaces itself with the flagged image's |
 | `/batches/:id/review/end` | the last screen |
 
 A row's id is 16 hex characters, so `end` can't be one. Going from listing to listing replaces the
