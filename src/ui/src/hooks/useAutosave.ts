@@ -34,7 +34,7 @@ export interface UseAutosave
     AutosaveView,
     Pick<
       ListingAutosave,
-      "update" | "adopt" | "refresh" | "loadGallery" | "flush" | "commitName"
+      "update" | "adopt" | "refresh" | "loadGallery" | "flush" | "commitName" | "snapshot"
     > {}
 
 export function useAutosave(
@@ -62,5 +62,6 @@ export function useAutosave(
     loadGallery: autosave.loadGallery,
     flush: autosave.flush,
     commitName: autosave.commitName,
+    snapshot: autosave.snapshot,
   };
 }

@@ -353,22 +353,32 @@ them, `Chip`, `Tip`, `ErrorText`,
 ## Edit, and back
 
 The editor learns a second place to go back to. `?review=<batch>/<row>` is read where `?batch=` is
-(`ListingEditorPage.tsx`), and `&end=1` means the last screen. The crumb reads *Back to review* and
-saves first, as *Back to batch* does.
+(`ListingEditorPage.tsx`), and wins over it. `&image=<id>` is the image to come back to, and `&end=1`
+means the last screen. The crumb reads *Back to review*. `pages/editor/wayBack.ts` reads all of them.
 
 | From | Goes to |
 |---|---|
-| *Edit*, laptop | `/listings/:name/images?image=<id>&review=…`: the Images tab with that image shown |
-| *Edit*, phone | `/listings/:name/images/:entryId?review=…`: the image's page |
-| *Full editor* | `/listings/:name?review=…` |
+| *Edit*, laptop | `/listings/:name/images?review=…&image=<id>`: the Images tab with that image shown |
+| *Edit*, phone | `/listings/:name/images/:entryId?review=…&image=<id>`: the image's page, whose back goes to the review |
+| *Full editor* | `/listings/:name?review=…&image=<id>` |
 
 The Images tab remembers the image it shows by `useViewState(scope, "focus")`; `?image=` sets it when
-the page opens. Three places rebuild an address and lose what follows the `?`, and must keep it:
-`close` in `useImageEditorRoute.tsx`, and `pagePath` and `close` in `phone/phoneAddress.ts`.
+the page opens, once for a visit, so a reload keeps what the seller pointed at since. Every place that
+rebuilds an address inside the editor keeps these parameters and `batch` (`keptSearch`): the image
+editor's open, switch and close in `useImageEditorRoute.tsx`, the image pages in
+`phone/phoneAddress.ts`, a rename in `ListingEditorPage.tsx`, and the way through the graphic
+component editor and back (`ImageEditorDialog.tsx`, `ComponentEditorDialog.tsx`).
 
-The way back is `/batches/:id/review/:row?image=<id>`. The review reads its answer again when it
-mounts. The editor's saves have reached the server by then, so the picture has a new version and a
-new address.
+Every way to the review saves first and stays when that fails, the browser's Back too
+(`ReviewLeaving.tsx`). *Back to batch* saves in its press only, as before. A router asks one blocker, so
+while the image editor or a phone's Layers card holds the ways out, it asks for the page as well
+(`hooks/leavingPage.ts`).
+
+The way back is `/batches/:id/review/:row?image=<id>`, or `/batches/:id/review/end`. *Edit* first puts
+the image in the review's own address, so the browser's Back finds it as well. The review reads its
+answer again when it mounts, and until that comes it shows the one it had. So the editor, once
+saved, writes the listing's picture versions into that answer: a changed picture has a new address and
+shows as loading, and everything else is there at once.
 
 ## The batch page
 

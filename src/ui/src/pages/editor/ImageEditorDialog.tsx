@@ -14,6 +14,7 @@ import { isEditable, useLayerCounts } from "./entryLayers";
 import { type EditedImage, type KeptEdits, useImageEditor, useEditableImage } from "./imageLayers";
 import { type LoadedLayers, useImageLayers, useLayerContext } from "./imageReads";
 import { EntrySample, type EntrySampleProps } from "./SampleSelect";
+import { keptSearch } from "./wayBack";
 import { usePageUsable } from "../../telemetry/usable";
 
 const INSETS: Insets = { left: 112, right: 384, top: 64, bottom: 136 };
@@ -128,7 +129,9 @@ function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
   const editComponent = async (id: string, copy: string) => {
     const { written } = await editor.flush();
     if (!written || editor.snapshot().status.kind === "conflict") return;
-    const query = new URLSearchParams({ from: `${detail.name}/${entry.id}`, selected: copy });
+    const query = new URLSearchParams(keptSearch(params.toString()));
+    query.set("from", `${detail.name}/${entry.id}`);
+    query.set("selected", copy);
     navigate(`/graphic-components/${encodeURIComponent(id)}?${query.toString()}`);
   };
 

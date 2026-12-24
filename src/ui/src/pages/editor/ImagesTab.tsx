@@ -18,7 +18,14 @@ import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
 import { useIsPhone } from "../../phone/usePhone";
 import { useData } from "../../shell/query";
-import { isBoolean, isNullableNumber, useViewState, viewScope } from "./editorView";
+import {
+  isBoolean,
+  isNullableNumber,
+  isNullableString,
+  useViewState,
+  type ViewScope,
+  viewScope,
+} from "./editorView";
 import {
   type Focus,
   type FocusRef,
@@ -54,6 +61,15 @@ interface Props {
   pageEdits?: ImagePageEdits;
   /** The listing's gallery as the editor's shell built it; the tab builds its own without. */
   gallery?: Gallery;
+  /** The image the address opened the tab on. */
+  opensOn?: Opening | null;
+}
+
+/** An image to point at, by entry id, and the visit that asked for it: a reload is the same
+ * visit, and leaves what was pointed at since alone. */
+interface Opening {
+  image: string;
+  visit: string;
 }
 
 /** A draft and an unsaved listing template (one with `copies`) have no
@@ -94,6 +110,7 @@ function Images({
   onEdit,
   pageEdits,
   gallery,
+  opensOn = null,
 }: Props & { gallery: Gallery }) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
@@ -124,6 +141,11 @@ function Images({
     isNullableNumber,
   );
   const [actualSize, setActualSize] = useViewState(scope, "actual-size", false, isBoolean);
+
+  useOpening(scope, opensOn, (image) => {
+    const entry = detail.media.find((each) => typeof each === "object" && each.id === image);
+    if (entry !== undefined) setRemembered(entryFocus(entry));
+  });
 
   function pointAt(next: Focus) {
     setPointed(next);
@@ -294,6 +316,17 @@ function Images({
       )}
     </div>
   );
+}
+
+/** Calls `show` as the tab first renders, unless this visit has had it. */
+function useOpening(scope: ViewScope, opensOn: Opening | null, show: (image: string) => void) {
+  const [visit, setVisit] = useViewState(scope, "opened", null, isNullableString);
+  const [isOpen, setIsOpen] = useState(false);
+  if (isOpen) return;
+  setIsOpen(true);
+  if (opensOn === null || opensOn.visit === visit) return;
+  setVisit(opensOn.visit);
+  show(opensOn.image);
 }
 
 /** The tile preview already in the reel's cache, shown behind the stage while the full image loads. */

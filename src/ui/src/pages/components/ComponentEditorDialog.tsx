@@ -9,6 +9,7 @@ import { EditorDialog } from "../../layers/editor/EditorDialog";
 import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
 import { LayerEditor } from "../../layers/editor/store";
 import { loadFailure, useEditorDoc } from "../../shell/query";
+import { keptSearch } from "../editor/wayBack";
 import { PreviewOn } from "./PreviewOn";
 import { ComponentDocument } from "./componentFiles";
 import { usePreviewImage } from "./usePreviewImage";
@@ -24,9 +25,14 @@ function useWayBack() {
   const from = params.get("from") ?? "";
   const [listing, entry] = from.split("/").map(encodeURIComponent);
   const selected = params.get("selected");
-  const query = selected ? `?selected=${encodeURIComponent(selected)}` : "";
-  const to = listing && entry ? `/listings/${listing}/images/${entry}${query}` : undefined;
-  return { from, back: () => navigate(to ?? "/graphic-components", { replace: to !== undefined }) };
+  const query = new URLSearchParams(keptSearch(params.toString()));
+  if (selected) query.set("selected", selected);
+  const to = listing &&
+    entry && {
+      pathname: `/listings/${listing}/images/${entry}`,
+      search: query.toString(),
+    };
+  return { from, back: () => navigate(to || "/graphic-components", { replace: Boolean(to) }) };
 }
 
 export function ComponentEditorDialog({ id }: { id: string }) {
