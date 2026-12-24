@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { image, passes, picturesCome, reviewListing } from "../../test/review";
+import { AT_ONCE, image, passes, picturesCome, reviewListing } from "../../test/review";
 import { openReview, press } from "../../test/reviewPage";
 
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
@@ -108,7 +108,7 @@ describe("a picture drawn larger than its pixels", () => {
       this: HTMLImageElement,
     ) {
       const isWhole = /scene-preview\?(?!.*scale=)/.test(this.src);
-      return isWhole ? new Promise((done) => come.push(done)) : Promise.resolve();
+      return isWhole ? new Promise((done) => come.push(done)) : AT_ONCE;
     });
   });
   afterEach(() => {
