@@ -7,7 +7,7 @@ export const MOST_HELD = 8;
 class HeldPictures {
   private readonly held = new Map<string, HTMLImageElement>();
   private waiting: string[] = [];
-  private loading = 0;
+  private readonly loading = new Set<HTMLImageElement>();
   private onDone = () => {};
 
   /** `onDone` once every one has loaded or failed, unless others are held before then. */
@@ -16,28 +16,28 @@ class HeldPictures {
     for (const [url, picture] of this.held) {
       if (urls.includes(url)) continue;
       this.held.delete(url);
-      // Ends its load, if it is still on its way.
+      // Ends its load, if it is still on its way, and then Chromium never settles its decoding.
       picture.src = "";
+      this.loading.delete(picture);
     }
     this.waiting = urls.filter((url) => !this.held.has(url));
     this.loadNext();
   }
 
   private loadNext() {
-    while (this.loading < PRELOAD_CONCURRENCY) {
+    while (this.loading.size < PRELOAD_CONCURRENCY) {
       const url = this.waiting.shift();
       if (url === undefined) {
-        if (this.loading === 0) this.onDone();
+        if (this.loading.size === 0) this.onDone();
         return;
       }
       const picture = new Image();
       picture.fetchPriority = "low";
       picture.src = url;
       this.held.set(url, picture);
-      this.loading += 1;
+      this.loading.add(picture);
       const settled = () => {
-        this.loading -= 1;
-        this.loadNext();
+        if (this.loading.delete(picture)) this.loadNext();
       };
       picture.decode().then(settled, settled);
     }

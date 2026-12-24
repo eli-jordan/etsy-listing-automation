@@ -2,7 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOST_HELD, useHeldPictures } from "./useHeldPictures";
 
-/** Pictures whose decoding the test settles by hand. */
+/** Pictures whose decoding the test settles by hand. As in Chromium, one whose address is taken away
+ * while it loads never does. */
 let asked: string[];
 let decoding: Map<string, { done: () => void; fail: () => void }>;
 
@@ -13,7 +14,6 @@ class FakePicture {
     return this.address;
   }
   set src(address: string) {
-    if (this.address) decoding.get(this.address)?.fail();
     this.address = address;
     if (address) asked.push(address);
   }
@@ -60,7 +60,6 @@ describe("useHeldPictures", () => {
     expect(asked).toEqual(["/a", "/b", "/c"]);
 
     rerender({ urls: ["/a", "/b"] });
-    await settle("/c", "fail");
     expect(asked).toEqual(["/a", "/b", "/c", "/a"]);
   });
 
@@ -71,6 +70,13 @@ describe("useHeldPictures", () => {
     await act(async () => {});
 
     expect(asked).toEqual(["/a", "/b", "/x", "/y"]);
+  });
+
+  it("still loads two at a time when one it let go of settles after all", async () => {
+    const { rerender } = hold(["/a", "/b"]);
+    rerender({ urls: ["/w", "/x", "/y", "/z"] });
+    await settle("/a", "fail");
+    expect(asked).toEqual(["/a", "/b", "/w", "/x"]);
   });
 
   it("holds a few at most", async () => {
