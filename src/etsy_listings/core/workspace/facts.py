@@ -58,6 +58,16 @@ _PROBES: BoundedCache[tuple[str, tuple[int | str, ...]], VideoFacts | ProbeFailu
 """(path, file version) -> its probe."""
 
 
+SceneFiles = tuple[tuple[int | str, ...] | None, ...]
+
+
+def _version_if_there(path: Path) -> tuple[int | str, ...] | None:
+    try:
+        return file_version(path)
+    except OSError:
+        return None
+
+
 class WorkspaceFacts:
     def __init__(
         self,
@@ -73,12 +83,26 @@ class WorkspaceFacts:
         self.templates_token = templates_token
         self._profiles: dict[str, GarmentProfile | None] = {}
         self._probes: dict[Path, VideoFacts | ProbeFailure] = {}
+        self._scene_files: dict[tuple[str, str | None], SceneFiles] = {}
         self._settings: Settings | SettingsProblem | None = None
 
     def settings(self) -> Settings | SettingsProblem:
         if self._settings is None:
             self._settings = self._workspace.settings_or_problem()
         return self._settings
+
+    def scene_files(self, template: str, colour: str | None) -> SceneFiles:
+        """The versions of the files a template's bare scene is drawn from: its settings, its maps
+        and its photo."""
+        scene = template, colour
+        if scene not in self._scene_files:
+            workspace = self._workspace
+            self._scene_files[scene] = (
+                _version_if_there(workspace.template_config_file(template)),
+                _version_if_there(workspace.template_map_current(template)),
+                _version_if_there(workspace.scene_photo(template, colour).path),
+            )
+        return self._scene_files[scene]
 
     @classmethod
     @timed("facts.gather")

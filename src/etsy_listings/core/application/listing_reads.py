@@ -8,7 +8,7 @@ from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 from typing import Any, Protocol
 from weakref import WeakKeyDictionary
@@ -251,15 +251,17 @@ def _artwork(
     tones = profile.tones if profile is not None else {}
     listing_dir = workspace.listing_dir(name)
 
-    def artwork(colour: str | None) -> Path | None:
-        resolution = resolve(listing.design, colour, tones)
-        if not isinstance(resolution, Resolved):
-            return None
+    @cache
+    def file(ref: str) -> Path | None:
         try:
-            path = workspace.resolve_ref(resolution.ref, listing_dir=listing_dir)
+            path = workspace.resolve_ref(ref, listing_dir=listing_dir)
         except InvalidRefError:
             return None
         return path if path.is_file() else None
+
+    def artwork(colour: str | None) -> Path | None:
+        resolution = resolve(listing.design, colour, tones)
+        return file(resolution.ref) if isinstance(resolution, Resolved) else None
 
     return artwork
 
@@ -1086,9 +1088,8 @@ def _pictures(  # noqa: PLR0913 -- optional entry slice avoids computing unused 
         else list(entries)
     )
     return picture_versions(
-        workspace,
         selected,
-        PictureInputs(facts.templates, printed, partial(layer_boxes, listing.template_positions)),
+        PictureInputs(facts, printed, partial(layer_boxes, listing.template_positions)),
         layers,
     )
 
