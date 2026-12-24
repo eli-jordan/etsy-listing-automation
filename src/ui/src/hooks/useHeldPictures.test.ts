@@ -27,8 +27,10 @@ class FakePicture {
 const settle = (url: string, how: "done" | "fail" = "done") =>
   act(async () => decoding.get(url)?.[how]());
 
-function hold(urls: string[]) {
-  return renderHook((props) => useHeldPictures(props.urls), { initialProps: { urls } });
+function hold(urls: string[], most?: number) {
+  return renderHook((props: { urls: string[] | null }) => useHeldPictures(props.urls, most), {
+    initialProps: { urls: urls as string[] | null },
+  });
 }
 
 beforeEach(() => {
@@ -78,5 +80,25 @@ describe("useHeldPictures", () => {
     for (const url of urls) await settle(url);
 
     expect(asked).toEqual(urls.slice(0, MOST_HELD));
+  });
+
+  it("holds as many as a page with small ones asks for", async () => {
+    const urls = Array.from({ length: 14 }, (_, n) => `/${n}`);
+    hold(urls, 12);
+
+    for (const url of urls) await settle(url);
+
+    expect(asked).toEqual(urls.slice(0, 12));
+  });
+
+  it("leaves everything as it is while the page can't say what comes next", async () => {
+    const { rerender } = hold(["/a", "/b", "/c"]);
+    await settle("/a");
+    rerender({ urls: null });
+    await settle("/b");
+    await settle("/c");
+
+    rerender({ urls: ["/a", "/b", "/c"] });
+    expect(asked).toEqual(["/a", "/b", "/c"]);
   });
 });

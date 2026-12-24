@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { PRELOAD_CONCURRENCY } from "./usePreloadedPictures";
 
-/** About 25 MB decoded, at 900 px each. */
+/** About 25 MB decoded, at 900 px each: what a page holds unless it says otherwise. */
 export const MOST_HELD = 8;
 
 class HeldPictures {
@@ -41,10 +41,13 @@ class HeldPictures {
 /** Keeps pictures the page may show next decoded, so showing one asks the server for nothing: one
  * that is only in the browser's cache is checked with the server when its answer said `no-cache`,
  * as every mockup's does. Loads them in order, a few at a time, and lets go of those no longer
- * given. No page waits for them, and timings leave them out: they are in no document. */
-export function useHeldPictures(urls: readonly string[]): void {
+ * given; `null` leaves them as they are. No page waits for them, and timings leave them out: they
+ * are in no document. */
+export function useHeldPictures(urls: readonly string[] | null, most = MOST_HELD): void {
   const [pictures] = useState(() => new HeldPictures());
-  const key = urls.slice(0, MOST_HELD).join("\n");
-  useEffect(() => pictures.hold(key === "" ? [] : key.split("\n")), [pictures, key]);
+  const key = urls?.slice(0, most).join("\n") ?? null;
+  useEffect(() => {
+    if (key !== null) pictures.hold(key === "" ? [] : key.split("\n"));
+  }, [pictures, key]);
   useEffect(() => () => pictures.hold([]), [pictures]);
 }
