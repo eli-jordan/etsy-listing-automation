@@ -171,7 +171,14 @@ def kind_lock(workspace: Workspace, name: str, kind: ListingKind) -> str | None:
     return _kind_lock_from(Lockfile.read(workspace.lock_file(name)), kind)
 
 
-def read_listing(workspace: Workspace, name: str, *, etsy_states: EtsyStates) -> ListingView:
+def read_listing(
+    workspace: Workspace,
+    name: str,
+    *,
+    etsy_states: EtsyStates,
+    facts: WorkspaceFacts | None = None,
+) -> ListingView:
+    """``facts``: already gathered, for a caller that reads many listings."""
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
     listing = workspace.load_listing(name)
@@ -181,7 +188,7 @@ def read_listing(workspace: Workspace, name: str, *, etsy_states: EtsyStates) ->
     published = is_live_etsy_state(etsy_state)
     view = _describe(
         workspace,
-        WorkspaceFacts.gather(workspace),
+        facts if facts is not None else WorkspaceFacts.gather(workspace),
         listing,
         _ListingContext(
             name=name,

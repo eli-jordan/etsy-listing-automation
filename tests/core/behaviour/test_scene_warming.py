@@ -161,6 +161,36 @@ def test_a_listing_requested_twice_while_queued_is_warmed_once(workspace: Worksp
     assert recorder.calls == [(FIXTURE_LISTING, "flat-lay-01", "moss")]
 
 
+def test_listings_about_to_be_looked_at_go_ahead_and_leave_the_one_in_hand_alone(
+    workspace: Workspace,
+) -> None:
+    """A page that asks again while its first listing is being drawn doesn't start it over."""
+    recorder = Recorder()
+    entered, release = threading.Event(), threading.Event()
+
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
+        recorder(workspace, name, template, colour, _sample)
+        entered.set()
+        assert release.wait(WAIT)
+
+    scenes = _scenes(("flat-lay-01", "black"), ("flat-lay-01", "ivory"))
+    warmer = SceneWarmer(workspace, scenes=scenes, warm=warm)
+    warmer.request("shown")
+    warmer.request("saved")
+    warmer.start()
+    try:
+        assert entered.wait(WAIT)
+        warmer.request_ahead(["shown", "next", "after"])
+        warmer.request_ahead(["shown", "next", "after"])
+        release.set()
+        assert warmer.wait_idle(timeout=WAIT)
+    finally:
+        warmer.stop()
+
+    drawn = [name for name, *_ in recorder.calls]
+    assert drawn == ["shown"] * 2 + ["next"] * 2 + ["after"] * 2 + ["saved"] * 2
+
+
 def test_a_stopped_warmer_takes_no_more_requests(workspace: Workspace) -> None:
     recorder = Recorder()
     warmer = SceneWarmer(workspace, scenes=_scenes(("flat-lay-01", "moss")), warm=recorder)

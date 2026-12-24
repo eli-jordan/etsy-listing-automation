@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections import OrderedDict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from functools import partial
 
 from etsy_listings.core.application.job_gate import JobGate, Ticket
@@ -130,6 +130,7 @@ class SceneWarmer(Worker):
         self._waiting = waiting
         self._prune = prune
         self._queued: OrderedDict[Subject, None] = OrderedDict()
+        self._drawing: Subject | None = None
         self._unwatch: Callable[[], None] = lambda: None
 
     def start(self) -> None:
@@ -146,6 +147,20 @@ class SceneWarmer(Worker):
 
     def request(self, name: str) -> None:
         self._enqueue(name)
+
+    def request_ahead(self, names: Sequence[str]) -> None:
+        """Listings a page is about to show, in that order and before any other. The one being
+        drawn is left to finish: a page asks again while it is, and nothing has changed."""
+        with self._condition:
+            if self._stopping:
+                return
+            for name in reversed(names):
+                if name != self._drawing:
+                    self._queued[name] = None
+                    self._queued.move_to_end(name, last=False)
+            if self._queued:
+                self._idle.clear()
+                self._condition.notify_all()
 
     def request_order(self, receipt: int) -> None:
         """Every version of the order on its mockup, ahead of any listing. Asked by whatever
@@ -178,6 +193,8 @@ class SceneWarmer(Worker):
                     self._draw(subject)
                 except Exception:
                     logger.exception("warming %s failed", _named(subject))
+                with self._condition:
+                    self._drawing = None
                 self._settle()
 
     def _request_waiting_orders(self) -> None:
@@ -202,6 +219,7 @@ class SceneWarmer(Worker):
                 # An order may have come in ahead of the listing this ticket names.
                 if self._queued and not self._stopping and self._first_locked() == subject:
                     del self._queued[subject]
+                    self._drawing = subject
                     return subject, ticket
             ticket.release()
 

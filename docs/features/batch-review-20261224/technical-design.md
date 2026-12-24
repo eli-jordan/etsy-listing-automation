@@ -71,8 +71,8 @@ listing template's current document isn't read.
 | Part | Fields compared | Name | About |
 |---|---|---|---|
 | garment | `garment_profile` | the blank's brand and model (`str(profile.blueprint)`), or the profile's own name when it can't be read or both would read the same | |
-| description | `etsy.description.ref`, `etsy.description.text` | the ref's file name, or *Own text* | |
-| pricing | `pricing_plan`, `prices`, `price_overrides` | the plan's name, or *Own prices* | lowest and highest from `pricing_summary` |
+| description | `etsy.description.ref`, `etsy.description.text` | the ref's file name, *Own text*, or *Lead only* with neither | |
+| pricing | `pricing_plan`, `prices`, `price_overrides` | the plan's name without a `-<garment profile>` at its end, or *Own prices* | lowest and highest from `pricing_summary` and `price_overrides` |
 
 Compare validated models, not raw YAML, so a missing key and its default are the same. The lead isn't
 part of the description's comparison.
@@ -96,7 +96,7 @@ Take the batch's lock before the listing's document lock, the order `following_r
 
 `GET /api/batches/{batch_id}/review` returns `BatchReview`. The core half is a new module,
 `core/application/batch_review.py`; the comparison and the flag states are pure functions in
-`core/batches/`, tested without a workspace.
+`core/batches/reviewing.py`, tested without a workspace.
 
 ```
 BatchReview
@@ -125,28 +125,36 @@ ReviewImage
   print: {x, y, width} | null   per cent of the photo
 ```
 
+Names come ready to show: *Standard tee* for `pricing-plans/standard-tee.yaml`, *Size guide* for
+`common-media/size-guide.png`, *Blue jean* for `blue-jean`, and *$24.99 to $30.99* for prices. A garment
+that goes by its profile's own name keeps it as it is.
+
 `images` is in gallery order, and the first one that isn't a video is the listing's first image,
 whatever its kind.
 
-**Kinds**, for the batch as a whole so the wall is the same on every listing:
+**Kinds**. The same rules for every listing, read from the listing's own gallery:
 
 1. `shared`: a file, image or video, whose ref is in the frozen template's `media`. The template's own
    files are copied into each listing under the same ref, so comparing refs is enough.
-2. `colour`: a mockup of the template named by `etsy.variation_images`. Without one, a mockup of the
+2. `colour`: a mockup of the template named by the listing's `etsy.variation_images`. Without one, a mockup of the
    colour-matrix template with the most entries in the listing, if it has at least three.
 3. `video`: any other video.
 4. `photo`: the rest.
 
 **Print** is the centre and width of the artwork's box: `scene_boxes(template, layer_boxes(positions,
-template))` over the photo's size (`scene_size`, `core/layers/context.py`). It is null for files,
+template))` over the photo's size (`scene_size`, `core/layers/context.py`). For a turned box they are of
+the upright rectangle around it. It is null for files,
 canvases, templates with more than one box, and a photo whose size can't be read. Photo sizes are read
 once per template and colour in a request.
 
 **Reading many listings.** One `WorkspaceFacts.gather` serves the whole request, as `_batch_detail`
-does. `read_listing` in `core/application/listing_reads.py` gathers its own, so its body becomes a
-function that takes the facts. Etsy's states come from the memo (`stale_ok=True` in
-`server/api/etsystate.py`), so the review never waits for Etsy. A listing whose file can't be read
-is in the answer with its error in `blocked` and no images, and the rest still load.
+does, and `read_listing` in `core/application/listing_reads.py` takes it. The versions of a mockup
+template's files are read once for all the listings that use it. Etsy's states are the ones the app
+already knows (`remembered_states` in `server/api/etsystate.py`); `stale_ok=True` still asks Etsy for a
+listing it has never asked about, and the review never does. A listing whose file can't be read is in
+the answer with its error in `blocked`, its words as the file has them, and no setup and no images. The
+rest still load. A title over Etsy's 140 characters makes the file unreadable, so that error's `part` is
+`title`.
 
 **Order** is the batch's rows. A row is in the answer when `reviewable(row)`. `drafting` counts rows
 whose AI work is queued or running and rows not created yet.
@@ -174,8 +182,10 @@ the app ask for it. Two more places do:
 
 - the routes that confirm a batch and retry a row (`confirm_staging`, `retry_batch_row`), for the
   listings they made, so a batch's pictures are drawn while the seller does something else;
-- `GET …/review`, for every listing in it, the first waiting one first. A scene already drawn costs a
-  cache lookup.
+- `GET …/review`, for every listing in it, the ones waiting first. A scene already drawn costs a cache
+  lookup. These go ahead of other listings, and the listing being drawn isn't started over
+  (`SceneWarmer.request_ahead`), because the page reads its answer again every few seconds while the
+  batch drafts.
 
 The page then keeps ahead of the seller, once the listing on screen has its own pictures:
 
@@ -316,7 +326,7 @@ listing whose neighbour was on screen, no scene composed by a preview after the 
 |---|---|---|
 | Pure | `tests/core/unit/`, `pages/review/*.test.ts` | flag states, setup comparison, kinds, `reviewRules`, `useWall`'s sizes |
 | Store | `tests/core/unit/test_batch_store.py` | the table in *What a batch row remembers*, and old rows without the new fields |
-| Server | `tests/server/behaviour/test_batch_review.py` | each address: answers, refusals, what reached `listing.yaml` |
+| Server | `tests/server/behaviour/test_batch_review_answer.py`, `test_batch_scene_warming_api.py` | each address: answers, refusals, what reached `listing.yaml`; pictures drawn ahead |
 | Page | Vitest beside the page | writes that wait, fail or arrive late, focus, names |
 | Browser | `tests/browser/test_batch_review_browser.py` | the way through a batch on a laptop and on a phone, sizes, keys, editing and coming back |
 

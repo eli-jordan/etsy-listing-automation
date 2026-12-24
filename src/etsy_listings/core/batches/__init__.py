@@ -21,6 +21,7 @@ from etsy_listings.core.batches.records import (
     StagingRow,
     StagingSession,
     StagingStore,
+    drafting,
     has_listing,
     reviewable,
 )
@@ -58,6 +59,7 @@ __all__ = [
     "Standing",
     "Upload",
     "confirm",
+    "drafting",
     "has_listing",
     "retry_row",
     "review",

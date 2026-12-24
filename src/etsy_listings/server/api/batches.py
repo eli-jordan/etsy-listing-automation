@@ -15,7 +15,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
-from etsy_listings.core.application import batch_staging, batch_workflow
+from etsy_listings.core.application import batch_review, batch_staging, batch_workflow
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
 from etsy_listings.core.application.batch_workflow import RecentBatch
 from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
@@ -36,11 +36,13 @@ from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.etsystate import CachedStates, remembered_states
 from etsy_listings.server.api.refusal_status import StagingRefusal
 from etsy_listings.server.api.schemas import (
     BatchDetail,
     BatchIndexEntry,
     BatchPatch,
+    BatchReview,
     BatchRowDetail,
     BatchSectionRequest,
     LeadPicture,
@@ -271,6 +273,25 @@ def get_batch(request: Request, batch_id: str) -> BatchDetail:
         app_state.workspace(request), app_state.services(request).batch_store, batch_id
     )
     return _batch_detail(request, batch)
+
+
+@router.get("/api/batches/{batch_id}/review", response_model=BatchReview)
+def review_batch(request: Request, batch_id: str) -> BatchReview:
+    """The whole batch, for going from listing to listing without another read. Etsy is never
+    asked: a state nobody has read yet counts as not published."""
+    workspace = app_state.workspace(request)
+    states = CachedStates(workspace.cache_db_file())
+    review = batch_review.review_batch(
+        workspace,
+        _batch_store(request),
+        batch_id,
+        etsy_states=lambda ids: remembered_states(workspace.root, ids, states),
+    )
+    # sorted() keeps the batch's order: the listings still waiting, then the approved ones.
+    shown = sorted(review.listings, key=lambda listing: listing.reviewed)
+    warmer = app_state.services(request).scene_warmer
+    warmer.request_ahead([listing.name for listing in shown])
+    return from_object(BatchReview, review)
 
 
 @router.post(

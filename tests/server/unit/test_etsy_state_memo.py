@@ -298,6 +298,14 @@ class TestStatesOutliveTheProcess:
         assert found == {111: "active"}
         assert store.states == {111: "active"}
 
+    def test_what_is_remembered_is_the_memo_and_then_the_kept_state(self) -> None:
+        live(Counting({111: "active"}), [111], at=0.0)
+        store = Remembering({111: "draft", 222: "expired"})
+
+        found = etsystate.remembered_states(ROOT, [111, 222, 333], store)
+
+        assert found == {111: "active", 222: "expired"}
+
     def test_a_failed_ask_keeps_nothing(self) -> None:
         class Failing(FakeEtsyListingClient):
             def listing_states(self, listing_ids: Sequence[int]) -> dict[int, str]:
