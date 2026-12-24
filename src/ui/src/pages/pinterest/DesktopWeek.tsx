@@ -19,12 +19,10 @@ import {
   monthDay,
   type Pin,
   type PinWeek,
-  useWeek,
-  type WeekActions,
-  WeekContext,
   weekday,
   type WeekSlot,
 } from "./week";
+import { useWeek, type WeekActions, WeekContext } from "./weekActions";
 
 const stop = (fn: () => void) => (event: MouseEvent) => {
   event.stopPropagation();
