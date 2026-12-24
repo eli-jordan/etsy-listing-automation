@@ -76,3 +76,15 @@ def test_an_apply_with_blocked_stages_leaves_the_row_unreviewed(workspace_root: 
 
     assert report.outcomes[0].ok, report.outcomes[0].error
     assert not _reviewed(store)
+
+
+def test_a_full_apply_takes_the_flags_off_a_flagged_listing(workspace_root: Path) -> None:
+    ctx = a_deployable_context(workspace_root)
+    store = _batch(ctx.workspace)
+    store.flag("b1", "row-1", "flat-lay-01", "v1")
+
+    apply_listings(ctx, [LISTING], real_stages())
+
+    batch = store.load("b1")
+    assert batch is not None
+    assert (batch.rows[0].reviewed, batch.rows[0].flags) == (True, [])
