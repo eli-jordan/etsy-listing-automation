@@ -1,18 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { latestRun, startRun } from "../../api/runs";
-import { useData } from "../../shell/query";
-import { reviewRunAction, runReviewUrl } from "./reviewRunAction";
-
-function useLatestRun(batchId: string) {
-  return (
-    useData({
-      queryKey: ["batch-latest-run", batchId],
-      queryFn: () => latestRun({ scope: "batch", batch: batchId }),
-      gcTime: 0,
-    }).data ?? null
-  );
-}
+import { NOT_STARTED, startBatchDeploy } from "./startBatchDeploy";
+import { useBatchRun } from "./useBatchRun";
 
 /** The batch's latest deploy (its progress, review or result) while running or not yet seen. */
 export function BatchRunStatus({
@@ -23,16 +12,15 @@ export function BatchRunStatus({
   className?: string;
 }) {
   const navigate = useNavigate();
-  const current = useLatestRun(batchId);
-  const action = reviewRunAction(current);
-  if (action === null || current === null) return null;
+  const run = useBatchRun(batchId);
+  if (run === null) return null;
   return (
     <button
       type="button"
       className={`btn btn-secondary ${className}`}
-      onClick={() => navigate(runReviewUrl(current.id))}
+      onClick={() => navigate(run.url)}
     >
-      {action.prefix} · {action.label} →
+      {run.prefix} · {run.label} →
     </button>
   );
 }
@@ -57,15 +45,9 @@ export function BatchDeployButton({
     setStarting(true);
     onError("");
     try {
-      const id = await startRun({
-        kind: "plan",
-        scope: "batch",
-        batch_id: batchId,
-        publish: false,
-      });
-      navigate(runReviewUrl(id));
+      navigate(await startBatchDeploy(batchId));
     } catch {
-      onError("Could not start a deploy of this batch's reviewed listings.");
+      onError(NOT_STARTED);
     } finally {
       setStarting(false);
     }

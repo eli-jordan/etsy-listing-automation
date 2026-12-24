@@ -68,7 +68,7 @@ export function ReadyListings({
                 </span>
               )}
             </span>
-            <span className="block truncate leading-[23px]">{words(listing.name)}</span>
+            <span className="block truncate leading-[21px]">{words(listing.name)}</span>
           </button>
         </li>
       ))}

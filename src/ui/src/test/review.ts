@@ -86,13 +86,15 @@ export function review(listings: ReviewListing[], over: Partial<BatchReview> = {
 }
 
 /** Serves `GET /api/batches/spring/review` with what `answer` gives at the time, and any other
- * batch's with a 404. No scene was drawn from stale digests. */
+ * batch's with a 404. No scene was drawn from stale digests,
+ * and no deploy runs. */
 export function serveReview(answer: () => BatchReview | Response) {
   return fakeApi()
     .on("GET", "/api/batches/{batch_id}/review", ({ params }) =>
       params["batch_id"] === "spring" ? answer() : refusal(404, "no such batch"),
     )
-    .on("GET", "/api/listings/{name}/scene-preview/check", () => ({ changed: false }));
+    .on("GET", "/api/listings/{name}/scene-preview/check", () => ({ changed: false }))
+    .on("GET", "/api/runs", () => []);
 }
 
 type Row = Pick<BatchRow, "id" | "reviewed" | "deployable">;

@@ -14,6 +14,7 @@ import {
   needsOf,
   nextWaiting,
   type Pictures,
+  sendOf,
   withWords,
 } from "./reviewRules";
 
@@ -505,5 +506,63 @@ describe("the last screen's heading", () => {
     ],
   ])("is %s", (heading, over) => {
     expect(says(...over)).toBe(heading);
+  });
+});
+
+describe("Send", () => {
+  const NEW = { reviewed: true, deployable: true };
+  const SENT = { reviewed: true, deployable: false, on_etsy: true };
+  const KEEPS = { setup: setupWith({ pricing: { name: "Launch sale", state: "kept" } }) };
+  const send = (over: Record<string, Partial<ReviewListing>>) =>
+    sendOf(Object.entries(over).map(([name, each]) => reviewListing(name, each)));
+
+  it.each<[string, boolean, Partial<ReviewListing>[]]>([
+    ["Send 2 drafts to Etsy", true, [NEW, NEW]],
+    ["Send 1 draft to Etsy", true, [NEW, FLAGGED]],
+    ["Send 1 draft to Etsy", true, [NEW, SENT]],
+    ["Send 2 listings to Etsy", true, [NEW, { ...NEW, on_etsy: true }]],
+    ["Send 1 listing to Etsy", true, [{ ...NEW, on_etsy: true }]],
+    ["Nothing new to send", false, [SENT, SENT, {}]],
+    ["Nothing to send yet", false, [{}, FLAGGED]],
+  ])("reads %s", (words, can, over) => {
+    expect(sendOf(over.map((each, at) => reviewListing(`listing-${at}`, each)))).toMatchObject({
+      words,
+      can,
+    });
+  });
+
+  it("is what to press once nothing is held back", () => {
+    expect(send({ a: NEW, b: SENT }).isNext).toBe(true);
+    expect(send({ a: NEW, b: {} }).isNext).toBe(false);
+  });
+
+  it.each<[string[], Record<string, Partial<ReviewListing>>]>([
+    [[], { moth: NEW }],
+    [["Plant Person stays here until it's fixed."], { moth: NEW, "plant-person": FLAGGED }],
+    [["Rain stays here until approved."], { moth: NEW, rain: {} }],
+    [["Rain and Lake stay here until they're fixed."], { moth: NEW, rain: FLAGGED, lake: BLOCKED }],
+    [["Rain and Lake stay here until they're ready."], { moth: NEW, rain: FLAGGED, lake: ASKS }],
+    [["3 listings stay here until approved."], { moth: NEW, a: {}, b: {}, c: ASKS }],
+    [["Moth keeps Launch sale."], { moth: { ...NEW, ...KEEPS } }],
+    [
+      ["Moth keeps its own setup."],
+      {
+        moth: {
+          ...NEW,
+          setup: setupWith({ garment: { state: "kept" }, pricing: { state: "kept" } }),
+        },
+      },
+    ],
+    [
+      ["Moth and Rain keep their own setup."],
+      { moth: { ...NEW, ...KEEPS }, rain: { ...NEW, ...KEEPS }, lake: { ...SENT, ...KEEPS } },
+    ],
+    [
+      ["Rain stays here until it's fixed.", "Moth keeps Launch sale."],
+      { moth: { ...NEW, ...KEEPS }, rain: { ...FLAGGED, ...KEEPS } },
+    ],
+    [[], { moth: SENT, rain: {} }],
+  ])("says %j", (says, over) => {
+    expect(send(over).says).toEqual(says);
   });
 });

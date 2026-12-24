@@ -124,10 +124,15 @@ async function send(id: string, { row, send }: Write): Promise<void> {
   }
 }
 
+const unanswered = new Set<Promise<void>>();
+
+/** Once the server has answered every press so far. Rejects when it refused one. */
+export const allAnswered = () => Promise.all(unanswered);
+
 /** Writes to one listing go in the order pressed; those to different ones don't wait for each
  * other. */
-const run = (id: string, write: Write): Promise<void> =>
-  queryClient
+function run(id: string, write: Write): Promise<void> {
+  const answer = queryClient
     .getMutationCache()
     .build(queryClient, {
       mutationKey: writesTo(id),
@@ -138,6 +143,11 @@ const run = (id: string, write: Write): Promise<void> =>
       mutationFn: () => send(id, write),
     })
     .execute(write);
+  const forget = () => void unanswered.delete(answer);
+  unanswered.add(answer);
+  answer.then(forget, forget);
+  return answer;
+}
 
 /** The batch as the seller has it: what the server last said, seen through the presses it hasn't
  * answered. A refused one leaves nothing to put back. */
