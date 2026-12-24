@@ -1,16 +1,127 @@
 import { describe, expect, it } from "vitest";
+import type { ReviewListing } from "../../api/batches";
 import { reviewListing, setupWith } from "../../test/review";
-import { firstWaiting } from "./reviewRules";
+import {
+  besideOf,
+  buttonOf,
+  caseOf,
+  firstWaiting,
+  markOf,
+  needsOf,
+  nextWaiting,
+  type Pictures,
+} from "./reviewRules";
 
-const flag = (changed: boolean) => ({ image: "folded-ivory", changed });
+const flag = (changed = false) => ({ image: "folded-ivory", changed });
+const blocked = (part: "title" | "lead" | "other", where = "Details") => ({
+  part,
+  where,
+  message: `Something about ${where}.`,
+});
+
+const APPROVED = { reviewed: true };
+const ASKS = { setup: setupWith({ pricing: { state: "open" } }) };
+const FLAGGED = { flags: [flag()] };
+const NO_TITLE = { title: "", blocked: [blocked("title")] };
+const NO_LEAD = { lead: "", blocked: [blocked("lead")] };
+const LONG_TITLE = { title: "x".repeat(141), blocked: [blocked("title")] };
+const BLOCKED = { blocked: [blocked("other", "Listing Images")] };
+
+const of = (over: Partial<ReviewListing>, pictures: Pictures = "loaded") =>
+  caseOf(reviewListing("moth", over), pictures);
+
+/** The table of the spec's *The main button*, one row of it a line. */
+describe("the main button", () => {
+  it.each([
+    ["is approved", APPROVED, "loaded", "approved", "Next", "Approved"],
+    ["has a setup question open", ASKS, "loaded", "asks", null, null],
+    ["is flagged", FLAGGED, "loaded", "flagged", "Next", "Held back until it's fixed"],
+    ["has no title", NO_TITLE, "loaded", "words", "Next", "Can't go to Etsy without a title"],
+    ["has no lead", NO_LEAD, "loaded", "words", "Next", "Can't go to Etsy without a lead"],
+    [
+      "has a title over 140 characters",
+      LONG_TITLE,
+      "loaded",
+      "words",
+      "Next",
+      "The title is too long for Etsy",
+    ],
+    [
+      "can't go to Etsy for another reason",
+      BLOCKED,
+      "loaded",
+      "blocked",
+      "Next",
+      "Can't go to Etsy yet: Listing Images",
+    ],
+    ["has an image that didn't load", {}, "failed", "unloaded", "Next", "An image didn't load"],
+    ["has none of these", {}, "loaded", "ready", "Approve and next", null],
+  ] as const)("of a listing that %s", (_, over, pictures, is, words, beside) => {
+    const applies = of(over, pictures);
+    expect(applies.is).toBe(is);
+    expect(buttonOf(applies, true)?.words ?? null).toBe(words);
+    expect(besideOf(applies)).toBe(beside);
+  });
+
+  it("approves only a listing that has none of these", () => {
+    expect(buttonOf(of({}), true)?.does).toBe("approve");
+    for (const over of [APPROVED, FLAGGED, NO_TITLE, NO_LEAD, LONG_TITLE, BLOCKED])
+      expect(buttonOf(of(over), true)?.does).toBe("next");
+    expect(buttonOf(of({}, "failed"), true)?.does).toBe("next");
+  });
+
+  it("does nothing while the images are on their way", () => {
+    expect(buttonOf(of({}, "loading"), true)).toEqual({ does: null, words: "Approve and next" });
+    expect(buttonOf(of(APPROVED, "loading"), true)?.does).toBe("next");
+  });
+
+  it("finishes when no other listing waits", () => {
+    expect(buttonOf(of(APPROVED), false)?.words).toBe("Finish");
+    expect(buttonOf(of({}), false)?.words).toBe("Approve and finish");
+  });
+
+  it.each([
+    ["approved, not asked", { ...ASKS, ...APPROVED }, "loaded", "approved"],
+    ["asked, though flagged", { ...FLAGGED, ...ASKS }, "loaded", "asks"],
+    ["flagged, though without a title", { ...NO_TITLE, ...FLAGGED }, "loaded", "flagged"],
+    [
+      "without a title, though blocked besides",
+      { title: "", blocked: [blocked("other"), blocked("title")] },
+      "loaded",
+      "words",
+    ],
+    ["blocked, though an image failed", BLOCKED, "failed", "blocked"],
+  ] as const)("goes by the first row that applies: %s", (_, over, pictures, is) => {
+    expect(of(over as Partial<ReviewListing>, pictures).is).toBe(is);
+  });
+
+  it("asks about the garment, then the description, then the price", () => {
+    const all = setupWith({
+      garment: { state: "open" },
+      description: { state: "open" },
+      pricing: { state: "open" },
+    });
+    expect(of({ setup: all })).toEqual({ is: "asks", line: all[0] });
+    expect(of({ setup: all.slice(1) })).toEqual({ is: "asks", line: all[1] });
+  });
+
+  it("asks nothing about a part the seller kept, or an image that has changed since", () => {
+    const setup = setupWith({ pricing: { state: "kept" } });
+    expect(of({ setup, flags: [flag(true)] }).is).toBe("ready");
+  });
+
+  it("counts a title's characters as Etsy does, an emoji as one", () => {
+    expect(of({ title: "🌲".repeat(140) }).is).toBe("ready");
+  });
+});
 
 describe("the first listing that waits", () => {
   const waits = reviewListing("waits");
 
   it.each([
-    ["is approved", { reviewed: true }],
-    ["has a flagged image", { flags: [flag(false)] }],
-    ["can't go to Etsy", { blocked: [{ part: "other" as const, where: "x", message: "y" }] }],
+    ["is approved", APPROVED],
+    ["has a flagged image", FLAGGED],
+    ["can't go to Etsy", BLOCKED],
   ])("isn't one that %s", (_, over) => {
     expect(firstWaiting([reviewListing("other", over), waits])).toBe(waits);
   });
@@ -21,11 +132,76 @@ describe("the first listing that waits", () => {
   });
 
   it("can be one with a setup question, which the review asks", () => {
-    const asks = reviewListing("asks", { setup: setupWith({ pricing: { state: "open" } }) });
+    const asks = reviewListing("asks", ASKS);
     expect(firstWaiting([asks, waits])).toBe(asks);
   });
 
   it("is none once every listing is approved or set aside", () => {
-    expect(firstWaiting([reviewListing("done", { reviewed: true })])).toBeUndefined();
+    expect(firstWaiting([reviewListing("done", APPROVED)])).toBeUndefined();
+  });
+});
+
+describe("the listing Next goes to", () => {
+  const [a, b, c, d] = ["a", "b", "c", "d"].map((name) => reviewListing(name)) as [
+    ReviewListing,
+    ReviewListing,
+    ReviewListing,
+    ReviewListing,
+  ];
+  const done = reviewListing("done", APPROVED);
+  const aside = reviewListing("aside", FLAGGED);
+
+  it("is the next one that waits, past those approved or set aside", () => {
+    expect(nextWaiting([a, done, aside, b, c], 0)).toBe(b);
+  });
+
+  it("goes round to one passed over earlier", () => {
+    expect(nextWaiting([aside, a, done, b], 3)).toBe(a);
+    expect(nextWaiting([a, b, c, d], 3)).toBe(a);
+  });
+
+  it("is never the one on screen, so there is none when only that waits", () => {
+    expect(nextWaiting([done, a, aside], 1)).toBeUndefined();
+  });
+});
+
+describe("a listing's mark in the batch", () => {
+  const markIn = (over: Partial<ReviewListing>) => markOf(reviewListing("moth", over));
+
+  it.each([
+    [APPROVED, "approved", "approved"],
+    [FLAGGED, "flagged", "flagged"],
+    [{ ...FLAGGED, ...ASKS }, "flagged", "flagged"],
+    [ASKS, "price", "price to check"],
+    [{ setup: setupWith({ garment: { state: "open" } }) }, "warning", "garment to check"],
+    [{ setup: setupWith({ description: { state: "open" } }) }, "warning", "description to check"],
+    [BLOCKED, "warning", "can't go to Etsy yet"],
+    [{ ...ASKS, ...APPROVED }, "approved", "approved"],
+  ])("%#: is %s, %s", (over, sign, says) => {
+    expect(markIn(over)).toEqual({ sign, says });
+  });
+
+  it("is none for one still to be looked at", () => {
+    expect(markIn({ flags: [flag(true)] })).toBeNull();
+  });
+});
+
+describe("what a batch still needs of the seller", () => {
+  it("counts each kind, a flagged listing with a question under both", () => {
+    const listings = [
+      reviewListing("a", FLAGGED),
+      reviewListing("b", { ...FLAGGED, ...ASKS }),
+      reviewListing("c", { setup: setupWith({ garment: { state: "open" } }) }),
+      reviewListing("d", BLOCKED),
+      reviewListing("e", { ...ASKS, ...APPROVED }),
+      reviewListing("f"),
+    ];
+    expect(needsOf(listings)).toBe(
+      "2 flagged, 1 garment to check, 1 price to check, 1 can't go to Etsy",
+    );
+  });
+
+  it("is nothing while listings only wait to be looked at", () => {
+    expect(needsOf([reviewListing("a"), reviewListing("b", APPROVED)])).toBe("");
   });
 });

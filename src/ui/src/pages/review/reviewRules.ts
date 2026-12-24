@@ -1,11 +1,152 @@
-import type { ReviewListing } from "../../api/batches";
+import type { ReviewListing, ReviewSetupLine } from "../../api/batches";
+
+/** Etsy's most characters in a title. */
+export const TITLE_MOST = 140;
+
+/** How the images the seller has to look at have come: `failed` once one of them did. */
+export type Pictures = "loading" | "failed" | "loaded";
+
+/** Which row of the spec's table (*The main button*) applies to a listing. */
+export type Case =
+  | { is: "approved" }
+  /** Its garment, description or price isn't the batch's, and the seller hasn't said it may be. */
+  | { is: "asks"; line: ReviewSetupLine }
+  | { is: "flagged" }
+  | { is: "words"; wrong: "no title" | "no lead" | "long title" }
+  /** Something else keeps it from Etsy; `where` in the editor that is. */
+  | { is: "blocked"; where: string }
+  | { is: "unloaded" }
+  | { is: "loading" }
+  | { is: "ready" };
+
+const isFlagged = (listing: ReviewListing) => listing.flags.some((flag) => !flag.changed);
+
+const openLines = (listing: ReviewListing) => listing.setup.filter(({ state }) => state === "open");
+
+/** The words Etsy wouldn't take, which the server lists among what blocks the listing. */
+function wrongWords({ title, blocked }: ReviewListing) {
+  if ([...title].length > TITLE_MOST) return "long title";
+  if (blocked.some(({ part }) => part === "title")) return "no title";
+  return blocked.some(({ part }) => part === "lead") ? "no lead" : null;
+}
+
+const PICTURES: Record<Pictures, Case> = {
+  loading: { is: "loading" },
+  failed: { is: "unloaded" },
+  loaded: { is: "ready" },
+};
+
+/** The first row that applies. The button, the keys and the last screen all go by it. */
+export function caseOf(listing: ReviewListing, pictures: Pictures): Case {
+  if (listing.reviewed) return { is: "approved" };
+  // The server lists the parts in the order they are asked about.
+  const [line] = openLines(listing);
+  if (line) return { is: "asks", line };
+  if (isFlagged(listing)) return { is: "flagged" };
+  const wrong = wrongWords(listing);
+  if (wrong) return { is: "words", wrong };
+  const [other] = listing.blocked;
+  if (other) return { is: "blocked", where: other.where };
+  return PICTURES[pictures];
+}
+
+export interface Button {
+  /** `null` while the images are on their way. */
+  does: "approve" | "next" | null;
+  words: string;
+}
+
+/** What the main button says and does; `null` where a question stands in its place. `more`: another
+ * listing waits. */
+export function buttonOf(applies: Case, more: boolean): Button | null {
+  switch (applies.is) {
+    case "asks":
+      return null;
+    case "ready":
+    case "loading":
+      return {
+        does: applies.is === "ready" ? "approve" : null,
+        words: more ? "Approve and next" : "Approve and finish",
+      };
+    default:
+      return { does: "next", words: more ? "Next" : "Finish" };
+  }
+}
+
+const WRONG_WORDS = {
+  "no title": "Can't go to Etsy without a title",
+  "no lead": "Can't go to Etsy without a lead",
+  "long title": "The title is too long for Etsy",
+} as const;
+
+/** What stands beside the main button, or `null`. */
+export function besideOf(applies: Case): string | null {
+  switch (applies.is) {
+    case "approved":
+      return "Approved";
+    case "flagged":
+      return "Held back until it's fixed";
+    case "words":
+      return WRONG_WORDS[applies.wrong];
+    case "blocked":
+      return `Can't go to Etsy yet: ${applies.where}`;
+    case "unloaded":
+      return "An image didn't load";
+    default:
+      return null;
+  }
+}
 
 /** The seller put it aside, or something keeps it from Etsy: the review doesn't come back to it by
  * itself. A flag on an image that has changed since holds nothing back. */
-const isSetAside = (listing: ReviewListing) =>
-  listing.flags.some((flag) => !flag.changed) || listing.blocked.length > 0;
+const isSetAside = (listing: ReviewListing) => isFlagged(listing) || listing.blocked.length > 0;
 
 /** Still to be looked at. An open setup question is asked while it is. */
 const isWaiting = (listing: ReviewListing) => !listing.reviewed && !isSetAside(listing);
 
 export const firstWaiting = (listings: readonly ReviewListing[]) => listings.find(isWaiting);
+
+/** The listing *Next* goes to from the one at `at`: the nearest after it that waits, going round to
+ * ones passed over earlier. None is left when only that one waits. */
+export const nextWaiting = (listings: readonly ReviewListing[], at: number) =>
+  firstWaiting([...listings.slice(at + 1), ...listings.slice(0, at)]);
+
+/** What a part of the setup is called in a sentence. */
+export const PART = { garment: "garment", description: "description", pricing: "price" } as const;
+
+export interface Mark {
+  sign: "approved" | "flagged" | "price" | "warning";
+  says: string;
+}
+
+/** The sign on a listing's picture in the strip and the whole batch; `null` for one that is only
+ * still to be looked at. */
+export function markOf(listing: ReviewListing): Mark | null {
+  if (listing.reviewed) return { sign: "approved", says: "approved" };
+  if (isFlagged(listing)) return { sign: "flagged", says: "flagged" };
+  const [line] = openLines(listing);
+  if (line)
+    return {
+      sign: line.part === "pricing" ? "price" : "warning",
+      says: `${PART[line.part]} to check`,
+    };
+  return listing.blocked.length > 0 ? { sign: "warning", says: "can't go to Etsy yet" } : null;
+}
+
+/** *1 flagged, 1 price to check*: what the batch needs of the seller besides looking at it. */
+export function needsOf(listings: readonly ReviewListing[]): string {
+  const left = listings.filter((listing) => !listing.reviewed);
+  const asks = (part: ReviewSetupLine["part"]) =>
+    left.filter((listing) => openLines(listing).some((line) => line.part === part)).length;
+  const kinds: [number, string][] = [
+    [left.filter(isFlagged).length, "flagged"],
+    [asks("garment"), `${PART.garment} to check`],
+    [asks("description"), `${PART.description} to check`],
+    [asks("pricing"), `${PART.pricing} to check`],
+    [left.filter((listing) => listing.blocked.length > 0).length, "can't go to Etsy"],
+  ];
+  return kinds
+    .filter(([count]) => count > 0)
+    .map(([count, says]) => `${count} ${says}`)
+    .join(", ");
+}
