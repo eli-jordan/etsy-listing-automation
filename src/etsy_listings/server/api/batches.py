@@ -290,7 +290,7 @@ def review_batch(request: Request, batch_id: str) -> BatchReview:
     # sorted() keeps the batch's order: the listings still waiting, then the approved ones.
     shown = sorted(review.listings, key=lambda listing: listing.reviewed)
     warmer = app_state.services(request).scene_warmer
-    warmer.request_ahead([listing.name for listing in shown])
+    warmer.request_ahead({listing.name: listing.scenes_state() for listing in shown})
     return from_object(BatchReview, review)
 
 

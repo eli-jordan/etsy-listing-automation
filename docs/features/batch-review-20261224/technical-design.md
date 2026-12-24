@@ -182,10 +182,13 @@ the app ask for it. Two more places do:
 
 - the routes that confirm a batch and retry a row (`confirm_staging`, `retry_batch_row`), for the
   listings they made, so a batch's pictures are drawn while the seller does something else;
-- `GET …/review`, for every listing in it, the ones waiting first. A scene already drawn costs a cache
-  lookup. These go ahead of other listings, and the listing being drawn isn't started over
-  (`SceneWarmer.request_ahead`), because the page reads its answer again every few seconds while the
-  batch drafts.
+- `GET …/review`, for every listing in it, the ones waiting first and all ahead of other listings.
+
+The page reads its answer again on focus, and every five seconds while the batch drafts, so the review
+asks through `SceneWarmer.request_ahead`, with a digest of each listing's `scene` versions. The warmer
+draws each scene once for one digest. A scene that failed, or that a cut-short pass didn't reach, is
+tried again on the next read. The listing being drawn starts over only when its digest changes. What
+was drawn is kept in memory, so after a restart the first read looks every scene up once more.
 
 The scene cache holds 3 GiB, about 600 full-size scenes (`SCENE_CACHE_BYTES`,
 `core/preparation/scene_cache.py`). A full batch is up to 500. With the 2 GiB it had before, about 400,

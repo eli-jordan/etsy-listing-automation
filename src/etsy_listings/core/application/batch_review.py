@@ -34,6 +34,7 @@ from etsy_listings.core.config.media import CanvasMediaEntry, MediaEntry, Templa
 from etsy_listings.core.config.template_positions import TemplatePositions, layer_boxes
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers.context import scene_size
+from etsy_listings.core.layers.images import digest
 from etsy_listings.core.render.config import AnyTemplate, SingleTemplate, scene_boxes
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.facts import WorkspaceFacts
@@ -100,6 +101,11 @@ class ReviewListing:
     setup: list[SetupLine]
     images: list[ReviewImage]
     picture_versions: dict[str, PictureVersions]
+
+    def scenes_state(self) -> str:
+        """Another one whenever a mockup's scene would be drawn differently. Its layers don't
+        count: they are drawn over the scene."""
+        return digest({entry: shown.scene for entry, shown in self.picture_versions.items()})
 
 
 @dataclass(frozen=True)

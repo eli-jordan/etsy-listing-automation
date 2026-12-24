@@ -18,6 +18,7 @@ from etsy_listings.server.api.app import create_app
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
 from tests.support.batch_review import LISTING_TEMPLATE, PLAIN, seed_review_batch
 from tests.support.batches import png
+from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
 
 
@@ -111,14 +112,40 @@ def test_a_retried_rows_pictures_are_drawn_too(
     assert _ask_for_every_picture(client, [batch.rows[4].name], monkeypatch) == 12 * 3
 
 
-def test_opening_the_review_draws_the_waiting_listings_first(
-    client: TestClient, workspace: Workspace, batch: Batch, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    drawn: dict[str, None] = {}
-    monkeypatch.setattr(app_module, "warm_scene", lambda _w, name, *_: drawn.setdefault(name))
+@pytest.fixture
+def drawn(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
+    """Each scene the warmer draws, by its listing, template and colour."""
+    scenes: list[tuple[str, ...]] = []
+    monkeypatch.setattr(app_module, "warm_scene", lambda _w, *scene: scenes.append(scene[:3]))
+    return scenes
 
+
+def _read_the_review(client: TestClient, batch: Batch) -> None:
     assert client.get(f"/api/batches/{batch.id}/review").status_code == 200
     _warmed(client)
 
+
+def test_opening_the_review_draws_the_waiting_listings_first(
+    client: TestClient, batch: Batch, drawn: list[tuple[str, ...]]
+) -> None:
+    _read_the_review(client, batch)
+
     names = [row.name for row in batch.rows]
-    assert list(drawn) == [*names[3:], *names[:3]]
+    assert list(dict.fromkeys(name for name, *_ in drawn)) == [*names[3:], *names[:3]]
+
+
+def test_reading_the_review_again_draws_only_the_listing_whose_pictures_changed(
+    client: TestClient, workspace_root: Path, batch: Batch, drawn: list[tuple[str, ...]]
+) -> None:
+    _read_the_review(client, batch)
+    assert len(drawn) == len(set(drawn)) == 9 * 12 + 17
+    _read_the_review(client, batch)
+    assert len(drawn) == 9 * 12 + 17
+    drawn.clear()
+
+    box = [{"x": x, "y": y} for x, y in ((10, 10), (40, 10), (40, 46), (10, 46))]
+    moved = {"woman-at-a-cafe": {"bounding_box": box}}
+    edit_listing(workspace_root, "lake-days", template_positions=moved)
+    _read_the_review(client, batch)
+
+    assert {name for name, *_ in drawn} == {"lake-days"}
