@@ -371,6 +371,19 @@ describe("BatchSummaryPage", () => {
     expect(mark).toHaveBeenLastCalledWith("b1", "after-rain-trail-2", false);
   });
 
+  it("says Flagged beside Mark reviewed on a listing a flag holds back", async () => {
+    batches.getBatch.mockResolvedValue(
+      batch([row("night-hike-club", { flagged: true }), row("lake-loop")]),
+    );
+    renderPage();
+
+    await screen.findAllByText("night-hike-club");
+    const flagged = within(rowFor("night-hike-club"));
+    expect(flagged.getByText("Flagged")).toBeInTheDocument();
+    expect(flagged.getByRole("button", { name: "Mark reviewed" })).toBeInTheDocument();
+    expect(within(rowFor("lake-loop")).queryByText("Flagged")).toBeNull();
+  });
+
   it("offers Reviewed only on rows the seller can review (UI doc §7)", async () => {
     batches.getBatch.mockResolvedValue(batch(MID_RUN));
     renderPage();
@@ -601,6 +614,13 @@ describe("BatchSummaryPage on a phone", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/^Created /)).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("says Flagged on the card of a listing a flag holds back", async () => {
+    const list = await loadedOnPhone([row("night-hike-club", { flagged: true }), row("lake-loop")]);
+
+    expect(within(cardFor(list, "night-hike-club")).getByText("Flagged")).toBeInTheDocument();
+    expect(within(cardFor(list, "lake-loop")).queryByText("Flagged")).toBeNull();
   });
 
   it("fans out each listing's first image from lead_picture without fetching listing detail, plain when layers can't be drawn", async () => {

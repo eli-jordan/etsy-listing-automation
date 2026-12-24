@@ -1,6 +1,7 @@
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 import { PageHead } from "../components/ui/PageHead";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { FlagIcon } from "@phosphor-icons/react/dist/csr/Flag";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -88,14 +89,22 @@ const DELETE_DETAILS =
 function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
   if (!row.reviewable) return <span className="text-ink-soft">—</span>;
   return (
-    <Chip
-      on={row.reviewed}
-      title={row.reviewed ? "Mark needs review" : "Mark reviewed"}
-      onClick={() => onReview(!row.reviewed)}
-    >
-      {row.reviewed && <CheckIcon size={12} weight="bold" aria-hidden="true" />}
-      {row.reviewed ? "Reviewed" : "Mark reviewed"}
-    </Chip>
+    <span className={ROW}>
+      <Chip
+        on={row.reviewed}
+        title={row.reviewed ? "Mark needs review" : "Mark reviewed"}
+        onClick={() => onReview(!row.reviewed)}
+      >
+        {row.reviewed && <CheckIcon size={12} weight="bold" aria-hidden="true" />}
+        {row.reviewed ? "Reviewed" : "Mark reviewed"}
+      </Chip>
+      {row.flagged && (
+        <Chip>
+          <FlagIcon size={12} weight="fill" aria-hidden="true" />
+          Flagged
+        </Chip>
+      )}
+    </span>
   );
 }
 

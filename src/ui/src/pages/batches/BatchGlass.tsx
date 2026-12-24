@@ -202,6 +202,7 @@ function ReviewPill({ row }: { row: BatchRow }) {
     return failed(row) && !row.deleted ? (
       <OrderStatusTag tone="warn" label="Retry" className="flex-none" />
     ) : null;
+  if (row.flagged) return <OrderStatusTag tone="warn" label="Flagged" className="flex-none" />;
   return row.reviewed ? (
     <OrderStatusTag tone="ok" label="Reviewed" className="flex-none" />
   ) : (
