@@ -136,6 +136,31 @@ describe("a listing nobody has looked at", () => {
     await waitFor(() => expect(approvedOn(batch)).toEqual(["moth"]));
   });
 
+  it("isn't approved before its first image is there at its full size", async () => {
+    const batch = await openReview(three());
+    press("Enter");
+    const wall = screen.getByRole("region", { name: "Images" });
+    wall.querySelectorAll("img").forEach((tile) => fireEvent.load(tile));
+    await passes(600);
+    expect(main("Loading images")).toBeInTheDocument();
+    press("ArrowRight");
+    press("Escape");
+    await passes(600);
+    press("Enter");
+    expect(title("rain")).toBeInTheDocument();
+    expect(main("Loading images")).toBeInTheDocument();
+    await waitFor(() => expect(approvedOn(batch)).toEqual(["moth"]));
+  });
+
+  it("is still one the seller has seen when they go back to its first image", async () => {
+    const batch = await openReview(three());
+    press("ArrowRight");
+    press("Escape");
+    press("Enter");
+    expect(title("rain")).toBeInTheDocument();
+    await waitFor(() => expect(approvedOn(batch)).toEqual(["moth"]));
+  });
+
   it("is one the seller has seen, though an image of it is still coming large", async () => {
     const batch = await openReview(three());
     press("ArrowRight");

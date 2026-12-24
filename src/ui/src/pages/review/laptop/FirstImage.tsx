@@ -5,7 +5,7 @@ import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
 import { prefersReducedMotion } from "../../../phone/motion";
 import { called, describe } from "../images";
-import { useOnBoard } from "../pictureBoard";
+import { FIRST, useOnBoard } from "../pictureBoard";
 import { hasFlag } from "../reviewRules";
 import { useSceneChecked } from "../sceneCheck";
 import { Flag } from "../parts/Flag";
@@ -20,12 +20,23 @@ const PILL = `${SHAPE} ${PLAIN} min-w-0`;
 const ROUND = `${FLOATS} ${PLAIN} grid size-[34px] cursor-pointer place-items-center rounded-[50%] p-0 text-[14px] hover:text-accent-600`;
 
 /** The image being looked at, whole. A clip plays, muted. */
-function Shown({ listing, image }: { listing: ReviewListing; image: ReviewImage }) {
+function Shown({
+  listing,
+  image,
+  isFirst,
+}: {
+  listing: ReviewListing;
+  image: ReviewImage;
+  isFirst: boolean;
+}) {
   const isVideo = image.kind === "video";
   const url = galleryPicture(listing, image.entry, { size: "editor" });
   const picture = usePicture(useSceneChecked(url));
   // What every listing has isn't what this one waits for.
-  const watch = useOnBoard(image.kind === "shared" ? null : "left", picture, image.id);
+  const place = isFirst ? FIRST : "left";
+  // The first image is what the seller looks at first, so its small one on the wall won't do.
+  const small = isFirst ? "" : image.id;
+  const watch = useOnBoard(image.kind === "shared" ? null : place, picture, small);
   return (
     <>
       {isVideo ? (
@@ -79,15 +90,16 @@ export function FirstImage({
   onFlag: (() => void) | null;
 }) {
   const name = called(image, first);
+  const isFirst = image.id === first?.id;
   return (
     <div
       role="group"
       aria-label="The image"
       className="relative mb-[12px] aspect-square w-(--picture) overflow-hidden rounded-[10px] bg-surface [&>img]:block [&>img]:size-full [&>img]:object-contain [&>video]:block [&>video]:size-full [&>video]:object-contain"
     >
-      <Shown listing={listing} image={image} />
+      <Shown listing={listing} image={image} isFirst={isFirst} />
       <div className="absolute inset-[12px_12px_auto] flex items-start justify-between gap-[10px]">
-        {image.id === first?.id ? (
+        {isFirst ? (
           <span className={PILL}>
             <span className="truncate">{name}</span>
           </span>
