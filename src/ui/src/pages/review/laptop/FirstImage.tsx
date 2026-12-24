@@ -23,7 +23,7 @@ function Shown({ listing, image }: { listing: ReviewListing; image: ReviewImage 
   const url = galleryPicture(listing, image.entry, { size: "editor" });
   const picture = usePicture(useSceneChecked(url));
   // What every listing has isn't what this one waits for.
-  const watch = useOnBoard(image.kind === "shared" ? null : "left", picture);
+  const watch = useOnBoard(image.kind === "shared" ? null : "left", picture, image.id);
   return (
     <>
       {isVideo ? (
