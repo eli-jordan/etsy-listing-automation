@@ -7,7 +7,9 @@ from operator import attrgetter
 from pathlib import PurePosixPath
 from typing import Any, Literal, get_args
 
-from etsy_listings.core.batches.records import ImageFlag, SetupPart
+from pydantic import BaseModel
+
+from etsy_listings.core.batches.records import ImageFlag, SetupAnswer, SetupPart
 from etsy_listings.core.config.description import DescriptionConfig
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate, TemplateDescriptionConfig
@@ -23,20 +25,91 @@ FEWEST_COLOUR_TILES = 3
 names no template for Etsy's colour pictures."""
 
 
-def setup_values(source: Listing | ListingTemplate, part: SetupPart) -> dict[str, Any]:
-    """What ``part`` is made of. A listing is as its batch made it while these are equal."""
-    match part:
-        case "garment":
-            return {"garment_profile": source.garment_profile}
-        case "description":
-            description = source.etsy.description
-            return {"ref": description.ref, "text": description.text}
-        case "pricing":
-            return {
-                "pricing_plan": source.pricing_plan,
-                "prices": source.prices,
-                "price_overrides": source.price_overrides,
-            }
+class _Garment(BaseModel):
+    garment_profile: str
+
+
+class _Description(BaseModel):
+    ref: str | None = None
+    text: str | None = None
+
+
+class _Pricing(BaseModel):
+    pricing_plan: str | None = None
+    prices: dict[str, Money] = {}
+    price_overrides: dict[str, dict[str, Money]] = {}
+
+
+_VALUES: dict[SetupPart, type[BaseModel]] = {
+    "garment": _Garment,
+    "description": _Description,
+    "pricing": _Pricing,
+}
+"""What each part is made of. The lead is the listing's own, so it isn't in its description."""
+
+
+def setup_fields(document: Mapping[str, Any], part: SetupPart) -> dict[str, Any]:
+    """Those of ``part``'s fields that a listing's or a listing template's document sets, as it
+    writes them."""
+    holder = _description(document) if part == "description" else document
+    return {name: holder[name] for name in _VALUES[part].model_fields if name in holder}
+
+
+def with_setup_fields(
+    document: Mapping[str, Any], part: SetupPart, fields: Mapping[str, Any]
+) -> dict[str, Any]:
+    """``fields`` in place of all of ``part``'s, so one that is left out has its default."""
+    holder = _description(document) if part == "description" else document
+    rest = {name: v for name, v in holder.items() if name not in _VALUES[part].model_fields}
+    replaced = {**rest, **fields}
+    if part != "description":
+        return replaced
+    return {**document, "etsy": {**_mapping(document.get("etsy")), "description": replaced}}
+
+
+def setup_values(
+    source: Listing | ListingTemplate | Mapping[str, Any], part: SetupPart
+) -> BaseModel:
+    """What ``part`` is in a listing, a listing template or its :func:`setup_fields`: equal when
+    they mean the same, however they are written."""
+    if isinstance(source, Mapping):
+        return _VALUES[part].model_validate(source)
+    holder = source.etsy.description if part == "description" else source
+    return _VALUES[part].model_validate(holder, from_attributes=True)
+
+
+SetupState = Literal["same", "open", "kept"]
+
+
+def setup_states(
+    listing: Listing, template: ListingTemplate, answers: Mapping[SetupPart, SetupAnswer]
+) -> dict[SetupPart, SetupState]:
+    """Each part of ``listing``'s setup beside its batch's. A part the seller kept is ``open``
+    again once it is changed."""
+
+    def state(part: SetupPart) -> SetupState:
+        now, answer = setup_values(listing, part), answers.get(part)
+        if now == setup_values(template, part):
+            return "same"
+        if answer is None or answer.choice == "batch":
+            return "open"
+        return "kept" if now == setup_values(answer.had, part) else "open"
+
+    return {part: state(part) for part in SETUP_PARTS}
+
+
+def offers_batch(part: SetupPart, *, same_garment: bool) -> bool:
+    """Whether the batch's choice can be put on a listing. Colours, mockups and prices all follow
+    the garment, so that is changed in the editor, and its prices say nothing about another's."""
+    return part == "description" or (part == "pricing" and same_garment)
+
+
+def _description(document: Mapping[str, Any]) -> Mapping[str, Any]:
+    return _mapping(_mapping(document.get("etsy")).get("description"))
+
+
+def _mapping(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, dict) else {}
 
 
 def image_kinds(

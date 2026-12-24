@@ -7,13 +7,21 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from etsy_listings.core.batches import Batch, BatchStore
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.batch_review import CLIP, SIZE_GUIDE, seed_review_batch
+from tests.support.batch_review import (
+    CLIP,
+    DESCRIPTION,
+    SIZE_GUIDE,
+    SIZES,
+    STANDARD_PLAN,
+    seed_review_batch,
+)
 from tests.support.builders import edit_listing, listing_file
 
 LISTING, APPROVED = "lake-days", "moth-and-moon"
@@ -222,3 +230,154 @@ def test_a_listing_that_cannot_be_read_takes_no_flag_and_shows_none(
     assert "not valid YAML" in refused.json()["field_errors"]["__root__"]
     assert review.listing(LISTING)["flags"] == []
     assert not review.on_batch_page(LISTING)["flagged"]
+
+
+# ---------------------------------------------------------------- setup
+
+SOURDOUGH = "sourdough-era"
+"""The listing whose prices aren't the batch's."""
+
+
+def _part(listing: dict[str, Any], part: str) -> dict[str, Any]:
+    found: dict[str, Any] = next(line for line in listing["setup"] if line["part"] == part)
+    return found
+
+
+def _answer(review: Reviewer, name: str, part: str, choice: str) -> dict[str, Any]:
+    return _part(review.write(name, "setup", {"part": part, "choice": choice}), part)
+
+
+def _document(root: Path, name: str) -> dict[str, Any]:
+    document: dict[str, Any] = yaml.safe_load(listing_file(root, name).read_text("utf-8"))
+    return document
+
+
+OWN_PRICES = {
+    "pricing_plan": None,
+    "prices": dict.fromkeys(SIZES, "31.50 USD"),
+    "price_overrides": {"yam": {"S": "33 USD"}},
+}
+BATCH_PRICES = {"pricing_plan": STANDARD_PLAN, "prices": {}, "price_overrides": {}}
+
+
+def _etsy(description: dict[str, Any]) -> dict[str, Any]:
+    return {"title": "A tee", "tags": ["tee"], "description": {"lead": "Hi", **description}}
+
+
+@pytest.mark.parametrize(
+    ("part", "own", "batchs"),
+    [
+        ("pricing", OWN_PRICES, BATCH_PRICES),
+        ("description", {"text": "Own"}, {"text": None, "ref": DESCRIPTION}),
+        ("description", {}, {"text": None, "ref": DESCRIPTION}),
+    ],
+    ids=["own prices", "own text", "lead only"],
+)
+def test_using_the_batchs_writes_its_values_and_asking_again_puts_the_listings_back(
+    review: Reviewer, workspace_root: Path, part: str, own: dict[str, Any], batchs: dict[str, Any]
+) -> None:
+    fields = own if part == "pricing" else {"etsy": _etsy(own)}
+    written = batchs if part == "pricing" else {"etsy": _etsy(batchs)}
+    edit_listing(workspace_root, LISTING, **fields)
+    before = _document(workspace_root, LISTING)
+    assert _part(review.listing(LISTING), part)["state"] == "open"
+
+    assert _answer(review, LISTING, part, "batch")["state"] == "same"
+
+    assert _document(workspace_root, LISTING) == {**before, **written}
+
+    # Pressed again, it still knows what the listing had.
+    for choice in ("batch", "listing"):
+        assert _answer(review, LISTING, part, choice)["state"] == "same"
+    assert _answer(review, LISTING, part, "ask")["state"] == "open"
+    assert _document(workspace_root, LISTING) == before
+
+
+def test_keeping_a_part_leaves_the_file_alone_until_that_part_changes(
+    review: Reviewer, workspace_root: Path
+) -> None:
+    file = listing_file(workspace_root, SOURDOUGH)
+    before = file.read_bytes()
+
+    kept = _answer(review, SOURDOUGH, "pricing", "listing")
+
+    assert (kept["name"], kept["state"]) == ("Launch sale", "kept")
+    assert file.read_bytes() == before
+
+    review.edit(SOURDOUGH, {"brief": "Another brief", "prices": {}})
+    assert _part(review.listing(SOURDOUGH), "pricing")["state"] == "kept"
+
+    review.edit(SOURDOUGH, {"prices": {"S": "18.99 USD"}})
+    assert _part(review.listing(SOURDOUGH), "pricing")["state"] == "open"
+
+
+def test_a_kept_part_is_asked_about_again_on_request(
+    review: Reviewer, workspace_root: Path
+) -> None:
+    file = listing_file(workspace_root, SOURDOUGH)
+    before = file.read_bytes()
+    _answer(review, SOURDOUGH, "pricing", "listing")
+
+    assert _answer(review, SOURDOUGH, "pricing", "ask")["state"] == "open"
+    assert file.read_bytes() == before
+
+
+def test_asking_again_leaves_prices_alone_that_changed_after_the_batchs_were_used(
+    review: Reviewer, workspace_root: Path
+) -> None:
+    _answer(review, SOURDOUGH, "pricing", "batch")
+    review.edit(SOURDOUGH, {"prices": {"S": "18.99 USD"}})
+
+    asked = _answer(review, SOURDOUGH, "pricing", "ask")
+
+    assert asked["state"] == "open"
+    document = _document(workspace_root, SOURDOUGH)
+    assert (document["pricing_plan"], document["prices"]) == (STANDARD_PLAN, {"S": "18.99 USD"})
+
+
+def test_another_garment_can_be_kept_but_not_swapped_and_neither_can_its_prices(
+    review: Reviewer, workspace_root: Path
+) -> None:
+    edit_listing(workspace_root, SOURDOUGH, garment_profile="another")
+    before = listing_file(workspace_root, SOURDOUGH).read_bytes()
+
+    for part in ("garment", "pricing"):
+        refused = review.put(SOURDOUGH, "setup", {"part": part, "choice": "batch"})
+        assert refused.status_code == 409
+        assert "garment" in refused.json()["detail"]
+    assert _answer(review, SOURDOUGH, "garment", "listing")["state"] == "kept"
+    assert _answer(review, SOURDOUGH, "pricing", "listing")["state"] == "kept"
+    assert listing_file(workspace_root, SOURDOUGH).read_bytes() == before
+
+
+def test_a_part_the_listing_cannot_have_is_not_kept(review: Reviewer, workspace_root: Path) -> None:
+    edit_listing(workspace_root, SOURDOUGH, prices="cheap")
+
+    refused = review.put(SOURDOUGH, "setup", {"part": "pricing", "choice": "listing"})
+
+    assert refused.status_code == 422
+    assert list(refused.json()["field_errors"]) == ["prices"]
+
+
+def test_a_swap_the_listing_refuses_is_neither_written_nor_remembered(
+    review: Reviewer, workspace: Workspace, batch: Batch
+) -> None:
+    """The batch prices a colour this listing doesn't sell."""
+    batch.template["price_overrides"] = {"white": {"S": "20 USD"}}
+    BatchStore(workspace).save(batch)
+    document = _document(workspace.root, SOURDOUGH)
+    colours = [colour for colour in document["colors"] if colour != "white"]
+    media = [
+        m for m in document["media"] if not (isinstance(m, dict) and m.get("colour") == "white")
+    ]
+    edit_listing(workspace.root, SOURDOUGH, colors=colours, media=media)
+    before = listing_file(workspace.root, SOURDOUGH).read_bytes()
+
+    refused = review.put(SOURDOUGH, "setup", {"part": "pricing", "choice": "batch"})
+
+    assert refused.status_code == 422
+    assert "'white', which is not in colors" in refused.json()["field_errors"]["__root__"]
+    assert listing_file(workspace.root, SOURDOUGH).read_bytes() == before
+    saved = BatchStore(workspace).load(batch.id)
+    assert saved is not None
+    assert not any(row.setup for row in saved.rows)

@@ -59,6 +59,7 @@ from etsy_listings.server.api.schemas import (
     PictureVersions,
     ReviewedRequest,
     ReviewListing,
+    SetupRequest,
     StagingDetail,
     StagingPatch,
     WorkflowStep,
@@ -498,6 +499,21 @@ def flag_image(
         change(body.image)
 
     return _review_write(request, batch_id, row, write)
+
+
+@router.put(
+    "/api/batches/{batch_id}/rows/{row}/setup",
+    response_model=ReviewListing,
+    responses=_REVIEW_WRITE,
+)
+def answer_setup(
+    request: Request, batch_id: str, row: str, body: SetupRequest
+) -> ReviewListing | JSONResponse:
+    """Settle a part of the setup that isn't the batch's. ``batch`` is refused for a garment, and
+    for prices while the garment is another."""
+    return _review_write(
+        request, batch_id, row, lambda reviewed: reviewed.answer_setup(body.part, body.choice)
+    )
 
 
 @router.get("/api/listings/{name}/batch", response_model=ListingBatch | None)

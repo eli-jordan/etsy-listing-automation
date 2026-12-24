@@ -21,7 +21,7 @@ SetupPart = Literal["garment", "description", "pricing"]
 
 class SetupAnswer(BaseModel):
     choice: Literal["batch", "listing"]
-    had: dict[str, Any]      # the listing's own values for this part when it was answered
+    had: dict[str, Any]      # the listing's own fields for this part when it was answered, as the file has them
 
 flags: list[ImageFlag] = Field(default_factory=list)
 setup: dict[SetupPart, SetupAnswer] = Field(default_factory=dict)
@@ -91,12 +91,18 @@ for pricing while the garment differs.
 
 `PUT …/setup` takes `{part, choice}`:
 
-- `batch` stores `had`, then writes the frozen template's fields for that part through `edit_listing`.
-  The description keeps the listing's lead, because `edit_listing` merges `etsy` one level deep only.
-  If `edit_listing` refuses, the answer isn't stored.
+- `batch` writes the frozen template's fields for that part and then stores `had`. If the listing
+  refuses them, the answer isn't stored. Where `offer_batch` is false it is a 409.
 - `listing` stores `had` and changes nothing in the listing.
 - `ask` drops the answer. After `batch` it first puts `had` back, unless that part of the listing has
   changed since.
+- `batch` and `listing` on a part that is the batch's already change nothing, so a second press doesn't
+  lose the `had` that *Undo* needs.
+
+`batch` and `ask` replace all of a part's fields at once: a field the other side leaves out is removed.
+A patch can't do that, and `edit_listing` merges `etsy` one level deep only, which would lose the lead. So
+`edit_listing` is now a patch on top of `change_listing` (`core/application/listing_edits.py`), which
+takes a function from the old document to the new one and runs it under the listing's lock.
 
 Take the batch's lock before the listing's document lock, the order `following_rename` uses.
 

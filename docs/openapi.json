@@ -18283,10 +18283,11 @@
             "type": "string"
           },
           "state": {
-            "description": "``open`` while the listing has something else than its batch.",
+            "description": "``open`` while the listing has something else than its batch, ``kept`` once the seller\nsaid to keep that. A kept part that changes later is ``open`` again.",
             "enum": [
               "same",
-              "open"
+              "open",
+              "kept"
             ],
             "title": "State",
             "type": "string"
@@ -20318,6 +20319,35 @@
           "about"
         ],
         "title": "SetupChoice",
+        "type": "object"
+      },
+      "SetupRequest": {
+        "properties": {
+          "choice": {
+            "description": "``batch`` writes the batch's into the listing, ``listing`` keeps the listing's own, and\n``ask`` takes either back: after ``batch``, the listing's own is written again.",
+            "enum": [
+              "batch",
+              "listing",
+              "ask"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "part": {
+            "enum": [
+              "garment",
+              "description",
+              "pricing"
+            ],
+            "title": "Part",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "choice"
+        ],
+        "title": "SetupRequest",
         "type": "object"
       },
       "ShadeConfig": {
@@ -24900,6 +24930,88 @@
           }
         },
         "summary": "Set Reviewed",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/rows/{row}/setup": {
+      "put": {
+        "description": "Settle a part of the setup that isn't the batch's. ``batch`` is refused for a garment, and\nfor prices while the garment is another.",
+        "operationId": "answer_setup_api_batches__batch_id__rows__row__setup_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row",
+            "required": true,
+            "schema": {
+              "title": "Row",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewListing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such batch, row or image"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The row has no listing to review, or this can't be done to it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "The listing can't be read, or not be so written"
+          }
+        },
+        "summary": "Answer Setup",
         "tags": [
           "batches"
         ]
