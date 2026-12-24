@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
-import { PHONE_LANDSCAPE_QUERY, PHONE_QUERY } from "../phone/usePhone";
+import { PHONE_LANDSCAPE_QUERY, PHONE_QUERY, REVIEW_PHONE_QUERY } from "../phone/usePhone";
 
 /**
  * A finger on one element, for the phone gesture tests: jsdom has no touch,
@@ -63,11 +63,18 @@ export function zoomedTo(scale: number) {
   });
 }
 
-/** The phone layout showing, held upright or on its side, and the seller's motion preference. */
-export function onPhone({ reducedMotion = false, phone = true, sideways = false } = {}) {
+/** The phone layout showing, held upright or on its side, and the seller's motion preference.
+ * `narrow`: a window wider than a phone's that has the review's phone layout. */
+export function onPhone({
+  reducedMotion = false,
+  phone = true,
+  sideways = false,
+  narrow = phone,
+}: { reducedMotion?: boolean; phone?: boolean; sideways?: boolean; narrow?: boolean } = {}) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches:
       (phone && query === PHONE_QUERY) ||
+      (narrow && query === REVIEW_PHONE_QUERY) ||
       (phone && sideways && query === PHONE_LANDSCAPE_QUERY) ||
       (reducedMotion && query.includes("reduced-motion")),
     addEventListener: () => undefined,
