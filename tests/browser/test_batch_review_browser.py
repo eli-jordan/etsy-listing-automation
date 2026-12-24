@@ -8,13 +8,13 @@ from functools import partial
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import expect
+from playwright.sync_api import Page, Route, expect
 
 from etsy_listings.core.application.listing_edits import edit_listing
 from etsy_listings.core.batches import Batch, BatchStore
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.batch_review import seed_review_batch
+from tests.support.batch_review import DESCRIPTION, seed_review_batch
 
 pytestmark = pytest.mark.browser
 
@@ -39,7 +39,7 @@ SCROLLS = """() => [...document.querySelectorAll('main, main *')].filter(el => {
 @pytest.fixture
 def batch(workspace_root: Path) -> Batch:
     batch = seed_review_batch(workspace_root)
-    etsy = {"title": LONG_TITLE, "description": {"lead": LONG_LEAD}}
+    etsy = {"title": LONG_TITLE, "description": {"lead": LONG_LEAD, "ref": DESCRIPTION}}
     workspace = Workspace.discover(root_override=workspace_root)
     refused = edit_listing(workspace, LONG, {"etsy": etsy}, batches=BatchStore(workspace))
     assert refused is None, refused
@@ -56,10 +56,14 @@ def _named(name: str) -> str:
     return name.replace("-", " ").title()
 
 
+def _strip(page):
+    return page.get_by_role("navigation", name="Listings in this batch")
+
+
 def _on(page, name: str) -> None:
-    """The listing on screen, by its place on the strip."""
-    strip = page.get_by_role("navigation", name="Listings in this batch")
-    expect(strip.locator("[aria-current]")).to_have_accessible_name(_named(name))
+    """The listing on screen, by its place on the strip, whatever has been decided about it."""
+    named = re.compile(rf"^{_named(name)}(, .+)?$")
+    expect(_strip(page).locator("[aria-current]")).to_have_accessible_name(named)
 
 
 def _box(locator) -> dict[str, float]:
@@ -81,7 +85,10 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
             _box(page.get_by_role("group", name="The image")),
             _box(page.get_by_role("region", name="Images")),
             _box(page.locator("main footer")),
-            _box(page.get_by_role("navigation", name="Listings in this batch")),
+            _box(_strip(page)),
+            _box(page.get_by_role("button", name="approved", expanded=False)),
+            # The main button, or what asks in its place.
+            _box(page.locator("main footer > div > :last-child")),
         ]
 
     _on(page, batch.rows[0].name)
@@ -98,6 +105,9 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
         assert foot["y"] + foot["height"] == pytest.approx(height, abs=1)
         page.keyboard.press("j")
     _on(page, batch.rows[0].name)
+    page.keyboard.press("f")
+    expect(page.get_by_role("button", name="Next", exact=True)).to_be_visible()
+    assert places() == before, "flagged"
 
 
 def test_a_reload_stays_on_the_listing_and_back_leaves_the_review(
@@ -189,3 +199,158 @@ def test_going_to_the_next_listing_asks_the_server_for_nothing_it_shows(
 
 def _note(asked: list[str], request) -> None:
     asked.append(request.url)
+
+
+def _hold(held: list[Route], route: Route) -> None:
+    held.append(route)
+
+
+def _decided(page: Page, review: str) -> dict[str, str]:
+    """What the server has, by listing."""
+    rows = page.request.get(review.replace("/batches/", "/api/batches/")).json()["listings"]
+    held = {row["name"]: "flagged" for row in rows if row["flags"]}
+    return held | {row["name"]: "approved" for row in rows if row["reviewed"]}
+
+
+def _looked_at(page: Page) -> None:
+    """The listing on screen has come whole, and longer ago than a press waits."""
+    page.wait_for_function(PICTURES_SHOWN)
+    page.wait_for_timeout(500)
+
+
+@pytest.fixture
+def undecided(page: Page, batch: Batch, review: str) -> Batch:
+    """The batch with nothing approved and nothing to ask."""
+    rows = f"{review.replace('/batches/', '/api/batches/').removesuffix('/review')}/rows"
+    for row in batch.rows[:3]:
+        assert page.request.put(f"{rows}/{row.id}/reviewed", data={"reviewed": False}).ok
+    price = {"part": "pricing", "choice": "listing"}
+    assert page.request.put(f"{rows}/{batch.rows[-1].id}/setup", data=price).ok
+    return batch
+
+
+def test_a_batch_is_approved_by_enter_with_one_listing_held_back(
+    page, undecided: Batch, review: str, calibrator_server: str
+) -> None:
+    page.goto(review)
+    held = undecided.rows[4].name
+    for row in undecided.rows:
+        _on(page, row.name)
+        _looked_at(page)
+        if row.name == held:
+            page.keyboard.press("f")
+        page.keyboard.press("Enter")
+
+    expect(page).to_have_url(f"{calibrator_server}/batches/{undecided.id}")
+    expect(page.get_by_text("Flagged", exact=True)).to_have_count(1)
+    expected = {row.name: "approved" for row in undecided.rows} | {held: "flagged"}
+    assert _decided(page, review) == expected
+
+
+def test_enter_held_down_or_pressed_twice_approves_one_listing(
+    page, undecided: Batch, review: str
+) -> None:
+    first, second, third = undecided.rows[:3]
+    page.goto(review)
+    _on(page, first.name)
+    _looked_at(page)
+    for _ in range(40):
+        page.keyboard.down("Enter")
+        page.wait_for_timeout(50)
+    page.keyboard.up("Enter")
+    _on(page, second.name)
+    assert _decided(page, review) == {first.name: "approved"}
+
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(100)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(500)
+    _on(page, third.name)
+    assert _decided(page, review) == {first.name: "approved", second.name: "approved"}
+
+
+def test_a_click_leaves_enter_with_the_main_button(page, undecided: Batch, review: str) -> None:
+    page.goto(review)
+    _on(page, undecided.rows[0].name)
+    _looked_at(page)
+    page.get_by_role("button", name="Next image").click()
+    page.keyboard.press("Enter")
+    _on(page, undecided.rows[1].name)
+    _looked_at(page)
+    # The second click of a double click lands on the next listing.
+    page.get_by_role("button", name="Approve and next").dblclick()
+    _on(page, undecided.rows[2].name)
+    _looked_at(page)
+    assert page.evaluate("document.activeElement.closest('button')") is None
+    page.keyboard.press("Enter")
+    _on(page, undecided.rows[3].name)
+
+
+def test_an_approval_shows_before_its_answer_and_is_put_back_when_refused(
+    page, undecided: Batch, review: str
+) -> None:
+    first, second = undecided.rows[:2]
+    held: list[Route] = []
+    page.route("**/reviewed", partial(_hold, held))
+    page.goto(review)
+    _on(page, first.name)
+    _looked_at(page)
+    page.keyboard.press("Enter")
+    _on(page, second.name)
+    ticked = _strip(page).get_by_role("button", name=f"{_named(first.name)}, approved")
+    count = page.get_by_role("button", name="of 10 approved")
+    expect(ticked).to_be_visible()
+    expect(count).to_contain_text("1 of 10 approved")
+    assert len(held) == 1
+    assert _decided(page, review) == {}
+
+    held[0].fulfill(status=409, json={"detail": "It is being deployed."})
+    expect(page.get_by_role("alert")).to_contain_text(
+        f"{_named(first.name)} wasn't approved. It is being deployed."
+    )
+    expect(ticked).to_have_count(0)
+    expect(count).to_contain_text("0 of 10 approved")
+    _on(page, second.name)
+    page.get_by_role("button", name="Go back").click()
+    _on(page, first.name)
+
+
+def test_the_keys_belong_to_the_page_only_while_nothing_else_has_them(
+    page, undecided: Batch, review: str
+) -> None:
+    page.goto(review)
+    _on(page, undecided.rows[0].name)
+    _looked_at(page)
+
+    def nothing_happened() -> None:
+        page.wait_for_timeout(100)
+        _on(page, undecided.rows[0].name)
+        assert _decided(page, review) == {}
+
+    keys = ("Enter", "f", "j")
+    for modifier in ("ctrlKey", "altKey", "metaKey"):
+        # Dispatched, since a browser takes some of these for itself.
+        for key in keys:
+            pressed = {"key": key, "bubbles": True, modifier: True}
+            page.locator("body").dispatch_event("keydown", pressed)
+    nothing_happened()
+
+    page.evaluate("document.querySelector('main').append(document.createElement('textarea'))")
+    page.locator("main > textarea").focus()
+    for key in keys:
+        page.keyboard.press(key)
+    nothing_happened()
+    page.evaluate("document.querySelector('main > textarea').remove()")
+
+    page.keyboard.press("?")
+    whole = page.get_by_role("dialog", name="The whole batch")
+    expect(whole).to_be_focused()
+    _looked_at(page)
+    for key in keys:
+        page.keyboard.press(key)
+    nothing_happened()
+    page.keyboard.press("Escape")
+    expect(whole).to_have_count(0)
+
+    page.keyboard.press("f")
+    expect(page.get_by_role("button", name="Flagged", exact=True)).to_be_visible()
