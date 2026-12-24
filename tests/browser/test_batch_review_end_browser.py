@@ -128,7 +128,8 @@ def test_a_batch_goes_from_its_page_through_the_review_to_the_deploy_page(
     send.click()
     page.wait_for_timeout(300)
     assert starts == []
-    assert decided(page, f"{batch_page}/review") == {row.name: "approved" for row in batch.rows}
+    approved = {row.name: "approved" for row in batch.rows}
+    eventually(page, lambda: decided(page, f"{batch_page}/review") == approved, "the approvals")
     page.wait_for_timeout(1000)
     send.dblclick()
     page.wait_for_url("**/listings/deploy/*")
@@ -224,7 +225,7 @@ def test_a_flag_is_taken_off_and_put_back_at_once_and_a_reload_keeps_what_was_do
     _button(page, "Put the flag back").click()
     _button(page, "Remove flag").wait_for()
     review = f"{batch_page}/review"
-    eventually(page, lambda: decided(page, review)[held.name] == "flagged", "the flag")
+    eventually(page, lambda: decided(page, review).get(held.name) == "flagged", "the flag")
     page.wait_for_timeout(500)
     _button(page, "Remove flag").click()
     page.get_by_text("Flag removed").wait_for()
