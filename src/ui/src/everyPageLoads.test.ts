@@ -45,6 +45,7 @@ describe("the files every page loads", () => {
     ["the image editor", /^src\/pages\/editor\/(ImageEditorDialog|image(Layers|Document))/],
     ["the canvas", /^node_modules\/(konva|react-konva|react-reconciler)\//],
     ["the search box", /^src\/jump\/(JumpBox|entries)\.tsx?$/],
+    ["the batch review", /^src\/pages\/review\//],
     ["the pin week's cards and forms", /^src\/pages\/pinterest\/pieces\.tsx$/],
   ])("leave out %s", (_, moved) => {
     const inMoved = (id: string) => moved.test(id);

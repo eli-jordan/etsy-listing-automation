@@ -10,7 +10,7 @@ function mediaQuery(query: string): MediaQueryList | null {
   return window.matchMedia(query);
 }
 
-function useMedia(query: string): boolean {
+export function useMedia(query: string): boolean {
   const subscribe = (onChange: () => void) => {
     const list = mediaQuery(query);
     if (!list) return () => {};

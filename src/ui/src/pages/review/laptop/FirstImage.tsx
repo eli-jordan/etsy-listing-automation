@@ -1,0 +1,131 @@
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
+import type { ReactNode } from "react";
+import type { ReviewImage, ReviewListing } from "../../../api/batches";
+import { useCheckedPicture } from "../../../hooks/useCheckedPicture";
+import { galleryPicture } from "../../../media";
+import { prefersReducedMotion } from "../../../phone/motion";
+import { called, describe } from "../images";
+import { Trouble } from "../parts/Trouble";
+import { usePicture } from "../parts/usePicture";
+
+const FLOATS =
+  "bg-[rgb(255_254_251/94%)] [box-shadow:0_1px_3px_rgb(32_30_29/14%)] border-0 text-text";
+const PILL = `${FLOATS} inline-flex max-w-full min-h-[30px] items-center gap-[6px] rounded-pill px-[11px] py-[3px] whitespace-nowrap [font:600_var(--text-md)/1.3_var(--font-body)]`;
+const ROUND = `${FLOATS} grid size-[34px] cursor-pointer place-items-center rounded-[50%] p-0 text-[14px] hover:text-accent-600`;
+const KEY =
+  "inline-grid min-w-[18px] place-items-center rounded-[5px] bg-ink-8 px-[5px] py-[3px] [font:600_var(--text-xs)/1_var(--font-body)]";
+
+/** The image being looked at, whole. A clip plays, muted. */
+function Shown({ listing, image }: { listing: ReviewListing; image: ReviewImage }) {
+  const isVideo = image.kind === "video";
+  const url = galleryPicture(listing, image.entry, { size: "editor" });
+  const picture = usePicture(useCheckedPicture(url, !isVideo));
+  return (
+    <>
+      {isVideo ? (
+        <video
+          key={picture.key}
+          src={picture.src}
+          aria-label={describe(image)}
+          autoPlay={!prefersReducedMotion()}
+          controls
+          muted
+          loop
+          playsInline
+          onError={picture.onError}
+        />
+      ) : (
+        <img
+          key={picture.key}
+          src={picture.src}
+          alt={describe(image)}
+          draggable={false}
+          decoding="sync"
+          fetchPriority="high"
+          onError={picture.onError}
+          className={picture.failed ? "invisible" : ""}
+        />
+      )}
+      <Trouble picture={picture} name={describe(image)} />
+    </>
+  );
+}
+
+/** The large image at the left, with its name and the way back to the first one at its top, and
+ * the arrows at its foot. Nothing covers its middle, where the print is. */
+export function FirstImage({
+  listing,
+  image,
+  first,
+  onFirst,
+  onStep,
+  children,
+}: {
+  listing: ReviewListing;
+  image: ReviewImage;
+  first: ReviewImage | undefined;
+  onFirst: () => void;
+  /** None for a listing with one image. */
+  onStep: ((by: 1 | -1) => void) | null;
+  children?: ReactNode;
+}) {
+  const name = called(image, first);
+  return (
+    <div
+      role="group"
+      aria-label="The image"
+      className="relative mb-[12px] aspect-square w-(--picture) overflow-hidden rounded-[10px] bg-surface [&>img]:block [&>img]:size-full [&>img]:object-contain [&>video]:block [&>video]:size-full [&>video]:object-contain"
+    >
+      <Shown listing={listing} image={image} />
+      <div className="absolute inset-[12px_12px_auto] flex items-start justify-between gap-[10px]">
+        {image.id === first?.id ? (
+          <span className={PILL}>
+            <span className="truncate">{name}</span>
+          </span>
+        ) : (
+          <button
+            type="button"
+            aria-label={`${name}. Back to the first image`}
+            onClick={onFirst}
+            className={`group ${PILL} cursor-pointer hover:text-accent-600`}
+          >
+            <ArrowUUpLeftIcon
+              weight="bold"
+              className="flex-none text-[13px] text-ink-muted"
+              aria-hidden="true"
+            />
+            <span className="truncate group-hover:hidden group-focus-visible:hidden">{name}</span>
+            <span className="hidden group-hover:inline group-focus-visible:inline">
+              Back to the first image <kbd className={KEY}>Esc</kbd>
+            </span>
+          </button>
+        )}
+        {children}
+      </div>
+      {onStep && (
+        <div className="absolute bottom-[10px] left-[10px] flex gap-[6px]">
+          <button
+            type="button"
+            aria-label="Previous image"
+            title="Previous image (←)"
+            onClick={() => onStep(-1)}
+            className={ROUND}
+          >
+            <ArrowLeftIcon weight="bold" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next image"
+            title="Next image (→)"
+            onClick={() => onStep(1)}
+            className={ROUND}
+          >
+            <ArrowRightIcon weight="bold" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
