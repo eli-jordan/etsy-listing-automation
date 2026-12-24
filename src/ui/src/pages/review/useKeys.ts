@@ -3,7 +3,8 @@ import { type MouseEvent, useEffect, useEffectEvent } from "react";
 /** What each key does, by `KeyboardEvent.key`, with letters in lower case. */
 export type Keys = Readonly<Record<string, () => void>>;
 
-const FIELD = "textarea, input, select, [contenteditable]";
+/** A video has keys for its own controls. */
+const FIELD = "textarea, input, select, [contenteditable], video";
 const PRESSABLE = "button, a, summary";
 /** Those that go on for as long as they are held down. */
 const REPEATS = /^(ArrowLeft|ArrowRight|[jk])$/i;

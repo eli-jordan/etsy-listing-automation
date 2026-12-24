@@ -145,3 +145,58 @@ describe("a picture drawn larger than its pixels", () => {
     ]);
   });
 });
+
+describe("a video at the left", () => {
+  const clip = () => within(left()).getByLabelText<HTMLVideoElement>("Clip");
+  const look = () => fireEvent.click(wall().getByRole("button", { name: "Look at Clip" }));
+
+  it("plays muted and over again, with the browser's controls, over its still", async () => {
+    await openReview(two());
+    look();
+    expect(clip()).toMatchObject({ muted: true, loop: true, autoplay: true, controls: true });
+    expect(left().querySelector("canvas")).not.toBeNull();
+    const tile = wall().getByRole("button", { name: "Look at Clip" });
+    expect(tile.querySelector("canvas")).not.toBeNull();
+  });
+
+  it("waits to be played for someone who asks for reduced motion", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("reduced-motion"),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await openReview(two());
+    look();
+    expect(clip().autoplay).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["another image", () => press("ArrowRight")],
+    ["another listing", () => press("j")],
+  ])("gives its connection back for %s", async (_, go) => {
+    await openReview(two());
+    look();
+    const playing = clip();
+    go();
+    expect(document.querySelector("video")).toBeNull();
+    expect(playing).not.toHaveAttribute("src");
+  });
+
+  it("keeps the keys pressed on its controls", async () => {
+    await openReview(two());
+    look();
+    fireEvent.keyDown(clip(), { key: "ArrowRight" });
+    fireEvent.keyDown(clip(), { key: "j" });
+    expect(clip()).toBeInTheDocument();
+  });
+
+  it("gives the keys back after a click on it", async () => {
+    await openReview(two());
+    look();
+    clip().tabIndex = 0;
+    clip().focus();
+    fireEvent.pointerUp(clip());
+    expect(clip()).not.toHaveFocus();
+  });
+});
