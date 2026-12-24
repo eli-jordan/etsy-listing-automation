@@ -1,0 +1,324 @@
+# Reviewing a batch: technical design
+
+How the [spec](spec.md) is built. File names are as of commit `055f35b3`. Paths under `core/` and
+`server/` are in `src/etsy_listings/`, and `pages/`, `hooks/`, `shell/`, `phone/`, `components/` and
+`telemetry/` are in `src/ui/src/`.
+
+No ADR comes with this. Approval keeps its meaning and its storage, deploying is untouched, and every
+new piece can be taken out again.
+
+## What a batch row remembers
+
+`BatchRow` (`core/batches/records.py`) gets two fields. Rows are JSON in `state.db`'s `batch_rows`, so
+a default is all an old row needs. There is no migration, and an older app ignores the fields.
+
+```python
+class ImageFlag(BaseModel):
+    image: str               # the gallery entry's id, or a file's ref
+    version: str | None      # the picture's version when it was flagged
+
+SetupPart = Literal["garment", "description", "pricing"]
+
+class SetupAnswer(BaseModel):
+    choice: Literal["batch", "listing"]
+    had: dict[str, Any]      # the listing's own values for this part when it was answered
+
+flags: list[ImageFlag] = Field(default_factory=list)
+setup: dict[SetupPart, SetupAnswer] = Field(default_factory=dict)
+```
+
+`reviewed` keeps its name and stays the one stored approval. The store keeps it and `flags` apart, so
+no caller has to:
+
+| Change | Effect |
+|---|---|
+| `BatchStore.flag(batch, row, image, version)` | adds the flag, sets `reviewed` to false |
+| `BatchStore.unflag(batch, row, image)` | drops the flag, leaves `reviewed` |
+| `BatchStore.review(..., reviewed=True)` | clears `flags` |
+| `BatchStore.mark_deployed(listing)` | clears `flags` as well as setting `reviewed` |
+| `BatchStore.answer(batch, row, part, answer)` | sets or drops one answer, leaves the rest |
+
+Each of these goes through the batch's lock and refuses a row that isn't `reviewable`, as `review` does.
+A renamed listing keeps its row, so nothing follows a rename. The docstring on `reviewed` says that
+only Mark needs review clears it, and changes with this.
+
+`BatchRowDetail` (`server/api/schemas.py`) extends `BatchRow`, so it must leave `flags` and `setup` out
+(`exclude=True`, as it does `sha256`). It gains `flagged: bool` for the batch page.
+
+## Flags against the gallery
+
+A flag names its image, not a position, so reordering doesn't move it. What the review shows is worked
+out on each read:
+
+| Now | State |
+|---|---|
+| The image isn't in the gallery | left out of the answer, and dropped the next time the row is written |
+| Its version is the one stored | flagged: holds the listing back |
+| Its version is another | changed: the listing waits for Approve, and the answer lists the image as changed |
+
+An image's version is its `PictureVersions` value for a mockup or canvas, `layered` when there are
+layers and `scene` when not (`core/application/picture_versions.py`). It changes with everything the
+picture shows and nothing else. For a file it is a digest of `file_version(path)`. Two images with the
+same file ref share a flag.
+
+Flagging an image that isn't in the gallery is a 404. Flagging one that is shared is refused.
+
+## Setup
+
+`Batch.template` is the frozen listing-template document, and it is what the batch's setup means. The
+listing template's current document isn't read.
+
+| Part | Fields compared | Name | About |
+|---|---|---|---|
+| garment | `garment_profile` | the blank's brand and model (`str(profile.blueprint)`), or the profile's own name when it can't be read or both would read the same | |
+| description | `etsy.description.ref`, `etsy.description.text` | the ref's file name, or *Own text* | |
+| pricing | `pricing_plan`, `prices`, `price_overrides` | the plan's name, or *Own prices* | lowest and highest from `pricing_summary` |
+
+Compare validated models, not raw YAML, so a missing key and its default are the same. The lead isn't
+part of the description's comparison.
+
+A part is `same`, `open` or `kept`. It is `kept` while the stored answer is `listing` and the listing's
+values still equal `had`; after any change it is `open` again. `offer_batch` is false for garment, and
+for pricing while the garment differs.
+
+`PUT …/setup` takes `{part, choice}`:
+
+- `batch` stores `had`, then writes the frozen template's fields for that part through `edit_listing`.
+  The description keeps the listing's lead, because `edit_listing` merges `etsy` one level deep only.
+  If `edit_listing` refuses, the answer isn't stored.
+- `listing` stores `had` and changes nothing in the listing.
+- `ask` drops the answer. After `batch` it first puts `had` back, unless that part of the listing has
+  changed since.
+
+Take the batch's lock before the listing's document lock, the order `following_rename` uses.
+
+## The review's one answer
+
+`GET /api/batches/{batch_id}/review` returns `BatchReview`. The core half is a new module,
+`core/application/batch_review.py`; the comparison and the flag states are pure functions in
+`core/batches/`, tested without a workspace.
+
+```
+BatchReview
+  id, label, listing_template
+  drafting: int
+  setup: {garment, description, pricing: {name, about}}
+  listings: [ReviewListing]
+
+ReviewListing
+  row                      the row's id, used in every address and write
+  name, title, lead, tags
+  reviewed, deployable     as on BatchRowDetail
+  on_etsy: bool            the lockfile has an Etsy listing id
+  blocked: [{part, where, message}]   part is title, lead or other
+  setup: [{part, name, about, state, offer_batch}]
+  flags: [{image, changed}]
+  images: [ReviewImage]
+  picture_versions         as on ListingDetail, so `galleryPicture` in media.ts takes it
+
+ReviewImage
+  id                       entry id, or file ref
+  entry                    the MediaEntry
+  kind                     photo | video | colour | shared
+  label, colour
+  editable: bool           a mockup or canvas
+  print: {x, y, width} | null   per cent of the photo
+```
+
+`images` is in gallery order, and the first one that isn't a video is the listing's first image,
+whatever its kind.
+
+**Kinds**, for the batch as a whole so the wall is the same on every listing:
+
+1. `shared`: a file, image or video, whose ref is in the frozen template's `media`. The template's own
+   files are copied into each listing under the same ref, so comparing refs is enough.
+2. `colour`: a mockup of the template named by `etsy.variation_images`. Without one, a mockup of the
+   colour-matrix template with the most entries in the listing, if it has at least three.
+3. `video`: any other video.
+4. `photo`: the rest.
+
+**Print** is the centre and width of the artwork's box: `scene_boxes(template, layer_boxes(positions,
+template))` over the photo's size (`scene_size`, `core/layers/context.py`). It is null for files,
+canvases, templates with more than one box, and a photo whose size can't be read. Photo sizes are read
+once per template and colour in a request.
+
+**Reading many listings.** One `WorkspaceFacts.gather` serves the whole request, as `_batch_detail`
+does. `read_listing` in `core/application/listing_reads.py` gathers its own, so its body becomes a
+function that takes the facts. Etsy's states come from the memo (`stale_ok=True` in
+`server/api/etsystate.py`), so the review never waits for Etsy. A listing whose file can't be read
+is in the answer with its error in `blocked` and no images, and the rest still load.
+
+**Order** is the batch's rows. A row is in the answer when `reviewable(row)`. `drafting` counts rows
+whose AI work is queued or running and rows not created yet.
+
+The other addresses are writes, and each answers with the listing's new `ReviewListing`:
+
+| Address | Body |
+|---|---|
+| `PUT /api/batches/{batch_id}/rows/{row}/flags` | `{image, flagged}` |
+| `PUT /api/batches/{batch_id}/rows/{row}/setup` | `{part, choice: batch, listing or ask}` |
+| `PUT /api/batches/{batch_id}/rows/{row}/words` | `{title?, lead?, tags?}` |
+
+`PUT …/rows/{row}/reviewed` stays as it is and answers `BatchDetail`. The page takes `reviewed` and
+`deployable` for its row from it. Deploy reviewed (scope `batch`, ADR-0059) is unchanged too.
+
+`words` exists because the review doesn't hold a whole `ListingDetail`, which the editor's
+autosave needs, and because a lead must be written together with the description body it sits in. It
+reads and writes the document under one lock, through `edit_listing`, and refuses with the field
+errors the editor gets.
+
+## Pictures ready before they are asked for
+
+`SceneWarmer` draws a listing's full-size scenes when the machine is idle, but only listings edited in
+the app ask for it. Two more places do:
+
+- the routes that confirm a batch and retry a row (`confirm_staging`, `retry_batch_row`), for the
+  listings they made, so a batch's pictures are drawn while the seller does something else;
+- `GET …/review`, for every listing in it, the first waiting one first. A scene already drawn costs a
+  cache lookup.
+
+The page then keeps ahead of the seller, once the listing on screen has its own pictures:
+
+| Pictures | How | Size |
+|---|---|---|
+| The next listing's first image, the one after that's, and the one before's | `useHeldPictures` | editor, 900 px |
+| The next listing's wall | `useHeldPictures` | tile, 360 px |
+| The other images of the listing on screen, for a press on the wall | `usePreloadedPictures` | editor |
+
+`useHeldPictures` stops at eight, counted for 900 px pictures. It gets a second argument, the most to
+hold, and the review passes 32: a tile decodes to about 0.5 MB, so 20 tiles and three editor pictures
+are about 20 MB, less than eight editor pictures today. On a phone only the next listing is held.
+
+An image drawn more than 1.3 times its own pixels changes to the next size once that has loaded: a
+zoomed tile to `editor`, a zoomed first image and the large view to `full`. The picture on screen stays
+until then, so nothing goes blank.
+
+The first image and the large view go through `useCheckedPicture` and `useLayersShown`, as the Images
+tab's preview does.
+
+## The page
+
+### Addresses
+
+| Address | Shows |
+|---|---|
+| `/batches/:id/review` | replaces itself with the first waiting listing, or the last screen |
+| `/batches/:id/review/:row` | one listing. `?image=<id>` has that image at the left |
+| `/batches/:id/review/end` | the last screen |
+
+A row's id is 16 hex characters, so `end` can't be one. Going from listing to listing replaces the
+history entry, so Back leaves the review. The page stays mounted across the three. `/batches/:id/review`
+is one entry in `DEFERRED_PAGES`, with a guard in `everyPageLoads.test.ts` for `src/pages/review/`.
+The batch page loads that code when the pointer reaches *Review* or, on a phone, when the page is quiet.
+
+`AppShell` gets a third look beside `shell` and `shell--detail`: `shell--whole`, with no sidebar, tab
+bar or search shortcut. The simulator's banner stays, and so does the backup warning's.
+
+### Files
+
+| File, in `pages/review/` | Holds |
+|---|---|
+| `ReviewPage.tsx` | the read, the address, which layout |
+| `useReview.ts` | what the seller can do: approve, flag, answer, write, go. Sends the writes and shows them at once |
+| `reviewRules.ts` | pure: waiting and set aside, next, the main button's case, the counts, the last screen's cards, the sentences |
+| `useWall.ts` | the layout's sizes, for the whole batch at once |
+| `laptop/`, `phone/` | the two layouts |
+| `parts/` | image, tile, words, tags, setup line, question, note, large view, cards |
+
+`reviewRules.ts` answers the table in the spec's *The main button* as one function that returns which
+row applies. Both layouts, the keys and the last screen use it, and its tests are the table.
+
+### State
+
+- The server's answer, under one query key, is the only copy of the batch. `api/batches.ts` gets
+  `reviewQuery(id)` beside `batchQuery`.
+- **Writes show at once.** Approve and Flag change the page before the server answers. Follow
+  `useReceiptAction`'s `optimistic`: the page is shown through the waiting change and the cache isn't
+  written until the answer comes, so a refused press leaves nothing to put back.
+- Writes for one listing go in order. Writes for different listings don't wait for each other.
+- After a write the batch page's query is marked stale.
+- **Words** are saved when Enter is pressed or the field is left. Leaving the listing with a field open
+  saves it first. While a save is out or refused, closing the tab asks first (`useUnsavedWarning`).
+- `meta.refresh: "page"` reads it again when the window comes back. While `drafting` is over zero it is
+  also read every five seconds, as the batch page does. A read never replaces a word being typed.
+- What only this visit knows: the image at the left, zoom, what was seen on a phone, a flag just
+  taken off, and the last approval for *Undo*.
+
+### Layout
+
+`useWall` is given every listing in the batch and the room there is, and returns one set of sizes: how
+many photos and colours go across, and the width of the first image. It tries each pair of columns
+and scores them, as the mockup does. The longest title and lead in the batch decide how much height the
+words get. Sizes change with the window or when listings join, and not while words are being edited.
+
+It is a pure function of the listings' counts and text lengths and the window, inside a hook that
+measures. Its unit tests are the five window sizes with the fullest listing and the longest words.
+
+The laptop layout is for `(min-width: 940px)` without a phone held sideways, and everything else gets
+the phone layout. That is wider than `PHONE_QUERY`, which the rest of the app uses, so the review has a
+query of its own next to it in `phone/usePhone.ts`.
+
+### Existing parts it uses
+
+`useModal` for the large view, `PhoneSheet` for the phone's sheets, `sheetHistory.ts` so Back closes
+them, `useMenuDismiss` for the tags panel and the whole batch, `Chip`, `Tip`, `ErrorText`,
+`LoadingLine`, `MutedClip`, `BatchRunStatus`, `startRun`. Look in `components/ui/` before making a part.
+
+## Edit, and back
+
+The editor learns a second place to go back to. `?review=<batch>/<row>` is read where `?batch=` is
+(`ListingEditorPage.tsx`), and `&end=1` means the last screen. The crumb reads *Back to review* and
+saves first, as *Back to batch* does.
+
+| From | Goes to |
+|---|---|
+| *Edit*, laptop | `/listings/:name/images?image=<id>&review=…`: the Images tab with that image shown |
+| *Edit*, phone | `/listings/:name/images/:entryId?review=…`: the image's page |
+| *Full editor* | `/listings/:name?review=…` |
+
+The Images tab remembers the image it shows by `useViewState(scope, "focus")`; `?image=` sets it when
+the page opens. Three places rebuild an address and lose what follows the `?`, and must keep it:
+`close` in `useImageEditorRoute.tsx`, and `pagePath` and `close` in `phone/phoneAddress.ts`.
+
+The way back is `/batches/:id/review/:row?image=<id>`. The review reads its answer again when it
+mounts. The editor's saves have reached the server by then, so the picture has a new version and a
+new address.
+
+## The batch page
+
+`BatchSummaryPage.tsx` and `batches/BatchGlass.tsx` get the *Review* button and the *Flagged* chip.
+The number is the reviewable rows that aren't reviewed, which the page already has. `BatchDeployButton`
+takes whether it is the filled one.
+
+## Sending
+
+*Send* starts the run `BatchDeployButton` starts (`kind: "plan"`, `scope: "batch"`, `publish: false`)
+and opens `runReviewUrl(id)`. The part that starts it moves out of that component so both use it. The
+count is the rows with `deployable`, which is what the run will take.
+
+## Measuring
+
+`tests/browser/test_speed.py` gets rows R1 to R4 and R6 to R8, with their limits, and R5 as a timed
+request. They use a batch from a new `tests/support/batch_review.py`: ten listings like the mockup's,
+one with another price, and a variant with 25 listings of 20 images for R5. Each PR adds the rows it
+owns.
+
+`telemetry/waits.ts` gets `next listing`, from the press to the next first image painted.
+`docs/guides/performance-timings.md` lists it.
+
+Ordinary tests hold what makes the numbers true, so they can't be flaky: no request when going to a
+listing whose neighbour was on screen, no scene composed by a preview after the warmer ran, one
+`WorkspaceFacts.gather` for a batch of 25, and an approval on screen while its answer is held back.
+
+## Tests
+
+| Layer | Where | Holds |
+|---|---|---|
+| Pure | `tests/core/unit/`, `pages/review/*.test.ts` | flag states, setup comparison, kinds, `reviewRules`, `useWall`'s sizes |
+| Store | `tests/core/unit/test_batch_store.py` | the table in *What a batch row remembers*, and old rows without the new fields |
+| Server | `tests/server/behaviour/test_batch_review.py` | each address: answers, refusals, what reached `listing.yaml` |
+| Page | Vitest beside the page | writes that wait, fail or arrive late, focus, names |
+| Browser | `tests/browser/test_batch_review_browser.py` | the way through a batch on a laptop and on a phone, sizes, keys, editing and coming back |
+
+The deploy engine isn't touched. `tests/core/behaviour/test_deploy_marks_reviewed.py` gets the case of
+a flagged listing.

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Batch review design report</title>
+<meta name="claude:search" content="A report on the design of a screen for reviewing a batch of Etsy listings: images first, then title, then description lead. It shows the final laptop and phone screens, the variations that were compared over 15 rounds, what was turned down and why, and a line chart of four AI reviewers' scores. Pictures open larger when clicked. Also a design review summary, a UX case study, a design decision record.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Zilla+Slab:wght@600;700&display=swap">
+<style>
+/* Layout: one reading column at the left, pictures across the full width under the words they prove. */
+:root {
+  color-scheme: light;
+  --ground: #eef1eb;
+  --panel: #ffffff;
+  --ink: #1d2420;
+  --soft: #566059;
+  --line: #ccd4ca;
+  --accent: #3f5f3a;
+  --codex: #257de0;
+  --gemini: #f47230;
+  --fable: #00b894;
+  --sonnet: #f2a600;
+  --display: "Zilla Slab", Rockwell, Georgia, serif;
+  --body: "Figtree", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #141916;
+    --panel: #1d2420;
+    --ink: #e8ede7;
+    --soft: #a4b0a7;
+    --line: #37423b;
+    --accent: #a8c99c;
+    --codex: #338ced;
+    --gemini: #e76624;
+    --fable: #00a888;
+    --sonnet: #d28e05;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #141916;
+  --panel: #1d2420;
+  --ink: #e8ede7;
+  --soft: #a4b0a7;
+  --line: #37423b;
+  --accent: #a8c99c;
+  --codex: #338ced;
+  --gemini: #e76624;
+  --fable: #00a888;
+  --sonnet: #d28e05;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.6 var(--body); }
+main { display: grid; gap: 64px; max-width: 1128px; margin: 0 auto; padding: 56px 24px 88px; }
+section, header { display: grid; gap: 18px; min-width: 0; }
+h1, h2, h3, p, ul, figure, table, dl, dd { margin: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; }
+h1 { max-width: 18ch; font-size: clamp(34px, 5.4vw, 52px); font-weight: 700; }
+h2 { font-size: 30px; font-weight: 700; }
+h3 { margin-top: 22px; font-size: 21px; font-weight: 600; }
+p, ul { max-width: 66ch; }
+ul { display: grid; gap: 8px; padding-left: 20px; }
+li::marker { color: var(--accent); }
+.lead { font-size: 20px; line-height: 1.5; }
+.scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+.scores > div { display: grid; gap: 4px; padding: 14px 20px; border-left: 1px solid var(--line); }
+.scores > div:first-child { padding-left: 0; border-left: 0; }
+.scores dt { color: var(--soft); font-size: 15px; }
+.scores dd { display: flex; align-items: baseline; gap: 7px; color: var(--soft); font-size: 15px; }
+.scores b { color: var(--ink); font: 700 25px/1.2 var(--body); font-variant-numeric: tabular-nums; }
+.check { padding: 26px 28px 28px; border-left: 5px solid var(--accent); background: var(--panel); }
+.row { display: grid; gap: 24px 20px; align-items: start; }
+.of3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.of2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.of5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+figure { display: grid; gap: 9px; min-width: 0; }
+figcaption { color: var(--soft); font-size: 15px; line-height: 1.45; }
+figcaption b { color: var(--ink); font-weight: 600; }
+.pic { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; cursor: zoom-in; }
+.pic img { display: block; width: 100%; height: auto; }
+.pic:hover { border-color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wide { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.5; }
+th, td { padding: 12px 24px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { padding-block: 0 8px; color: var(--soft); font-size: 15px; font-weight: 500; }
+.why { min-width: 520px; }
+.why td:first-child { width: 40%; font-weight: 600; }
+.nums { min-width: 560px; font-variant-numeric: tabular-nums; }
+.nums th, .nums td { padding-block: 7px; }
+.chart { padding: 20px 20px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.plot { position: relative; height: 340px; }
+.plot svg { display: block; width: 100%; height: 100%; font: 500 13px var(--body); font-variant-numeric: tabular-nums; }
+.tip { position: absolute; top: 8px; display: none; padding: 9px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); font-size: 14px; line-height: 1.5; white-space: nowrap; pointer-events: none; }
+.tip b { display: block; }
+.tip i, .key { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; }
+details { max-width: 100%; }
+summary { width: fit-content; padding: 6px 0; color: var(--accent); font-weight: 600; cursor: pointer; }
+dialog { width: min(1240px, 96vw); max-width: none; max-height: 94vh; padding: 0; border: 0; border-radius: 8px; background: var(--panel); color: var(--ink); }
+dialog::backdrop { background: rgb(12 16 13 / 72%); }
+dialog.is-tall { width: min(460px, 96vw); }
+.big__bar { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 10px 10px 18px; background: var(--panel); font-size: 15px; }
+.big__bar button { flex: none; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); color: var(--ink); font: 600 15px var(--body); cursor: pointer; }
+.big__go { display: flex; flex: none; gap: 8px; }
+.big__pic { overflow: auto; }
+.big__pic img { display: block; width: 100%; height: auto; }
+@media (max-width: 760px) {
+  main { gap: 52px; padding: 36px 18px 64px; }
+  .of3 { grid-template-columns: minmax(0, 1fr); }
+  .of5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scores > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .scores > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .check { padding: 20px; }
+  .chart { padding: 14px 10px 8px; }
+  dialog:not(.is-tall) .big__pic img { width: 900px; }
+}
+@media (max-width: 480px) { .of2 { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>How the batch review design was agreed</h1>
+  <p class="lead">All four reviewers score the final design above 9 out of 10 for both looks and ease. It took 15 rounds. Three of them saw every round. Codex ran out of quota after round 10 and came back for the last one.</p>
+  <dl class="scores">
+    <div><dt>Codex</dt><dd><b>9.4</b> looks</dd><dd><b>9.2</b> ease</dd></div>
+    <div><dt>Gemini</dt><dd><b>9.5</b> looks</dd><dd><b>9.5</b> ease</dd></div>
+    <div><dt>Claude Fable</dt><dd><b>9.4</b> looks</dd><dd><b>9.4</b> ease</dd></div>
+    <div><dt>Claude Sonnet</dt><dd><b>9.4</b> looks</dd><dd><b>9.4</b> ease</dd></div>
+  </dl>
+  <figure>
+    <button class="pic" type="button"><img src="screenshots/final-listing.webp" width="1200" height="750" alt="The final review screen on a laptop: first image, title and lead on the left, every other image on the right"></button>
+    <figcaption>The final screen on a laptop. Click any picture to see it larger.</figcaption>
+  </figure>
+</header>
+
+<section class="check">
+  <h2>Check these first</h2>
+  <p>The brief was written while you were away. If one of these is wrong, the design changes.</p>
+  <ul>
+    <li>You flag a bad image and carry on. The listing is held back, and you fix it at the end.</li>
+    <li>Approving sends nothing. The last screen has one button that sends the approved listings to Etsy as drafts, even while others are held back.</li>
+    <li>The size guide and info card come from the listing template, so you change them there, once for the whole batch.</li>
+    <li>Title and lead can be edited in place. Everything else opens the full editor.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>How a review goes</h2>
+  <p>The left column is the listing as a shopper meets it: first image, title, lead. Every other image is on one wall, in the same place on every listing. The garment, description and price are one line under the batch's name, with a tick when they match the batch. Enter approves and brings the next listing, and the left and right arrows step through the images.</p>
+  <div class="row of3">
+    <figure><button class="pic" type="button"><img src="screenshots/final-flagged.webp" width="1200" height="750" alt="A flagged image"></button><figcaption>F flags an image. F again takes the flag off.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/final-price.webp" width="1200" height="750" alt="A listing whose price differs from the batch"></button><figcaption>A price that differs turns amber. You pick one before you can approve.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/final-last-screen.webp" width="1200" height="750" alt="The last screen with one listing held back"></button><figcaption>At the end: what to fix on the left, what is ready on the right.</figcaption></figure>
+  </div>
+  <h3>On a phone</h3>
+  <p>One tap brings every image. The button only offers Approve once all of them have been on screen.</p>
+  <div class="row of5">
+    <figure><button class="pic" type="button"><img src="screenshots/final-phone.webp" width="585" height="1266" alt="Phone: first image, title, lead and setup"></button><figcaption>First screen</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/final-phone-images.webp" width="585" height="1266" alt="Phone: every other image"></button><figcaption>One tap later</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/final-phone-flag.webp" width="585" height="1266" alt="Phone: a flagged image"></button><figcaption>Flagging an image</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/final-phone-price.webp" width="585" height="1266" alt="Phone: choosing between two prices"></button><figcaption>A price that differs</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/final-phone-last-screen.webp" width="585" height="1266" alt="Phone: the last screen"></button><figcaption>Last screen</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>The variations</h2>
+  <h3>How to go through a batch</h3>
+  <p>All four picked one listing at a time. In the list, images were too small to judge. Three passes made you visit every listing three times.</p>
+  <div class="row of3">
+    <figure><button class="pic" type="button"><img src="screenshots/round-01-one-at-a-time.webp" width="1200" height="750" alt="Round 1, one listing at a time"></button><figcaption><b>One at a time, chosen.</b> 7.5 to 8.5 for looks.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/round-01-contact-sheet.webp" width="1200" height="750" alt="Round 1, the whole batch as a list"></button><figcaption><b>The whole batch as a list.</b> 6.0 to 7.2.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/round-01-three-passes.webp" width="1200" height="750" alt="Round 1, three passes"></button><figcaption><b>All images, then all words, then setup.</b> 6.5 to 7.8.</figcaption></figure>
+  </div>
+  <h3>What each reviewer would build</h3>
+  <p>After round 2 each reviewer drew its own version, and the best of each went into one layout. In round 3 all four preferred that layout to their own.</p>
+  <div class="row of2">
+    <figure><button class="pic" type="button"><img src="screenshots/proposal-fable.webp" width="1200" height="750" alt="Claude Fable's proposal"></button><figcaption><b>Claude Fable.</b> This became the base, because the words sit right under the first image.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/proposal-codex.webp" width="1200" height="750" alt="Codex's proposal"></button><figcaption><b>Codex.</b> A button that shows every print close up. Sonnet had one too.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/proposal-gemini.webp" width="1200" height="750" alt="Gemini's proposal"></button><figcaption><b>Gemini.</b> A small size guide and info card, since they never change. Sonnet did the same.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/proposal-sonnet.webp" width="1200" height="750" alt="Claude Sonnet's proposal"></button><figcaption><b>Claude Sonnet.</b> Both of those ideas in one layout.</figcaption></figure>
+  </div>
+  <h3>Where "What is wrong?" goes</h3>
+  <p>This moved twice, and the reviewers settled on asking beside the picture. When you saw it you chose a flag with no reason at all, so the question is gone from the final design.</p>
+  <div class="row of3">
+    <figure><button class="pic" type="button"><img src="screenshots/round-07-flag-under-the-picture.webp" width="1200" height="750" alt="Round 7, the question under the picture"></button><figcaption><b>Round 7, under it.</b> The first image lost up to 110 px.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/round-08-reasons-on-the-shirt.webp" width="1200" height="750" alt="Round 8, the question on the shirt"></button><figcaption><b>Round 8, on it.</b> The collar was covered, and "too low" is measured from the collar.</figcaption></figure>
+    <figure><button class="pic" type="button"><img src="screenshots/round-10-reasons-beside-the-picture.webp" width="1200" height="750" alt="Rounds 10 to 15, the question beside the picture"></button><figcaption><b>Rounds 10 to 15, beside it.</b> Agreed by all four, then dropped by you.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>Turned down, and the reviewers agreed</h2>
+  <div class="wide"><table class="why">
+    <thead><tr><th scope="col">Asked for</th><th scope="col">Why not</th></tr></thead>
+    <tbody>
+      <tr><td>Show how Etsy crops the first image</td><td>Etsy search thumbnails are square now, according to sellers. There is no crop to show.</td></tr>
+      <tr><td>Fill the empty space under a listing with five colours</td><td>Every image would move from listing to listing.</td></tr>
+      <tr><td>Make Send the filled button while a listing is flagged</td><td>The filled button is the next useful step, and that is fixing the image.</td></tr>
+      <tr><td>Bigger phone photos, two across</td><td>Three across shows every image after one tap. Two needs a second tap on every listing.</td></tr>
+      <tr><td>Hold back all ten when the size guide is wrong</td><td>It is one picture in the template. "Edit in the template" fixes it for all of them.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>How the scores moved</h2>
+  <p>Each line is the lower of a reviewer's two scores for the whole experience, so a line above 9 means both passed. Scores stalled from round 7 to 11. They rose once flags, prices and the phone worked as simply as the main screen.</p>
+  <div class="chart"><div class="plot" id="plot" role="img" aria-label="Line chart of the lower of each reviewer's two scores, rounds 3 to 15. All four end above 9. The table below has every number."><div class="tip" id="tip"></div></div></div>
+  <details>
+    <summary>Every score, looks then ease</summary>
+    <div class="wide"><table class="nums" id="nums"></table></div>
+  </details>
+</section>
+
+<section>
+  <h2>What the scores don't tell you</h2>
+  <ul>
+    <li>The scores are for the version that asked why an image was flagged. Your change, the arrow buttons on the big picture and a few small fixes came after, and none of them are scored. One fix is a real bug that only Codex caught: opening the first image at full size showed the video.</li>
+    <li>These are four AI models looking at screenshots and code. Nobody has reviewed a real batch with it.</li>
+    <li>From round 12 on, reviewers also got the last round's reviews, scores included, to check the answers. That may have pulled the scores together.</li>
+    <li>The shirts are stand-ins, printed with artwork drawn for this.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>For building it</h2>
+  <ul>
+    <li>Garment, template and pricing plan names are short in the design. Longer real ones need cutting with an ellipsis, and the strip of listings needs a fixed width so they can't move it.</li>
+    <li>The arrows in the large view sit at the ends of the row of images, so they move when the number of images changes.</li>
+    <li>On the phone, a price picked on a listing that is also flagged gets no confirmation of its own. The setup line shows it.</li>
+  </ul>
+</section>
+</main>
+
+<dialog id="big" aria-labelledby="big-says">
+  <div class="big__bar"><span id="big-says"></span><span class="big__go"><button type="button" id="big-before" aria-label="Previous picture" title="Previous picture (←)">←</button><button type="button" id="big-after" aria-label="Next picture" title="Next picture (→)">→</button><button type="button" id="big-close">Close</button></span></div>
+  <div class="big__pic"><img id="big-pic" alt=""></div>
+</dialog>
+
+<script>
+// Looks, then ease, for the whole experience. null: out of quota.
+const ROUNDS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+const SCORES = {
+  Codex: [[8.9, 8.4], [9.0, 8.8], [9.1, 9.0], [9.1, 9.0], [9.1, 9.0], [9.2, 9.1], [9.3, 9.1], [9.3, 9.1], null, null, null, null, [9.4, 9.2]],
+  Gemini: [[8.2, 7.6], [8.4, 8.1], [8.5, 8.2], [8.8, 8.7], [8.9, 8.5], [8.7, 8.8], [8.5, 8.5], [8.6, 8.4], [8.9, 8.5], [9.1, 9.0], [9.3, 9.2], [9.4, 9.3], [9.5, 9.5]],
+  Fable: [[8.3, 8.2], [8.3, 8.2], [8.7, 8.6], [8.6, 8.7], [8.4, 8.3], [8.5, 8.6], [8.4, 8.5], [8.7, 8.7], [8.4, 8.5], [8.9, 8.9], [9.1, 9.2], [9.3, 9.3], [9.4, 9.4]],
+  Sonnet: [[8.3, 8.0], [8.2, 7.8], [8.4, 8.3], [8.6, 8.5], [8.3, 8.1], [9.0, 9.0], [8.7, 8.9], [8.4, 8.3], [8.5, 8.7], [9.1, 9.1], [9.3, 9.3], [9.3, 9.4], [9.4, 9.4]],
+};
+const NAMES = Object.keys(SCORES);
+const colour = (name) => `var(--${name.toLowerCase()})`;
+const both = (s) => (s ? `${s[0].toFixed(1)}, ${s[1].toFixed(1)}` : "out of quota");
+
+document.getElementById("nums").innerHTML =
+  `<thead><tr><th scope="col">Round</th>${NAMES.map((n) => `<th scope="col">${n}</th>`).join("")}</tr></thead><tbody>` +
+  ROUNDS.map((r, i) => `<tr><th scope="row">${r}</th>${NAMES.map((n) => `<td>${both(SCORES[n][i])}</td>`).join("")}</tr>`).join("") +
+  "</tbody>";
+
+const plot = document.getElementById("plot");
+const tip = document.getElementById("tip");
+function draw() {
+  const w = plot.clientWidth, h = plot.clientHeight;
+  const left = 32, right = w < 520 ? 66 : 84, top = 12, bottom = 44, low = 7.5, high = 9.7;
+  const last = ROUNDS.length - 1;
+  const x = (i) => left + (i * (w - left - right)) / last;
+  const y = (v) => top + ((high - v) * (h - top - bottom)) / (high - low);
+  const lower = (s) => Math.min(...s);
+  let s = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">`;
+  for (const v of [7.5, 8, 8.5, 9.5])
+    s += `<line x1="${left}" x2="${w - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end" fill="var(--soft)">${v.toFixed(1)}</text>`;
+  s += `<line x1="${left}" x2="${w - right}" y1="${y(9)}" y2="${y(9)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${left - 8}" y="${y(9) + 4}" text-anchor="end" fill="var(--ink)">9.0</text><text x="${left + 4}" y="${y(9) - 8}" fill="var(--ink)">Your bar</text>`;
+  ROUNDS.forEach((r, i) => {
+    if (w > 520 || i % 2 === 0) s += `<text x="${x(i)}" y="${h - bottom + 20}" text-anchor="middle" fill="var(--soft)">${r}</text>`;
+  });
+  s += `<text x="${(left + w - right) / 2}" y="${h - 4}" text-anchor="middle" fill="var(--soft)">Round</text>`;
+  s += `<line id="hair" y1="${top}" y2="${h - bottom}" stroke="var(--soft)" visibility="hidden"/>`;
+  for (const name of NAMES) {
+    let path = "", on = false;
+    SCORES[name].forEach((score, i) => {
+      if (!score) { on = false; return; }
+      path += `${on ? "L" : "M"}${x(i)} ${y(lower(score))}`;
+      on = true;
+    });
+    s += `<path d="${path}" fill="none" stroke="${colour(name)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (name === "Codex") s += `<circle cx="${x(7)}" cy="${y(lower(SCORES.Codex[7]))}" r="4.5" fill="${colour(name)}" stroke="var(--panel)" stroke-width="2"/>`;
+  }
+  // The names stand at the line ends, pushed apart where the scores are nearly the same.
+  let floor = -99;
+  for (const name of [...NAMES].sort((a, b) => lower(SCORES[b][last]) - lower(SCORES[a][last]))) {
+    const at = y(lower(SCORES[name][last]));
+    const row = Math.max(at, floor + 18);
+    floor = row;
+    s += `<circle cx="${x(last)}" cy="${at}" r="5" fill="${colour(name)}" stroke="var(--panel)" stroke-width="2"/>`;
+    s += `<circle cx="${x(last) + 16}" cy="${row}" r="4" fill="${colour(name)}"/><text x="${x(last) + 24}" y="${row + 4}" fill="var(--ink)">${name}</text>`;
+  }
+  plot.querySelector("svg")?.remove();
+  plot.insertAdjacentHTML("afterbegin", s + "</svg>");
+  plot.onpointermove = (e) => {
+    const px = e.clientX - plot.getBoundingClientRect().left;
+    const i = Math.max(0, Math.min(last, Math.round((px - left) / ((w - left - right) / last))));
+    const hair = plot.querySelector("#hair");
+    hair.setAttribute("x1", x(i));
+    hair.setAttribute("x2", x(i));
+    hair.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>Round ${ROUNDS[i]}, looks then ease</b>` + NAMES.map((n) => `<i style="background:${colour(n)}"></i>${n} ${both(SCORES[n][i])}`).join("<br>");
+    tip.style.display = "block";
+    tip.style.top = `${h - bottom - tip.offsetHeight - 8}px`;
+    tip.style.left = `${Math.max(0, Math.min(w - tip.offsetWidth, i > last / 2 ? x(i) - tip.offsetWidth - 12 : x(i) + 12))}px`;
+  };
+  plot.onpointerleave = () => {
+    tip.style.display = "none";
+    plot.querySelector("#hair").setAttribute("visibility", "hidden");
+  };
+}
+draw();
+new ResizeObserver(draw).observe(plot);
+
+const big = document.getElementById("big");
+const pictures = [...document.querySelectorAll(".pic")];
+let at = 0;
+function show(n) {
+  at = (n + pictures.length) % pictures.length;
+  const img = pictures[at].querySelector("img");
+  const large = document.getElementById("big-pic");
+  large.src = img.getAttribute("src");
+  large.alt = img.alt;
+  document.getElementById("big-says").textContent = img.alt;
+  big.classList.toggle("is-tall", img.height > img.width);
+  big.scrollTop = 0;
+}
+pictures.forEach((button, n) => {
+  button.title = "See it larger";
+  button.addEventListener("click", () => {
+    show(n);
+    big.showModal();
+  });
+});
+document.getElementById("big-before").addEventListener("click", () => show(at - 1));
+document.getElementById("big-after").addEventListener("click", () => show(at + 1));
+big.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") show(at - 1);
+  if (e.key === "ArrowRight") show(at + 1);
+});
+document.getElementById("big-close").addEventListener("click", () => big.close());
+big.addEventListener("click", (e) => { if (e.target === big) big.close(); });
+</script>
+</body>
+</html>

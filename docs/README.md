@@ -55,6 +55,7 @@ identify the start of the work, not its release date.
 | Phone listing editor | [Spec](features/phone-listing-editor-20261219/spec.md) | [Interactions](features/phone-listing-editor-20261219/interactions.md) | [Plan](features/phone-listing-editor-20261219/plan.md) |
 | Weekly Pinterest pins | [Spec](features/pinterest-pins-20261220/spec.md) and [technical design](features/pinterest-pins-20261220/technical-design.md) | [Interactions](features/pinterest-pins-20261220/interactions.md) | [Plan](features/pinterest-pins-20261220/plan.md), [first-week check](features/pinterest-pins-20261220/check.md) |
 | Faster orders and a new look | [Spec](features/faster-orders-new-look-20261222/spec.md) and [technical design](features/faster-orders-new-look-20261222/technical-design.md) | [Interactions](features/faster-orders-new-look-20261222/interactions.md) | [Plan](features/faster-orders-new-look-20261222/plan.md) |
+| Reviewing a batch | [Spec](features/batch-review-20261224/spec.md) and [technical design](features/batch-review-20261224/technical-design.md), [how the design was reached](features/batch-review-20261224/report.md) | [Interactions](features/batch-review-20261224/interactions.md) | [Plan](features/batch-review-20261224/plan.md) |
 
 Test suite quality also keeps an [audit-to-delivery map](features/test-suite-quality-20261003/coverage-map.md)
 and an [execution record](features/test-suite-quality-20261003/execution.md)
@@ -63,7 +64,8 @@ oracle, sensitivity results and the matched measurements.
 
 The AI SEO interactions are amended by market-informed SEO and durable batch
 proposals; the video requirements also live in the Etsy integration spec.
-Batch-creation interactions override that feature's spec where they differ.
+Batch-creation interactions override that feature's spec where they differ,
+and *Reviewing a batch* amends how both describe the review.
 An optional document is absent when no separate one was authored; the table
 does not imply a missing implementation.
 
