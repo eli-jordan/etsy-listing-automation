@@ -50,7 +50,9 @@ The PRs stack in this order.
 | 4c | Flag an image that is wrong, and see the whole batch | standard |
 | 5a | Zoom every print of a listing at once | standard |
 | 5b | A listing's video plays, and an image opens as large as the window | standard |
-| 6 | Title, lead, tags and the setup question | standard |
+| 6a | Settle a price, description or garment that isn't the batch's | standard |
+| 6b | Write a listing's title and lead where they stand | standard |
+| 6c | Change a listing's tags in the review | standard |
 | 7 | Edit an image and come back | standard |
 | 8 | The last screen, Send, and Review on the batch page | standard |
 | 9 | The review on a phone | hard |
@@ -264,6 +266,12 @@ Exit when:
 - R4 passes, and R1, R2 and R7 still do. G1, G2 and G3 pass.
 
 ### PR 6 — Title, lead, tags and the setup question
+
+Split for size into three PRs. **6a** has the question in the button's place with 1 and 2, the pinned
+part, *Undo* and asking again. **6b** has the title and the lead written in place, the buttons that send
+the seller to write them, *Skip for now*, and the address that opens a listing with the cursor in one of
+them. **6c** has the tags panel, names that tell *Use* from *Keep* when the prices are the same, and the
+count's shorter words. Between them they cover everything below.
 
 Spec: *Title and lead*, *Setup*, *Tags*, *Setup questions*, *What can't go to Etsy yet*. Interactions:
 *Title and lead*, *The main button and what stands beside it*. Technical design: *State* (words),
