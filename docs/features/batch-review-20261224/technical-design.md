@@ -187,6 +187,10 @@ the app ask for it. Two more places do:
   (`SceneWarmer.request_ahead`), because the page reads its answer again every few seconds while the
   batch drafts.
 
+The scene cache holds 3 GiB, about 600 full-size scenes (`SCENE_CACHE_BYTES`,
+`core/preparation/scene_cache.py`). A full batch is up to 500. With the 2 GiB it had before, about 400,
+the last listings of a full batch pushed out the first.
+
 The page then keeps ahead of the seller, once the listing on screen has its own pictures:
 
 | Pictures | How | Size |

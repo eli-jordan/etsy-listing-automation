@@ -2730,7 +2730,7 @@ Every full-size scene of either renderer, previewed or applied, is kept in
 `preparation.scene_cache.SceneCache` (`.cache/scenes/`), named by its pixel
 identity (`prepared_scene_identity`, or `photo_warp_scene_identity`: photo
 pixels plus each layer's render config and artwork pixels) and evicted least
-recently read first past 2 GiB. Layered previews share the folder and the
+recently read first past 3 GiB, which holds a full batch. Layered previews share the folder and the
 budget, each under its own identity. It is separate from the per-listing
 `.cache/previews/`, which deploy review keeps and prunes. Every entry is
 written under an identity computed from the very arrays composed, so apply and
