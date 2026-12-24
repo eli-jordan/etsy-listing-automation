@@ -14,7 +14,7 @@ from etsy_listings.core.batches import Batch
 
 from tests.support.batch_review import seed_review_batch
 from tests.support.batch_review_page import decided, looked_at
-from tests.support.browser import drag, eventually
+from tests.support.browser import drag, eventually, slide_to_adjust_position
 from tests.support.builders import edit_listing, offline_context
 
 pytestmark = pytest.mark.browser
@@ -231,6 +231,23 @@ def test_a_flag_is_taken_off_and_put_back_at_once_and_a_reload_keeps_what_was_do
     page.reload()
     expect(page.get_by_text("Nothing flagged")).to_be_visible()
     _heading(page, "9 approved, 1 to approve")
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (1440, 900)])
+def test_the_mouse_reaches_a_flagged_images_tools_past_the_templates(
+    page: Page, batch: Batch, batch_page: str, size: tuple[int, int]
+) -> None:
+    """The card's button lies over the editor's list of templates."""
+    width, height = size
+    page.set_viewport_size({"width": width, "height": height})
+    _approve_all_but(page, batch, batch_page, HELD)
+    image = {"image": "woman-at-a-cafe", "flagged": True}
+    _write(page, batch_page, batch.rows[HELD].id, "flags", image)
+    page.goto(f"{batch_page}/review/end")
+    page.get_by_role("link", name="Edit this image").wait_for()
+    looked_at(page)
+    page.get_by_role("link", name="Edit this image").click()
+    slide_to_adjust_position(page, "woman-at-a-cafe")
 
 
 def test_tab_goes_through_a_card_from_its_top_to_its_bottom(
