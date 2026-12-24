@@ -349,6 +349,13 @@
       "description": "Batch review - checking a finished batch of listings one after another, fast (UNCONFIRMED, round 15: first image, title and lead read down the left, every other image on one wall)"
     },
     {
+      "name": "batch-review-v16",
+      "frames": 10,
+      "brief": "design/scenes/batch-review-v16/_brief.md",
+      "title": "Batch review v16",
+      "description": "Batch review - checking a finished batch of listings one after another, fast (seller has seen it and changed the flag; the rest of the brief is still UNCONFIRMED: first image, title and lead read down the left, every other image on one wall)"
+    },
+    {
       "name": "batch-review-v2",
       "frames": 6,
       "brief": "design/scenes/batch-review-v2/_brief.md",
@@ -2491,6 +2498,96 @@
       "title": "A price that differs · v15",
       "viewport": "laptop",
       "description": "Round 15. The odd price turns amber in the setup line; two named prices stand where the button was until one is picked."
+    },
+    {
+      "id": "batch-review-v16/finished",
+      "file": "design/scenes/batch-review-v16/finished.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "Every listing looked at · v16",
+      "viewport": "laptop",
+      "description": "Final. The review's own columns: what is flagged where the first image was, the nine approved on the wall, Send in the same corner."
+    },
+    {
+      "id": "batch-review-v16/flagged",
+      "file": "design/scenes/batch-review-v16/flagged.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "An image to fix · v16",
+      "viewport": "laptop",
+      "description": "Final. The seller's choice: a flag is one press on, one press off, and asks for no reason. The listing is held back and the button says Next."
+    },
+    {
+      "id": "batch-review-v16/listing",
+      "file": "design/scenes/batch-review-v16/listing.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "One listing · v16",
+      "viewport": "laptop",
+      "description": "Final. First image, title and lead read down the left; worn photos and every colour fill one wall; setup is one ticked line. Arrows step through the images."
+    },
+    {
+      "id": "batch-review-v16/long-batch",
+      "file": "design/scenes/batch-review-v16/long-batch.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "A batch of 25 · v16",
+      "viewport": "laptop",
+      "description": "Final. The strip keeps the current listing in the middle; the count opens the whole batch and the list of keys."
+    },
+    {
+      "id": "batch-review-v16/long-words",
+      "file": "design/scenes/batch-review-v16/long-words.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "The longest words there can be · v16",
+      "viewport": "laptop",
+      "description": "Final. A title of 139 characters and a long lead: every listing's first image gives them room, so nothing is cut and nothing moves."
+    },
+    {
+      "id": "batch-review-v16/phone",
+      "file": "design/scenes/batch-review-v16/phone.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "On a phone · v16",
+      "viewport": "mobile",
+      "description": "Final. First image, title, lead and setup on one screen; one tap brings every other image, then the button offers Approve."
+    },
+    {
+      "id": "batch-review-v16/phone-finished",
+      "file": "design/scenes/batch-review-v16/phone-finished.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "On a phone, every listing looked at · v16",
+      "viewport": "mobile",
+      "description": "Final. The flagged one on top with Edit and Remove flag, the nine approved under it, Send under the thumb."
+    },
+    {
+      "id": "batch-review-v16/phone-image",
+      "file": "design/scenes/batch-review-v16/phone-image.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "On a phone, one image · v16",
+      "viewport": "mobile",
+      "description": "Final. A tap opens an image across the whole screen; swipe for the next. Its tools and every other image sit under the thumb."
+    },
+    {
+      "id": "batch-review-v16/phone-price",
+      "file": "design/scenes/batch-review-v16/phone-price.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "On a phone, a price that differs · v16",
+      "viewport": "mobile",
+      "description": "Final. The other images come first, then two named prices stand where the button was."
+    },
+    {
+      "id": "batch-review-v16/price-differs",
+      "file": "design/scenes/batch-review-v16/price-differs.tsx",
+      "kind": "tsx",
+      "scene": "batch-review-v16",
+      "title": "A price that differs · v16",
+      "viewport": "laptop",
+      "description": "Final. The odd price turns amber in the setup line; two named prices stand where the button was until one is picked."
     },
     {
       "id": "batch-review-v2/a-big-picture",
