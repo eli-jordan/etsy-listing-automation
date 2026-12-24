@@ -66,7 +66,7 @@ const OPEN =
   "-mx-[4px] rounded-pill px-[8px] font-bold text-warning-ink bg-[color-mix(in_srgb,var(--color-warning)_22%,var(--color-neutral-100))]";
 /** Open, it has the look of its place. */
 const PRESSED =
-  "flex min-w-0 cursor-pointer items-center gap-[6px] rounded-pill border-0 py-0 text-[length:inherit] leading-[inherit] font-[inherit]";
+  "flex min-w-0 cursor-pointer items-center gap-[6px] rounded-pill border-0 py-0 text-[length:inherit] leading-[inherit] font-[inherit] [font-weight:inherit] max-[1360px]:gap-[5px]";
 /** As wide as its words alone, so what is beside it stays where it is. */
 const AGAIN = `${PRESSED} -mx-[8px] bg-transparent px-[8px] text-[color:inherit] hover:[background:var(--color-neutral-200)]`;
 
@@ -102,7 +102,7 @@ export function SetupLine({
           <li
             key={line.part}
             title={PART[line.part]}
-            className={`flex items-center gap-[6px] ${line.part === "pricing" ? "flex-none" : "min-w-0"} ${line.state === "open" ? OPEN : ""}`}
+            className={`flex items-center gap-[6px] max-[1360px]:gap-[5px] ${line.part === "pricing" ? "flex-none" : "min-w-0"} ${line.state === "open" ? OPEN : ""}`}
           >
             {press ? (
               <button type="button" {...press}>
