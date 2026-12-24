@@ -109,9 +109,13 @@ export function ImagePage({
         overlay={stage ?? overlay}
         name={name}
         stage={stage !== null}
-        {...(positioning === null
-          ? { paging: { count, at: index, onStep: page.step, onOpen: onSlideshow } }
-          : {})}
+        paging={{
+          count,
+          at: index,
+          onStep: page.step,
+          onOpen: onSlideshow,
+          enabled: positioning === null,
+        }}
       >
         {sample}
         {layers}
@@ -150,6 +154,7 @@ interface Paging {
   at: number;
   onStep: (index: number) => void;
   onOpen: () => void;
+  enabled: boolean;
 }
 
 /** An image screen's scrolling body: the large picture on top, its name, then the cards. The add
@@ -218,9 +223,15 @@ export function Card({
   );
 }
 
-const NO_PAGING: Paging = { count: 1, at: 0, onStep: () => undefined, onOpen: () => undefined };
+const NO_PAGING: Paging = {
+  count: 1,
+  at: 0,
+  onStep: () => undefined,
+  onOpen: () => undefined,
+  enabled: false,
+};
 
-/** The picture. Given `paging`, a sideways swipe off a layer box steps to the neighbouring image
+/** The picture. With `paging` enabled, a sideways swipe off a layer box steps to the neighbouring image
  * (`usePager`, as the listing's hero does) and a tap on it, but not on a box over it, opens the
  * slideshow; the boxes keep their own taps and drags. A `stage` overlay stands in for the picture
  * while the design is positioned, with no paging. */
@@ -241,13 +252,13 @@ function Picture({
 }) {
   const { src, failed } = useLayersShown(picture);
   const zone = useRef<HTMLDivElement>(null);
-  const { count, at, onStep, onOpen } = paging ?? NO_PAGING;
+  const { count, at, onStep, onOpen, enabled } = paging ?? NO_PAGING;
   const positions = useMemo(() => Array.from({ length: count }, (_, index) => index), [count]);
   usePager(zone, {
     items: positions,
     current: at,
     onPick: onStep,
-    enabled: paging !== undefined,
+    enabled,
     waitForPictures: true,
   });
   const open = (event: MouseEvent) => {
@@ -255,7 +266,7 @@ function Picture({
     if (event.target instanceof Element && event.target.closest("button") !== null) return;
     onOpen();
   };
-  const picked = paging === undefined ? undefined : open;
+  const picked = enabled ? open : undefined;
   const shown =
     mediaKind(entry) === "video" ? (
       <MutedClip src={picture} label={name} />
@@ -266,13 +277,13 @@ function Picture({
     <div className="bg-neutral-100 [&_img]:block [&_img]:aspect-square [&_img]:w-full [&_img]:object-contain [&_video]:block [&_video]:w-full">
       <div
         ref={zone}
-        className={`relative ${paging === undefined ? "" : "cursor-zoom-in"}`.trimEnd()}
+        className={`relative ${enabled ? "cursor-zoom-in" : ""}`.trimEnd()}
         onClick={picked}
       >
         {!stage && shown}
         {overlay}
       </div>
-      {paging !== undefined && (
+      {enabled && (
         <button type="button" className="sr-only" onClick={onOpen}>
           {`Open ${name} in the slideshow`}
         </button>

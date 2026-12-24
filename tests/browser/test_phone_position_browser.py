@@ -4,6 +4,7 @@ Chromium with a finger and in WebKit, the engine of the seller's iPhone."""
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 
 import pytest
@@ -68,6 +69,23 @@ def test_adjust_position_moves_the_design_on_the_image_page_itself(
     middle = frame["y"] + frame["height"] / 2
     swipe(page, (frame["x"] + frame["width"] - 30, middle), (frame["x"] + 30, middle))
     page.get_by_role("dialog", name="Image 2 of 4").wait_for(state="visible")
+
+
+def test_the_picture_stays_where_it_is_when_adjusting_is_done(phone_page) -> None:
+    """Only a swipe to another image slides one in. The first image wouldn't show it."""
+    page = phone_page
+    page.goto(f"{page.url.rstrip('/')}/listings/take-a-hike/images/flat-lay-01-ivory")
+    image = page.get_by_role("dialog", name=re.compile("^Image [2-4] of 4$"))
+    picture = image.locator("img").first
+    picture.wait_for(state="visible")
+    page.wait_for_function("document.getAnimations().every(one => one.playState !== 'running')")
+    image.get_by_role("button", name="Adjust position").click()
+    image.get_by_role("button", name=_BOX).wait_for(state="visible")
+
+    image.get_by_role("button", name="Done").click()
+
+    frame = picture.bounding_box()
+    assert frame["x"] == 0
 
 
 def _shot(page, clip: dict) -> Image.Image:
