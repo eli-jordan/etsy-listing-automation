@@ -47,12 +47,13 @@ function near(listings: readonly ReviewListing[], at: number) {
 
 /** Has what the seller is likely to want next ready, once `listing`, the one at `at`, has loaded:
  * the first images of those near it, then the walls and the clips of those one press away, and then
- * `listing`'s other images at the size they have at the left. */
+ * `listing`'s other images at the size they have at the left. Answers whether the others are ready,
+ * so larger pictures of `listing` may be asked for. */
 export function useAhead(
   listing: ReviewListing,
   listings: readonly ReviewListing[],
   at: number,
-): void {
+): boolean {
   const { presses, beside } = near(listings, at);
   const loaded = useAllLoaded(listing.row);
   const firsts = beside.flatMap((each) => largeOf(each, [arranged(each).first]));
@@ -75,4 +76,5 @@ export function useAhead(
   const { first, shown } = arranged(listing);
   const others = shown.filter((image) => image !== first);
   useHeldPictures(ready ? largeOf(listing, others) : [], { most: MOST_IMAGES, decoded: false });
+  return ready;
 }

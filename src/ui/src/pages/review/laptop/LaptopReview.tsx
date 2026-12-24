@@ -13,6 +13,7 @@ import { keepEnterFree, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
 import type { Reviewing } from "../useReview";
 import { GAP, isLong, LONG_STEP, NAME, useWall, type Wall } from "../useWall";
+import { useZoom } from "../useZoom";
 import { Decision } from "./Decision";
 import { FirstImage } from "./FirstImage";
 import { Header } from "./Header";
@@ -64,11 +65,15 @@ function Left({
   listing,
   images: { first, shown },
   look: { now, lookAt, step },
+  zoomed,
+  side,
   onFlag,
 }: {
   listing: ReviewListing;
   images: Arranged;
   look: ReturnType<typeof useLook>;
+  zoomed: boolean;
+  side: number;
   onFlag: (() => void) | null;
 }) {
   return (
@@ -81,6 +86,8 @@ function Left({
           listing={listing}
           image={now}
           first={first}
+          zoomed={zoomed}
+          side={side}
           onFirst={() => lookAt(null)}
           onStep={shown.length > 1 ? step : null}
           onFlag={onFlag}
@@ -139,7 +146,9 @@ export function LaptopReview({
     const next = listings.at((at + by) % listings.length);
     if (next) onGo(next.row);
   };
-  useAhead(listing, listings, at);
+  const sharpen = useAhead(listing, listings, at);
+  const { zoomed, toggle } = useZoom(listing.row);
+  const onZoom = images.shown.some(({ print }) => print) ? toggle : null;
 
   const flag = (id: string) => reviewing.flag(listing, id, !hasFlag(listing, id));
   // One every listing has is changed in the template, for all of them.
@@ -161,6 +170,7 @@ export function LaptopReview({
           ArrowLeft: () => step(-1),
           ArrowRight: () => step(1),
           ...(flagNow && { f: flagNow }),
+          ...(onZoom && { z: onZoom }),
           ...(look.look && { Escape: () => lookAt(null) }),
         },
   );
@@ -194,12 +204,23 @@ export function LaptopReview({
             data-covered={covered || undefined}
             className="grid min-h-0 flex-1 grid-cols-[var(--picture)_var(--wall)] grid-rows-[minmax(0,1fr)_var(--foot)] gap-x-(--between) px-(--edge)"
           >
-            <Left listing={listing} images={images} look={look} onFlag={flagNow} />
+            <Left
+              listing={listing}
+              images={images}
+              look={look}
+              zoomed={zoomed}
+              side={sizes.picture}
+              onFlag={flagNow}
+            />
             <ImageWall
               key={listing.row}
               listing={listing}
               images={images}
               now={now}
+              sizes={sizes}
+              zoomed={zoomed}
+              sharpen={sharpen}
+              onZoom={onZoom}
               onLook={lookAt}
               onFlag={flag}
             />

@@ -1,11 +1,12 @@
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { galleryPicture } from "../../../media";
+import { galleryPicture, type PictureSize } from "../../../media";
 import { describe } from "../images";
 import { useOnBoard } from "../pictureBoard";
 import { hasFlag } from "../reviewRules";
 import { ClipStill } from "./ClipStill";
 import { CornerFlag } from "./Flag";
+import { GrowingPicture } from "./GrowingPicture";
 import { Trouble } from "./Trouble";
 import { usePicture } from "./usePicture";
 
@@ -29,6 +30,9 @@ export function Tile({
   image,
   isFirst,
   now,
+  side,
+  zoomed,
+  sharpen,
   onLook,
   onFlag,
 }: {
@@ -38,10 +42,16 @@ export function Tile({
   isFirst: boolean;
   /** It is the one at the left. */
   now: boolean;
+  /** Its width in CSS pixels. */
+  side: number;
+  zoomed: boolean;
+  /** Larger pictures may be asked for. */
+  sharpen: boolean;
   onLook: (id: string) => void;
   onFlag: (id: string) => void;
 }) {
-  const picture = usePicture(galleryPicture(listing, image.entry, { size: "tile" }));
+  const url = (size: PictureSize) => galleryPicture(listing, image.entry, { size });
+  const picture = usePicture(url("tile"));
   const watch = useOnBoard(image.id, picture);
   const isVideo = image.kind === "video";
   const isFlagged = hasFlag(listing, image.id);
@@ -53,7 +63,7 @@ export function Tile({
         aria-label={`Look at ${describe(image)}`}
         aria-current={now ? "true" : undefined}
         onClick={() => onLook(image.id)}
-        className={`relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border-0 bg-surface p-0 font-body text-text after:absolute after:inset-0 after:rounded-[8px] after:content-[''] [&>img]:block [&>img]:size-full [&>img]:object-cover ${edgeOf(now, isFlagged)}`}
+        className={`relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border-0 bg-surface p-0 font-body text-text after:absolute after:inset-0 after:rounded-[8px] after:content-[''] ${edgeOf(now, isFlagged)}`}
       >
         {isVideo ? (
           <ClipStill
@@ -63,15 +73,13 @@ export function Tile({
             onError={picture.onError}
           />
         ) : (
-          <img
-            key={picture.key}
-            ref={watch}
-            src={picture.src}
+          <GrowingPicture
+            picture={picture}
+            watch={watch}
             alt=""
-            draggable={false}
-            decoding="sync"
-            onError={picture.onError}
-            className={picture.failed ? "invisible" : ""}
+            fit="cover"
+            print={zoomed ? image.print : null}
+            larger={zoomed && sharpen ? { url: url("editor"), from: "tile", side } : null}
           />
         )}
         {isVideo && (

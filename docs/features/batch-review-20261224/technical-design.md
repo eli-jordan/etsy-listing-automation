@@ -239,9 +239,15 @@ its connection open for as long as it exists, and a browser gives a page six, so
 every picture behind them. A clip is therefore let go as soon as its frame is drawn, and the wall shows
 the drawing.
 
-An image drawn more than 1.3 times its own pixels changes to the next size once that has loaded: a
-zoomed tile to `editor`, a zoomed first image and the large view to `full`. The picture on screen stays
-until then, so nothing goes blank.
+An image drawn more than 1.3 times its own pixels, those of a sharp screen counted, changes to the next
+size once that has loaded: a zoomed tile to `editor`, a zoomed first image and the large view to `full`. The
+picture on screen stays until then, so nothing goes blank. The first image isn't changed before it is zoomed,
+also where a sharp screen draws it a little over that, because every listing would then cost a full picture.
+Larger ones load off the page (`useSharper.ts`), so neither the main button nor what is held ahead waits for
+them, and the wall asks for its own only once the listings beside this one are ready.
+
+Where a zoomed print goes is worked out in `printZoom.ts` from `print` and the photo's shape, which the
+picture itself gives once it has loaded.
 
 The first image is checked for a scene drawn from stale pixels, as the Images tab's preview is, but not
 through `useCheckedPicture`: that asks the server about each new address, and going to the next listing

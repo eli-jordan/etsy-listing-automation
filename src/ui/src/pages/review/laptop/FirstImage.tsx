@@ -2,7 +2,7 @@ import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { galleryPicture } from "../../../media";
+import { galleryPicture, type PictureSize } from "../../../media";
 import { prefersReducedMotion } from "../../../phone/motion";
 import { called, describe } from "../images";
 import { FIRST, useOnBoard } from "../pictureBoard";
@@ -25,14 +25,19 @@ function Shown({
   listing,
   image,
   isFirst,
+  zoomed,
+  side,
 }: {
   listing: ReviewListing;
   image: ReviewImage;
   isFirst: boolean;
+  zoomed: boolean;
+  side: number;
 }) {
   const isVideo = image.kind === "video";
-  const url = galleryPicture(listing, image.entry, { size: "editor" });
-  const picture = usePicture(useSceneChecked(url));
+  const url = (size: PictureSize) => galleryPicture(listing, image.entry, { size });
+  const now = useSceneChecked(url("editor"));
+  const picture = usePicture(now(url("editor")));
   // What every listing has isn't what this one waits for.
   const place = isFirst ? FIRST : "left";
   // The first image is what the seller looks at first, so its small one on the wall won't do.
@@ -59,7 +64,10 @@ function Shown({
           watch={watch}
           alt={describe(image)}
           fit="contain"
-          standIn={galleryPicture(listing, image.entry, { size: "tile" })}
+          urgent
+          standIn={url("tile")}
+          print={zoomed ? image.print : null}
+          larger={zoomed ? { url: now(url("full")), from: "editor", side } : null}
         />
       )}
       <Trouble picture={picture} name={describe(image)} />
@@ -73,6 +81,8 @@ export function FirstImage({
   listing,
   image,
   first,
+  zoomed,
+  side,
   onFirst,
   onStep,
   onFlag,
@@ -80,6 +90,9 @@ export function FirstImage({
   listing: ReviewListing;
   image: ReviewImage;
   first: ReviewImage | undefined;
+  zoomed: boolean;
+  /** Its place's width in CSS pixels. */
+  side: number;
   onFirst: () => void;
   /** None for a listing with one image. */
   onStep: ((by: 1 | -1) => void) | null;
@@ -94,7 +107,14 @@ export function FirstImage({
       aria-label="The image"
       className="relative mb-[12px] aspect-square w-(--picture) overflow-hidden rounded-[10px] bg-surface [&>video]:block [&>video]:size-full [&>video]:object-contain"
     >
-      <Shown listing={listing} image={image} isFirst={isFirst} />
+      <Shown
+        key={`${listing.row} ${image.id}`}
+        listing={listing}
+        image={image}
+        isFirst={isFirst}
+        zoomed={zoomed}
+        side={side}
+      />
       <div className="absolute inset-[12px_12px_auto] flex items-start justify-between gap-[10px]">
         {isFirst ? (
           <span className={PILL}>

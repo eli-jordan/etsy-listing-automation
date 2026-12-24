@@ -9,6 +9,7 @@ import { markOf } from "../reviewRules";
 const KEYS = [
   ["↵", "main button"],
   ["F", "flag"],
+  ["Z", "zoom all prints"],
   ["← →", "previous, next image"],
   ["K", "previous listing"],
   ["J", "next listing"],
