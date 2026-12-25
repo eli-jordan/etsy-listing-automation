@@ -77,7 +77,7 @@ def _add_to_the_title(page: Page) -> None:
     page.keyboard.type(" for Bakers")
     page.keyboard.press("Enter")
     expect(title).not_to_be_focused()
-    expect(page.get_by_title("Saved")).to_be_attached()
+    expect(page.get_by_text("Title saved")).to_be_attached()
     page.keyboard.press("Tab")
     expect(page.get_by_role("textbox", name="Lead")).to_be_focused()
     page.keyboard.press("Escape")

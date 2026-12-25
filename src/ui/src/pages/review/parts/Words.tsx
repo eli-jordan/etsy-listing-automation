@@ -191,6 +191,9 @@ function Word({
           </div>
         )}
       </div>
+      <span role="status" className="sr-only">
+        {isSaved && `${name} saved`}
+      </span>
       <span data-after={field} tabIndex={-1} className="[outline:none]" />
       {(count !== null || !isOpen) && (
         <Sign count={count} isSaved={isSaved} name={name.toLowerCase()} />
@@ -229,7 +232,8 @@ export function Words({
         </h2>
       </Word>
       <Word field="lead" name="Lead" text={lead} wording={wording} font={LEAD}>
-        <p className={`m-0 [text-wrap:pretty] ${LEAD}`}>
+        {/* The field says the same words. The title's are a heading too, to go to. */}
+        <p aria-hidden={lead !== "" || undefined} className={`m-0 [text-wrap:pretty] ${LEAD}`}>
           {lead === "" ? <Missing>Write the lead</Missing> : <Joined text={lead} />}
         </p>
       </Word>

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
 import { useEditorLinks } from "../editorUrls";
-import { type Arranged, arranged } from "../images";
+import { type Arranged, arranged, describe } from "../images";
 import { Board, newBoard } from "../pictureBoard";
 import { LargeView } from "../parts/LargeView";
 import { NoImages } from "../parts/NoImages";
@@ -184,6 +184,7 @@ export function LaptopReview({
       >
         <div ref={page} tabIndex={-1} className="flex min-h-0 flex-1 flex-col [outline:none]">
           <p role="status" className="sr-only">
+            {open !== "large" && look.look && now && `${describe(now)}. `}
             {words(listing.name)}, {at + 1} of {listings.length}
           </p>
           <Header

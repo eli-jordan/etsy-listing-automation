@@ -62,11 +62,16 @@ export function Tile({
   const isFlagged = hasFlag(listing, image.id);
   const isChanged = hasChanged(listing, image.id);
   const isPhoto = image.kind === "photo";
+  // Its flag is a button only where it can be pressed, and a sign elsewhere.
+  const canPress = onFlag !== null && !now;
+  const says = [describe(image), isFlagged && !canPress && "flagged", isChanged && "changed"]
+    .filter(Boolean)
+    .join(", ");
   return (
     <span className="group relative block">
       <button
         type="button"
-        aria-label={`Look at ${describe(image)}${isChanged ? ", changed" : ""}`}
+        aria-label={`Look at ${says}`}
         aria-current={now ? "true" : undefined}
         onClick={() => onLook(image.id)}
         className={`relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border-0 bg-surface p-0 font-body text-text after:absolute after:inset-0 after:rounded-[8px] after:content-[''] ${edgeOf(now, isFlagged)}`}
@@ -113,7 +118,7 @@ export function Tile({
       <CornerFlag
         on={isFlagged}
         name={describe(image)}
-        onFlag={now || onFlag === null ? null : () => onFlag(image.id)}
+        onFlag={canPress ? () => onFlag(image.id) : null}
       />
       <Trouble picture={picture} name={describe(image)} small />
     </span>
