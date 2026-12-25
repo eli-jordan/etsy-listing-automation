@@ -1,6 +1,8 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect } from "vitest";
 import type { ReviewListing } from "../api/batches";
 import { ReviewPage } from "../pages/review/ReviewPage";
+import { queryClient } from "../shell/query";
 import { lookedAt, serveBatch } from "./review";
 import { renderAt } from "./router";
 
@@ -11,6 +13,7 @@ export async function openReview(listings: ReviewListing[], at = listings[0]?.na
   renderAt(`/batches/spring/review/row-${at}`, {
     "/batches/:id": <p>the batch page</p>,
     "/batches/:id/review/:row?": <ReviewPage />,
+    "/listings/:name": <p>the editor</p>,
   });
   await screen.findByRole("heading", { name: "Cottage & trail, spring" });
   await lookedAt();
@@ -18,3 +21,6 @@ export async function openReview(listings: ReviewListing[], at = listings[0]?.na
 }
 
 export const press = (key: string, init = {}) => fireEvent.keyDown(document.body, { key, ...init });
+
+/** Every write has its answer. One still out when a test ends changes the same row in the next. */
+export const allSaved = () => waitFor(() => expect(queryClient.isMutating()).toBe(0));

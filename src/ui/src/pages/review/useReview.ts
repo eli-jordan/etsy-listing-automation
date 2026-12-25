@@ -1,6 +1,7 @@
-import { useMutationState } from "@tanstack/react-query";
+import { type Mutation, useMutationState } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  answerSetup,
   approveRow,
   type BatchDetail,
   batchQuery,
@@ -8,6 +9,9 @@ import {
   flagImage,
   type ReviewListing,
   reviewQuery,
+  type ReviewSetupLine,
+  type SetupChoice,
+  type SetupPart,
 } from "../../api/batches";
 import { errorMessage } from "../../errors";
 import { queryClient, showAnswer } from "../../shell/query";
@@ -17,10 +21,11 @@ const UNDO_MS = 8_000;
 /** What a write makes of its listing. */
 type Change = (listing: ReviewListing) => ReviewListing;
 
-export type Deed = "approve" | "unapprove" | "flag" | "unflag";
+export type Deed = "approve" | "unapprove" | "flag" | "unflag" | SetupChoice;
 
 interface Write {
   row: string;
+  deed: Deed;
   /** The listing is shown through this until the server has answered. */
   expected: Change;
   /** Gives what the answer makes of the listing. */
@@ -52,13 +57,20 @@ const flagged =
   });
 
 /** The batch page's answer has the row's approval, and leaves out that it took the flags off. */
-const answered =
+const approvalIn =
   (row: string, { rows }: BatchDetail): Change =>
   (listing) => {
     const now = rows.find(({ id }) => id === row);
     if (!now) return listing;
     return { ...approved(now.reviewed)(listing), deployable: now.deployable };
   };
+
+const withLine =
+  (line: ReviewSetupLine): Change =>
+  (listing) => ({
+    ...listing,
+    setup: listing.setup.map((each) => (each.part === line.part ? line : each)),
+  });
 
 const changeRow = (review: BatchReview, row: string, change: Change): BatchReview => ({
   ...review,
@@ -67,12 +79,24 @@ const changeRow = (review: BatchReview, row: string, change: Change): BatchRevie
 
 const writesTo = (id: string) => ["review-write", id];
 
-/** Those the server hasn't answered, oldest first. */
-const writesOut = (id: string) =>
+/** Those to a listing that the server hasn't answered, oldest first. */
+const writesOut = (id: string, row: string) =>
   queryClient
     .getMutationCache()
     .findAll({ mutationKey: writesTo(id), status: "pending" })
-    .map((write) => write.state.variables as Write);
+    .filter((write) => (write.state.variables as Write).row === row);
+
+const isDeed = (deeds: readonly Deed[]) => (write: Mutation) =>
+  deeds.includes((write.state.variables as Write).deed);
+
+/** What changes the listing itself, which an approval goes by. */
+const CHANGES: Deed[] = ["batch", "listing", "ask"];
+
+/** The server names the field first, for a program to read. */
+const reasonOf = (failure: unknown) =>
+  errorMessage(failure)
+    .replace(/^etsy: (Value error, )?/, "")
+    .replace(/^etsy\.title/, "The title");
 
 async function send(id: string, { row, send }: Write): Promise<void> {
   const { queryKey } = reviewQuery(id);
@@ -123,6 +147,10 @@ export function useReview(id: string, served: BatchReview) {
   );
   const [refusals, setRefusals] = useState<Refusal[]>([]);
   const [last, setLast] = useState<{ row: string } | null>(null);
+  /** The part answered last on the listing on screen. */
+  const [answered, setAnswered] = useState<{ row: string; part: SetupPart } | null>(null);
+  /** By `<row> <part>`, what was there before the batch's was put on it on this visit. */
+  const [had, setHad] = useState<Readonly<Record<string, ReviewSetupLine>>>({});
   useEffect(() => {
     if (!last) return;
     const timer = setTimeout(() => setLast(null), UNDO_MS);
@@ -133,10 +161,10 @@ export function useReview(id: string, served: BatchReview) {
     ({ row, name }: ReviewListing, deed: Deed, expected: Change, send: Write["send"]) => {
       const forget = (all: Refusal[]) => all.filter((refusal) => refusal.row !== row);
       setRefusals(forget);
-      run(id, { row, expected, send }).catch((failure: unknown) => {
+      run(id, { row, deed, expected, send }).catch((failure: unknown) => {
         // A later press on the listing has taken this one's place.
-        if (writesOut(id).some((later) => later.row === row)) return;
-        const why = errorMessage(failure);
+        if (writesOut(id, row).length > 0) return;
+        const why = reasonOf(failure);
         setRefusals((all) => [...forget(all), { row, name, deed, why }]);
       });
     },
@@ -146,9 +174,13 @@ export function useReview(id: string, served: BatchReview) {
     (listing: ReviewListing, on: boolean) => {
       const { row } = listing;
       setLast(on ? { row } : null);
-      write(listing, on ? "approve" : "unapprove", approved(on), async () =>
-        answered(row, await approveRow(id, row, on)),
-      );
+      const goesBy = on ? writesOut(id, row).filter(isDeed(CHANGES)) : [];
+      write(listing, on ? "approve" : "unapprove", approved(on), async () => {
+        // The seller approved the listing as it looked with that change on it.
+        const refused = goesBy.find(({ state }) => state.status === "error");
+        if (refused) throw refused.state.error;
+        return approvalIn(row, await approveRow(id, row, on));
+      });
     },
     [id, write],
   );
@@ -160,21 +192,54 @@ export function useReview(id: string, served: BatchReview) {
       }),
     [id, write],
   );
+  const settle = useCallback(
+    (listing: ReviewListing, line: ReviewSetupLine, choice: SetupChoice) => {
+      const { row } = listing;
+      const { part } = line;
+      const key = `${row} ${part}`;
+      const expected: Record<SetupChoice, ReviewSetupLine> = {
+        batch: { ...line, ...served.setup[part], state: "same" },
+        listing: { ...line, state: "kept" },
+        ask: { ...(line.state === "same" ? (had[key] ?? line) : line), state: "open" },
+      };
+      if (choice === "batch") setHad((all) => ({ ...all, [key]: line }));
+      setAnswered(choice === "ask" ? null : { row, part });
+      write(listing, choice, withLine(expected[choice]), async () => {
+        const answer = await answerSetup(id, row, part, choice);
+        return () => answer;
+      });
+    },
+    [id, write, served.setup, had],
+  );
+  const lineOf = (row: string, part: SetupPart) =>
+    review.listings
+      .find((listing) => listing.row === row)
+      ?.setup.find((line) => line.part === part && line.state !== "open");
   return {
     review,
     approve,
     flag,
+    /** Answers the question about a part, or has it asked again. */
+    settle,
+    /** Whether a part was settled by the seller, and so can be asked about again. */
+    canAsk: ({ row }: ReviewListing, { part, state }: ReviewSetupLine) =>
+      state === "kept" || (state === "same" && had[`${row} ${part}`] !== undefined),
+    /** The part of a listing answered last, for as long as that listing is on screen. */
+    answeredOn: ({ row }: ReviewListing) =>
+      answered?.row === row ? lineOf(row, answered.part) : undefined,
     /** Presses that failed, oldest first, one for a listing. */
     refusals,
     /** The seller has seen what failed on this listing, and goes on. */
     leave: useCallback(
-      (row: string) =>
+      (row: string) => {
+        setAnswered(null);
         setRefusals((all) =>
           all.filter(
             (refusal) =>
               refusal.row !== row && served.listings.some((each) => each.row === refusal.row),
           ),
-        ),
+        );
+      },
       [served],
     ),
     /** The listing approved within the last eight seconds, while it still is. */

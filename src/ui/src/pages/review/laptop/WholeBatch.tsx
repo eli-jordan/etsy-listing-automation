@@ -8,6 +8,7 @@ import { useCover } from "../useCover";
 
 const KEYS = [
   ["↵", "main button"],
+  ["1 2", "first, second answer"],
   ["F", "flag"],
   ["Z", "zoom all prints"],
   ["Space", "larger"],

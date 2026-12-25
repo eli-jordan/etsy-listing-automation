@@ -13,13 +13,19 @@ import numpy as np
 import pytest
 import yaml
 from PIL import Image, ImageDraw
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 from etsy_listings.core.application.listing_edits import edit_listing
 from etsy_listings.core.batches import Batch, BatchStore
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.batch_review import DESCRIPTION, seed_review_batch
+from tests.support.batch_review import (
+    DESCRIPTION,
+    GARMENT,
+    SALE_PLAN,
+    STANDARD_PLAN,
+    seed_review_batch,
+)
 
 pytestmark = pytest.mark.browser
 
@@ -44,14 +50,15 @@ CUT = """() => [...document.querySelectorAll('main header li span')]
   .filter(el => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth)
   .map(el => el.textContent)"""
 
+TRUNCATED = """group => [...group.querySelectorAll('b')]
+  .filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent)"""
+
 
 @pytest.fixture
 def batch(workspace_root: Path) -> Batch:
     batch = seed_review_batch(workspace_root)
     etsy = {"title": LONG_TITLE, "description": {"lead": LONG_LEAD, "ref": DESCRIPTION}}
-    workspace = Workspace.discover(root_override=workspace_root)
-    refused = edit_listing(workspace, LONG, {"etsy": etsy}, batches=BatchStore(workspace))
-    assert refused is None, refused
+    _edit(workspace_root, LONG, {"etsy": etsy})
     return batch
 
 
@@ -102,16 +109,20 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
             _box(page.locator("main footer")),
             _box(_strip(page)),
             _box(page.get_by_role("button", name="approved", expanded=False)),
-            # The main button, or what asks in its place.
-            _box(page.locator("main footer > div > :last-child")),
         ]
 
+    def end_of_the_foot() -> list[float]:
+        """The main button, or the wider question that stands in its place."""
+        box = _box(page.locator("main footer > div > :last-child"))
+        return [box["x"] + box["width"], box["y"], box["height"]]
+
     _on(page, batch.rows[0].name)
-    before = places()
+    before, end = places(), end_of_the_foot()
     for row in batch.rows:
         _on(page, row.name)
         assert page.evaluate(SCROLLS) == [], row.name
         assert places() == before, row.name
+        assert end_of_the_foot() == pytest.approx(end, abs=0.1), row.name
         assert page.evaluate(CUT) == [], row.name
         lead = _box(page.get_by_role("region", name="First image, title and lead").locator("p"))
         assert lead["y"] + lead["height"] <= height, row.name
@@ -124,6 +135,7 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
     page.keyboard.press("f")
     expect(page.get_by_role("button", name="Next", exact=True)).to_be_visible()
     assert places() == before, "flagged"
+    assert end_of_the_foot() == pytest.approx(end, abs=0.1), "flagged"
 
 
 def test_a_reload_stays_on_the_listing_and_back_leaves_the_review(
@@ -370,6 +382,134 @@ def test_the_keys_belong_to_the_page_only_while_nothing_else_has_them(
 
     page.keyboard.press("f")
     expect(page.get_by_role("button", name="Flagged", exact=True)).to_be_visible()
+
+
+def _listing(workspace_root: Path, name: str) -> dict[str, Any]:
+    file = workspace_root / "listings" / name / "listing.yaml"
+    listing: dict[str, Any] = yaml.safe_load(file.read_text(encoding="utf-8"))
+    return listing
+
+
+def _in_the_file(page: Page, workspace_root: Path, name: str, expected: dict[str, object]) -> None:
+    """Its price, title, lead and own text, once the write has got there."""
+    for _ in range(50):
+        listing = _listing(workspace_root, name)
+        words = {**listing["etsy"]["description"], **listing["etsy"]}
+        held = {key: {**words, **listing}.get(key) for key in expected}
+        if held == expected:
+            return
+        page.wait_for_timeout(100)
+    assert held == expected
+
+
+def _edit(workspace_root: Path, name: str, patch: dict[str, Any]) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    refused = edit_listing(workspace, name, patch, batches=BatchStore(workspace))
+    assert refused is None, refused
+
+
+OWN_TEXT = "Printed to order, with a note of its own."
+
+
+@pytest.fixture
+def differing(undecided: Batch, workspace_root: Path) -> str:
+    """The second listing, whose price and description aren't the batch's."""
+    name = undecided.rows[1].name
+    lead = _listing(workspace_root, name)["etsy"]["description"]["lead"]
+    description = {"lead": lead, "ref": None, "text": OWN_TEXT}
+    _edit(workspace_root, name, {"pricing_plan": SALE_PLAN, "etsy": {"description": description}})
+    return name
+
+
+@pytest.mark.parametrize("by", ["key", "press"])
+@pytest.mark.parametrize(
+    ("answer", "text", "plan"), [("Use", None, STANDARD_PLAN), ("Keep", OWN_TEXT, SALE_PLAN)]
+)
+def test_what_is_not_the_batchs_is_asked_one_part_at_a_time(
+    page: Page,
+    *,
+    undecided: Batch,
+    differing: str,
+    review: str,
+    workspace_root: Path,
+    by: str,
+    answer: str,
+    text: str | None,
+    plan: str,
+) -> None:
+    page.goto(f"{review}/{undecided.rows[1].id}")
+    _on(page, differing)
+
+    def settle(question: Locator) -> None:
+        """Twice, as a double press does."""
+        if by == "press":
+            question.get_by_role("button", name=re.compile(f"^{answer} ")).dblclick()
+            return
+        for _ in range(2):
+            page.keyboard.press({"Use": "1", "Keep": "2"}[answer])
+
+    for part in ("description", "price"):
+        _looked_at(page)
+        question = page.get_by_role("group", name=f"Which {part}?")
+        expect(page.get_by_role("group", name=re.compile("^Which"))).to_have_count(1)
+        page.keyboard.press("Enter")
+        expect(question).to_be_visible()
+        settle(question)
+        expect(question).to_have_count(0)
+    expect(page.get_by_role("button", name="Approve and next")).to_be_visible()
+    _on(page, differing)
+    _in_the_file(page, workspace_root, differing, {"pricing_plan": plan, "text": text})
+
+    # Not at once, where a third press on the question would land.
+    page.wait_for_timeout(500)
+    page.get_by_role("button", name="Undo").click()
+    expect(page.get_by_role("group", name="Which price?")).to_be_visible()
+    _in_the_file(page, workspace_root, differing, {"pricing_plan": SALE_PLAN, "text": text})
+
+
+def test_another_garment_is_kept_or_changed_in_the_full_editor(
+    page: Page, undecided: Batch, differing: str, review: str, workspace_root: Path
+) -> None:
+    profiles = workspace_root / "garment-profiles"
+    light = yaml.safe_load((profiles / f"{GARMENT}.yaml").read_text(encoding="utf-8"))
+    light["blueprint"] = "Bella+Canvas 3001"
+    (profiles / "light-tee.yaml").write_text(yaml.safe_dump(light), encoding="utf-8")
+    _edit(workspace_root, differing, {"garment_profile": "light-tee"})
+    page.goto(f"{review}/{undecided.rows[1].id}")
+    _on(page, differing)
+    garment = page.get_by_role("group", name="Which garment?")
+    expect(garment.get_by_role("link", name="Full editor")).to_be_visible()
+    page.wait_for_timeout(500)
+    page.keyboard.press("1")
+    page.wait_for_timeout(500)
+    page.keyboard.press("2")
+    price = page.get_by_role("group", name="Which price?")
+    expect(price.get_by_role("button")).to_have_count(1)
+    expect(price.get_by_role("button")).to_have_accessible_name(re.compile("^Keep Launch sale"))
+    page.wait_for_timeout(500)
+    price.get_by_role("link", name="Full editor").click()
+    expect(page).to_have_url(re.compile(f"/listings/{differing}"))
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (1440, 900)])
+def test_the_question_and_the_note_over_it_are_whole(
+    page: Page, undecided: Batch, differing: str, review: str, size: tuple[int, int]
+) -> None:
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    page.goto(f"{review}/{undecided.rows[0].id}")
+    _on(page, undecided.rows[0].name)
+    _looked_at(page)
+    page.keyboard.press("Enter")
+    _on(page, differing)
+    note = _box(page.get_by_text(f"{_named(undecided.rows[0].name)} approved"))
+    question = page.get_by_role("group", name="Which description?")
+    editor = _box(page.get_by_role("link", name="Full editor", exact=True))
+    asked = _box(question)
+    assert editor["x"] + editor["width"] < asked["x"]
+    assert asked["x"] + asked["width"] <= size[0]
+    assert note["y"] + note["height"] <= asked["y"]
+    assert question.evaluate(TRUNCATED) == []
+    assert page.evaluate(CUT) == []
 
 
 GREY, BLUE = (150, 150, 150), (30, 60, 220)

@@ -143,6 +143,9 @@ export function LaptopReview({
   const { listings } = review;
   const [board] = useState(newBoard);
   const [cover, setCover] = useState<{ row: string; is: "batch" | "large" } | null>(null);
+  /** How often a press needed the question about the setup answered first. */
+  const [pointed, setPointed] = useState(0);
+  const point = () => setPointed((times) => times + 1);
   const page = useRef<HTMLDivElement>(null);
   const { ref, sizes } = useWall(listings);
   const images = arranged(listing);
@@ -204,10 +207,11 @@ export function LaptopReview({
             {words(listing.name)}, {at + 1} of {listings.length}
           </p>
           <Header
-            review={review}
+            reviewing={reviewing}
             at={at}
             listing={listing}
             batchUrl={batchUrl}
+            onPoint={point}
             onGo={choose}
             open={open === "batch"}
             onOpen={showBatch}
@@ -256,6 +260,8 @@ export function LaptopReview({
                 listing={listing}
                 reviewing={reviewing}
                 covered={open !== null}
+                pointed={pointed}
+                onPoint={point}
                 onGo={onGo}
               />
             </footer>

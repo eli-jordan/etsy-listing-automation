@@ -86,7 +86,9 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 - **Setup line.** Garment, description, price, in that order, because the price is the longest and may
   change under the seller's eyes. A tick is the batch's. Amber with a warning sign is a part that
   differs, and pressing it makes the question in the button's place blink once. A pin is a part the
-  seller kept. Pressing a pinned part, or one that was switched to the batch's here, asks again.
+  seller kept. Pressing a pinned part, or one that was switched to the batch's here, asks again. On an
+  approved listing none of it can be pressed until *Undo*, because asking again would leave an approval
+  standing on something unsettled.
 - When the line doesn't fit, the garment and description names are cut first, and the price stays
   whole.
 
@@ -139,7 +141,11 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 - It keeps its place and width. The words change and the box doesn't.
 - A question takes its place with two answers, each with the name and the price range under it, and
   the keys 1 and 2: *Use Standard tee, $24.99 to $30.99*, and *Keep Launch sale, $19.99 to $25.99*.
-  For garment the second is *Full editor*. Enter doesn't choose, and makes the question blink once.
+  Where the batch's can't be put on it, as for garment, the first is *Keep* and the second *Full
+  editor*. Enter doesn't choose, and makes the question blink once.
+- An answer has the same wait as the button: after it, neither a second press on the question nor one on
+  what took its place does anything for 450 ms, *Undo* in the note included.
+- A question fills the room beside it, so while one shows the note is a small bubble over it.
 - A press within 450 ms of the listing, the question or a covering view changing does nothing.
 - A click with the mouse leaves no button focused, so Enter always means the main button.
 - A held key doesn't repeat Enter. ← → J and K do repeat.

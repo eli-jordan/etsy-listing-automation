@@ -19,8 +19,8 @@ function useLasting(on: boolean, ms: number): boolean {
 }
 
 /** The one button: which row of the spec's table applies, what it says, and `press`, which Enter
- * and a click share. A press does nothing until the listing, or an *Approve* on it, has stood there
- * for 450 ms, so nobody approves what they haven't seen. */
+ * and a click share. A press does nothing until the listing, the question about it or an *Approve* on
+ * it has stood there for 450 ms, so nobody approves what they haven't seen. */
 export function useMainButton({
   listing,
   pictures,
@@ -37,7 +37,13 @@ export function useMainButton({
   covered: boolean;
   onApprove: () => void;
   onNext: () => void;
-}): { applies: Case; button: Button | null; press: () => void } {
+}): {
+  applies: Case;
+  button: Button | null;
+  press: () => void;
+  /** The same wait, for whatever else stands where the button does. */
+  once: (act: () => void) => void;
+} {
   const applies = caseOf(listing, pictures);
   const button = buttonOf(applies, more);
   const approves = button?.does === "approve";
@@ -47,20 +53,24 @@ export function useMainButton({
   const settle = () => {
     since.current = performance.now();
   };
-  useLayoutEffect(settle, [listing.row, covered]);
+  const asks = applies.is === "asks" ? applies.line.part : null;
+  useLayoutEffect(settle, [listing.row, covered, asks]);
   // Not when it turns from Approve to Next: F and then Enter is flag and go on.
   useLayoutEffect(() => {
     if (approves) settle();
   }, [approves]);
 
+  const once = (act: () => void) => {
+    if (performance.now() - since.current < SETTLED_MS) return;
+    settle();
+    act();
+  };
   return {
     applies,
     button: button && slow ? { ...button, words: "Loading images" } : button,
     press: () => {
-      if (!button?.does || performance.now() - since.current < SETTLED_MS) return;
-      settle();
-      if (button.does === "approve") onApprove();
-      else onNext();
+      if (button?.does) once(button.does === "approve" ? onApprove : onNext);
     },
+    once,
   };
 }

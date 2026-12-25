@@ -24,6 +24,11 @@ export type BatchReview = components["schemas"]["BatchReview"];
 export type ReviewListing = components["schemas"]["ReviewListing"];
 export type ReviewImage = components["schemas"]["ReviewImage"];
 export type ReviewSetupLine = components["schemas"]["ReviewSetupLine"];
+/** The garment, the description or the price of a listing. */
+export type SetupPart = ReviewSetupLine["part"];
+/** What the seller says to a part that isn't the batch's: put the batch's on the listing, keep the
+ * listing's own, or `ask` again, which puts back what the listing had. */
+export type SetupChoice = components["schemas"]["SetupRequest"]["choice"];
 
 /** An upload refused before staging answers a 422 `ApiError` whose `remedy` says what to do. */
 export function stageDesigns(listingTemplate: string, files: File[]): Promise<StagingDetail> {
@@ -98,6 +103,20 @@ export const flagImage = (
     client.PUT("/api/batches/{batch_id}/rows/{row}/flags", {
       ...rowPath(id, row),
       body: { image, flagged },
+    }),
+  );
+
+/** Settles a part of a listing's setup, or takes that back. */
+export const answerSetup = (
+  id: string,
+  row: string,
+  part: SetupPart,
+  choice: SetupChoice,
+): Promise<ReviewListing> =>
+  dataOf(
+    client.PUT("/api/batches/{batch_id}/rows/{row}/setup", {
+      ...rowPath(id, row),
+      body: { part, choice },
     }),
   );
 
