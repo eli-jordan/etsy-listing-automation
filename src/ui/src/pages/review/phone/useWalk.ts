@@ -63,8 +63,8 @@ const opened = (row: string) => ({
 
 const same = (a: Step | null, b: Step | null) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The way through a listing's images on a phone, where they don't fit the screen: which of them
- * the seller has seen, and so what the button brings up next. An image has been seen once it was on
+/** The way through a listing on a phone, where it doesn't fit the screen: whether the seller has
+ * read its words and which images they have seen, and so what the button brings up next. An image has been seen once it was on
  * the screen and there. One that failed never is, but the button doesn't go back to it. */
 export function useWalk({
   listing,
@@ -89,7 +89,7 @@ export function useWalk({
   /** The seller has scrolled on. */
   onMoved: () => void;
 }): {
-  /** `null` once every image has been seen. */
+  /** `null` once the words and every image have been seen. */
   step: Step | null;
   down: () => void;
 } {
@@ -130,12 +130,14 @@ export function useWalk({
       if (image.id === large) note(image, large);
       else ask(image);
     }
-    visit.current.isRead ||= wordsEnd(root) <= root.scrollTop + MOVED;
+    if (wordsEnd(root) <= root.scrollTop + MOVED) visit.current.isRead = true;
+    // What is typed here is read while it is typed.
+    if (visit.current.isRead) seen.addWords(listing);
     const unseen = wanted
       .filter(isLeft)
       .map((image) => ({ isHere: placesOf(image).some(isShown) }));
     const next = stepOf(caseOf(listing, board.state()), unseen, {
-      isRead: visit.current.isRead,
+      isRead: seen.hasWords(listing),
       hasLooked: wanted.some((image) => image !== first && seen.has(listing, image)),
     });
     setStep((now) => (same(now, next) ? now : next));

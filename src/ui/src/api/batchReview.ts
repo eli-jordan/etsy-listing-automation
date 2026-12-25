@@ -10,6 +10,10 @@ import {
 } from "./batches";
 import { $api, apiQuery, client, dataOf } from "./client";
 
+/** The browser sends a press even after the page has gone. Behind slow pictures it can wait seconds
+ * for a connection, and a phone drops a page without asking. */
+const OUTLIVES_PAGE = { keepalive: true };
+
 /** Everything the review shows of a batch, in one answer. */
 export const reviewQuery = (id: string) => ({
   ...apiQuery($api.queryOptions("get", "/api/batches/{batch_id}/review", batchPath(id))),
@@ -21,6 +25,7 @@ export const approveRow = (id: string, row: string, reviewed: boolean): Promise<
   dataOf(
     client.PUT("/api/batches/{batch_id}/rows/{row}/reviewed", {
       ...rowPath(id, row),
+      ...OUTLIVES_PAGE,
       body: { reviewed },
     }),
   );
@@ -35,6 +40,7 @@ export const flagImage = (
   dataOf(
     client.PUT("/api/batches/{batch_id}/rows/{row}/flags", {
       ...rowPath(id, row),
+      ...OUTLIVES_PAGE,
       body: { image, flagged },
     }),
   );
@@ -46,7 +52,11 @@ export const writeWords = (
   words: Partial<Pick<ReviewListing, "title" | "lead" | "tags">>,
 ): Promise<ReviewListing> =>
   dataOf(
-    client.PUT("/api/batches/{batch_id}/rows/{row}/words", { ...rowPath(id, row), body: words }),
+    client.PUT("/api/batches/{batch_id}/rows/{row}/words", {
+      ...rowPath(id, row),
+      ...OUTLIVES_PAGE,
+      body: words,
+    }),
   );
 
 /** Settles a part of a listing's setup, or takes that back. */
@@ -59,6 +69,7 @@ export const answerSetup = (
   dataOf(
     client.PUT("/api/batches/{batch_id}/rows/{row}/setup", {
       ...rowPath(id, row),
+      ...OUTLIVES_PAGE,
       body: { part, choice },
     }),
   );

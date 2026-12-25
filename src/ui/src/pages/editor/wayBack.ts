@@ -11,6 +11,12 @@ export function keptSearch(search: string): string {
   return kept[0] ? `?${new URLSearchParams(kept).toString()}` : "";
 }
 
+/** On the history entry of an editor page the review itself went to: a step back is the review. */
+export const OVER_REVIEW = { from: "review" } as const;
+
+export const isOverReview = (state: unknown) =>
+  (state as { from?: string } | null)?.from === OVER_REVIEW.from;
+
 /** The place in a batch's review that opened the editor. */
 export interface ReviewPlace {
   batch: string;

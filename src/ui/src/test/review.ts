@@ -105,6 +105,18 @@ const rowOf = ({ row, reviewed, deployable }: ReviewListing): Row => ({
   deployable,
 });
 
+/** What a clip has where it was put: jsdom has no canvas to draw on. A browser leaves the canvas clear
+ * for a frame it hasn't got. Change `now` for one that comes later. */
+export function framesAre(now: "black" | "missing") {
+  const frames = { now };
+  const context = {
+    drawImage: () => {},
+    getImageData: () => ({ data: [0, 0, 0, frames.now === "black" ? 255 : 0] }),
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  return frames;
+}
+
 /** Gives every clip its frame at once, which nothing does in jsdom. */
 function clipsCome() {
   const src = vi.spyOn(HTMLMediaElement.prototype, "src", "set");
@@ -112,9 +124,9 @@ function clipsCome() {
     this.setAttribute("src", address);
     queueMicrotask(() => fireEvent.seeked(this));
   });
-  const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  framesAre("black");
   const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockReturnValue(undefined);
-  onTestFinished(() => [src, context, load].forEach((mock) => mock.mockRestore()));
+  onTestFinished(() => [src, load].forEach((mock) => mock.mockRestore()));
 }
 
 /** Settled already, for `then` too: a chain of promises as long as the pictures a page holds goes on

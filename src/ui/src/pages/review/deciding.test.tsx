@@ -70,6 +70,15 @@ describe("approving", () => {
     await waitFor(() => expect(closesFreely()).toBe(true));
   });
 
+  it("is sent even when the page goes before the browser had a connection for it", async () => {
+    const { server } = await openReview(three());
+    press("Enter");
+    await waitFor(() =>
+      expect(server.taken.filter(({ method }) => method === "PUT")).toHaveLength(1),
+    );
+    expect(server.taken.find(({ method }) => method === "PUT")?.keepalive).toBe(true);
+  });
+
   it("doesn't wait for the listing before to be answered", async () => {
     const batch = await openReview(three());
     const { waiting } = holdApprovals(batch.server);

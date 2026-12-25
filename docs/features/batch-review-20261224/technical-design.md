@@ -228,6 +228,14 @@ The page then keeps ahead of the seller, once the listing on screen has its own 
 | A still of their clips | `useHeldStills`, drawn on a canvas | 480 px |
 | The other images of the listing on screen, for a press on the wall | `useHeldPictures`, as they came and not decoded | editor |
 
+A still counts as drawn once a frame is on its canvas, which one pixel that isn't clear says. WebKit can
+say `seeked` some 25 ms before it has the frame, with `readyState` 4 and no event for when it does. That was
+12 of 1,470 clips on a loaded Mac, and all of them drew on a later try. So the page looks for it every 25 ms
+for two seconds. A clip that never gets to its place is given up after ten seconds. Where no still comes, the
+tile has the clip itself, paused half a second in, over a play sign (`parts/RestingClip.tsx`), and counts as
+loaded. Only one clip on the page does this at a time, since it keeps its connection. Other places have the
+sign. If that clip fails too, the tile says *Didn't load*.
+
 `useHeldPictures` stops at eight, counted for 900 px pictures, and loads two at a time. The review
 passes other numbers for the walls: 44 at most, and four at a time, since three walls take longer than
 three seconds on a slow link two by two. A tile decodes to about 0.5 MB, so three walls and four editor
@@ -322,6 +330,9 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
   layouts, and `leave` is the one way to another listing: it saves, waits for the answer, does what the
   press was for (an approval) and goes. A refusal puts the words back in the field and cancels that.
   While words are unsaved, closing the tab and leaving the review ask first (`useUnsavedWarning`).
+- A write can wait seconds for a connection behind slow pictures. All of them are sent with `keepalive`
+  (`api/batchReview.ts`), so the browser still sends one whose page is closed, reloaded or dropped by a
+  phone. A second press on the same listing waits for the first one's answer, and isn't out yet then.
 - The fields are always there, over the words and see-through until pressed, so the browser itself puts
   the cursor where the press was.
 - `meta.refresh: "page"` reads it again when the window comes back. While `drafting` is over zero it is
@@ -341,13 +352,17 @@ screen and the picture there, at the same moment. What follows from that:
 | It loads, or is uncovered, in the frame it leaves the screen | no. `useWalk` has the observer look at it again before it counts, since the last record may be a frame old |
 | It is higher than the window | once it fills three quarters of the window |
 | It failed | never. Once it was on the screen the button no longer goes to it, and says *Next*, not *Approve*. After *Retry* it has to come by again |
-| A clip | by its still |
+| A clip | by its still, or by the clip itself where the browser gives no still |
 | It is open large, by a press, a swipe or the row | yes, once its tile picture is there |
 | It is on the page under a sheet or a large image | no |
 | Behind the button | can't happen: the foot is not over the images |
 | The listing is opened again | still, from before |
 | The picture was changed | no: it has another address |
 | The review was left, to the editor or the batch page | still, until another batch's review opens or the page reloads |
+
+The title and the lead come before that, on a listing with one image too. They count as read once their end has
+been on the screen, or while they are typed there, and are held in `seenImages.ts` by what they say. So
+*Undo* doesn't ask for them again, and other words do.
 
 An approved listing doesn't ask, and neither does one that can't be approved for another reason, except a
 flagged one.
@@ -383,7 +398,9 @@ in the browser's history (`sheetHistory.ts`), so the phone's edge swipe and Andr
 A field with the cursor in it has none: the phone's own Back closes the keyboard, and the next one saves the
 words or asks. Going to a listing replaces the address, and so does *Edit*, which writes the image into it
 first. Out of a sheet or a large image either would replace the sheet's entry instead of the page's, so they
-wait until that is gone (`onPageEntry`). After the editor's way back, Back leaves for the batch page.
+wait until that is gone (`onPageEntry`). After the editor's way back, Back leaves for the batch page: on a
+phone that way is a step back when the review went to the editor itself, which its history entry says
+(`OVER_REVIEW` in `editor/wayBack.ts`).
 
 ### Existing parts it uses
 
@@ -423,8 +440,8 @@ while the image editor or a phone's Layers card holds the ways out, it asks for 
 The way back is `/batches/:id/review/:row?image=<id>`, or `/batches/:id/review/end`. *Edit* first puts
 the image in the review's own address, so the browser's Back finds it as well. The review reads its
 answer again when it mounts, and until that comes it shows the one it had. So the editor, once
-saved, writes the listing's picture versions into that answer: a changed picture has a new address and
-shows as loading, and everything else is there at once.
+saved, writes the listing's words and picture versions into that answer: a new title is there at once, and
+a changed picture has a new address and shows as loading.
 
 ## The batch page
 
@@ -443,7 +460,7 @@ starts, and doesn't start when one was a refusal.
 
 ## Measuring
 
-`tests/browser/test_speed.py` gets rows R1 to R4 and R6 to R8, with their limits, and R5 as a timed
+`tests/browser/test_speed.py` gets rows R1 to R4 and R6 to R8, R1 and R3 on a phone too, with their limits, and R5 as a timed
 request. They use a batch from a new `tests/support/batch_review.py`: ten listings like the mockup's,
 one with another price, and a variant with 25 listings of 20 images for R5. Each PR adds the rows it
 owns.

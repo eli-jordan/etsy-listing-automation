@@ -194,7 +194,7 @@ describe("a video at the left", () => {
     const playing = clip();
     go();
     expect(document.querySelector("video")).toBeNull();
-    expect(playing).not.toHaveAttribute("src");
+    await waitFor(() => expect(playing).not.toHaveAttribute("src"));
   });
 
   it("keeps the keys pressed on its controls", async () => {

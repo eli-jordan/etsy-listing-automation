@@ -21,6 +21,7 @@ import { type FakeBatches, fakeBatches } from "../test/batches";
 import { reviewQuery } from "../api/batchReview";
 import type { BatchReview } from "../api/batches";
 import { queryClient } from "../shell/query";
+import { OVER_REVIEW } from "./editor/wayBack";
 import { image, review, reviewListing } from "../test/review";
 
 let batches: FakeBatches;
@@ -347,6 +348,16 @@ describe("ListingEditorPage", () => {
       expect(await screen.findByText(`review at ${to}`)).toBeInTheDocument();
     });
 
+    it("is a step back on a phone when the review is what the editor was opened over", () =>
+      onAPhone(async () => {
+        const { router } = await openListing({}, "/listings/take-a-hike");
+        await act(() => router.navigate("/batches/b1/review/r1?image=tee-black"));
+        await act(() => router.navigate(AT, { state: OVER_REVIEW }));
+        fireEvent.click(await screen.findByRole("button", { name: "Back to review" }));
+        expect(await screen.findByText(LISTING)).toBeInTheDocument();
+        expect(router.state.historyAction).toBe("POP");
+      }));
+
     it.each(["b1", "b1/", "/r1", ""])("takes %j for no review at all", async (review) => {
       const search = new URLSearchParams({ review, batch: "b1" });
       await openListing({}, `/listings/take-a-hike?${search}`);
@@ -499,7 +510,7 @@ describe("ListingEditorPage", () => {
       expect(await screen.findByText("review at /batches/b1/review")).toBeInTheDocument();
     });
 
-    it("hands the review what it saved, so it never shows the picture from before", async () => {
+    it("hands the review what it saved, so it never shows what was there before", async () => {
       const versions = (scene: string) => ({ "tee-black": { scene, layered: null } });
       const black = { id: "tee-black", template: "tee", colour: "black" };
       const media = [black];
@@ -516,7 +527,16 @@ describe("ListingEditorPage", () => {
       queryClient.setQueryData(queryKey, review([moth, fern]));
       await openListing({ media, picture_versions: versions("before") }, AT);
       fakeListings().patchListing.mockResolvedValue(
-        detail({ media, picture_versions: versions("after") }),
+        detail({
+          media,
+          picture_versions: versions("after"),
+          etsy: {
+            ...detail().etsy,
+            title: "Mine",
+            tags: ["a new one"],
+            description: { ...detail().etsy.description, lead: "Written now." },
+          },
+        }),
       );
       await editTitle();
       fireEvent.click(await back());
@@ -524,6 +544,9 @@ describe("ListingEditorPage", () => {
       expect(queryClient.getQueryData<BatchReview>(queryKey)?.listings).toEqual([
         {
           ...moth,
+          title: "Mine",
+          lead: "Written now.",
+          tags: ["a new one"],
           images: [photo("tee-black")],
           flags: [{ image: "tee-black", changed: true }],
           picture_versions: versions("after"),

@@ -209,6 +209,17 @@ describe("the way back to a batch's review", () => {
     expect(full()).toBe(REVIEW);
   });
 
+  it("is a step back when the review is what the page was opened over", async () => {
+    const { go, router, full } = await open("/listings/take-a-hike");
+    await act(() => router.navigate(REVIEW));
+    const image = `/listings/take-a-hike/images/tee-black${FROM_REVIEW}`;
+    await act(() => router.navigate(image, { state: { from: "review" } }));
+    await go((now) => now.page.step(2));
+    await go((now) => now.page.close());
+    expect(full()).toBe(REVIEW);
+    expect(router.state.historyAction).toBe("POP");
+  });
+
   it("can be taken again after it was held for a save that failed", async () => {
     const { go, router, full } = await open(`/listings/take-a-hike/images/tee-black${FROM_REVIEW}`);
     router.getBlocker("save", ({ nextLocation }) => nextLocation.pathname.startsWith("/batches"));

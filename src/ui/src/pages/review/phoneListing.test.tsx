@@ -276,6 +276,44 @@ describe("the button on the way through the images", () => {
     scrolls(0);
     expect(main()).toHaveTextContent("See all images");
   });
+
+  it("brings them before Approve too when there is only one image", async () => {
+    laidOut({}, { words: 780 });
+    const batch = await openOnPhone([
+      reviewListing("moth", { images: [image("photo", "Cafe")] }),
+      reviewListing("rain"),
+    ]);
+    expect(main()).toHaveTextContent("Read the rest");
+    await pressMain();
+    expect(batch.listings()[0]?.reviewed).toBe(false);
+    scrolls(180);
+    expect(main()).toHaveTextContent("Approve and next");
+  });
+
+  it("asks for the words once, and again when they are others", async () => {
+    laidOut({}, { words: 780 });
+    const batch = await openOnPhone([
+      reviewListing("moth", { images: [image("photo", "Cafe")] }),
+      reviewListing("rain"),
+    ]);
+    scrolls(180);
+    await pressMain();
+    expect(heading()).toBe("Rain");
+    fireEvent.click(screen.getByRole("button", { name: "Moth approved. Undo" }));
+    expect(scrolledTo()).toBe(0);
+    expect(main()).toHaveTextContent("Approve and next");
+
+    batch.change("row-moth", (listing) => ({ ...listing, title: "Written in the editor" }));
+    fireEvent.click(screen.getByRole("button", { name: /of 2 approved/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Rain" }));
+    await waitFor(() => expect(heading()).toBe("Rain"));
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await passes(20);
+    fireEvent.click(screen.getByRole("button", { name: /of 2 approved/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Moth" }));
+    await waitFor(() => expect(heading()).toBe("Moth"));
+    expect(main()).toHaveTextContent("Read the rest");
+  });
 });
 
 describe("what holds a listing back, on a phone", () => {

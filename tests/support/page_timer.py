@@ -127,8 +127,8 @@ class TimedPage:
 
 
 @contextmanager
-def _page(browser: Any, base_url: str) -> Iterator[TimedPage]:
-    context = browser.new_context(viewport=WINDOW, **THE_BROWSERS_OWN)
+def _page(browser: Any, base_url: str, device: dict[str, Any]) -> Iterator[TimedPage]:
+    context = browser.new_context(**{"viewport": WINDOW, **device}, **THE_BROWSERS_OWN)
     context.set_default_timeout(WAIT_MS)
     context.add_init_script(SCRIPT)
     try:
@@ -142,16 +142,22 @@ def _page(browser: Any, base_url: str) -> Iterator[TimedPage]:
 
 @contextmanager
 def timed_page(
-    browser: Any, base_url: str, link: Link = LOCAL, *, slowest_frame_ms: float = 20
+    browser: Any,
+    base_url: str,
+    link: Link = LOCAL,
+    *,
+    slowest_frame_ms: float = 20,
+    device: dict[str, Any] | None = None,
 ) -> Iterator[TimedPage]:
-    """A page in a browser profile of its own, so nothing is cached from another.
+    """A page in a browser profile of its own, so nothing is cached from another. ``device``: what
+    Playwright emulates in place of a laptop's window.
 
     On Windows some of Chromium's headless pages draw only every 50 ms or so, which would add 70 ms
     to every press. Such a page is replaced before it times anything; :func:`timed_runs` watches
     for one that turns slow later.
     """
     for _ in range(TRIES):
-        with _page(browser, base_url) as timed:
+        with _page(browser, base_url, device or {}) as timed:
             timed.page.goto(f"{base_url}{SMALL_FILE}")
             if (frame := timed.frame_ms()) > slowest_frame_ms:
                 continue
@@ -168,6 +174,7 @@ def timed_runs[Run](
     measure: Callable[[TimedPage], Iterable[Run]],
     *,
     slowest_frame_ms: float = 20,
+    device: dict[str, Any] | None = None,
 ) -> list[Run]:
     """What ``measure`` gives for one page, each run given once the page is still again.
 
@@ -177,7 +184,8 @@ def timed_runs[Run](
     """
     for _ in range(PAGES_TRIED):
         runs: list[Run] = []
-        with timed_page(browser, base_url, link, slowest_frame_ms=slowest_frame_ms) as timed:
+        page = timed_page(browser, base_url, link, slowest_frame_ms=slowest_frame_ms, device=device)
+        with page as timed:
             for run in measure(timed):
                 if (frame := timed.frame_ms()) > slowest_frame_ms:
                     break

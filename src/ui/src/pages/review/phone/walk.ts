@@ -21,8 +21,9 @@ export function stepOf(
   unseen: readonly Pick<Unseen, "isHere">[],
   { isRead, hasLooked }: { isRead: boolean; hasLooked: boolean },
 ): Step | null {
-  if (!WALKS.includes(applies.is) || unseen.every(({ isHere }) => isHere)) return null;
+  if (!WALKS.includes(applies.is)) return null;
   if (!isRead) return { is: "read" };
+  if (unseen.every(({ isHere }) => isHere)) return null;
   return hasLooked ? { is: "more", left: unseen.length } : { is: "all" };
 }
 

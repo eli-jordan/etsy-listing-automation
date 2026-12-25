@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { galleryPicture } from "../../media";
-import { image, review, reviewListing, serveReview } from "../../test/review";
+import { framesAre, image, review, reviewListing, serveReview } from "../../test/review";
 import { renderAt } from "../../test/router";
 import { ReviewPage } from "./ReviewPage";
 
@@ -132,7 +132,7 @@ describe("a clip beside", () => {
       if (element instanceof HTMLVideoElement) made.push(element);
       return element;
     });
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    framesAre("black");
   });
 
   it("is there as a still in the press that goes to its listing", async () => {
@@ -151,6 +151,18 @@ describe("a clip beside", () => {
     const clips = [clipOf("moth"), clipOf("rain")];
     clips.forEach(comes);
     expect(clips.map((clip) => clip?.getAttribute("src"))).toEqual([null, null]);
+    expect(tile().querySelector("canvas")).not.toBeNull();
+  });
+
+  it("says that it didn't load when that was known before its listing came", async () => {
+    await opened();
+    await waitFor(() => expect(clipOf("rain")).toBeDefined());
+    const clip = clipOf("rain");
+    if (clip) fireEvent.error(clip);
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(screen.getByRole("button", { name: "Retry Clip" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry Clip" }));
+    comes(clipOf("rain"));
     expect(tile().querySelector("canvas")).not.toBeNull();
   });
 

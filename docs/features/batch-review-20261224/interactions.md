@@ -153,6 +153,9 @@ Three things in the mockup are wrong on purpose or out of date, and the document
   already there says so and stays in the field.
 - Esc or a press beside the panel closes it. The press adds what is still in the field, and does
   nothing else on the main button. A tag the server refuses is named beside the button.
+- On a phone *Done* and a press beside the sheet add what is in the field. When Etsy won't take it they
+  leave the sheet open with the reason, and a second press closes it. Back and the swipe down close it
+  at once. The tag stays in the field either way.
 
 ## The main button and what stands beside it
 
@@ -259,7 +262,12 @@ button. The app's own search, Ctrl K, isn't in the review.
 - From 701 to 939 px, and on a tablet, the phone layout stands in a column 600 px wide.
 - A phone held sideways has the phone layout, with the first image no higher than the window less the
   header and the button.
-- Images on the wall are never under about 104 px, because a print can't be judged smaller than that.
+- Photos on the wall are never under about 104 px, because a print can't be judged smaller than that. On
+  a laptop that holds for the colours too.
+- On a phone the colours are 72 px at 360 px wide, 80 at 390 and 90 at 430. That is enough for what is
+  left to judge there, whether the print stands out from this shirt: it is the first image recoloured,
+  with the print in the same place. They start half zoomed, so the print is about as large as on a
+  photo. *Zoom all prints* and a press bring it closer.
 
 ## Reading it without seeing it
 
@@ -280,7 +288,7 @@ button. The app's own search, Ctrl K, isn't in the review.
 | An image that fails | Its place says *Didn't load* with *Retry*. The listing can't be approved until it loads |
 | Layers that can't be drawn | The plain mockup with the message the Images tab gives, and it counts as not loaded |
 | A listing with no images | *No images yet* at the left, and the blocking problem beside the button |
-| A listing with one image | No wall and no arrows. On a phone the button goes straight to *Approve and next* |
+| A listing with one image | No wall and no arrows. On a phone the button goes straight to *Approve and next*, after *Read the rest* where the words don't fit |
 | A batch with no colour images | The wall has no second part, for every listing alike |
 | Every row still drafting | *Nothing to review yet. 10 are being drafted.* and the way back |
 | Some rows still drafting | *2 still being drafted* under the last screen's heading. The page updates by itself |

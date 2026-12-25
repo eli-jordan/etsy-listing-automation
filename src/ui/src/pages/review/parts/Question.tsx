@@ -1,6 +1,7 @@
 import { type MouseEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import type { BatchReview, ReviewSetupLine, SetupPart } from "../../../api/batches";
+import { OVER_REVIEW } from "../../editor/wayBack";
 import { type Answer, answersOf, PART } from "../reviewRules";
 import { Key } from "./Key";
 
@@ -118,7 +119,7 @@ export function Question({
           onAnswer(answer);
         };
         return (
-          <Link key={answer.does} to={editor} onClick={open} className={ANSWER}>
+          <Link key={answer.does} to={editor} state={OVER_REVIEW} onClick={open} className={ANSWER}>
             {inside}
           </Link>
         );

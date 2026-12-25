@@ -16,6 +16,7 @@ export function PhoneSheet({
   open = true,
   title,
   onClose,
+  onDone = onClose,
   done = true,
   className,
   children,
@@ -23,6 +24,8 @@ export function PhoneSheet({
   open?: boolean;
   title: string;
   onClose: () => void;
+  /** For Done and a press beside the sheet, where they may leave it open. */
+  onDone?: () => void;
   done?: boolean;
   className?: string;
   children: ReactNode;
@@ -41,7 +44,7 @@ export function PhoneSheet({
       aria-labelledby={open ? titleId : undefined}
       hidden={!open}
     >
-      {open && <div className="modal-backdrop" onClick={onClose} aria-hidden="true" />}
+      {open && <div className="modal-backdrop" onClick={onDone} aria-hidden="true" />}
       <div
         ref={sheet}
         className={[open ? "modal-dialog phone-sheet__box" : "phone-sheet__box", className]
@@ -54,7 +57,7 @@ export function PhoneSheet({
             {title}
           </h2>
           {done && (
-            <button type="button" className="phone-sheet__done" onClick={onClose}>
+            <button type="button" className="phone-sheet__done" onClick={onDone}>
               Done
             </button>
           )}

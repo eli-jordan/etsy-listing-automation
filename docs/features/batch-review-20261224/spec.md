@@ -209,8 +209,11 @@ the bottom stays under the thumb and first brings up what hasn't been seen:
 3. *5 more images*, for as long as some haven't been on screen
 4. *Approve and next*
 
-An image counts as seen once three quarters of it has been on screen and it has loaded. What was seen
-stays seen while the review is open. An approved listing doesn't ask for this again.
+A listing with one image has only the first and the last step.
+
+An image counts as seen once three quarters of it has been on screen and it has loaded. The words count as
+read once their end has been on screen. What was seen stays seen while the review is open, unless it
+changes. An approved listing doesn't ask for this again.
 
 Pressing an image opens it across the screen, and a swipe brings the next. Edit, Flag and Zoom are
 under it. The count at the top opens the whole batch.
@@ -222,7 +225,8 @@ The review is laid out for an upright phone. Held sideways, it keeps that layout
 - **A press the server refuses** goes back to how it was, with the message beside the button. Going on
   to the next listing doesn't wait for the answer. If an approval fails after the seller has moved on,
   the message names the listing and offers to go back. Until the server has answered every press, the
-  browser asks before the page is closed or reloaded.
+  browser asks before the page is closed or reloaded. An iPhone doesn't ask, so a press is sent even
+  when the page goes right after it.
 - **Words that can't be saved** stay in the field with the reason. The review doesn't leave the
   listing until they are saved or put back.
 - **No connection.** What is on screen stays. Approve and Flag fail with a message and can be pressed
