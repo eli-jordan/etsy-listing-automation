@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { type RefCallback, useCallback, useMemo, useState } from "react";
 import type { ReviewListing } from "../../api/batches";
 
 /** What the sizes depend on: how many images of each kind a listing has, and how long its words are. */
@@ -38,6 +38,8 @@ const BETWEEN = 28;
 const HEADING = 45;
 const PICTURE_LEAST = 400;
 const PICTURE_MOST = 1000;
+/** Smaller than this it would be no first image: the words under it scroll instead. */
+const PICTURE_FLOOR = 300;
 /** The wall's column when no listing has a second image: room for what stands in the foot. */
 const FOOT_LEAST = 480;
 /** Around the words, down to the edge of the window. */
@@ -148,7 +150,7 @@ export function wallSizes(listings: readonly Sized[], { width, height }: Size): 
     if (known !== undefined) return known;
     let picture = Math.min(space, PICTURE_MOST);
     while (
-      picture > 200 &&
+      picture > PICTURE_FLOOR &&
       picture + wordsHeight(listings, look, picture) + ROUND > height - look.head
     )
       picture -= 2;
@@ -210,12 +212,13 @@ const windowSize = (): Size => ({
 
 /** The batch's sizes in the element `ref` is given to, and again when that changes size. */
 export function useWall(listings: readonly Sized[]): {
-  ref: (element: HTMLElement) => () => void;
+  ref: RefCallback<HTMLElement>;
   sizes: Wall;
 } {
   // The review fills the window unless a warning stands over it, so the first guess is right.
   const [room, setRoom] = useState(windowSize);
-  const ref = useCallback((element: HTMLElement) => {
+  const ref = useCallback((element: HTMLElement | null) => {
+    if (element === null) return;
     const measure = () => {
       const { clientWidth: width, clientHeight: height } = element;
       // jsdom lays nothing out.
@@ -223,7 +226,7 @@ export function useWall(listings: readonly Sized[]): {
       setRoom((was) => (was.width === width && was.height === height ? was : { width, height }));
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return () => undefined;
+    if (typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(measure);
     watch.observe(element);
     return () => watch.disconnect();

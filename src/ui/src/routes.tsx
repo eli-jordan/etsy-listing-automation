@@ -36,6 +36,7 @@ const CalibratorPage = deferred(DEFERRED_PAGES["/templates"], "CalibratorPage");
 const AdminPage = deferred(DEFERRED_PAGES["/admin"], "AdminPage");
 const BatchDeployPage = deferred(DEFERRED_PAGES["/listings/deploy"], "BatchDeployPage");
 const PinterestPage = deferred(DEFERRED_PAGES["/pinterest"], "PinterestPage");
+const ReviewPage = deferred(DEFERRED_PAGES["/batches/:id/review"], "ReviewPage");
 const GraphicComponentsPage = deferred(
   DEFERRED_PAGES["/graphic-components"],
   "GraphicComponentsPage",
@@ -121,6 +122,8 @@ export const routes: RouteObject[] = [
       { path: "/batches/staging/:id", element: <StagingPage />, handle: "Staged designs" },
       { path: "/batches/:id/add", element: <NewBatchPage />, handle: "Batch" },
       { path: "/batches/:id", element: <BatchSummaryPage />, handle: "Batch" },
+      // One listing after another in the same page, which stays mounted.
+      { path: "/batches/:id/review/:row?", element: <ReviewPage />, handle: "Batch review" },
       { path: "/admin", element: <AdminPage />, handle: "Admin" },
       { path: "/templates", element: <CalibratorPage />, handle: "Mockup Templates" },
       {

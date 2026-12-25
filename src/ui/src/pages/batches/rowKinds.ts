@@ -9,7 +9,7 @@ export const rowThumbnail = (batch: string, row: BatchRow) =>
     ? listingDesignThumbnailUrl(row.design, row.design_version)
     : batchRowThumbnailUrl(batch, row.id);
 
-export const editorUrl = (batch: string, row: BatchRow) =>
+export const editorUrl = (batch: string, row: Pick<BatchRow, "name">) =>
   `/listings/${encodeURIComponent(row.name)}?batch=${encodeURIComponent(batch)}`;
 
 /** A batch row's state, as its progress counts it. */

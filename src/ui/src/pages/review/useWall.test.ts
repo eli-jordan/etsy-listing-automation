@@ -151,3 +151,8 @@ it("leaves the longest words their lines under the first image", () => {
   expect(long.picture).toBeLessThan(short.picture);
   expect([long.wall, long.photo]).toEqual([short.wall, short.photo]);
 });
+
+it("keeps the first image in a low window, where words too long for it scroll", () => {
+  const { picture } = wallSizes([listing(8, 10, LONGEST)], { width: 1280, height: 640 });
+  expect(picture).toBeGreaterThanOrEqual(300);
+});
