@@ -191,6 +191,7 @@ function Word({
           </div>
         )}
       </div>
+      <span data-after={field} tabIndex={-1} className="[outline:none]" />
       {(count !== null || !isOpen) && (
         <Sign count={count} isSaved={isSaved} name={name.toLowerCase()} />
       )}

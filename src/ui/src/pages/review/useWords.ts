@@ -86,6 +86,10 @@ function putBack(drafts: Drafts, refused: Texts, before: Texts, why: string): Dr
 const elementOf = (field: Field) =>
   document.querySelector<HTMLTextAreaElement>(`textarea[data-field="${field}"]`);
 
+/** Leaves a field for the place after it, so Tab goes on from there. */
+const goPast = (field: Field) =>
+  document.querySelector<HTMLElement>(`[data-after="${field}"]`)?.focus({ preventScroll: true });
+
 /** Puts the cursor at the end of a field. */
 export function writeIn(field: Field): void {
   const element = elementOf(field);
@@ -205,7 +209,7 @@ export function useWords(
       const draft = now.drafts[field];
       const giveUp = () => {
         change({ drafts: { ...read().drafts, [field]: undefined }, closed: read().closed + 1 });
-        elementOf(field)?.blur();
+        goPast(field);
       };
       return {
         draft,
@@ -244,7 +248,7 @@ export function useWords(
           save();
           if (read().drafts[field]) return;
           change({ closed: read().closed + 1 });
-          elementOf(field)?.blur();
+          goPast(field);
         },
         escape() {
           const { was = "", text, refused = null } = read().drafts[field] ?? {};
