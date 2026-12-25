@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, isInaccessible, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { framesAre } from "../../test/review";
 import { useHeldStills } from "./heldStills";
@@ -55,6 +55,12 @@ it("shows the clip itself at rest where no frame of it could be drawn", () => {
   expect(clipIn(0)).not.toHaveAttribute("autoplay");
   expect(board.of("clip")).toBe("loaded");
   expect(failed).not.toHaveBeenCalled();
+});
+
+it("is as silent as a still: what holds it says its name", () => {
+  shown("clip");
+  const parts = [...screen.getByTestId(0).querySelectorAll("video, svg")];
+  expect(parts.map(isInaccessible)).toEqual([true, true]);
 });
 
 it("says that it didn't load when the clip itself then fails", () => {
