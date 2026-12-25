@@ -7,11 +7,14 @@ import { galleryPicture } from "../../media";
 import { queryClient } from "../../shell/query";
 import { useHeldStills } from "./heldStills";
 import { arranged } from "./images";
+import { nextWaiting } from "./reviewRules";
 import { addressNow, sceneCheckQuery } from "./sceneCheck";
 
-/** A wall or more: a tile is about 0.5 MB decoded, so with three large pictures about as much as
- * `MOST_HELD` large ones. */
-const MOST_WALL = 29;
+/** Up to three walls: a tile is about 0.5 MB decoded, so with four large pictures about 35 MB. */
+const MOST_WALL = 44;
+/** Two, as elsewhere, are too few for three walls on a slow link in the time a listing is looked
+ * at. The server draws a review's pictures ahead by itself, so more of them hardly hold it up. */
+const WALL_AT_ONCE = 4;
 
 const isPicture = (image: ReviewImage) => image.kind !== "video";
 
@@ -30,10 +33,26 @@ const clipsOf = (listing: ReviewListing) =>
     .filter((image) => image.kind === "video")
     .map((image) => galleryPicture(listing, image.entry));
 
-/** Has what the seller is likely to want next ready, once `listing` itself has loaded: the first
- * images of those `beside` it, the likeliest first, then the walls and the clips of the first and
- * the last of them, and then `listing`'s other images at the size they have at the left. */
-export function useAhead(listing: ReviewListing, beside: readonly ReviewListing[]): void {
+/** Where the seller can go in one press from the listing at `at`, the likeliest first: the next one
+ * that waits, and the ones beside it, round the ends. */
+function near(listings: readonly ReviewListing[], at: number) {
+  const from = (by: number) => listings.at((at + by) % listings.length);
+  const presses = new Set([nextWaiting(listings, at), from(1), from(-1)]);
+  const beside = new Set([nextWaiting(listings, at), from(1), from(2), from(-1)]);
+  const others = (some: Set<ReviewListing | undefined>) =>
+    [...some].flatMap((each) => (each && each !== listings[at] ? each : []));
+  return { presses: others(presses), beside: others(beside) };
+}
+
+/** Has what the seller is likely to want next ready, once `listing`, the one at `at`, has loaded:
+ * the first images of those near it, then the walls and the clips of those one press away, and then
+ * `listing`'s other images at the size they have at the left. */
+export function useAhead(
+  listing: ReviewListing,
+  listings: readonly ReviewListing[],
+  at: number,
+): void {
+  const { presses, beside } = near(listings, at);
   const loaded = useAllLoaded(listing.row);
   const firsts = beside.flatMap((each) => largeOf(each, [arranged(each).first]));
   const checks = useQueries(
@@ -47,9 +66,11 @@ export function useAhead(listing: ReviewListing, beside: readonly ReviewListing[
   const firstsReady = useHeldPictures(
     checked ? firsts.map((url, at) => addressNow(url, checks[at]?.data)) : null,
   );
-  const nearest = [...new Set([beside[0], beside.at(-1)])].flatMap((each) => each ?? []);
-  const ready = useHeldPictures(firstsReady ? nearest.flatMap(wallOf) : null, MOST_WALL);
-  useHeldStills(firstsReady ? [listing, ...nearest].flatMap(clipsOf) : null);
+  const ready = useHeldPictures(firstsReady ? presses.flatMap(wallOf) : null, {
+    most: MOST_WALL,
+    atOnce: WALL_AT_ONCE,
+  });
+  useHeldStills(firstsReady ? [listing, ...presses].flatMap(clipsOf) : null);
   // Into the browser's cache only, and after the rest: there are up to twenty of them.
   const { first, shown } = arranged(listing);
   const others = shown.filter((image) => image !== first);

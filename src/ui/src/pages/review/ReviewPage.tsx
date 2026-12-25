@@ -9,6 +9,7 @@ import { loadFailure, useData } from "../../shell/query";
 import { usePageUsable } from "../../telemetry/usable";
 import { LaptopReview } from "./laptop/LaptopReview";
 import { firstWaiting } from "./reviewRules";
+import { useReview } from "./useReview";
 
 /** Where there is no room for the two columns, which a phone's width isn't the only one of. */
 const NARROW_QUERY = `(width < 940px), ${PHONE_LANDSCAPE_QUERY}`;
@@ -62,16 +63,21 @@ function NothingYet({ drafting, batchUrl }: { drafting: number; batchUrl: string
 
 /** The listing the address names, or where the address goes instead. */
 function Opened({
-  review,
+  id,
+  served,
   row,
   batchUrl,
 }: {
-  review: BatchReview;
+  id: string;
+  /** As the server has it. */
+  served: BatchReview;
   row: string | undefined;
   batchUrl: string;
 }) {
   const navigate = useNavigate();
-  const { listings, drafting } = review;
+  const reviewing = useReview(id, served);
+  const { leave } = reviewing;
+  const { listings, drafting } = reviewing.review;
   const at = listings.findIndex((listing) => listing.row === row);
   const listing = listings[at];
   const [seen, setSeen] = useState({ row, at });
@@ -80,13 +86,18 @@ function Opened({
   // Replaces the address, so Back leaves the review. At once, so the listing is in the frame
   // after the press.
   const go = useCallback(
-    (next: string) =>
-      void navigate(`${batchUrl}/review/${next}`, { replace: true, flushSync: true }),
-    [navigate, batchUrl],
+    (next: string) => {
+      if (next === row) return;
+      if (row !== undefined) leave(row);
+      void navigate(`${batchUrl}/review/${next}`, { replace: true, flushSync: true });
+    },
+    [navigate, batchUrl, row, leave],
   );
 
   if (listing)
-    return <LaptopReview review={review} at={at} listing={listing} batchUrl={batchUrl} onGo={go} />;
+    return (
+      <LaptopReview reviewing={reviewing} at={at} listing={listing} batchUrl={batchUrl} onGo={go} />
+    );
   if (row === "end") return <Navigate to={batchUrl} replace />;
   if (listings.length === 0) return <NothingYet drafting={drafting} batchUrl={batchUrl} />;
   if (row === undefined)
@@ -121,7 +132,7 @@ export function ReviewPage() {
 
   if (isNarrow)
     return <Notice title="The review needs a wider window for now" batchUrl={batchUrl} />;
-  if (read.data) return <Opened review={read.data} row={row} batchUrl={batchUrl} />;
+  if (read.data) return <Opened id={id} served={read.data} row={row} batchUrl={batchUrl} />;
   const failure = loadFailure(read);
   return (
     <div className="p-6">

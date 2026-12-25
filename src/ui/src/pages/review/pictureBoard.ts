@@ -19,6 +19,10 @@ class PictureBoard {
     return () => void this.listeners.delete(changed);
   };
 
+  has(place: string) {
+    return this.places.get(place) === "loaded";
+  }
+
   set(place: string, state: Pictures | null) {
     if (state === null) this.places.delete(place);
     else this.places.set(place, state);
@@ -42,8 +46,9 @@ const isThere = (element: HTMLImageElement | HTMLVideoElement) =>
 
 /** A ref for the element that shows `picture`, which has the board say how that place stands. A
  * mockup without its layers isn't what buyers get, so it counts as failed. `place`: null for a
- * picture the seller needn't look at. */
-export function useOnBoard(place: string | null, { failed, plain }: Picture) {
+ * picture the seller needn't look at. `small`: where the same image is on the page at a smaller
+ * size. Once that has come nobody waits for this one. */
+export function useOnBoard(place: string | null, { failed, plain }: Picture, small = "") {
   const board = useContext(Board);
   const wrong = failed || plain;
   return useCallback(
@@ -51,7 +56,7 @@ export function useOnBoard(place: string | null, { failed, plain }: Picture) {
       if (element === null || place === null) return;
       const come = () => board.set(place, wrong ? "failed" : "loaded");
       if (wrong || isThere(element)) come();
-      else board.set(place, "loading");
+      else board.set(place, board.has(small) ? "loaded" : "loading");
       const event = element instanceof HTMLVideoElement ? "loadedmetadata" : "load";
       element.addEventListener(event, come);
       return () => {
@@ -59,6 +64,6 @@ export function useOnBoard(place: string | null, { failed, plain }: Picture) {
         board.set(place, null);
       };
     },
-    [board, place, wrong],
+    [board, place, wrong, small],
   );
 }

@@ -1,4 +1,12 @@
-import type { BatchReview, ReviewImage, ReviewListing, ReviewSetupLine } from "../api/batches";
+import { act, fireEvent } from "@testing-library/react";
+import { onTestFinished, vi } from "vitest";
+import type {
+  BatchReview,
+  BatchRow,
+  ReviewImage,
+  ReviewListing,
+  ReviewSetupLine,
+} from "../api/batches";
 import { fakeApi, refusal } from "./api";
 
 /** An image of a mockup, or of a file for a `video` and a `shared` one. */
@@ -84,4 +92,73 @@ export function serveReview(answer: () => BatchReview | Response) {
       params["batch_id"] === "spring" ? answer() : refusal(404, "no such batch"),
     )
     .on("GET", "/api/listings/{name}/scene-preview/check", () => ({ changed: false }));
+}
+
+type Row = Pick<BatchRow, "id" | "reviewed" | "deployable">;
+
+const rowOf = ({ row, reviewed, deployable }: ReviewListing): Row => ({
+  id: row,
+  reviewed,
+  deployable,
+});
+
+/** Gives every clip its frame at once, which nothing does in jsdom. */
+function clipsCome() {
+  const src = vi.spyOn(HTMLMediaElement.prototype, "src", "set");
+  src.mockImplementation(function (this: HTMLMediaElement, address) {
+    this.setAttribute("src", address);
+    queueMicrotask(() => fireEvent.seeked(this));
+  });
+  const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockReturnValue(undefined);
+  onTestFinished(() => [src, context, load].forEach((mock) => mock.mockRestore()));
+}
+
+/** Serves the review of `listings` and takes its writes as the server does: an approval clears the
+ * flags, and a flag the approval. `listings()` is what the server has now. */
+export function serveBatch(listings: ReviewListing[]) {
+  clipsCome();
+  let now = listings;
+  function change(row: string | undefined, over: (listing: ReviewListing) => ReviewListing) {
+    now = now.map((listing) => (listing.row === row ? over(listing) : listing));
+    return now.find((listing) => listing.row === row);
+  }
+  const server = serveReview(() => review(now))
+    .on("PUT", "/api/batches/{batch_id}/rows/{row}/reviewed", ({ params, body }) => {
+      const { reviewed } = body as { reviewed: boolean };
+      change(params["row"], (listing) => ({
+        ...listing,
+        reviewed,
+        deployable: reviewed,
+        flags: reviewed ? [] : listing.flags,
+      }));
+      return { rows: now.map(rowOf) };
+    })
+    .on("PUT", "/api/batches/{batch_id}/rows/{row}/flags", ({ params, body }) => {
+      const { image, flagged } = body as { image: string; flagged: boolean };
+      return change(params["row"], (listing) => ({
+        ...listing,
+        reviewed: listing.reviewed && !flagged,
+        flags: [
+          ...listing.flags.filter((flag) => flag.image !== image),
+          ...(flagged ? [{ image, changed: false }] : []),
+        ],
+      }));
+    });
+  return { server, listings: () => now, change };
+}
+
+/** Has every picture on the page arrive, which nothing does in jsdom. */
+export function picturesCome(): void {
+  document.querySelectorAll("img").forEach((picture) => fireEvent.load(picture));
+}
+
+/** Time passes, with the clock of `vi.useFakeTimers`. */
+export const passes = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** The listing on screen comes whole, and is looked at for as long as the main button asks before
+ * it takes a press. */
+export async function lookedAt(): Promise<void> {
+  picturesCome();
+  await passes(460);
 }

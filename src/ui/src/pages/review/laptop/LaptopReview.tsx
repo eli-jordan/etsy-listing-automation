@@ -1,17 +1,20 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { BatchReview, ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
 import { editorUrl } from "../../batches/rowKinds";
 import { arranged } from "../images";
+import { Board, newBoard } from "../pictureBoard";
 import { SetupLine } from "../parts/SetupLine";
 import { Words } from "../parts/Words";
 import { useAhead } from "../useAhead";
-import { useKeys } from "../useKeys";
+import { keepEnterFree, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
+import type { Reviewing } from "../useReview";
 import { GAP, isLong, LONG_STEP, NAME, useWall, type Wall } from "../useWall";
+import { Decision } from "./Decision";
 import { FirstImage } from "./FirstImage";
 import { ImageWall } from "./ImageWall";
 import { Strip } from "./Strip";
@@ -101,34 +104,33 @@ function Header({
  * wall, and nothing that scrolls. The sizes are the whole batch's, so what is in one place on a
  * listing is there on the next. */
 export function LaptopReview({
-  review,
+  reviewing,
   at,
   listing,
   batchUrl,
   onGo,
 }: {
-  review: BatchReview;
+  reviewing: Reviewing;
   /** `listing`'s place in the batch. */
   at: number;
   listing: ReviewListing;
   batchUrl: string;
   onGo: (row: string) => void;
 }) {
+  const { review } = reviewing;
   const { listings } = review;
+  const [board] = useState(newBoard);
   const page = useRef<HTMLDivElement>(null);
   const { ref, sizes } = useWall(listings);
   const images = arranged(listing);
   const { look, now, lookAt, step } = useLook(listing.row, images);
 
   /** Round the ends. */
-  const from = (by: number) => listings.at((at + by) % listings.length);
   const go = (by: 1 | -1) => {
-    const next = from(by);
+    const next = listings.at((at + by) % listings.length);
     if (next) onGo(next.row);
   };
-  const beside = new Set([from(1), from(2), from(-1)].flatMap((each) => each ?? []));
-  beside.delete(listing);
-  useAhead(listing, [...beside]);
+  useAhead(listing, listings, at);
   useKeys({
     j: () => go(1),
     k: () => go(-1),
@@ -141,52 +143,62 @@ export function LaptopReview({
   useEffect(() => page.current?.focus({ preventScroll: true }), [listing.row]);
 
   return (
-    <div
-      ref={ref}
-      style={styleOf(sizes, listing)}
-      className={`flex min-h-0 flex-[1_0_640px] flex-col bg-bg text-text ${FAR}`}
-    >
-      <div ref={page} tabIndex={-1} className="flex min-h-0 flex-1 flex-col [outline:none]">
-        <p role="status" className="sr-only">
-          {words(listing.name)}, {at + 1} of {listings.length}
-        </p>
-        <Header review={review} at={at} listing={listing} batchUrl={batchUrl} onGo={onGo} />
-        <div className="grid min-h-0 flex-1 grid-cols-[var(--picture)_var(--wall)] grid-rows-[minmax(0,1fr)_var(--foot)] gap-x-(--between) px-(--edge)">
-          <section
-            aria-label="First image, title and lead"
-            className="row-span-2 -mt-[4px] -mr-[4px] -ml-[14px] overflow-x-hidden overflow-y-auto pt-[4px] pr-[4px] pl-[14px] [scrollbar-width:none]"
-          >
-            {now ? (
-              <FirstImage
-                listing={listing}
-                image={now}
-                first={images.first}
-                onFirst={() => lookAt(null)}
-                onStep={images.shown.length > 1 ? step : null}
-              />
-            ) : (
-              <NoImages blocked={listing.blocked} />
-            )}
-            <Words listing={listing} />
-          </section>
-          <ImageWall
-            key={listing.row}
-            listing={listing}
-            images={images}
-            now={now}
-            onLook={lookAt}
-          />
-          <footer className="sticky bottom-0 flex items-center gap-[16px] bg-bg text-md whitespace-nowrap max-[1360px]:gap-[12px]">
-            <Link
-              to={editorUrl(review.id, listing)}
-              title="Open this listing in the full editor"
-              className="btn-quiet m-0 text-md leading-[1.3]"
+    <Board value={board}>
+      <div
+        ref={ref}
+        onMouseDown={keepEnterFree}
+        style={styleOf(sizes, listing)}
+        className={`flex min-h-0 flex-[1_0_640px] flex-col bg-bg text-text ${FAR}`}
+      >
+        <div ref={page} tabIndex={-1} className="flex min-h-0 flex-1 flex-col [outline:none]">
+          <p role="status" className="sr-only">
+            {words(listing.name)}, {at + 1} of {listings.length}
+          </p>
+          <Header review={review} at={at} listing={listing} batchUrl={batchUrl} onGo={onGo} />
+          <div className="grid min-h-0 flex-1 grid-cols-[var(--picture)_var(--wall)] grid-rows-[minmax(0,1fr)_var(--foot)] gap-x-(--between) px-(--edge)">
+            <section
+              aria-label="First image, title and lead"
+              className="row-span-2 -mt-[4px] -mr-[4px] -ml-[14px] overflow-x-hidden overflow-y-auto pt-[4px] pr-[4px] pl-[14px] [scrollbar-width:none]"
             >
-              Full editor <ArrowSquareOutIcon className="text-[14px]" aria-hidden="true" />
-            </Link>
-          </footer>
+              {now ? (
+                <FirstImage
+                  listing={listing}
+                  image={now}
+                  first={images.first}
+                  onFirst={() => lookAt(null)}
+                  onStep={images.shown.length > 1 ? step : null}
+                />
+              ) : (
+                <NoImages blocked={listing.blocked} />
+              )}
+              <Words listing={listing} />
+            </section>
+            <ImageWall
+              key={listing.row}
+              listing={listing}
+              images={images}
+              now={now}
+              onLook={lookAt}
+            />
+            <footer className="sticky bottom-0 flex items-center gap-[16px] bg-bg text-md whitespace-nowrap max-[1360px]:gap-[12px]">
+              <Link
+                to={editorUrl(review.id, listing)}
+                title="Open this listing in the full editor"
+                className="btn-quiet m-0 text-md leading-[1.3]"
+              >
+                Full editor <ArrowSquareOutIcon className="text-[14px]" aria-hidden="true" />
+              </Link>
+              <Decision
+                at={at}
+                listing={listing}
+                reviewing={reviewing}
+                covered={false}
+                onGo={onGo}
+              />
+            </footer>
+          </div>
         </div>
       </div>
-    </div>
+    </Board>
   );
 }
