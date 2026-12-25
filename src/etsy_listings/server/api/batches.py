@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response
 
 from etsy_listings.core.application import batch_review, batch_staging, batch_workflow
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
-from etsy_listings.core.application.batch_review_edits import ReviewedRow
+from etsy_listings.core.application.batch_review_edits import ReviewedRow, Words
 from etsy_listings.core.application.batch_workflow import RecentBatch
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
@@ -59,8 +59,10 @@ from etsy_listings.server.api.schemas import (
     PictureVersions,
     ReviewedRequest,
     ReviewListing,
+    SetupRequest,
     StagingDetail,
     StagingPatch,
+    WordsRequest,
     WorkflowStep,
     from_object,
 )
@@ -498,6 +500,35 @@ def flag_image(
         change(body.image)
 
     return _review_write(request, batch_id, row, write)
+
+
+@router.put(
+    "/api/batches/{batch_id}/rows/{row}/setup",
+    response_model=ReviewListing,
+    responses=_REVIEW_WRITE,
+)
+def answer_setup(
+    request: Request, batch_id: str, row: str, body: SetupRequest
+) -> ReviewListing | JSONResponse:
+    """Settle a part of the setup that isn't the batch's. ``batch`` is refused for a garment, and
+    for prices while the garment is another."""
+    return _review_write(
+        request, batch_id, row, lambda reviewed: reviewed.answer_setup(body.part, body.choice)
+    )
+
+
+@router.put(
+    "/api/batches/{batch_id}/rows/{row}/words",
+    response_model=ReviewListing,
+    responses=_REVIEW_WRITE,
+)
+def write_words(
+    request: Request, batch_id: str, row: str, body: WordsRequest
+) -> ReviewListing | JSONResponse:
+    """The title, the description's lead and the tags. The rest of the description stays, and so
+    does an approval. Words Etsy wouldn't take are a 422 with the editor's ``field_errors``."""
+    words = Words(**body.model_dump())
+    return _review_write(request, batch_id, row, lambda reviewed: reviewed.write_words(words))
 
 
 @router.get("/api/listings/{name}/batch", response_model=ListingBatch | None)

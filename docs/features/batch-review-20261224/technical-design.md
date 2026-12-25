@@ -21,7 +21,7 @@ SetupPart = Literal["garment", "description", "pricing"]
 
 class SetupAnswer(BaseModel):
     choice: Literal["batch", "listing"]
-    had: dict[str, Any]      # the listing's own values for this part when it was answered
+    had: dict[str, Any]      # the listing's own fields for this part when it was answered, as the file has them
 
 flags: list[ImageFlag] = Field(default_factory=list)
 setup: dict[SetupPart, SetupAnswer] = Field(default_factory=dict)
@@ -91,12 +91,18 @@ for pricing while the garment differs.
 
 `PUT …/setup` takes `{part, choice}`:
 
-- `batch` stores `had`, then writes the frozen template's fields for that part through `edit_listing`.
-  The description keeps the listing's lead, because `edit_listing` merges `etsy` one level deep only.
-  If `edit_listing` refuses, the answer isn't stored.
+- `batch` writes the frozen template's fields for that part and then stores `had`. If the listing
+  refuses them, the answer isn't stored. Where `offer_batch` is false it is a 409.
 - `listing` stores `had` and changes nothing in the listing.
 - `ask` drops the answer. After `batch` it first puts `had` back, unless that part of the listing has
   changed since.
+- `batch` and `listing` on a part that is the batch's already change nothing, so a second press doesn't
+  lose the `had` that *Undo* needs.
+
+`batch` and `ask` replace all of a part's fields at once: a field the other side leaves out is removed.
+A patch can't do that, and `edit_listing` merges `etsy` one level deep only, which would lose the lead. So
+`edit_listing` is now a patch on top of `change_listing` (`core/application/listing_edits.py`), which
+takes a function from the old document to the new one and runs it under the listing's lock.
 
 Take the batch's lock before the listing's document lock, the order `following_rename` uses.
 
@@ -180,8 +186,14 @@ The other addresses are writes, and each answers with the listing's new `ReviewL
 
 `words` exists because the review doesn't hold a whole `ListingDetail`, which the editor's
 autosave needs, and because a lead must be written together with the description body it sits in. It
-reads and writes the document under one lock, through `edit_listing`, and refuses with the field
-errors the editor gets.
+reads and writes the document under one lock, through `change_listing`, and what it leaves out stays. It
+checks the document it is about to write and not the one it read, so a title over 140 characters in the
+file can be mended here. Until it is, a new lead or new tags are refused unless they come with it.
+
+A write answers a refusal with the status and `detail` every route uses: 404 for a batch, row or image
+that isn't there, 409 for a row that can't be reviewed, a shared image or a batch's choice that isn't
+offered. When the listing can't be written, or can't be read, it is a 422 that also has the `field_errors`
+the editor gets (`SaveRefusal`), a title, a tag or their number under `etsy`.
 
 ## Pictures ready before they are asked for
 

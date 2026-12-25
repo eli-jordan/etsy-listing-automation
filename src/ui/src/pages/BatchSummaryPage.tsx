@@ -39,6 +39,7 @@ import {
 import { BatchDeployButton, BatchRunStatus } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
 import { Chip } from "../components/ui/Chip";
+import { Pill } from "../components/ui/Pill";
 import { CELL, COUNTS, Count, END, ICON, MUTED_ROW, ROW } from "./batches/ui";
 import { usePageUsable } from "../telemetry/usable";
 
@@ -89,7 +90,7 @@ const DELETE_DETAILS =
 function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
   if (!row.reviewable) return <span className="text-ink-soft">—</span>;
   return (
-    <span className={ROW}>
+    <span className="flex items-center gap-2 whitespace-nowrap max-[900px]:flex-wrap">
       <Chip
         on={row.reviewed}
         title={row.reviewed ? "Mark needs review" : "Mark reviewed"}
@@ -99,10 +100,10 @@ function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boole
         {row.reviewed ? "Reviewed" : "Mark reviewed"}
       </Chip>
       {row.flagged && (
-        <Chip>
+        <Pill tone="warn">
           <FlagIcon size={12} weight="fill" aria-hidden="true" />
           Flagged
-        </Chip>
+        </Pill>
       )}
     </span>
   );
@@ -373,7 +374,7 @@ export function BatchSummaryPage() {
                 <th style={{ width: "22%" }}>Listing</th>
                 <th>Status</th>
                 <th style={{ width: "20%" }}>Shop section</th>
-                <th style={{ width: "14%" }}>Reviewed</th>
+                <th style={{ width: "22%" }}>Reviewed</th>
                 <th className={END}> </th>
               </tr>
             </thead>

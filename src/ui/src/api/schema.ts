@@ -655,6 +655,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/batches/{batch_id}/rows/{row}/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Answer Setup
+     * @description Settle a part of the setup that isn't the batch's. ``batch`` is refused for a garment, and
+     *     for prices while the garment is another.
+     */
+    put: operations["answer_setup_api_batches__batch_id__rows__row__setup_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/batches/{batch_id}/rows/{row}/words": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Write Words
+     * @description The title, the description's lead and the tags. The rest of the description stays, and so
+     *     does an approval. Words Etsy wouldn't take are a 422 with the editor's ``field_errors``.
+     */
+    put: operations["write_words_api_batches__batch_id__rows__row__words_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/batches/{batch_id}/section": {
     parameters: {
       query?: never;
@@ -12709,10 +12751,11 @@ export interface components {
       part: "garment" | "description" | "pricing";
       /**
        * State
-       * @description ``open`` while the listing has something else than its batch.
+       * @description ``open`` while the listing has something else than its batch, ``kept`` once the seller
+       *     said to keep that. A kept part that changes later is ``open`` again.
        * @enum {string}
        */
-      state: "same" | "open";
+      state: "same" | "open" | "kept";
     };
     /** ReviewedRequest */
     ReviewedRequest: {
@@ -13644,6 +13687,21 @@ export interface components {
       about: string | null;
       /** Name */
       name: string;
+    };
+    /** SetupRequest */
+    SetupRequest: {
+      /**
+       * Choice
+       * @description ``batch`` writes the batch's into the listing, ``listing`` keeps the listing's own, and
+       *     ``ask`` takes either back: after ``batch``, the listing's own is written again.
+       * @enum {string}
+       */
+      choice: "batch" | "listing" | "ask";
+      /**
+       * Part
+       * @enum {string}
+       */
+      part: "garment" | "description" | "pricing";
     };
     /**
      * ShadeConfig
@@ -14697,6 +14755,18 @@ export interface components {
        * @description 1 for the week's first.
        */
       slot: number;
+    };
+    /**
+     * WordsRequest
+     * @description Only what is given is written.
+     */
+    WordsRequest: {
+      /** Lead */
+      lead?: string | null;
+      /** Tags */
+      tags?: string[] | null;
+      /** Title */
+      title?: string | null;
     };
     /** Work */
     Work: {
@@ -16145,6 +16215,114 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  answer_setup_api_batches__batch_id__rows__row__setup_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        row: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetupRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewListing"];
+        };
+      };
+      /** @description No such batch, row or image */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The row has no listing to review, or this can't be done to it */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing can't be read, or not be so written */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+    };
+  };
+  write_words_api_batches__batch_id__rows__row__words_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        row: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WordsRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewListing"];
+        };
+      };
+      /** @description No such batch, row or image */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The row has no listing to review, or this can't be done to it */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing can't be read, or not be so written */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };

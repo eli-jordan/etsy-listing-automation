@@ -692,8 +692,9 @@ class ReviewSetup(ApiModel):
 
 class ReviewSetupLine(SetupChoice):
     part: Literal["garment", "description", "pricing"]
-    state: Literal["same", "open"]
-    """``open`` while the listing has something else than its batch."""
+    state: Literal["same", "open", "kept"]
+    """``open`` while the listing has something else than its batch, ``kept`` once the seller
+    said to keep that. A kept part that changes later is ``open`` again."""
     offer_batch: bool
     """Whether the batch's choice can be put on the listing: never a garment, nor prices while
     the garment is another."""
@@ -790,6 +791,21 @@ class BatchSectionRequest(ApiModel):
 
 class ReviewedRequest(ApiModel):
     reviewed: bool
+
+
+class WordsRequest(ApiModel):
+    """Only what is given is written."""
+
+    title: str | None = None
+    lead: str | None = None
+    tags: list[str] | None = None
+
+
+class SetupRequest(ApiModel):
+    part: Literal["garment", "description", "pricing"]
+    choice: Literal["batch", "listing", "ask"]
+    """``batch`` writes the batch's into the listing, ``listing`` keeps the listing's own, and
+    ``ask`` takes either back: after ``batch``, the listing's own is written again."""
 
 
 class FlagRequest(ApiModel):

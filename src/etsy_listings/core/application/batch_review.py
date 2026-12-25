@@ -29,12 +29,14 @@ from etsy_listings.core.batches.reviewing import (
     SETUP_PARTS,
     FlaggedImage,
     ImageKind,
+    SetupState,
     description_name,
     flagged_images,
     image_kinds,
+    offers_batch,
     price_range,
     pricing_name,
-    setup_values,
+    setup_states,
     words,
 )
 from etsy_listings.core.config.listing import MAX_TITLE_LENGTH, Listing
@@ -60,12 +62,12 @@ class Choice:
 
 @dataclass(frozen=True)
 class SetupLine:
-    """One setup part of a listing beside the batch's. A part is ``open`` while they differ."""
+    """One setup part of a listing beside the batch's."""
 
     part: SetupPart
     name: str
     about: str | None
-    state: Literal["same", "open"]
+    state: SetupState
     offer_batch: bool
 
 
@@ -221,24 +223,20 @@ class _Reading:
             ),
         }
 
-    def _setup(self, view: ListingView) -> list[SetupLine]:
+    def _setup(self, row: BatchRow, view: ListingView) -> list[SetupLine]:
         listing = view.listing
         choices = self._choices(listing, view.resolved_prices)
-        changed = {
-            part: setup_values(listing, part) != setup_values(self._template, part)
-            for part in SETUP_PARTS
-        }
-        if changed["garment"] and choices["garment"] == self.setup["garment"]:
+        states = setup_states(listing, self._template, row.setup)
+        same_garment = states["garment"] == "same"
+        if not same_garment and choices["garment"] == self.setup["garment"]:
             choices["garment"] = Choice(listing.garment_profile)
-        # A price plan is for one garment, so the batch's says nothing about another's sizes.
-        offered = {"garment": False, "description": True, "pricing": not changed["garment"]}
         return [
             SetupLine(
                 part=part,
                 name=choices[part].name,
                 about=choices[part].about,
-                state="open" if changed[part] else "same",
-                offer_batch=offered[part],
+                state=states[part],
+                offer_batch=offers_batch(part, same_garment=same_garment),
             )
             for part in SETUP_PARTS
         ]
@@ -268,7 +266,7 @@ class _Reading:
                 for issue in view.issues
                 if issue.severity == "block"
             ],
-            setup=self._setup(view),
+            setup=self._setup(row, view),
             flags=_flags(self._workspace, self._facts, row, view.listing),
             images=self._images(view.listing),
             picture_versions=view.pictures,
