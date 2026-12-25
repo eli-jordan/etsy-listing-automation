@@ -11,6 +11,7 @@ import {
   type SetupPart,
 } from "../../api/batches";
 import { errorMessage } from "../../errors";
+import { useClosingWarning } from "../../hooks/useUnsavedWarning";
 import { queryClient, showAnswer } from "../../shell/query";
 import { type Field, withWords } from "./reviewRules";
 
@@ -159,6 +160,8 @@ export function useReview(id: string, served: BatchReview) {
     },
     queryClient,
   );
+  // Closing or reloading the page drops what hasn't been sent, which behind slow pictures can be a while.
+  useClosingWarning(waiting.length > 0);
   const review = useMemo(
     () => waiting.reduce((now, { row, expected }) => changeRow(now, row, expected), served),
     [served, waiting],
