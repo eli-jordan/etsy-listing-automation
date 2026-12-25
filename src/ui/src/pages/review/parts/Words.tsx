@@ -69,7 +69,7 @@ function Edge({ why, onPutBack }: { why: string | null; onPutBack: () => void })
 function Sign({ count, isSaved, name }: { count: number | null; isSaved: boolean; name: string }) {
   if (count !== null)
     return (
-      <span className="pointer-events-none absolute top-[7px] right-[7px] z-2 grid text-right text-[11px] leading-[14px] text-ink-soft">
+      <span className="pointer-events-none absolute top-[7px] right-[clamp(3px,var(--title-room,44px)-33px,7px)] z-2 grid text-right text-[11px] leading-[14px] text-ink-soft">
         <b
           className={`tabular-nums ${count > TITLE_MOST ? "text-danger-700" : "text-[color:var(--color-text)]"}`}
         >
@@ -198,9 +198,12 @@ function Word({
   );
 }
 
+// `--title-room` and `--lead-room` are what a narrow layout leaves for the sign beside the text. The
+// size is said twice: `phone/base.css` sets every field's to 16 px, and this one would shrink under
+// the cursor.
 const TITLE =
-  "py-[5px] pr-[44px] tracking-[-0.01em] [font:600_var(--title)/1.24_var(--font-heading)]";
-const LEAD = "py-[5px] pr-[34px] [font:400_var(--lead)/1.5_var(--font-body)]";
+  "py-[5px] pr-[var(--title-room,44px)] tracking-[-0.01em] [font:600_var(--title)/1.24_var(--font-heading)] text-[length:var(--title)]!";
+const LEAD = "py-[5px] pr-[var(--lead-room,34px)] [font:400_var(--lead)/1.5_var(--font-body)]";
 
 /** A listing's title and lead, which read as text and are written in place. */
 export function Words({

@@ -133,7 +133,7 @@ export function PhoneReview({
             )}
             <div
               {...{ [WORDS]: true }}
-              className="px-[16px] pt-[4px] pb-[12px] [--lead:16px] [--title:20px] [&_textarea]:scroll-my-[28px]"
+              className="px-[16px] pt-[4px] pb-[12px] [--lead-room:22px] [--lead:16px] [--title-room:30px] [--title:20px] [&_textarea]:scroll-my-[28px]"
             >
               <Words listing={listing} wording={wording} />
               <SetupLine

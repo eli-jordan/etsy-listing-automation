@@ -491,6 +491,22 @@ KEYBOARD = """() => {
 
 
 @pytest.mark.parametrize("device", ["360", "sideways", "iphone"], indirect=True)
+def test_a_title_keeps_its_size_and_its_lines_while_it_is_written(
+    phone: Page, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+    _at(page, batch_page, batch, WAITS)
+    title = page.get_by_role("textbox", name="Title")
+    read = page.locator("h2").filter(has_text=title.input_value())
+    size = "each => getComputedStyle(each).fontSize"
+    height = _box(title)["height"]
+    title.tap()
+    expect(title).to_be_focused()
+    assert title.evaluate(size) == read.evaluate(size)
+    assert abs(_box(title)["height"] - height) < 2
+
+
+@pytest.mark.parametrize("device", ["360", "sideways", "iphone"], indirect=True)
 def test_a_field_stays_in_view_over_the_keyboard(
     phone: Page, device: Device, batch: Batch, batch_page: str
 ) -> None:
