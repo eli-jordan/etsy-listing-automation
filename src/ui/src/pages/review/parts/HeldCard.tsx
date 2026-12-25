@@ -7,6 +7,7 @@ import { type ReactNode, useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { ErrorText } from "../../../components/ui/ErrorText";
+import { useIsPhone } from "../../../phone/usePhone";
 import { words } from "../../../words";
 import { useEditorLinks } from "../editorUrls";
 import { describe } from "../images";
@@ -29,26 +30,36 @@ import { Undo } from "./Undo";
 const SLOW_MS = 300;
 
 /** A picture and what is beside it. */
-const COLUMNS = "grid grid-cols-[min(var(--held),52%)_minmax(0,1fr)] gap-[20px]";
+const COLUMNS =
+  "grid grid-cols-[min(var(--held),52%)_minmax(0,1fr)] gap-[20px] group-data-[phone]/held:grid-rows-[auto_1fr] group-data-[phone]/held:gap-x-[14px] group-data-[phone]/held:gap-y-[10px] group-data-[phone]/held:[&>:first-child]:row-span-2";
+/** What is beside the picture. On a phone that is the name and how it stands, and what there is to
+ * press has the card's whole width under both. */
+const BESIDE = "flex flex-col gap-[12px] group-data-[phone]/held:contents";
+const WHOLE = "group-data-[phone]/held:col-span-full";
 const RULE = "border-0 [border-top:1px_solid_var(--color-neutral-300)]";
 const NEXT_ONE = `${RULE} pt-[14px]`;
-const BUTTON = "btn min-h-[44px] justify-center gap-[8px] text-center";
+const BUTTON = `btn min-h-[44px] justify-center gap-[8px] text-center ${WHOLE} group-data-[phone]/held:min-h-[48px] group-data-[phone]/held:rounded-[14px] group-data-[phone]/held:text-[16px]`;
 const WAITS =
   "border-0 [background:var(--color-neutral-200)] font-medium text-ink-soft hover:[background:var(--color-neutral-300)]!";
-const QUIET = "btn-quiet m-0 px-0 py-[2px]";
+const QUIET =
+  "btn-quiet m-0 px-0 py-[2px] group-data-[phone]/held:min-h-[44px] group-data-[phone]/held:w-full group-data-[phone]/held:justify-center";
 
 /** A line that says how it stands, with its sign before it. */
 function Standing({
   sign,
   says,
+  className = "group-data-[phone]/held:col-start-2",
   children,
 }: {
   sign: ReactNode;
   says: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <p className="m-0 grid grid-cols-[22px_1fr] items-center leading-[1.45] text-ink-muted">
+    <p
+      className={`m-0 grid grid-cols-[22px_1fr] content-start items-center leading-[1.45] text-ink-muted ${className}`}
+    >
       {sign}
       <b className="text-[16px] text-text">{says}</b>
       <span className="col-start-2 [overflow-wrap:anywhere]">{children}</span>
@@ -177,6 +188,13 @@ function ListingOffers({ listing, card, end }: { listing: ReviewListing; card: C
   const navigate = useNavigate();
   const editor = useEditorLinks(listing, null);
   const { line, trouble, button } = card;
+  // Its images come before its approval, and after anything else there is to do.
+  const isUnseen = ({ does }: CardButton) =>
+    (does === "approve" || does === null) &&
+    end.isUnseen(
+      listing,
+      card.pictures.map(({ image }) => image),
+    );
   const answered = line ? undefined : reviewing.answeredOn(listing);
   return (
     <>
@@ -184,6 +202,7 @@ function ListingOffers({ listing, card, end }: { listing: ReviewListing; card: C
         <Standing
           sign={<WarningIcon weight="fill" className={AMBER} aria-hidden="true" />}
           says={trouble.says}
+          className={WHOLE}
         >
           {trouble.why.join(" ")}
         </Standing>
@@ -205,14 +224,27 @@ function ListingOffers({ listing, card, end }: { listing: ReviewListing; card: C
         />
       )}
       {answered && (
-        <p role="status" className="m-0 flex items-center gap-[8px] text-md text-ink-muted">
+        <p
+          role="status"
+          className={`m-0 flex items-center gap-[8px] text-md text-ink-muted ${WHOLE}`}
+        >
           <Undo
             says={answeredSays(answered)}
             onUndo={() => end.onceOn(listing, () => reviewing.settle(listing, answered, "ask"))}
           />
         </p>
       )}
-      {button && (
+      {button && isUnseen(button) && (
+        <Link
+          to={`${end.batchUrl}/review/${listing.row}`}
+          replace
+          onClick={end.onLink}
+          className={`${BUTTON} btn-primary`}
+        >
+          See all images
+        </Link>
+      )}
+      {button && !isUnseen(button) && (
         <CardMain
           listing={listing}
           button={button}
@@ -250,6 +282,7 @@ const NoImages = () => (
 /** A listing that isn't approved: the images it is judged by, what is wrong and what to press for
  * that. */
 export function HeldCard({ listing, end }: { listing: ReviewListing; end: End }) {
+  const isPhone = useIsPhone();
   const [board] = useState(newBoard);
   const name = useId();
   const card = cardOf(listing, usePicturesOn(board), end.reviewing.unflaggedOn(listing));
@@ -261,14 +294,16 @@ export function HeldCard({ listing, end }: { listing: ReviewListing; end: End })
     </h3>
   );
   const isOne = pictures.length < 2;
+  // Something quiet stands beside *See the listing*.
+  const hasOther = pictures.some(({ state }) => state !== "fine");
   const offers = (
     <>
       <ListingOffers listing={listing} card={card} end={end} />
-      {refusal && <ErrorText>{refusalSays(refusal, true)}</ErrorText>}
+      {refusal && <ErrorText className={WHOLE}>{refusalSays(refusal, true)}</ErrorText>}
     </>
   );
   const foot = isOne && (
-    <div className="mt-auto flex">
+    <div className={`mt-auto flex ${hasOther ? "" : WHOLE}`}>
       <SeeListing listing={listing} end={end} />
     </div>
   );
@@ -276,14 +311,15 @@ export function HeldCard({ listing, end }: { listing: ReviewListing; end: End })
     <Board value={board}>
       <article
         {...{ [CARD]: listing.row }}
+        data-phone={isPhone || undefined}
         tabIndex={-1}
         aria-labelledby={name}
-        className="grid grid-cols-[minmax(0,1fr)] gap-[14px] rounded-[18px] p-[16px] [background:var(--color-neutral-100)] [box-shadow:var(--shadow-sm)]"
+        className="group/held grid grid-cols-[minmax(0,1fr)] gap-[14px] rounded-[18px] p-[16px] data-phone:pb-[10px] [background:var(--color-neutral-100)] [box-shadow:var(--shadow-sm)]"
       >
         {pictures.length === 0 && (
           <div className={COLUMNS}>
             <NoImages />
-            <div className="flex flex-col gap-[12px]">
+            <div className={BESIDE}>
               {heading}
               {offers}
               {foot}
@@ -302,7 +338,7 @@ export function HeldCard({ listing, end }: { listing: ReviewListing; end: End })
               image={picture.image}
               onLarge={() => end.once(() => end.onLarge(listing, picture.image))}
             />
-            <div className="flex flex-col gap-[12px]">
+            <div className={BESIDE}>
               {at === 0 && heading}
               {picture.says && (
                 <Standing sign={SIGNS[picture.state]} says={picture.says}>
@@ -318,7 +354,7 @@ export function HeldCard({ listing, end }: { listing: ReviewListing; end: End })
         ))}
         {!isOne && (
           <div className={`${COLUMNS} ${RULE} pt-[10px]`}>
-            <span className="col-start-2">
+            <span className="col-start-2 group-data-[phone]/held:col-span-full">
               <SeeListing listing={listing} end={end} />
             </span>
           </div>

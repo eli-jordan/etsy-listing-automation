@@ -7,7 +7,6 @@ import {
   useState,
 } from "react";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { galleryPicture } from "../../../media";
 import { prefersReducedMotion } from "../../../phone/motion";
 import type { Arranged } from "../images";
 import { FIRST, type PictureBoard } from "../pictureBoard";
@@ -100,7 +99,6 @@ export function useWalk({
   const visit = useRef(opened(""));
   const watch = useRef<IntersectionObserver | null>(null);
 
-  const pictureOf = ({ entry }: ReviewImage) => galleryPicture(listing, entry, { size: "tile" });
   const placesOf = (image: ReviewImage) => (image === first ? [FIRST, image.id] : [image.id]);
   const isShown = (place: string) => (covered ? place === large : visit.current.shown.has(place));
   const isFailed = (image: ReviewImage) =>
@@ -108,10 +106,10 @@ export function useWalk({
       (place) => board.of(place) === "failed" && visit.current.passed.has(place),
     );
 
-  const isLeft = (image: ReviewImage) => !seen.has(pictureOf(image)) && !isFailed(image);
+  const isLeft = (image: ReviewImage) => !seen.has(listing, image) && !isFailed(image);
   const note = (image: ReviewImage, place: string) => {
     visit.current.passed.add(place);
-    if (board.has(place)) seen.add(pictureOf(image));
+    if (board.has(place)) seen.add(listing, image);
   };
   /** What was on the screen when the browser last said so may have left it since. Watched anew, it
    * says once more where it is, and only that counts. */
@@ -128,7 +126,7 @@ export function useWalk({
     const root = page.current;
     // Pictures that are ready say so while the page still stands where the last listing had it.
     if (!root || visit.current.row !== row) return;
-    for (const image of wanted.filter((image) => !seen.has(pictureOf(image)))) {
+    for (const image of wanted.filter((image) => !seen.has(listing, image))) {
       if (image.id === large) note(image, large);
       else ask(image);
     }
@@ -138,7 +136,7 @@ export function useWalk({
       .map((image) => ({ isHere: placesOf(image).some(isShown) }));
     const next = stepOf(caseOf(listing, board.state()), unseen, {
       isRead: visit.current.isRead,
-      hasLooked: wanted.some((image) => image !== first && seen.has(pictureOf(image))),
+      hasLooked: wanted.some((image) => image !== first && seen.has(listing, image)),
     });
     setStep((now) => (same(now, next) ? now : next));
     if (root.scrollTop > MOVED) onMoved();

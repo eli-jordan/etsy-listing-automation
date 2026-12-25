@@ -95,7 +95,7 @@ export function LastScreen({
               side={(width - (across - 1) * READY_GAP) / across}
               signed={!isDone}
               onGo={end.onGo}
-              className="grid-cols-[repeat(var(--across),minmax(0,1fr))]"
+              className="grid-cols-[repeat(var(--across),minmax(0,1fr))] gap-[16px]"
             />
           </div>
         </div>
