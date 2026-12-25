@@ -372,31 +372,32 @@ export function BatchSummaryPage() {
 
           <div className={COUNTS}>
             <KindCounts kinds={kinds} />
-            <span className="flex-1" />
-            <Count>
-              <strong>
-                {reviewed} of {listings.length}
-              </strong>{" "}
-              reviewed
-            </Count>
-            <BatchRunStatus batchId={id} />
-            {reviewable.length > 0 && <ReviewLink batch={id} left={left} />}
-            <BatchDeployButton
-              isNext={left === 0}
-              batchId={id}
-              deployable={rows.filter((row) => row.deployable).length}
-              onError={setError}
-            />
-            {needRetry > 0 && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => act(controlBatch(id, "retry"))}
-              >
-                <ArrowClockwiseIcon className={`${ICON} align-[-3px] mr-[6px]`} />
-                Retry {needRetry} failed
-              </button>
-            )}
+            <span className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+              <Count>
+                <strong>
+                  {reviewed} of {listings.length}
+                </strong>{" "}
+                reviewed
+              </Count>
+              <BatchRunStatus batchId={id} />
+              {reviewable.length > 0 && <ReviewLink batch={id} left={left} />}
+              <BatchDeployButton
+                isNext={left === 0}
+                batchId={id}
+                deployable={rows.filter((row) => row.deployable).length}
+                onError={setError}
+              />
+              {needRetry > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => act(controlBatch(id, "retry"))}
+                >
+                  <ArrowClockwiseIcon className={`${ICON} align-[-3px] mr-[6px]`} />
+                  Retry {needRetry} failed
+                </button>
+              )}
+            </span>
           </div>
 
           <table className="listings bc-table">

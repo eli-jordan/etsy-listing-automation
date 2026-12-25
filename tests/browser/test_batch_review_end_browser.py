@@ -279,6 +279,26 @@ def test_tab_goes_through_a_card_from_its_top_to_its_bottom(
     assert tops == sorted(tops)
 
 
+def test_the_batch_pages_buttons_stay_together_while_a_plan_waits(
+    page: Page, batch: Batch, batch_page: str
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _approve_all_but(page, batch, batch_page)
+    body = {"kind": "plan", "scope": "batch", "batch_id": batch.id, "publish": False}
+    runs = f"{batch_page.split('/batches/')[0]}/api/runs"
+    run = page.request.post(runs, data=body).json()["id"]
+    eventually(page, lambda: page.request.get(f"{runs}/{run}").json()["finished"], "the plan")
+    page.goto(batch_page)
+    plan = _button(page, "Plan ready · View changes →")
+    plan.wait_for()
+    review = page.get_by_role("link", name="Review", exact=True)
+    deploy = _button(page, "Deploy reviewed (10)")
+    boxes = [_box(one) for one in (plan, review, deploy)]
+    assert len({box["y"] for box in boxes}) == 1
+    strip = _box(page.locator(".bc-counts"))
+    assert boxes[-1]["x"] + boxes[-1]["width"] > strip["x"] + strip["width"] - 20
+
+
 def test_the_flagged_chip_opens_the_image(page: Page, batch: Batch, batch_page: str) -> None:
     held = batch.rows[HELD]
     _write(page, batch_page, held.id, "flags", {"image": "man-by-blue-tiles", "flagged": True})
