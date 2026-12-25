@@ -13,6 +13,7 @@ import { canFlag, hasFlag } from "../reviewRules";
 import { useAhead } from "../useAhead";
 import { keepEnterFree, type Keys, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
+import { useNextWait } from "../useNextWait";
 import { useOpening } from "../useOpening";
 import type { Reviewing } from "../useReview";
 import { useWall } from "../useWall";
@@ -101,7 +102,7 @@ export function LaptopReview({
   at,
   listing,
   batchUrl,
-  onGo,
+  onGo: leave,
 }: {
   reviewing: Reviewing;
   wording: Wording;
@@ -115,6 +116,7 @@ export function LaptopReview({
   const { review } = reviewing;
   const { listings } = review;
   const [board] = useState(newBoard);
+  const onGo = useNextWait(listing.row, board, leave);
   const [cover, setCover] = useState<{ row: string; is: "batch" | "large" | "tags" } | null>(null);
   /** How often a press needed the question about the setup answered first. */
   const [pointed, setPointed] = useState(0);

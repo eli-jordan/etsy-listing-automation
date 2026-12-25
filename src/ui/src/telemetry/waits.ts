@@ -6,7 +6,13 @@ import { pendingReads } from "./session";
 import { openView, wasHiddenSince } from "./start";
 
 export type WaitName =
-  "switch tab" | "open picture" | "redraw preview" | "pick version" | "save" | "open jump";
+  | "switch tab"
+  | "open picture"
+  | "redraw preview"
+  | "pick version"
+  | "save"
+  | "open jump"
+  | "next listing";
 
 /** A wait for something a press or an edit asked for, inside a page already open. */
 export interface Wait {
@@ -37,8 +43,8 @@ function timed(name: WaitName) {
         duration_ms: endedAt - start,
         attributes: {
           page: view.page.pattern,
-          // A wait that outlived its page ended for nobody.
-          finished: finished && openView() === view,
+          // A wait that outlived its page ended for nobody, but the next listing is a page itself.
+          finished: finished && (name === "next listing" || openView() === view),
           hidden: wasHiddenSince(start),
         },
       }),

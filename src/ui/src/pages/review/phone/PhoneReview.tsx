@@ -16,6 +16,7 @@ import { Words } from "../parts/Words";
 import { countOf, hasFlag } from "../reviewRules";
 import type { SeenImages } from "../seenImages";
 import { useAhead } from "../useAhead";
+import { useNextWait } from "../useNextWait";
 import { useOpening } from "../useOpening";
 import type { Reviewing } from "../useReview";
 import type { Wording } from "../useWords";
@@ -43,7 +44,7 @@ export function PhoneReview({
   at,
   listing,
   batchUrl,
-  onGo,
+  onGo: leave,
 }: {
   reviewing: Reviewing;
   wording: Wording;
@@ -59,6 +60,7 @@ export function PhoneReview({
   const { listings } = reviewing.review;
   const { canAsk, settle, forgetLast } = reviewing;
   const [board] = useState(newBoard);
+  const onGo = useNextWait(listing.row, board, leave);
   const whole = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   useAboveKeyboard(whole);
