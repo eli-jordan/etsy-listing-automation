@@ -1,9 +1,13 @@
+import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlassMinus";
+import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlassPlus";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
 import { plural } from "../../../plural";
 import type { Arranged } from "../images";
+import { Key } from "../parts/Key";
 import { Tile } from "../parts/Tile";
 import { usePicture } from "../parts/usePicture";
+import type { Wall } from "../useWall";
 
 /** An image every listing of the batch has: there is nothing to check in it on each. */
 function SharedLink({
@@ -38,18 +42,47 @@ function SharedLink({
   );
 }
 
+/** Its words say what a press does, so it isn't a toggle with a state of its own. */
+function ZoomAll({ zoomed, onZoom }: { zoomed: boolean; onZoom: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onZoom}
+      className={`-mr-[6px] mb-[-4px] ml-auto inline-flex cursor-pointer items-center gap-[6px] rounded-pill border-0 py-[3px] pr-[6px] pl-[11px] whitespace-nowrap [font:600_var(--text-sm)/1.4_var(--font-body)] hover:text-text hover:[background:var(--color-neutral-200)] ${zoomed ? "text-text [background:var(--color-neutral-200)]" : "bg-transparent text-ink-muted"}`}
+    >
+      {zoomed ? (
+        <MagnifyingGlassMinusIcon weight="bold" aria-hidden="true" />
+      ) : (
+        <MagnifyingGlassPlusIcon weight="bold" aria-hidden="true" />
+      )}
+      {zoomed ? "Show whole shirts" : "Zoom all prints"}
+      <Key className="min-w-[21px] bg-ink-8 px-[6px] py-[4px]">Z</Key>
+    </button>
+  );
+}
+
 /** Every image of the listing: the photos, then its colours, with what all listings share between
  * them. A single image is the one at the left, so there is nothing here for it. */
 export function ImageWall({
   listing,
   images: { first, photos, colours, shared, shown },
   now,
+  sizes,
+  zoomed,
+  sharpen,
+  onZoom,
   onLook,
   onFlag,
 }: {
   listing: ReviewListing;
   images: Arranged;
   now: ReviewImage | undefined;
+  sizes: Pick<Wall, "photo" | "colour">;
+  zoomed: boolean;
+  /** The tiles may ask for larger pictures. */
+  sharpen: boolean;
+  /** None when no image has a known print. */
+  onZoom: (() => void) | null;
   onLook: (id: string) => void;
   onFlag: (id: string) => void;
 }) {
@@ -59,6 +92,9 @@ export function ImageWall({
       image={image}
       isFirst={image === first}
       now={image === now}
+      side={image.kind === "colour" ? sizes.colour : sizes.photo}
+      zoomed={zoomed}
+      sharpen={sharpen}
       onLook={onLook}
       onFlag={onFlag}
     />
@@ -82,6 +118,7 @@ export function ImageWall({
             {shared.map((image) => (
               <SharedLink key={image.id} listing={listing} image={image} onLook={onLook} />
             ))}
+            {onZoom && <ZoomAll zoomed={zoomed} onZoom={onZoom} />}
           </div>
           <div className="grid grid-cols-[repeat(var(--colours-across),1fr)] gap-(--gap)">
             {colours.map((image) => (

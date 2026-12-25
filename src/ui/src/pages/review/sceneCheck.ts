@@ -15,5 +15,8 @@ export const sceneCheckQuery = (url: string, how: ReadHow = {}) => ({
 export const addressNow = (url: string, changed: boolean | undefined) =>
   changed ? `${url}&checked=1` : url;
 
-export const useSceneChecked = (url: string): string =>
-  addressNow(url, useData(sceneCheckQuery(url)).data);
+/** Gives where a picture of the scene at `url` is now, in any size. */
+export function useSceneChecked(url: string): (address: string) => string {
+  const { data: changed } = useData(sceneCheckQuery(url));
+  return (address) => addressNow(address, changed);
+}

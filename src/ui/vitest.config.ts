@@ -47,6 +47,7 @@ const NODE_TESTS = [
   "src/pages/editor/focus.test.ts",
   "src/pages/editor/mediaEdits.test.ts",
   "src/pages/review/images.test.ts",
+  "src/pages/review/printZoom.test.ts",
   "src/pages/review/reviewRules.test.ts",
   "src/pages/review/useWall.test.ts",
 ];

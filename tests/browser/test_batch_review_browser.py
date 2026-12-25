@@ -5,10 +5,14 @@ from __future__ import annotations
 
 import re
 from functools import partial
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
+import yaml
+from PIL import Image, ImageDraw
 from playwright.sync_api import Page, Route, expect
 
 from etsy_listings.core.application.listing_edits import edit_listing
@@ -366,3 +370,93 @@ def test_the_keys_belong_to_the_page_only_while_nothing_else_has_them(
 
     page.keyboard.press("f")
     expect(page.get_by_role("button", name="Flagged", exact=True)).to_be_visible()
+
+
+GREY, BLUE = (150, 150, 150), (30, 60, 220)
+ASKEW = {
+    "woman-at-a-cafe": ((400, 400), (50, 28, 26)),
+    "woman-in-elevator": ((400, 400), (50, 72, 26)),
+    "woman-with-a-mug": ((400, 400), (34, 45, 26)),
+    "man-by-blue-tiles": ((400, 400), (88, 50, 20)),
+    "woman-by-a-window": ((400, 560), (50, 30, 26)),
+    "man-with-tattoos": ((560, 400), (60, 50, 20)),
+}
+"""Mockup template: its photo's size, and its print's centre and width in per cent of that. One
+high, low, beside the middle and near an edge, and one on an upright photo and on a wide one."""
+
+
+@pytest.fixture
+def askew(batch: Batch, workspace_root: Path) -> Batch:
+    """The batch on grey photos with a blue edge, so a screenshot shows where the print and the
+    photo's edge are."""
+    for name, (size, (x, y, width)) in ASKEW.items():
+        folder = workspace_root / "mockup-templates" / name
+        photo = Image.new("RGB", size, GREY)
+        ImageDraw.Draw(photo).rectangle((0, 0, size[0] - 1, size[1] - 1), outline=BLUE, width=8)
+        photo.save(folder / "scene.png")
+        left, right = (size[0] * (x + way * width / 2) / 100 for way in (-1, 1))
+        half = (right - left) * 0.6
+        middle = size[1] * y / 100
+        top, bottom = middle - half, middle + half
+        corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
+        config = yaml.safe_load((folder / "template.yaml").read_text(encoding="utf-8"))
+        config["bounding_box"] = [{"x": across, "y": down} for across, down in corners]
+        (folder / "template.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
+    return batch
+
+
+def _where(tile) -> tuple[tuple[float, float], float, set[str]]:
+    """What a screenshot of an image shows: the middle of its print and its print's width, as
+    shares of its place, and the sides at which the photo's edge is."""
+    seen = np.asarray(Image.open(BytesIO(tile.screenshot())).convert("RGB")).astype(int)
+    red, green, blue = seen[..., 0], seen[..., 1], seen[..., 2]
+    edge = (blue - red > 90) & (blue - green > 90)
+    photo = np.ptp(seen, axis=2) < 12
+    # Clear of the rounded corners, and of the names that are on some in theirs.
+    print_ = ~edge & ~photo
+    rim = int(min(print_.shape) * 0.14)
+    print_[:rim], print_[-rim:], print_[:, :rim], print_[:, -rim:] = False, False, False, False
+    down, across = np.nonzero(print_)
+    height, width = print_.shape
+    middle = (across.min() + across.max()) / 2 / width, (down.min() + down.max()) / 2 / height
+    sides = {"left": edge[:, 2], "right": edge[:, -3], "top": edge[2], "bottom": edge[-3]}
+    at = {side for side, line in sides.items() if line[len(line) // 3 : -len(line) // 3].all()}
+    return middle, float((across.max() - across.min()) / width), at
+
+
+def _settled(page: Page) -> None:
+    """Nothing on the page is still moving."""
+    page.wait_for_function("document.getAnimations().every(a => a.playState !== 'running')")
+
+
+def test_zoomed_every_print_is_in_the_middle_of_its_place(page, askew: Batch, review: str) -> None:
+    """Or its photo's edge is at the edge of its place, where the print is close to that."""
+    page.goto(f"{review}/{askew.rows[4].id}")
+    _on(page, askew.rows[4].name)
+    page.wait_for_function(PICTURES_SHOWN)
+    wall = page.get_by_role("region", name="Images")
+    left = page.get_by_role("group", name="The image")
+    page.keyboard.press("z")
+    _settled(page)
+    for name in ASKEW:
+        tile = wall.get_by_role("button", name=f"Look at {_named(name).capitalize()}")
+        page.mouse.move(0, 0)
+        (across, down), wide, edges = _where(tile)
+        where = f"{name}: {across:.2f}, {down:.2f}, {wide:.2f} wide, edge at {edges}"
+        assert 0.3 < wide < 0.6, where
+        if name == "man-by-blue-tiles":
+            assert edges == {"right"}, where
+            assert across > 0.55, where
+        else:
+            assert across == pytest.approx(0.5, abs=0.05), where
+            assert edges == set(), where
+        assert down == pytest.approx(0.5, abs=0.05), where
+
+        tile.click()
+        expect(left.get_by_role("img")).to_have_accessible_name(
+            re.compile(_named(name).capitalize())
+        )
+        page.wait_for_function(PICTURES_SHOWN)
+        (large_across, large_down), _, _ = _where(left)
+        assert large_across == pytest.approx(across, abs=0.06), f"{where}, at the left"
+        assert large_down == pytest.approx(0.5, abs=0.05), f"{where}, at the left"

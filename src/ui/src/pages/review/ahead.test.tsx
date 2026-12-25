@@ -75,8 +75,14 @@ const leftImage = () =>
 
 it("holds what is likely to be wanted next, the likeliest first", async () => {
   await opened();
-  await waitFor(() => expect(held).toContain(wall(hike)[1]));
-  expect(held).toEqual([large(rain), large(lake), large(hike), ...wall(rain), ...wall(hike)]);
+  const other = pictureOf(moth, 2, "editor");
+  await waitFor(() => expect(held).toContain(other));
+  expect(held).toEqual([
+    ...[rain, lake, hike].map(large),
+    ...[rain, hike].flatMap(wall),
+    // The listing's own other images come last, for a press on its wall.
+    other,
+  ]);
 });
 
 it("holds where Enter goes before the listing beside it", async () => {
@@ -85,7 +91,7 @@ it("holds where Enter goes before the listing beside it", async () => {
   const sage = reviewListing("sage", { images: IMAGES, reviewed: true });
   await opened([], [...approved, fern, sage]);
   await waitFor(() => expect(held).toContain(wall(sage)[1]));
-  expect(held).toEqual([
+  expect(held.slice(0, 10)).toEqual([
     ...[hike, rain, lake, sage].map(large),
     ...[hike, rain, sage].flatMap(wall),
   ]);

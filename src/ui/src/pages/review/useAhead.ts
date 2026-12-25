@@ -2,7 +2,6 @@ import { useQueries } from "@tanstack/react-query";
 import type { ReviewImage, ReviewListing } from "../../api/batches";
 import { useAllLoaded } from "../../hooks/useAllLoaded";
 import { useHeldPictures } from "../../hooks/useHeldPictures";
-import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
 import { galleryPicture } from "../../media";
 import { queryClient } from "../../shell/query";
 import { useHeldStills } from "./heldStills";
@@ -15,6 +14,8 @@ const MOST_WALL = 44;
 /** Two, as elsewhere, are too few for three walls on a slow link in the time a listing is looked
  * at. The server draws a review's pictures ahead by itself, so more of them hardly hold it up. */
 const WALL_AT_ONCE = 4;
+/** Etsy's most on a listing. */
+const MOST_IMAGES = 20;
 
 const isPicture = (image: ReviewImage) => image.kind !== "video";
 
@@ -46,12 +47,13 @@ function near(listings: readonly ReviewListing[], at: number) {
 
 /** Has what the seller is likely to want next ready, once `listing`, the one at `at`, has loaded:
  * the first images of those near it, then the walls and the clips of those one press away, and then
- * `listing`'s other images at the size they have at the left. */
+ * `listing`'s other images at the size they have at the left. Answers whether the others are ready,
+ * so larger pictures of `listing` may be asked for. */
 export function useAhead(
   listing: ReviewListing,
   listings: readonly ReviewListing[],
   at: number,
-): void {
+): boolean {
   const { presses, beside } = near(listings, at);
   const loaded = useAllLoaded(listing.row);
   const firsts = beside.flatMap((each) => largeOf(each, [arranged(each).first]));
@@ -71,8 +73,8 @@ export function useAhead(
     atOnce: WALL_AT_ONCE,
   });
   useHeldStills(firstsReady ? [listing, ...presses].flatMap(clipsOf) : null);
-  // Into the browser's cache only, and after the rest: there are up to twenty of them.
   const { first, shown } = arranged(listing);
   const others = shown.filter((image) => image !== first);
-  usePreloadedPictures(ready ? largeOf(listing, others) : []);
+  useHeldPictures(ready ? largeOf(listing, others) : [], { most: MOST_IMAGES, decoded: false });
+  return ready;
 }
