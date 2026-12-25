@@ -7,7 +7,7 @@ import { fakeCalibrator } from "../test/calibrator";
 import { delivered, fakeApi, refusal } from "../test/api";
 import { fakeSamples } from "../test/samples";
 import { briefEvent, type FakeAiRuns, fakeAiRuns, stepEvent } from "../test/aiRuns";
-import type { DesignMap, Issue, ListingDetail, ListingSummary } from "../types";
+import type { DesignMap, Issue, ListingDetail, ListingSummary, TemplateSummary } from "../types";
 import { ListingEditorPage } from "./ListingEditorPage";
 import { listingDetail as detail, fakeListings } from "../test/listings";
 import { assetsChanged } from "../layers/editor/assetVersion";
@@ -18,6 +18,10 @@ import { onPhone } from "../test/touch";
 import { renderAt } from "../test/router";
 import { mockSeoReadiness } from "../test/editor";
 import { type FakeBatches, fakeBatches } from "../test/batches";
+import { reviewQuery } from "../api/batchReview";
+import type { BatchReview } from "../api/batches";
+import { queryClient } from "../shell/query";
+import { image, review, reviewListing } from "../test/review";
 
 let batches: FakeBatches;
 beforeEach(() => {
@@ -39,7 +43,14 @@ function openAt(path: string) {
     "/listings/:name/:section": <ListingEditorPage />,
     "/listing-templates/new": <NewTemplateProbe />,
     "/batches/:id": <p>batch summary</p>,
+    "/batches/:id/review/:row?": <ReviewProbe />,
   });
+}
+
+/** The review, saying where in it the address leads. */
+function ReviewProbe() {
+  const { pathname, search } = useLocation();
+  return <p>review at {pathname + search}</p>;
 }
 
 function listed(over: Partial<ListingDetail> = {}) {
@@ -133,6 +144,19 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+const TEE: TemplateSummary = {
+  name: "tee",
+  kind: "colour-matrix",
+  colours: ["black", "moss", "ivory"],
+  photos: [],
+  has_config: true,
+  labels: [],
+  status: "calibrated",
+  status_reason: null,
+  width: 480,
+  height: 576,
+};
 
 const MEMBER = {
   batch_id: "b1",
@@ -297,6 +321,214 @@ describe("ListingEditorPage", () => {
         expect(sheet.getByRole("button", { name: "Create listing template" })).toBeVisible();
         expect(sheet.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
       }));
+  });
+
+  describe("opened from the review of a batch", () => {
+    beforeEach(() => inBatch());
+
+    const AT = "/listings/take-a-hike?review=b1%2Fr1&image=tee-black";
+    const LISTING = /^review at \/batches\/b1\/review\/r1\?image=tee-black$/;
+    const back = () => screen.findByRole("link", { name: "Back to review" });
+
+    it("goes back to the same listing with the same image, in place of the breadcrumb", async () => {
+      await openListing({}, AT);
+      expect(screen.queryByText("Listings")).toBeNull();
+      fireEvent.click(await back());
+      expect(await screen.findByText(LISTING)).toBeInTheDocument();
+    });
+
+    it.each([
+      ["the last screen", "?review=b1%2Fr1&end=1", "/batches/b1/review/end"],
+      ["the listing it names no image of", "?review=b1%2Fr1", "/batches/b1/review/r1"],
+      ["the review, when both are named", "?batch=b1&review=b1%2Fr1", "/batches/b1/review/r1"],
+    ])("goes back to %s", async (_, search, to) => {
+      await openListing({}, `/listings/take-a-hike${search}`);
+      fireEvent.click(await back());
+      expect(await screen.findByText(`review at ${to}`)).toBeInTheDocument();
+    });
+
+    it.each(["b1", "b1/", "/r1", ""])("takes %j for no review at all", async (review) => {
+      const search = new URLSearchParams({ review, batch: "b1" });
+      await openListing({}, `/listings/take-a-hike?${search}`);
+      await screen.findByRole("button", { name: "Back to batch" });
+      expect(screen.queryByRole("link", { name: "Back to review" })).toBeNull();
+    });
+
+    it("never says so for a listing opened from the batch's page", async () => {
+      await openListing({}, "/listings/take-a-hike?batch=b1");
+      await screen.findByRole("button", { name: "Back to batch" });
+      expect(screen.queryByText("Back to review")).toBeNull();
+    });
+
+    const WAYS: [string, (router: Awaited<ReturnType<typeof openListing>>["router"]) => unknown][] =
+      [
+        [
+          "Back to review",
+          () => fireEvent.click(screen.getByRole("link", { name: "Back to review" })),
+        ],
+        ["the browser's Back", (router) => router.navigate(-1)],
+      ];
+
+    /** The listing opened by a link of the review, so the browser's Back leads there. */
+    async function openFromReview() {
+      listed();
+      const view = openAt("/batches/b1/review/r1?image=tee-black");
+      await act(() => view.router.navigate(AT));
+      await screen.findByRole("heading", { name: "take-a-hike" });
+      return view;
+    }
+
+    async function editTitle() {
+      fireEvent.click(await screen.findByText("Listing Details"));
+      fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Mine" } });
+    }
+
+    it.each(WAYS)("%s waits for what was changed to be saved", async (_, leave) => {
+      const saving = deferred<ListingDetail>();
+      const { router } = await openFromReview();
+      fakeListings().patchListing.mockReturnValue(saving.promise);
+      await editTitle();
+      await act(async () => void leave(router));
+      await waitFor(() => expect(fakeListings().patchListing).toHaveBeenCalled());
+      expect(screen.queryByText(LISTING)).toBeNull();
+      await act(async () => saving.resolve(detail()));
+      expect(await screen.findByText(LISTING)).toBeInTheDocument();
+    });
+
+    it.each(WAYS)("%s stays, with the reason, when that can't be saved", async (_, leave) => {
+      const { router } = await openFromReview();
+      fakeListings().patchListing.mockResolvedValue(
+        detail({ field_errors: { __root__: "media position 1 must be an image" } }),
+      );
+      await editTitle();
+      await act(async () => void leave(router));
+      expect(
+        await screen.findByText("Not saved — media position 1 must be an image"),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/listings/take-a-hike");
+      expect(screen.queryByText(LISTING)).toBeNull();
+    });
+
+    it("goes back from a phone's image page, or stays there with the reason", () =>
+      onAPhone(async () => {
+        const tee = (colour: string) => ({ id: "tee-one", template: "tee", colour });
+        const patch = fakeListings().patchListing;
+        patch.mockResolvedValue(detail({ field_errors: { __root__: "the disk is full" } }));
+        garmentColours({ black: "dark", moss: "dark" });
+        fakeCalibrator().listTemplates.mockResolvedValue([{ ...TEE, colours: ["black", "moss"] }]);
+        listed({ colors: ["black", "moss"], media: [tee("black")] });
+        openAt("/listings/take-a-hike/images/tee-one?review=b1%2Fr1&image=tee-one");
+        const page = within(await screen.findByRole("dialog", { name: "Image 1 of 1" }));
+
+        fireEvent.click(await page.findByRole("radio", { name: "moss" }));
+        fireEvent.click(page.getByRole("button", { name: "Back to review" }));
+        expect(await screen.findByText("the disk is full")).toBeInTheDocument();
+
+        patch.mockResolvedValue(detail({ media: [tee("moss")] }));
+        fireEvent.click(page.getByRole("button", { name: "Back to review" }));
+        expect(
+          await screen.findByText("review at /batches/b1/review/r1?image=tee-one"),
+        ).toBeInTheDocument();
+      }));
+
+    describe("on one of its images", () => {
+      const media = ["black", "moss", "ivory"].map((colour) => ({
+        id: `tee-${colour}`,
+        template: "tee",
+        colour,
+      }));
+      const IMAGES = "/listings/take-a-hike/images?review=b1%2Fr1&image=tee-moss";
+      const shown = () => document.querySelector(".preview-foot");
+      beforeEach(() => {
+        sessionStorage.clear();
+        fakeCalibrator().listTemplates.mockResolvedValue([TEE]);
+      });
+
+      it("shows that image on the Images tab, whatever was shown there last", async () => {
+        sessionStorage.setItem(
+          "editor-view:listing:take-a-hike:focus",
+          JSON.stringify({ kind: "template", template: "tee", colour: "ivory" }),
+        );
+        await openListing({ media }, IMAGES);
+        await waitFor(() => expect(shown()).toHaveTextContent("tee · moss"));
+      });
+
+      it("leaves what is pointed at since alone, over other tabs and a reload", async () => {
+        const { router, unmount } = await openListing({ media }, IMAGES);
+        await waitFor(() => expect(shown()).toHaveTextContent("tee · moss"));
+        fireEvent.click(must(document.querySelectorAll<HTMLElement>(".rtile__face")[2]));
+        await waitFor(() => expect(shown()).toHaveTextContent("tee · ivory"));
+        fireEvent.click(screen.getByText("Listing Details"));
+        fireEvent.click(screen.getByText("Listing Images"));
+        await waitFor(() => expect(shown()).toHaveTextContent("tee · ivory"));
+        expect(router.state.location.search).toBe("?review=b1%2Fr1&image=tee-moss");
+        unmount();
+        await openListing({ media }, IMAGES);
+        await waitFor(() => expect(shown()).toHaveTextContent("tee · ivory"));
+      });
+
+      it("shows the first image for one that has left the gallery", async () => {
+        await openListing({ media }, IMAGES.replace("tee-moss", "gone"));
+        await waitFor(() => expect(shown()).toHaveTextContent("tee · black"));
+      });
+    });
+
+    it("keeps the way back when the listing is renamed", async () => {
+      const { router } = await openListing({}, AT.replace("?", "/images?"));
+      fakeListings().renameListing.mockResolvedValue(detail({ name: "new-name" }));
+      fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+      const box = screen.getByRole("textbox", { name: "Listing name" });
+      fireEvent.change(box, { target: { value: "new-name" } });
+      fireEvent.keyDown(box, { key: "Enter" });
+      await waitFor(() =>
+        expect(router.state.location).toMatchObject({
+          pathname: "/listings/new-name/images",
+          search: "?review=b1%2Fr1&image=tee-black",
+        }),
+      );
+      expect(await back()).toBeInTheDocument();
+    });
+
+    it("goes to the review, not to the listing that is gone, after deleting it", async () => {
+      fakeListings().deleteListing.mockResolvedValue(null);
+      await openListing({ gestures: ["delete"] }, AT);
+      fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+      confirmDialog("Delete");
+      expect(await screen.findByText("review at /batches/b1/review")).toBeInTheDocument();
+    });
+
+    it("hands the review what it saved, so it never shows the picture from before", async () => {
+      const versions = (scene: string) => ({ "tee-black": { scene, layered: null } });
+      const black = { id: "tee-black", template: "tee", colour: "black" };
+      const media = [black];
+      const photo = (id: string) => ({ ...image("photo", id), id, entry: { ...black, id } });
+      const moth = reviewListing("moth", {
+        row: "r1",
+        name: "take-a-hike",
+        images: [photo("tee-black"), photo("taken-out")],
+        flags: [{ image: "tee-black", changed: false }],
+        picture_versions: versions("before"),
+      });
+      const fern = reviewListing("fern");
+      const { queryKey } = reviewQuery("b1");
+      queryClient.setQueryData(queryKey, review([moth, fern]));
+      await openListing({ media, picture_versions: versions("before") }, AT);
+      fakeListings().patchListing.mockResolvedValue(
+        detail({ media, picture_versions: versions("after") }),
+      );
+      await editTitle();
+      fireEvent.click(await back());
+      await screen.findByText(LISTING);
+      expect(queryClient.getQueryData<BatchReview>(queryKey)?.listings).toEqual([
+        {
+          ...moth,
+          images: [photo("tee-black")],
+          flags: [{ image: "tee-black", changed: true }],
+          picture_versions: versions("after"),
+        },
+        fern,
+      ]);
+    });
   });
 
   it("offers neither batch action for a listing no batch made", async () => {

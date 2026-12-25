@@ -69,6 +69,10 @@ async function open(path: string, { images = true } = {}) {
         ],
       },
       {
+        path: "/batches/:id/review/:row",
+        element: null,
+      },
+      {
         path: "/listing-templates/:name",
         element: shell,
         children: [{ path: ":section", element: null }],
@@ -83,7 +87,8 @@ async function open(path: string, { images = true } = {}) {
       move(seen as Seen);
       await Promise.resolve();
     });
-  return { seen: seen as Seen, router, go, at: () => router.state.location.pathname };
+  const at = () => router.state.location.pathname;
+  return { seen: seen as Seen, router, go, at, full: () => at() + router.state.location.search };
 }
 
 describe("an image page's key", () => {
@@ -187,6 +192,57 @@ describe("an image page's address", () => {
     expect(seen.page).toMatchObject({ key: "tee-ivory", index: 2, routed: false });
     await go((now) => now.page.close());
     expect(seen.page.key).toBeUndefined();
+  });
+});
+
+describe("the way back to a batch's review", () => {
+  const FROM_REVIEW = "?review=b1%2Fr1&image=tee-black";
+  const REVIEW = "/batches/b1/review/r1?image=tee-black";
+
+  it("is the back of an image's page the review opened, whichever image is on it", async () => {
+    const { seen, go, full } = await open(`/listings/take-a-hike/images/tee-black${FROM_REVIEW}`);
+    expect(seen.page.back).toBe("review");
+    await go((now) => now.page.step(2));
+    expect(full()).toBe(`/listings/take-a-hike/images/tee-ivory${FROM_REVIEW}`);
+    expect(seen.page.back).toBe("review");
+    await go((now) => now.page.close());
+    expect(full()).toBe(REVIEW);
+  });
+
+  it("can be taken again after it was held for a save that failed", async () => {
+    const { go, router, full } = await open(`/listings/take-a-hike/images/tee-black${FROM_REVIEW}`);
+    router.getBlocker("save", ({ nextLocation }) => nextLocation.pathname.startsWith("/batches"));
+    await go((now) => now.page.close());
+    router.deleteBlocker("save");
+    expect(full()).toContain("/images/tee-black");
+    await go((now) => now.page.close());
+    expect(full()).toBe(REVIEW);
+  });
+
+  it("stays in the address of every section, image and slideshow of the listing", async () => {
+    const { seen, go, full } = await open(`/listings/take-a-hike${FROM_REVIEW}`);
+    const at = (path: string) => expect(full()).toBe(`/listings/take-a-hike${path}${FROM_REVIEW}`);
+    await go((now) => now.address.openSection("images"));
+    at("/images");
+    await go((now) => now.page.open(0));
+    at("/images/tee-black");
+    expect(seen.page.back).toBe("Images");
+    await go((now) => now.page.close());
+    at("/images");
+    await go((now) => now.address.closeSection());
+    at("");
+    await go((now) => now.address.slideshow.show());
+    await go((now) => now.address.slideshow.edit?.(2));
+    at("/images/tee-ivory");
+    expect(seen.page.back).toBe("Slideshow");
+    await go((now) => now.page.close());
+    at("");
+  });
+
+  it("is kept by the images list under a page opened directly from the batch's page", async () => {
+    const { go, full } = await open("/listings/take-a-hike/images/tee-black?batch=b1");
+    await go((now) => now.page.close());
+    expect(full()).toBe("/listings/take-a-hike/images?batch=b1");
   });
 });
 

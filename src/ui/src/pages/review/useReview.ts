@@ -1,18 +1,14 @@
 import { type Mutation, useMutationState } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { answerSetup, approveRow, flagImage, reviewQuery, writeWords } from "../../api/batchReview";
 import {
-  answerSetup,
-  approveRow,
   type BatchDetail,
   batchQuery,
   type BatchReview,
-  flagImage,
   type ReviewListing,
-  reviewQuery,
   type ReviewSetupLine,
   type SetupChoice,
   type SetupPart,
-  writeWords,
 } from "../../api/batches";
 import { errorMessage } from "../../errors";
 import { queryClient, showAnswer } from "../../shell/query";

@@ -77,59 +77,6 @@ export const batchQuery = (id: string, how: ReadHow = {}) =>
       dataOf(client.GET("/api/batches/{batch_id}", { ...batchPath(id), ...readHow(how), signal })),
   });
 
-/** Everything the review shows of a batch, in one answer. */
-export const reviewQuery = (id: string) => ({
-  ...apiQuery($api.queryOptions("get", "/api/batches/{batch_id}/review", batchPath(id))),
-  meta: { refresh: "page" as const },
-});
-
-/** Approves a listing of the batch, or takes that back. */
-export const approveRow = (id: string, row: string, reviewed: boolean): Promise<BatchDetail> =>
-  dataOf(
-    client.PUT("/api/batches/{batch_id}/rows/{row}/reviewed", {
-      ...rowPath(id, row),
-      body: { reviewed },
-    }),
-  );
-
-/** Marks an image of a listing as wrong, or takes the mark off. */
-export const flagImage = (
-  id: string,
-  row: string,
-  image: string,
-  flagged: boolean,
-): Promise<ReviewListing> =>
-  dataOf(
-    client.PUT("/api/batches/{batch_id}/rows/{row}/flags", {
-      ...rowPath(id, row),
-      body: { image, flagged },
-    }),
-  );
-
-/** Writes a listing's title, lead or tags, those given. */
-export const writeWords = (
-  id: string,
-  row: string,
-  words: Partial<Pick<ReviewListing, "title" | "lead" | "tags">>,
-): Promise<ReviewListing> =>
-  dataOf(
-    client.PUT("/api/batches/{batch_id}/rows/{row}/words", { ...rowPath(id, row), body: words }),
-  );
-
-/** Settles a part of a listing's setup, or takes that back. */
-export const answerSetup = (
-  id: string,
-  row: string,
-  part: SetupPart,
-  choice: SetupChoice,
-): Promise<ReviewListing> =>
-  dataOf(
-    client.PUT("/api/batches/{batch_id}/rows/{row}/setup", {
-      ...rowPath(id, row),
-      body: { part, choice },
-    }),
-  );
-
 export function patchStaging(id: string, edit: Partial<StagingPatch>): Promise<StagingDetail> {
   return dataOf(
     client.PATCH("/api/staging/{session_id}", {

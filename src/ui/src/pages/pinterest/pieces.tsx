@@ -33,11 +33,10 @@ import {
   type Reason,
   reasonOf,
   type ScenePrompt,
-  useWeek,
-  type WeekActions,
   whyLine,
   weekday,
 } from "./week";
+import { useWeek, type WeekActions } from "./weekActions";
 
 /* ——— Labels ——— */
 

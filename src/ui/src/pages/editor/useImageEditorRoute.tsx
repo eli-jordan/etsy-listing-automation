@@ -1,5 +1,5 @@
 import { type ReactNode, Suspense, useCallback, useEffect, useRef } from "react";
-import { useMatch, useNavigate } from "react-router-dom";
+import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { preferProof, type Sample } from "../../api/samples";
 import type { ListingSave } from "../../hooks/listingAutosave";
 import type { UseAutosave } from "../../hooks/useAutosave";
@@ -8,6 +8,7 @@ import { queryClient } from "../../shell/query";
 import type { ListingDetail } from "../../types";
 import { LoadingLine } from "../../components/ui/EmptyState";
 import { editButtonId, isEditable, isLayered } from "./entryLayers";
+import { keptSearch } from "./wayBack";
 import { ImageEditorDialog, imageEditor, phoneLayers } from "./lazyEditors";
 
 export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
@@ -66,9 +67,11 @@ export function useImageEditorRoute({
   const phone = useIsPhone();
   const listing = detail.name;
   const base = `/listings/${encodeURIComponent(listing)}`;
+  const kept = keptSearch(useLocation().search);
+  const imageUrl = (entry: string) => `${base}/images/${encodeURIComponent(entry)}${kept}`;
   const editable = autosave !== undefined && listing !== "";
   const open = editable && !phone && entryId !== undefined;
-  const close = useCallback(() => navigate(base), [navigate, base]);
+  const close = useCallback(() => navigate(base + kept), [navigate, base, kept]);
 
   useEffect(() => {
     if (open) showImages();
@@ -100,7 +103,7 @@ export function useImageEditorRoute({
       ? {
           onEdit: (entry: string) => {
             flush();
-            navigate(`${base}/images/${encodeURIComponent(entry)}`);
+            navigate(imageUrl(entry));
           },
           ...(phone
             ? {
@@ -125,9 +128,7 @@ export function useImageEditorRoute({
         <ImageEditorDialog
           {...image}
           entryId={entryId}
-          onSwitch={(entry) =>
-            navigate(`${base}/images/${encodeURIComponent(entry)}`, { replace: true })
-          }
+          onSwitch={(entry) => navigate(imageUrl(entry), { replace: true })}
           onClose={close}
         />
       </Suspense>
