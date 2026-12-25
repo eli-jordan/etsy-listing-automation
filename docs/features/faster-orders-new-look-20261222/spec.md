@@ -153,4 +153,5 @@ is off for people who ask for reduced motion.
 
 The seller looked at these in the review and turned them down or left them for later: a home page
 of today's work, a new Listings page, colour swatches instead of the colour list, a batch review
-walk-through, a new way to start a listing, dark mode, and hiding an empty Printify side.
+walk-through ([Reviewing a batch](../batch-review-20261224/spec.md) is that one), a new way to start a
+listing, dark mode, and hiding an empty Printify side.

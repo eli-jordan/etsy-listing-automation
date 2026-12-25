@@ -272,12 +272,16 @@ button. The app's own search, Ctrl K, isn't in the review.
 ## Reading it without seeing it
 
 - The page's heading is the listing's name on a phone, and the batch's on a laptop, where the listing
-  on screen is announced as it opens: *Slow Mornings, 5 of 10*.
+  on screen is announced as it opens: *Slow Mornings, 5 of 10*. So is another image at the left:
+  *Woman at a cafe, Ivory. Slow Mornings, 5 of 10*.
 - The strip and the whole batch are lists of buttons named by the listing and its state: *Plant Person,
   flagged*. The one on screen is `aria-current`.
 - Flag is a toggle button with its state. The setup question is a group named by its question.
 - When a listing opens, focus goes to the page's start without a visible ring, so Tab begins at the
-  header and Enter still means the main button.
+  header and Enter still means the main button. When a title or a lead was written, *Title saved* or
+  *Lead saved* is announced and Tab goes on from there.
+- Everywhere else the focus has a ring. It is dark on the listing and the image that are ringed
+  already, and has a light ground of its own on a photo.
 - Every state has a word or a sign as well as a colour.
 
 ## States the mockup doesn't show

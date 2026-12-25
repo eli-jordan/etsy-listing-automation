@@ -1,7 +1,8 @@
 # Reviewing a batch implementation plan
 
 Written 2026-12-24 from the [spec](spec.md), the [interactions document](interactions.md) and the
-[technical design](technical-design.md). Status: the stack is being built, from 2026-12-24. This plan owns the delivery sequence:
+[technical design](technical-design.md). Status: PRs 0–10 are built as a stack and not merged, and wait
+for the seller to try the review. PR 11 waits for a yes to C7. This plan owns the delivery sequence:
 
 - **spec.md** owns what the feature does, the acceptance criteria A1–A22, the speed limits R1–R8 and
   the choices C1–C7 the seller still has to confirm;

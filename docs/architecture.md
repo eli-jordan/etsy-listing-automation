@@ -593,7 +593,7 @@ check) per server process. Constructing them starts nothing. The lifespan runs `
 
 FastAPI serves the generated-contract routes and the built SPA. React Router
 provides the dashboard, listings and editor, individual/workspace deployment,
-listing-template editor, the batches index, batch upload/staging/summary and mockup calibrator
+listing-template editor, the batches index, batch upload/staging/summary/review and mockup calibrator
 routes (`src/ui/src/main.tsx`). Setup and authentication remain terminal
 workflows, not a web setup wizard.
 
@@ -733,6 +733,18 @@ age, and is swept at startup and before the Batches page is listed. `BatchQueue`
 dispatches queued rows through the existing AI runner, defaults to one concurrent batch
 row, reads the workspace concurrency setting, round-robins across batches and
 recovers interrupted rows on restart (ADR-0048).
+
+A batch's review (`src/ui/src/pages/review/`) goes from listing to listing on one read,
+`GET /api/batches/{id}/review`, which `core/application/batch_review.py` builds over the
+whole batch: words, images, how the garment, description and price compare with the batch's
+frozen template, and what is flagged. The comparison and the state of a flag are pure
+functions in `core/batches/reviewing.py`. A row stores its flags and its answers about the
+setup beside `reviewed`, and `BatchStore` keeps flags and approval apart: a flag clears the
+approval, and an approval or a deploy clears the flags. A flag holds the version of the image
+it was put on, so an edited image counts as changed. The read has the scene warmer draw the
+batch's scenes, the listings that wait first. `reviewRules.ts` alone decides which listing
+waits, what the main button says and what the last screen offers, for the laptop's layout and
+the phone's ([technical design](features/batch-review-20261224/technical-design.md)).
 
 Batch-origin AI runs stop after drafting an empty brief, preserving a brief the
 seller has already written. Their market and SEO steps are skipped, and no
@@ -1920,7 +1932,7 @@ A flush resolves once no write is out and answers `Settled`: `written`, meaning
 the disk holds every edit made before the flush, or not, with a message in the
 seller's terms. It never rejects, because the debounce, a blur and an unmount
 have nowhere to send a rejection. Callers about to act on the file read the
-answer. Deploy, Create listing template, Back to batch and Clone stay on the page
+answer. Deploy, Create listing template, Back to batch, Back to review and Clone stay on the page
 when an edit was not written, since each goes on to read a file without it, and
 the page head already says why. A template rename and a preparation refuse with
 the message. Delete waits for the flush and goes on regardless: an edit that
@@ -1943,7 +1955,9 @@ action may navigate as it closes: React Router pushes the new page a microtask
 later, and going back then would undo the navigation. When something else is on
 top by then, the entry stays, an orphan: Back from the new page lands on it and
 the router shows the old page, and the next Back skips the orphan's duplicate of
-that page, so one Back still goes one page back. `test_phone_listings_browser.py`
+that page, so one Back still goes one page back. A page that replaces its own
+address does it in `onPageEntry`, which waits for a closing sheet's entry to be
+gone: the replacement would otherwise land on the sheet's. `test_phone_listings_browser.py`
 covers Back on a sheet, on a sheet that hands over to a confirm, and after a
 sheet closed by Cancel.
 

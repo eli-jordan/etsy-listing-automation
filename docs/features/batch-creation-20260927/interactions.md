@@ -268,7 +268,9 @@ Not obvious from the designs:
 
 Frame: [`batch-summary`](../../../src/ui/design/scenes/batch-create-lofi/batch-summary.tsx).
 
-The batch's only review surface. A progress bar and count strip sit above a
+How the batch stands, and the way into
+[its review](../batch-review-20261224/interactions.md), which goes from listing
+to listing. A progress bar and count strip sit above a
 row per listing, showing brief drafting, any later SEO proposal, and the Reviewed flag.
 
 Not obvious from the designs:
@@ -292,7 +294,8 @@ Not obvious from the designs:
 - **Stale proposals** are flagged in the SEO column (*Stale: brief edited
   since*) but stay usable. See [section 8](#8-a-listing-opened-from-a-batch).
 - **Mark reviewed is the seller's own judgement.** Opening a listing or
-  accepting every suggestion doesn't mark it. Later edits don't reset it. A
+  accepting every suggestion doesn't mark it. Later edits don't reset it, but
+  a flag on one of its images in the review does. A
   failed row can still be marked after finishing it by hand. A full deploy of
   the listing marks it too. It never blocks deploying. It is offered only on rows the seller can review: not on queued,
   drafting, deleted or never-created rows.
@@ -316,9 +319,11 @@ action row beside the listing's delete action
 Not obvious from the designs:
 
 - **Back to batch only appears when the editor was opened from the batch
-  summary.** Opening the same listing from the Listings page shows the normal
+  summary.** Opened from the review it is **Back to review**, which returns to
+  the same listing there. Opening the same listing from the Listings page shows the normal
   editor without it. Create listing template is on every saved listing.
-- **Mark reviewed** here and on the summary set the same flag.
+- **Mark reviewed** here, on the summary and *Approve* in the review set the
+  same flag.
 - **On a phone, Mark reviewed is a button beside Deploy**, not a row of the
   head's "⋯" sheet: reviewing is what a batch's listing is opened for, so it
   and Deploy are the head's next steps. Pressed, it reads Reviewed; a second
@@ -350,7 +355,7 @@ the record of why.
 
 | Spec says | Mockups do | Why |
 |---|---|---|
-| Listings table gains a batch filter | No filter; the batch summary is the review surface | The summary already lists and opens every listing |
+| Listings table gains a batch filter | No filter; the batch summary and its review are the review surface | The summary already lists and opens every listing |
 | Stale proposals accepted only after an explicit warning confirmation | Usable directly; the drawer heading is the warning | A dialog for every stale pick was friction without new information |
 | (unspecified) where past batches live | **Recent batches** table with derived status on the Listing templates page | Staging and batches need a place to reopen from |
 | (unspecified) Create listing template interaction | Opens the new template straight away, name field focused | The editor itself shows what was kept |
