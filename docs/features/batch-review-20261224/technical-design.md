@@ -233,7 +233,7 @@ passes other numbers for the walls: 44 at most, and four at a time, since three 
 three seconds on a slow link two by two. A tile decodes to about 0.5 MB, so three walls and four editor
 pictures are about 35 MB. Most often the next one that waits is the one after this, and it is two walls
 and three editor pictures, about 25 MB, as much as eight editor pictures. On a phone only the next
-listing is held. It answers whether all it was given have come, and the listing's own other images load
+listing that waits is held. It answers whether all it was given have come, and the listing's own other images load
 only then: the next listing is worth more to the seller than a larger tile. They are held too, because the
 browser's cache alone asks the server about each one again, which is 200 ms on the slow link. Not decoded,
 since up to twenty of them would take 65 MB, and one takes a few milliseconds when it is pressed. Until a
@@ -299,6 +299,8 @@ and one more for what the buyer simulator's pages share.
 | `useWords.ts` | the title and the lead while they are written, and going on once they are saved |
 | `useZoom.ts`, `useSharper.ts`, `printZoom.ts` | prints close up, and larger pictures for them |
 | `useCover.ts` | the focus and Esc of what is open over the page |
+| `useDecision.ts`, `noteOf.ts` | the main button with its press, and what stands beside it, for both layouts |
+| `phone/useWalk.ts`, `phone/walk.ts`, `seenImages.ts` | what was seen on a phone, and what its button brings up next |
 | `useLook.ts` | the image at the left, and its place in the address |
 | `useKeys.ts` | the keys, given as a map from key to what it does |
 | `laptop/`, `phone/` | the two layouts |
@@ -327,6 +329,29 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
 - What only this visit knows: the image at the left, zoom, what was seen on a phone, a flag just
   taken off, and the last approval for *Undo*.
 
+**What counts as seen on a phone.** `ReviewPage` holds what was seen while the review is open, by the address
+of the image's tile picture, and `useWalk` adds to it. Three quarters of the image have to be on the screen
+and the picture there, at the same moment. What follows from that:
+
+| Case | Seen |
+|---|---|
+| Three quarters of it come by, however fast | yes, if the picture was there |
+| It loads after it has left the screen | no, it has to come back |
+| It loads while it is on the screen | from then on |
+| It loads, or is uncovered, in the frame it leaves the screen | no. `useWalk` has the observer look at it again before it counts, since the last record may be a frame old |
+| It is higher than the window | once it fills three quarters of the window |
+| It failed | never. Once it was on the screen the button no longer goes to it, and says *Next*, not *Approve*. After *Retry* it has to come by again |
+| A clip | by its still |
+| It is open large, by a press, a swipe or the row | yes, once its tile picture is there |
+| It is on the page under a sheet or a large image | no |
+| Behind the button | can't happen: the foot is not over the images |
+| The listing is opened again | still, from before |
+| The picture was changed | no: it has another address |
+| The review was left, to the editor too | no: it starts again |
+
+An approved listing doesn't ask, and neither does one that can't be approved for another reason, except a
+flagged one.
+
 **What covers the page** (the whole batch, the large view, the tags) is one state in the layout, for the listing it was
 opened on, so another listing uncovers the page. The page gives up its keys meanwhile and the main button
 waits 450 ms again after it. The large view (`parts/LargeView.tsx`) has keys of its own and is given its
@@ -345,7 +370,16 @@ measures. Its unit tests are the five window sizes with the fullest listing and 
 
 The laptop layout is for `(min-width: 940px)` without a phone held sideways, and everything else gets
 the phone layout. That is wider than `PHONE_QUERY`, which the rest of the app uses, so the review has a
-query of its own next to it in `phone/usePhone.ts`.
+query of its own next to it in `phone/usePhone.ts`, `REVIEW_PHONE_QUERY`. The app's phone parts ask
+`useIsPhone`, which is also true inside `PhoneLayout`, so they work in the review's wider windows too.
+
+**Back on a phone** closes what is open, one thing at a time, and then leaves the review for the batch page:
+the batch sheet, the tags sheet and the large image, on a listing and on the last screen. Each has an entry
+in the browser's history (`sheetHistory.ts`), so the phone's edge swipe and Android's button do the same.
+A field with the cursor in it has none: the phone's own Back closes the keyboard, and the next one saves the
+words or asks. Going to a listing replaces the address, and so does *Edit*, which writes the image into it
+first. Out of a sheet or a large image either would replace the sheet's entry instead of the page's, so they
+wait until that is gone (`onPageEntry`). After the editor's way back, Back leaves for the batch page.
 
 ### Existing parts it uses
 
