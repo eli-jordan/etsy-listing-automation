@@ -27,7 +27,7 @@ from tests.support.batch_review_phone import (
     see_every_image,
     stands_still,
 )
-from tests.support.browser import centre, drag, is_phone
+from tests.support.browser import centre, drag, eventually, is_phone
 from tests.support.builders import edit_listing, listing_file, offline_context
 from tests.support.mobile import swipe
 from tests.support.workspace_files import read_workspace_yaml
@@ -113,7 +113,12 @@ def _at(page: Page, batch_page: str, batch: Batch, place: int) -> str:
     page.get_by_role("link", name=re.compile("^Review")).wait_for()
     here = f"{batch_page}/review/{batch.rows[place].id}"
     page.evaluate(
-        "to => { history.pushState(null, '', to); dispatchEvent(new PopStateEvent('popstate')) }",
+        # The router can't hold back a step to an entry without its `idx`.
+        """to => {
+          const { idx } = history.state;
+          history.pushState({ usr: null, key: 'opened', idx: idx + 1 }, '', to);
+          dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+        }""",
         here,
     )
     on_listing(page, batch.rows[place].name)
@@ -300,6 +305,66 @@ def test_a_listing_with_one_image_asks_only_for_words_that_do_not_fit(
         assert field["y"] >= _box(phone.locator("main header"))["y"]
         assert field["y"] + field["height"] <= _box(phone.locator("main footer"))["y"]
     expect(main_button(phone)).to_have_text("Approve and next")
+
+
+def _type_a_title_in_the_editor(page: Page) -> None:
+    page.get_by_role("link", name="Full editor").tap()
+    page.get_by_role("link", name=re.compile("^Listing details")).tap()
+    title = page.get_by_role("textbox", name="Title")
+    title.tap()
+    title.fill("Typed a moment ago")
+
+
+def _go_back_at_once(page: Page, way: str) -> None:
+    page.go_back()
+    back = page.get_by_role("button", name="Back to review")
+    back.wait_for()
+    if way == "Back to review":
+        back.tap()
+    else:
+        page.go_back()
+
+
+@pytest.mark.parametrize("way", ["Back to review", "the phone's Back"])
+@pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
+def test_what_was_typed_last_in_the_editor_is_saved_and_shows_in_the_review(
+    phone: Page, batch: Batch, batch_page: str, workspace_root: Path, way: str
+) -> None:
+    page = phone
+    name = batch.rows[WAITS].name
+    here = _at(page, batch_page, batch, WAITS)
+    _type_a_title_in_the_editor(page)
+    _go_back_at_once(page, way)
+
+    on_listing(page, name)
+    assert page.get_by_role("textbox", name="Title").input_value() == "Typed a moment ago"
+    expect(page).to_have_url(re.compile(re.escape(here)))
+    saved = read_workspace_yaml(listing_file(workspace_root, name))
+    assert saved["etsy"]["title"] == "Typed a moment ago"
+
+
+@pytest.mark.parametrize("way", ["Back to review", "the phone's Back"])
+def test_the_editor_stays_until_what_was_typed_last_is_saved(
+    phone: Page, batch: Batch, batch_page: str, way: str
+) -> None:
+    page = phone
+    _at(page, batch_page, batch, WAITS)
+    held: list[Route] = []
+
+    def hold_saves(route: Route) -> None:
+        if route.request.method == "PATCH":
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route(f"**/api/listings/{batch.rows[WAITS].name}", hold_saves)
+    _type_a_title_in_the_editor(page)
+    _go_back_at_once(page, way)
+    eventually(page, lambda: len(held) == 1, "the save")
+    page.wait_for_timeout(300)
+    expect(page.get_by_role("button", name="Back to review")).to_be_visible()
+    held[0].continue_()
+    on_listing(page, batch.rows[WAITS].name)
 
 
 @pytest.mark.parametrize("closes", ["Done", "beside"])

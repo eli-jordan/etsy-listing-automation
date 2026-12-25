@@ -12,17 +12,20 @@ import { showAnswer } from "../../shell/query";
 import type { ListingDetail } from "../../types";
 import { type ReviewPlace, reviewUrl } from "./wayBack";
 
-/** A listing of the review as the editor saved it, as far as its pictures go: the review reads the
- * rest again, and what it has until then never shows a picture from before. */
+/** A listing of the review as the editor saved it, as far as its words and pictures go: the review
+ * reads the rest again, and what it has until then never shows those from before. */
 function edited(
   before: ReviewListing,
-  { name, media, picture_versions: versions }: ListingDetail,
+  { name, etsy, media, picture_versions: versions }: ListingDetail,
 ): ReviewListing {
   const isChanged = (id: string) =>
     JSON.stringify(versions[id]) !== JSON.stringify(before.picture_versions[id]);
   return {
     ...before,
     name,
+    title: etsy.title,
+    lead: etsy.description.lead,
+    tags: etsy.tags,
     picture_versions: versions,
     images: before.images.flatMap((image) => {
       if (typeof image.entry === "string") return image;

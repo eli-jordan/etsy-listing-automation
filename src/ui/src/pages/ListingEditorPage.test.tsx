@@ -510,7 +510,7 @@ describe("ListingEditorPage", () => {
       expect(await screen.findByText("review at /batches/b1/review")).toBeInTheDocument();
     });
 
-    it("hands the review what it saved, so it never shows the picture from before", async () => {
+    it("hands the review what it saved, so it never shows what was there before", async () => {
       const versions = (scene: string) => ({ "tee-black": { scene, layered: null } });
       const black = { id: "tee-black", template: "tee", colour: "black" };
       const media = [black];
@@ -527,7 +527,16 @@ describe("ListingEditorPage", () => {
       queryClient.setQueryData(queryKey, review([moth, fern]));
       await openListing({ media, picture_versions: versions("before") }, AT);
       fakeListings().patchListing.mockResolvedValue(
-        detail({ media, picture_versions: versions("after") }),
+        detail({
+          media,
+          picture_versions: versions("after"),
+          etsy: {
+            ...detail().etsy,
+            title: "Mine",
+            tags: ["a new one"],
+            description: { ...detail().etsy.description, lead: "Written now." },
+          },
+        }),
       );
       await editTitle();
       fireEvent.click(await back());
@@ -535,6 +544,9 @@ describe("ListingEditorPage", () => {
       expect(queryClient.getQueryData<BatchReview>(queryKey)?.listings).toEqual([
         {
           ...moth,
+          title: "Mine",
+          lead: "Written now.",
+          tags: ["a new one"],
           images: [photo("tee-black")],
           flags: [{ image: "tee-black", changed: true }],
           picture_versions: versions("after"),
