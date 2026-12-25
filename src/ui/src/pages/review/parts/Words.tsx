@@ -36,6 +36,7 @@ function Edge({ why, onPutBack }: { why: string | null; onPutBack: () => void })
   if (why === null)
     return (
       <span
+        data-keys
         className={`pointer-events-none border-accent whitespace-nowrap text-ink-muted ${PILL}`}
       >
         Enter saves, Esc cancels
@@ -136,11 +137,12 @@ function Word({
   const why = draft?.why ?? null;
   const isOpen = draft !== undefined;
   const { isWrong, ring, count } = lookOf(field, value, draft);
-  // No lower than the page's own end. What is more scrolls in the field.
+  // No lower than the end of what holds it, where that is a place that stays. What is more scrolls
+  // in the field.
   const fit = useCallback(
     (element: HTMLTextAreaElement | null) => {
       if (!element || !isOpen) return;
-      const end = element.closest("section")?.getBoundingClientRect().bottom ?? 0;
+      const end = element.closest("[data-ends-words]")?.getBoundingClientRect().bottom ?? 0;
       const room = end - element.getBoundingClientRect().top - 14;
       if (room > 0) element.style.maxHeight = `${Math.round(room)}px`;
       return () => void element.style.removeProperty("max-height");
@@ -169,6 +171,7 @@ function Word({
           data-field={field}
           aria-label={name}
           aria-invalid={isWrong || undefined}
+          enterKeyHint="done"
           // "Comfort Colors" is in every title, and a dictionary marks it each time.
           spellCheck={!isTitle}
           value={value}

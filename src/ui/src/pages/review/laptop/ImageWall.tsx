@@ -95,7 +95,7 @@ export function ImageWall({
       isFirst={image === first}
       now={image === now}
       side={image.kind === "colour" ? sizes.colour : sizes.photo}
-      zoomed={zoomed}
+      near={zoomed ? "close" : null}
       sharpen={sharpen}
       onLook={onLook}
       onFlag={onFlag}

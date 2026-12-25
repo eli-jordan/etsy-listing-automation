@@ -24,6 +24,14 @@ export interface Zoom {
 const PRINT_FILLS = 52;
 const CLOSEST = 2.1;
 
+/** How near a print is brought. Half way in is for pictures that differ in the shirt's colour alone:
+ * what is left to see on them is how the print reads. */
+export type Near = "close" | "half";
+const NEAR: Record<Near, { fills: number; most: number }> = {
+  close: { fills: PRINT_FILLS, most: CLOSEST },
+  half: { fills: 45, most: 1.7 },
+};
+
 /** `shape`: the photo's width over its height. */
 export function roomOf(shape: number, fit: Fit): Room {
   if (fit === "own") return { across: 1, down: 1 };
@@ -32,8 +40,13 @@ export function roomOf(shape: number, fit: Fit): Room {
 }
 
 /** Brings the middle of the print to the middle of its place, as far as the photo's edge lets it. */
-export function zoomTo({ x, y, width }: PrintSpot, { across, down }: Room): Zoom {
-  const scale = Math.min(CLOSEST, Math.max(1, PRINT_FILLS / (width * across)));
+export function zoomTo(
+  { x, y, width }: PrintSpot,
+  { across, down }: Room,
+  near: Near = "close",
+): Zoom {
+  const { fills, most: closest } = NEAR[near];
+  const scale = Math.min(closest, Math.max(1, fills / (width * across)));
   const shift = (spot: number, share: number) => {
     const most = Math.max(0, (share * scale - 1) / 2);
     const wanted = (0.5 - spot / 100) * share * scale;

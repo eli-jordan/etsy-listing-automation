@@ -7,6 +7,7 @@ import { useEditorLinks } from "../editorUrls";
 import { type Arranged, arranged } from "../images";
 import { Board, newBoard } from "../pictureBoard";
 import { LargeView } from "../parts/LargeView";
+import { NoImages } from "../parts/NoImages";
 import { Words } from "../parts/Words";
 import { canFlag, hasFlag } from "../reviewRules";
 import { useAhead } from "../useAhead";
@@ -22,20 +23,6 @@ import { Header } from "./Header";
 import { ImageWall } from "./ImageWall";
 import { SCREEN, styleOf } from "./look";
 import { TagsButton } from "./TagsButton";
-
-/** What stands at the left for a listing without images: one whose file can't be read says why. */
-function NoImages({ blocked }: Pick<ReviewListing, "blocked">) {
-  return (
-    <div className="mb-[12px] flex aspect-square w-(--picture) flex-col items-center justify-center gap-[8px] rounded-[10px] bg-surface p-[24px] text-center text-ink-muted">
-      <b className="text-text">No images yet</b>
-      {blocked.map(({ part, where, message }) => (
-        <span key={`${part} ${where} ${message}`} className="text-md">
-          {message}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 /** The image being looked at, over the title and the lead. */
 function Left({
@@ -63,6 +50,7 @@ function Left({
   return (
     <section
       aria-label="First image, title and lead"
+      data-ends-words
       className="row-span-2 -mt-[4px] -mr-[4px] -ml-[14px] overflow-x-hidden overflow-y-auto pt-[4px] pr-[4px] pl-[14px] [scrollbar-width:none]"
     >
       {now ? (
@@ -79,7 +67,10 @@ function Left({
           onFlag={onFlag}
         />
       ) : (
-        <NoImages blocked={listing.blocked} />
+        <NoImages
+          blocked={listing.blocked}
+          className="mb-[12px] aspect-square w-(--picture) rounded-[10px]"
+        />
       )}
       <Words listing={listing} wording={wording} />
     </section>

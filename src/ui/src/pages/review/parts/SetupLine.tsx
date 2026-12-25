@@ -70,6 +70,12 @@ const PRESSED =
 /** As wide as its words alone, so what is beside it stays where it is. */
 const AGAIN = `${PRESSED} -mx-[8px] bg-transparent px-[8px] text-[color:inherit] hover:[background:var(--color-neutral-200)]`;
 
+const IN_LINE =
+  "mt-[2px] flex h-[1.4em] items-center gap-[14px] text-md max-[1360px]:gap-[8px] max-[1360px]:text-sm";
+/** Its lines stand too close for a finger, so what is pressed reaches past its own. */
+const STACKED =
+  "grid justify-items-start gap-[3px] text-md [&>li]:max-w-full [&_button]:relative [&_button]:after:absolute [&_button]:after:-inset-y-[11px] [&_button]:after:inset-x-0 [&_button]:after:content-['']";
+
 /** What a listing is made with. When it doesn't fit, the garment and the description are cut
  * and the price stays whole. A part that isn't the batch's points at the question about it, and one
  * the seller has settled asks again. */
@@ -78,12 +84,15 @@ export function SetupLine({
   canAsk,
   onAsk,
   onPoint,
+  stacked = false,
 }: {
   setup: readonly ReviewSetupLine[];
   canAsk: (line: ReviewSetupLine) => boolean;
   onAsk: (line: ReviewSetupLine) => void;
   /** None while nothing is asked, as on an approved listing. */
   onPoint: (() => void) | null;
+  /** Each part has a line of its own. */
+  stacked?: boolean;
 }) {
   const pressOf = (line: ReviewSetupLine) => {
     if (line.state === "open") return onPoint && { onClick: onPoint, className: `${PRESSED} px-0` };
@@ -94,7 +103,7 @@ export function SetupLine({
   return (
     <ul
       aria-label="Made with"
-      className="m-0 mt-[2px] flex h-[1.4em] list-none items-center gap-[14px] p-0 text-md leading-[1.4] whitespace-nowrap max-[1360px]:gap-[8px] max-[1360px]:text-sm"
+      className={`m-0 list-none p-0 leading-[1.4] whitespace-nowrap ${stacked ? STACKED : IN_LINE}`}
     >
       {setup.map((line) => {
         const press = pressOf(line);

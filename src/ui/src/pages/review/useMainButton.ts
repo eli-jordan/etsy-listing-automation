@@ -22,6 +22,7 @@ export function useMainButton({
   pictures,
   more,
   covered,
+  instead,
   closed,
   saving,
   onApprove,
@@ -34,6 +35,8 @@ export function useMainButton({
   more: boolean;
   /** Something is open over the page. */
   covered: boolean;
+  /** Another button in its place, by a text of its own. */
+  instead: string;
   /** Changes when a key closes a field: a second one was meant for the field as well. */
   closed: number;
   /** The seller has gone on and the words they wrote aren't saved yet. */
@@ -56,7 +59,7 @@ export function useMainButton({
   const slowSave = useLasting(saving, SLOW_MS);
 
   const asks = applies.is === "asks" ? applies.line.part : "";
-  const { settle, once } = useSettled([listing.row, covered, asks, closed].join(" "));
+  const { settle, once } = useSettled([listing.row, covered, asks, instead, closed].join(" "));
   // Not when it turns from Approve to Next: F and then Enter is flag and go on.
   useLayoutEffect(() => {
     if (approves) settle();

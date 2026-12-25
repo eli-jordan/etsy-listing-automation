@@ -5,7 +5,8 @@ import { ErrorText } from "../../../components/ui/ErrorText";
 import { BatchRunStatus } from "../../batchDeploy/BatchDeployReviewedButton";
 import { AFTER } from "../useEnd";
 import type { useSend } from "../useSend";
-import { BOX, NEXT, WAITS } from "./look";
+import { NEXT, WAITS } from "../parts/buttons";
+import { BOX } from "./look";
 
 /** The right of the last screen's foot: *Send* in the main button's corner, or the batch's deploy
  * there while it runs, with what there is to say before it. */

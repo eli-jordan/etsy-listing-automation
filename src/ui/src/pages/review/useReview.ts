@@ -152,7 +152,12 @@ function run(id: string, write: Write): Promise<void> {
 
 /** The batch as the seller has it: what the server last said, seen through the presses it hasn't
  * answered. A refused one leaves nothing to put back. */
-export function useReview(id: string, served: BatchReview) {
+export function useReview(
+  id: string,
+  served: BatchReview,
+  /** The last approval can be taken back until `forgetLast`, and not for eight seconds. */
+  { keepsLast = false } = {},
+) {
   const waiting = useMutationState(
     {
       filters: { mutationKey: writesTo(id), status: "pending" },
@@ -175,10 +180,10 @@ export function useReview(id: string, served: BatchReview) {
   /** By `<row> <part>`, what was there before the batch's was put on it on this visit. */
   const [had, setHad] = useState<Readonly<Record<string, ReviewSetupLine>>>({});
   useEffect(() => {
-    if (!last) return;
+    if (!last || keepsLast) return;
     const timer = setTimeout(() => setLast(null), UNDO_MS);
     return () => clearTimeout(timer);
-  }, [last]);
+  }, [last, keepsLast]);
 
   const write = useCallback(
     ({ row, name }: ReviewListing, deed: Deed, expected: Change, send: Write["send"], of = "") => {
@@ -311,8 +316,9 @@ export function useReview(id: string, served: BatchReview) {
       },
       [served],
     ),
-    /** The listing approved within the last eight seconds, while it still is. */
+    /** The listing approved last, while it still is: for eight seconds unless `keepsLast`. */
     last: review.listings.find((listing) => listing.row === last?.row && listing.reviewed),
+    forgetLast: useCallback(() => setLast(null), []),
   };
 }
 

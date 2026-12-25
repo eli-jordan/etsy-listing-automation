@@ -1,4 +1,5 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { useEditorLinks } from "../editorUrls";
@@ -18,27 +19,39 @@ export function ImageTools({
   listing,
   image,
   onFlag,
+  pill = PILL,
+  onEdit,
 }: {
   listing: ReviewListing;
   image: ReviewImage;
   onFlag: (id: string) => void;
+  /** The look of each, without a colour. */
+  pill?: string;
+  /** Goes to the editor in its own way, given the address. */
+  onEdit?: (to: string) => void;
 }) {
   const editor = useEditorLinks(listing, image.id);
   if (!canFlag(image)) return null;
+  const to = image.editable ? editor.image : null;
+  const edit = (event: MouseEvent) => {
+    if (onEdit === undefined || to === null) return editor.remember();
+    event.preventDefault();
+    onEdit(to);
+  };
   return (
     <div className="flex flex-none gap-[6px]">
-      {image.editable && editor.image !== null && (
+      {to !== null && (
         <Link
-          to={editor.image}
-          onClick={editor.remember}
+          to={to}
+          onClick={edit}
           title="Edit this image"
-          className={`${PILL} ${PLAIN} no-underline hover:text-accent-600`}
+          className={`${pill} ${PLAIN} no-underline hover:text-accent-600`}
         >
           <PencilSimpleIcon weight="bold" className="flex-none" aria-hidden="true" />
           Edit
         </Link>
       )}
-      <Flag on={hasFlag(listing, image.id)} onFlag={() => onFlag(image.id)} className={PILL} />
+      <Flag on={hasFlag(listing, image.id)} onFlag={() => onFlag(image.id)} className={pill} />
     </div>
   );
 }
