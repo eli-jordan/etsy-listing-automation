@@ -114,10 +114,27 @@ function clipsCome() {
   onTestFinished(() => [src, context, load].forEach((mock) => mock.mockRestore()));
 }
 
+/** Settled already, for `then` too: a chain of promises as long as the pictures a page holds goes on
+ * after the `act` it began in, and what it changes last is outside it. */
+export const AT_ONCE = {
+  then(done: () => void) {
+    done();
+    return AT_ONCE;
+  },
+} as unknown as Promise<void>;
+
+/** Has every picture held off the page be decoded at once, unless the test has its own way. */
+function heldPicturesCome() {
+  if (vi.isMockFunction(HTMLImageElement.prototype.decode)) return;
+  const decode = vi.spyOn(HTMLImageElement.prototype, "decode").mockReturnValue(AT_ONCE);
+  onTestFinished(() => decode.mockRestore());
+}
+
 /** Serves the review of `listings` and takes its writes as the server does: an approval clears the
  * flags, and a flag the approval. `listings()` is what the server has now. */
 export function serveBatch(listings: ReviewListing[]) {
   clipsCome();
+  heldPicturesCome();
   let now = listings;
   function change(row: string | undefined, over: (listing: ReviewListing) => ReviewListing) {
     now = now.map((listing) => (listing.row === row ? over(listing) : listing));

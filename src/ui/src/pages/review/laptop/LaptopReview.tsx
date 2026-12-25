@@ -6,10 +6,11 @@ import { words } from "../../../words";
 import { editorUrl } from "../../batches/rowKinds";
 import { type Arranged, arranged } from "../images";
 import { Board, newBoard } from "../pictureBoard";
+import { LargeView } from "../parts/LargeView";
 import { Words } from "../parts/Words";
-import { hasFlag } from "../reviewRules";
+import { canFlag, hasFlag } from "../reviewRules";
 import { useAhead } from "../useAhead";
-import { keepEnterFree, useKeys } from "../useKeys";
+import { keepEnterFree, type Keys, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
 import type { Reviewing } from "../useReview";
 import { GAP, isLong, LONG_STEP, NAME, useWall, type Wall } from "../useWall";
@@ -67,6 +68,8 @@ function Left({
   look: { now, lookAt, step },
   zoomed,
   side,
+  covered,
+  onLarge,
   onFlag,
 }: {
   listing: ReviewListing;
@@ -74,7 +77,10 @@ function Left({
   look: ReturnType<typeof useLook>;
   zoomed: boolean;
   side: number;
-  onFlag: (() => void) | null;
+  /** The image is open large. */
+  covered: boolean;
+  onLarge: () => void;
+  onFlag: (id: string) => void;
 }) {
   return (
     <section
@@ -88,6 +94,8 @@ function Left({
           first={first}
           zoomed={zoomed}
           side={side}
+          covered={covered}
+          onLarge={onLarge}
           onFirst={() => lookAt(null)}
           onStep={shown.length > 1 ? step : null}
           onFlag={onFlag}
@@ -134,7 +142,7 @@ export function LaptopReview({
   const { review } = reviewing;
   const { listings } = review;
   const [board] = useState(newBoard);
-  const [covered, setCovered] = useState(false);
+  const [cover, setCover] = useState<{ row: string; is: "batch" | "large" } | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const { ref, sizes } = useWall(listings);
   const images = arranged(listing);
@@ -151,25 +159,30 @@ export function LaptopReview({
   const onZoom = images.shown.some(({ print }) => print) ? toggle : null;
 
   const flag = (id: string) => reviewing.flag(listing, id, !hasFlag(listing, id));
-  // One every listing has is changed in the template, for all of them.
-  const flagNow = now && now.kind !== "shared" ? () => flag(now.id) : null;
+  // Going to another listing uncovers it, by the browser's Back too.
+  const open = cover?.row === listing.row ? cover.is : null;
+  const uncover = useCallback(() => setCover(null), []);
+  const showBatch = (on: boolean) => setCover(on ? { row: listing.row, is: "batch" } : null);
+  const showLarge = () => setCover({ row: listing.row, is: "large" });
   const choose = useCallback(
     (row: string) => {
-      setCovered(false);
+      uncover();
       onGo(row);
     },
-    [onGo],
+    [onGo, uncover],
   );
+  const covering: Record<"batch" | "large", Keys> = { batch: { "?": uncover }, large: {} };
   useKeys(
-    covered
-      ? { "?": () => setCovered(false) }
+    open
+      ? covering[open]
       : {
-          "?": () => setCovered(true),
+          "?": () => showBatch(true),
           j: () => go(1),
           k: () => go(-1),
           ArrowLeft: () => step(-1),
           ArrowRight: () => step(1),
-          ...(flagNow && { f: flagNow }),
+          ...(now && { " ": showLarge }),
+          ...(now && canFlag(now) && { f: () => flag(now.id) }),
           ...(onZoom && { z: onZoom }),
           ...(look.look && { Escape: () => lookAt(null) }),
         },
@@ -196,12 +209,12 @@ export function LaptopReview({
             listing={listing}
             batchUrl={batchUrl}
             onGo={choose}
-            open={covered}
-            onOpen={setCovered}
+            open={open === "batch"}
+            onOpen={showBatch}
           />
-          <Scrim on={covered} onClose={() => setCovered(false)} />
+          <Scrim on={open === "batch"} onClose={uncover} />
           <div
-            data-covered={covered || undefined}
+            data-covered={open !== null || undefined}
             className="grid min-h-0 flex-1 grid-cols-[var(--picture)_var(--wall)] grid-rows-[minmax(0,1fr)_var(--foot)] gap-x-(--between) px-(--edge)"
           >
             <Left
@@ -210,7 +223,9 @@ export function LaptopReview({
               look={look}
               zoomed={zoomed}
               side={sizes.picture}
-              onFlag={flagNow}
+              covered={open === "large"}
+              onLarge={showLarge}
+              onFlag={flag}
             />
             <ImageWall
               key={listing.row}
@@ -222,6 +237,10 @@ export function LaptopReview({
               sharpen={sharpen}
               onZoom={onZoom}
               onLook={lookAt}
+              onLarge={(id) => {
+                lookAt(id);
+                showLarge();
+              }}
               onFlag={flag}
             />
             <footer className="sticky bottom-0 flex items-center gap-[16px] bg-bg text-md whitespace-nowrap max-[1360px]:gap-[12px]">
@@ -236,12 +255,24 @@ export function LaptopReview({
                 at={at}
                 listing={listing}
                 reviewing={reviewing}
-                covered={covered}
+                covered={open !== null}
                 onGo={onGo}
               />
             </footer>
           </div>
         </div>
+        {open === "large" && now && (
+          <LargeView
+            listing={listing}
+            image={now}
+            count={listings.length}
+            zoomed={zoomed}
+            onZoom={toggle}
+            onLook={lookAt}
+            onFlag={flag}
+            onClose={uncover}
+          />
+        )}
       </div>
     </Board>
   );

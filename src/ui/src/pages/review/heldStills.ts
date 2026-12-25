@@ -4,9 +4,14 @@ import { POSTER_TIME } from "../../hooks/useHoverPlay";
 /** The short side of a still, for a tile on a sharp screen. */
 const STILL = 480;
 
-/** A clip's frame half a second in, drawn once so the clip can be let go: a `<video>` keeps its
- * connection open for as long as it exists, and a browser gives a page six, so a few of them would
- * stop every picture behind them. */
+/** Has a `<video>` give its connection back, which it keeps open for as long as it exists. */
+export function letGo(clip: HTMLVideoElement) {
+  clip.removeAttribute("src");
+  clip.load();
+}
+
+/** A clip's frame half a second in, drawn once so the clip can be let go: a browser gives a page six
+ * connections, so a few clips would stop every picture behind them. */
 export class Still {
   /** What to show, once it is drawn. */
   canvas: HTMLCanvasElement | null = null;
@@ -36,8 +41,7 @@ export class Still {
   /** Ends the clip's load, if it is still on its way. */
   letGo() {
     this.settled.clear();
-    this.clip.removeAttribute("src");
-    this.clip.load();
+    letGo(this.clip);
   }
 
   private settle() {
@@ -47,15 +51,23 @@ export class Still {
   }
 }
 
-function drawn(clip: HTMLVideoElement): HTMLCanvasElement {
+function drawing(of: CanvasImageSource, width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  const { videoWidth: width, videoHeight: height } = clip;
-  const scale = Math.min(1, STILL / Math.min(width, height));
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  canvas.getContext("2d")?.drawImage(clip, 0, 0, canvas.width, canvas.height);
+  canvas.width = Math.round(width);
+  canvas.height = Math.round(height);
+  canvas.getContext("2d")?.drawImage(of, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
+
+function drawn(clip: HTMLVideoElement): HTMLCanvasElement {
+  const { videoWidth: width, videoHeight: height } = clip;
+  const scale = Math.min(1, STILL / Math.min(width, height));
+  return drawing(clip, width * scale, height * scale);
+}
+
+/** `still` itself, or another like it when the page shows it already: an element has one place. */
+export const toShow = (still: HTMLCanvasElement) =>
+  still.isConnected ? drawing(still, still.width, still.height) : still;
 
 /** By the clip's address. The server has a clip checked again on every load, so the wall shows the
  * still that was drawn ahead. */

@@ -48,7 +48,8 @@ The PRs stack in this order.
 | 4a | The rules of a batch review, and what it holds while it is decided | standard |
 | 4b | Approve a listing of a batch and go on, by button or Enter | standard |
 | 4c | Flag an image that is wrong, and see the whole batch | standard |
-| 5 | Looking closer: zoom and the large view | standard |
+| 5a | Zoom every print of a listing at once | standard |
+| 5b | A listing's video plays, and an image opens as large as the window | standard |
 | 6 | Title, lead, tags and the setup question | standard |
 | 7 | Edit an image and come back | standard |
 | 8 | The last screen, Send, and Review on the batch page | standard |
@@ -234,6 +235,10 @@ Exit when:
 - R1 and R3 pass. G1, G2 and G3 pass.
 
 ### PR 5 — Looking closer: zoom and the large view
+
+Split for size into two PRs. **5a** has *Zoom all prints* and Z on the wall and the first image, the next
+picture size, the listing's images held so that one pressed on the wall shows large at once, and R4. **5b**
+has the video, and the large view with its keys. Between them they cover everything below.
 
 Spec: *Images*. Interactions: *The large view*, *The first image and the wall* (zoom, video). Technical
 design: *Pictures ready before they are asked for* (sizes). Mockups: `laptop-prints-zoomed`,

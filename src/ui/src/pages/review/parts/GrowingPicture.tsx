@@ -26,6 +26,7 @@ export function GrowingPicture({
   standIn,
   print,
   larger,
+  onShape,
 }: {
   picture: Picture;
   watch: Ref<HTMLImageElement>;
@@ -40,6 +41,8 @@ export function GrowingPicture({
   /** The address of the next size, the size `picture` has, and the longer side of the place in CSS
    * pixels. */
   larger: { url: string; from: "tile" | "editor"; side: number } | null;
+  /** Is told its width over its height. */
+  onShape?: (shape: number) => void;
 }) {
   const box = useRef<HTMLSpanElement>(null);
   const [come, setCome] = useState<string | null>(null);
@@ -47,9 +50,12 @@ export function GrowingPicture({
   // A picture the page has already is measured before the first frame it is in.
   const measure = () => {
     const pictures = [...(box.current?.querySelectorAll("img") ?? [])];
-    setShape((was) => shapeOf(pictures.find((each) => shapeOf(each) !== null)) ?? was);
+    const found = shapeOf(pictures.find((each) => shapeOf(each) !== null));
+    if (found === null) return;
+    setShape(found);
+    onShape?.(found);
   };
-  useLayoutEffect(measure, [picture.key]);
+  useLayoutEffect(measure, [picture.key, onShape]);
 
   const room = roomOf(shape, fit);
   const zoom = print && zoomTo(print, room);

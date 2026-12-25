@@ -1,16 +1,19 @@
 import { useContext, useEffectEvent, useLayoutEffect, useRef } from "react";
-import { forgetStill, stillOf } from "../heldStills";
+import { forgetStill, stillOf, toShow } from "../heldStills";
 import { Board } from "../pictureBoard";
+import type { Pictures } from "../reviewRules";
 
 /** A clip's still, there at once when it was drawn ahead. */
 export function ClipStill({
   url,
   place,
+  fit = "cover",
   onError,
 }: {
   url: string;
-  /** What the picture board calls the tile it is in. */
-  place: string;
+  /** What the picture board calls the tile it is in; `null` where nobody waits for it. */
+  place: string | null;
+  fit?: "cover" | "contain";
   onError: () => void;
 }) {
   const board = useContext(Board);
@@ -18,27 +21,28 @@ export function ClipStill({
   const failed = useEffectEvent(onError);
   useLayoutEffect(() => {
     const still = stillOf(url);
+    const say = (state: Pictures | null) => place !== null && board.set(place, state);
     const show = () => {
-      board.set(place, still.canvas ? "loaded" : "failed");
-      if (still.canvas) return box.current?.replaceChildren(still.canvas);
+      say(still.canvas ? "loaded" : "failed");
+      if (still.canvas) return box.current?.replaceChildren(toShow(still.canvas));
       forgetStill(url);
       failed();
     };
     let stop = () => {};
     if (still.canvas) show();
     else {
-      board.set(place, "loading");
+      say("loading");
       stop = still.whenSettled(show);
     }
     return () => {
       stop();
-      board.set(place, null);
+      say(null);
     };
   }, [board, place, url]);
   return (
     <span
       ref={box}
-      className="block size-full [&>canvas]:block [&>canvas]:size-full [&>canvas]:object-cover"
+      className={`block size-full [&>canvas]:block [&>canvas]:size-full ${fit === "cover" ? "[&>canvas]:object-cover" : "[&>canvas]:object-contain"}`}
     />
   );
 }

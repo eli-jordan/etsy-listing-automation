@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { image, picturesCome, reviewListing } from "../../test/review";
+import { AT_ONCE, image, passes, picturesCome, reviewListing } from "../../test/review";
 import { openReview, press } from "../../test/reviewPage";
 
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
@@ -108,7 +108,7 @@ describe("a picture drawn larger than its pixels", () => {
       this: HTMLImageElement,
     ) {
       const isWhole = /scene-preview\?(?!.*scale=)/.test(this.src);
-      return isWhole ? new Promise((done) => come.push(done)) : Promise.resolve();
+      return isWhole ? new Promise((done) => come.push(done)) : AT_ONCE;
     });
   });
   afterEach(() => {
@@ -124,6 +124,7 @@ describe("a picture drawn larger than its pixels", () => {
     expect(screen.getByRole("button", { name: "Approve and next" })).not.toHaveAttribute(
       "aria-disabled",
     );
+    await passes(160);
     await act(async () => come.forEach((done) => done()));
     expect(sizesIn(left())).toEqual(["editor", "full"]);
     expect(screen.getByRole("button", { name: "Approve and next" })).not.toHaveAttribute(
@@ -131,6 +132,19 @@ describe("a picture drawn larger than its pixels", () => {
     );
     press("z");
     expect(sizesIn(left())).toEqual(["editor"]);
+  });
+
+  it("changes in the large view without a zoom, but not on an image passed by", async () => {
+    await openReview(printed("moth", "rain"));
+    press(" ");
+    press("ArrowRight");
+    await passes(50);
+    press("ArrowLeft");
+    await passes(160);
+    expect(come).toHaveLength(1);
+    await act(async () => come.forEach((done) => done()));
+    const picture = screen.getByRole("dialog").querySelector("[style*='--shape']");
+    expect(sizesIn(picture as HTMLElement)).toEqual(["tile", "editor", "full"]);
   });
 
   it("changes on the wall once the listings beside this one are ready", async () => {
@@ -143,5 +157,60 @@ describe("a picture drawn larger than its pixels", () => {
     expect(sizesIn(wall().getByRole("button", { name: "Look at Folded, Crimson" }))).toEqual([
       "tile",
     ]);
+  });
+});
+
+describe("a video at the left", () => {
+  const clip = () => within(left()).getByLabelText<HTMLVideoElement>("Clip");
+  const look = () => fireEvent.click(wall().getByRole("button", { name: "Look at Clip" }));
+
+  it("plays muted and over again, with the browser's controls, over its still", async () => {
+    await openReview(two());
+    look();
+    expect(clip()).toMatchObject({ muted: true, loop: true, autoplay: true, controls: true });
+    expect(left().querySelector("canvas")).not.toBeNull();
+    const tile = wall().getByRole("button", { name: "Look at Clip" });
+    expect(tile.querySelector("canvas")).not.toBeNull();
+  });
+
+  it("waits to be played for someone who asks for reduced motion", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("reduced-motion"),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await openReview(two());
+    look();
+    expect(clip().autoplay).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["another image", () => press("ArrowRight")],
+    ["another listing", () => press("j")],
+  ])("gives its connection back for %s", async (_, go) => {
+    await openReview(two());
+    look();
+    const playing = clip();
+    go();
+    expect(document.querySelector("video")).toBeNull();
+    expect(playing).not.toHaveAttribute("src");
+  });
+
+  it("keeps the keys pressed on its controls", async () => {
+    await openReview(two());
+    look();
+    fireEvent.keyDown(clip(), { key: "ArrowRight" });
+    fireEvent.keyDown(clip(), { key: "j" });
+    expect(clip()).toBeInTheDocument();
+  });
+
+  it("gives the keys back after a click on it", async () => {
+    await openReview(two());
+    look();
+    clip().tabIndex = 0;
+    clip().focus();
+    fireEvent.pointerUp(clip());
+    expect(clip()).not.toHaveFocus();
   });
 });

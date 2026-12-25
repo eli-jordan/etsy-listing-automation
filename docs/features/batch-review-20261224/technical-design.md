@@ -244,7 +244,8 @@ size once that has loaded: a zoomed tile to `editor`, a zoomed first image and t
 picture on screen stays until then, so nothing goes blank. The first image isn't changed before it is zoomed,
 also where a sharp screen draws it a little over that, because every listing would then cost a full picture.
 Larger ones load off the page (`useSharper.ts`), so neither the main button nor what is held ahead waits for
-them, and the wall asks for its own only once the listings beside this one are ready.
+them, and the wall asks for its own only once the listings beside this one are ready. They are asked for after
+150 ms, so holding an arrow in the large view asks for none on the way.
 
 Where a zoomed print goes is worked out in `printZoom.ts` from `print` and the photo's shape, which the
 picture itself gives once it has loaded.
@@ -287,6 +288,8 @@ and one more for what the buyer simulator's pages share.
 | `reviewRules.ts` | pure: waiting and set aside, next, the main button's case, the counts, the last screen's cards, the sentences |
 | `useWall.ts` | the layout's sizes, for the whole batch at once |
 | `useAhead.ts`, `sceneCheck.ts`, `heldStills.ts` | the pictures and the clips' stills kept ready |
+| `useZoom.ts`, `useSharper.ts`, `printZoom.ts` | prints close up, and larger pictures for them |
+| `useCover.ts` | the focus and Esc of what is open over the page |
 | `useLook.ts` | the image at the left, and its place in the address |
 | `useKeys.ts` | the keys, given as a map from key to what it does |
 | `laptop/`, `phone/` | the two layouts |
@@ -310,6 +313,12 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
   also read every five seconds, as the batch page does. A read never replaces a word being typed.
 - What only this visit knows: the image at the left, zoom, what was seen on a phone, a flag just
   taken off, and the last approval for *Undo*.
+
+**What covers the page** (the whole batch, the large view) is one state in the layout, for the listing it was
+opened on, so another listing uncovers the page. The page gives up its keys meanwhile and the main button
+waits 450 ms again after it. The large view (`parts/LargeView.tsx`) has keys of its own and is given its
+listing and image, so the last screen can open it too. A video plays there and is a still at the left
+meanwhile: only one exists at a time.
 
 ### Layout
 

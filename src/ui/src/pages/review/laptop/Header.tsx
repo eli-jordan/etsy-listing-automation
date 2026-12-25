@@ -25,7 +25,8 @@ function Count({
       type="button"
       aria-expanded={open}
       title="See the whole batch, and the keys (?)"
-      onClick={() => onOpen(!open)}
+      // The second click of a double click may have been meant for what lay over it.
+      onClick={(event) => event.detail < 2 && onOpen(!open)}
       className="-mr-[10px] flex flex-none cursor-pointer items-center gap-[9px] rounded-[10px] border-0 bg-transparent px-[10px] py-[6px] text-ink-muted [font:400_var(--text-md)/1.3_var(--font-body)] hover:[background:var(--color-neutral-200)] aria-expanded:[background:var(--color-neutral-200)] max-[1360px]:gap-[6px] max-[1360px]:[font-size:var(--text-sm)]"
     >
       <span className="grid min-h-[calc(2.6em+1px)] w-[12.1em] content-start gap-[1px] text-right">
