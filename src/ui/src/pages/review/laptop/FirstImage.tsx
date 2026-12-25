@@ -1,29 +1,42 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
-import type { ReactNode } from "react";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
 import { prefersReducedMotion } from "../../../phone/motion";
 import { called, describe } from "../images";
-import { useOnBoard } from "../pictureBoard";
+import { FIRST, useOnBoard } from "../pictureBoard";
+import { hasFlag } from "../reviewRules";
 import { useSceneChecked } from "../sceneCheck";
+import { Flag } from "../parts/Flag";
 import { Key } from "../parts/Key";
 import { Trouble } from "../parts/Trouble";
 import { usePicture } from "../parts/usePicture";
 
-const FLOATS =
-  "bg-[rgb(255_254_251/94%)] [box-shadow:0_1px_3px_rgb(32_30_29/14%)] border-0 text-text";
-const PILL = `${FLOATS} inline-flex max-w-full min-h-[30px] items-center gap-[6px] rounded-pill px-[11px] py-[3px] whitespace-nowrap [font:600_var(--text-md)/1.3_var(--font-body)]`;
-const ROUND = `${FLOATS} grid size-[34px] cursor-pointer place-items-center rounded-[50%] p-0 text-[14px] hover:text-accent-600`;
+const FLOATS = "[box-shadow:0_1px_3px_rgb(32_30_29/14%)] border-0";
+const PLAIN = "bg-[rgb(255_254_251/94%)] text-text";
+const SHAPE = `${FLOATS} inline-flex min-h-[30px] items-center gap-[6px] rounded-pill px-[11px] py-[3px] whitespace-nowrap [font:600_var(--text-md)/1.3_var(--font-body)]`;
+const PILL = `${SHAPE} ${PLAIN} min-w-0`;
+const ROUND = `${FLOATS} ${PLAIN} grid size-[34px] cursor-pointer place-items-center rounded-[50%] p-0 text-[14px] hover:text-accent-600`;
 
 /** The image being looked at, whole. A clip plays, muted. */
-function Shown({ listing, image }: { listing: ReviewListing; image: ReviewImage }) {
+function Shown({
+  listing,
+  image,
+  isFirst,
+}: {
+  listing: ReviewListing;
+  image: ReviewImage;
+  isFirst: boolean;
+}) {
   const isVideo = image.kind === "video";
   const url = galleryPicture(listing, image.entry, { size: "editor" });
   const picture = usePicture(useSceneChecked(url));
   // What every listing has isn't what this one waits for.
-  const watch = useOnBoard(image.kind === "shared" ? null : "left", picture, image.id);
+  const place = isFirst ? FIRST : "left";
+  // The first image is what the seller looks at first, so its small one on the wall won't do.
+  const small = isFirst ? "" : image.id;
+  const watch = useOnBoard(image.kind === "shared" ? null : place, picture, small);
   return (
     <>
       {isVideo ? (
@@ -65,7 +78,7 @@ export function FirstImage({
   first,
   onFirst,
   onStep,
-  children,
+  onFlag,
 }: {
   listing: ReviewListing;
   image: ReviewImage;
@@ -73,18 +86,20 @@ export function FirstImage({
   onFirst: () => void;
   /** None for a listing with one image. */
   onStep: ((by: 1 | -1) => void) | null;
-  children?: ReactNode;
+  /** None for an image every listing has. */
+  onFlag: (() => void) | null;
 }) {
   const name = called(image, first);
+  const isFirst = image.id === first?.id;
   return (
     <div
       role="group"
       aria-label="The image"
       className="relative mb-[12px] aspect-square w-(--picture) overflow-hidden rounded-[10px] bg-surface [&>img]:block [&>img]:size-full [&>img]:object-contain [&>video]:block [&>video]:size-full [&>video]:object-contain"
     >
-      <Shown listing={listing} image={image} />
+      <Shown listing={listing} image={image} isFirst={isFirst} />
       <div className="absolute inset-[12px_12px_auto] flex items-start justify-between gap-[10px]">
-        {image.id === first?.id ? (
+        {isFirst ? (
           <span className={PILL}>
             <span className="truncate">{name}</span>
           </span>
@@ -106,7 +121,9 @@ export function FirstImage({
             </span>
           </button>
         )}
-        {children}
+        {onFlag && (
+          <Flag on={hasFlag(listing, image.id)} onFlag={onFlag} className={`${SHAPE} flex-none`} />
+        )}
       </div>
       {onStep && (
         <div className="absolute bottom-[10px] left-[10px] flex gap-[6px]">

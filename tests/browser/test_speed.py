@@ -566,20 +566,34 @@ def review_wall(at: int) -> str:
     )
 
 
+FIRST_WAITING, ASKS = 3, 9
+"""The first three listings are approved, and the last one asks about its price."""
+
+
+def undecided(review: str, rows: list[str]) -> None:
+    """Takes back what the run before approved."""
+    row = review.replace("/batches/", "/api/batches/").removesuffix("/review") + "/rows"
+    for each in rows[FIRST_WAITING:ASKS]:
+        httpx.put(f"{row}/{each}/reviewed", json={"reviewed": False}).raise_for_status()
+
+
+@pytest.mark.parametrize("key", ["J", "Enter"])
 def test_going_to_the_next_listing_of_a_review(
-    browser_type, photo_review: tuple[str, list[str]], link: Link, report: SpeedReport
+    browser_type, photo_review: tuple[str, list[str]], link: Link, key: str, report: SpeedReport
 ) -> None:
     """Each listing is new to its browser, and is gone to once the one before has been open for
-    three seconds."""
+    three seconds. Enter approves the one it leaves."""
     review, rows = photo_review
     server, _, path = review.partition("/batches/")
+    start = 0 if key == "J" else FIRST_WAITING
 
     def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
-        timed.open(f"/batches/{path}/{rows[0]}", review_words(0))
-        for at in range(1, len(rows)):
+        undecided(review, rows)
+        timed.open(f"/batches/{path}/{rows[start]}", review_words(start))
+        for at in range(start + 1, len(rows)):
             timed.page.wait_for_timeout(OPEN_FOR_MS)
             before = timed.page.evaluate("timer.now()")
-            press = partial(timed.page.keyboard.press, "j")
+            press = partial(timed.page.keyboard.press, key)
             times = timed.press(press, words=review_words(at), wall=review_wall(at))
             timed.quiet()
             busy = timed.page.evaluate("from => timer.longestTask(from)", before)
@@ -593,13 +607,65 @@ def test_going_to_the_next_listing_of_a_review(
         return [step[mark] for step in steps]
 
     words = Limit(median=50, slowest=100) if link is LOCAL else Limit(median=100, slowest=200)
-    came = "Next listing, by J"
+    came = f"Next listing, by {key}"
     first, task = "first image, title and lead", "longest task, 0 when under 50 ms"
     report.record(
         Row("R1", f"{came}: {first}", took("words"), link.name, limit=words),
         Row("R2", f"{came}: its wall", took("wall"), link.name, limit=Limit(150, 300)),
         Row("R6", f"{came}: layout shift", took("shift"), link.name, unit="shift", limit=STEADY),
         Row("R7", f"{came}: {task}", took("busy"), link.name, limit=SMOOTH),
+    )
+
+
+def decided(at: int, sign: str, count: str, button: str) -> str:
+    """The listing in that place has the sign on the strip, and the count and the main button say
+    so."""
+    strip = "document.querySelectorAll('nav[aria-label=\"Listings in this batch\"] button')"
+    return (
+        f"{strip}[{at}].getAttribute('aria-label').endsWith(', {sign}')"
+        f" && document.querySelector('main button[aria-expanded]').textContent.includes('{count}')"
+        f" && document.querySelector('main footer .btn').textContent.startsWith('{button}')"
+    )
+
+
+def test_deciding_on_a_listing_of_a_review(
+    browser_type, photo_review: tuple[str, list[str]], link: Link, report: SpeedReport
+) -> None:
+    """The flag comes off again before the listing is approved."""
+    review, rows = photo_review
+    server, _, path = review.partition("/batches/")
+
+    def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
+        undecided(review, rows)
+        timed.open(f"/batches/{path}/{rows[FIRST_WAITING]}", review_words(FIRST_WAITING))
+        keys = timed.page.keyboard
+        # The one that asks has no main button to go by.
+        for at in range(FIRST_WAITING, ASKS - 1):
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            flag = timed.press(
+                partial(keys.press, "f"), flag=decided(at, "flagged", "1 flagged", "Next")
+            )
+            keys.press("f")
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            ticked = decided(at, "approved", f"{at + 1} of 10", "Approve")
+            yield flag | timed.press(partial(keys.press, "Enter"), approve=ticked)
+
+    steps: list[dict[str, float]] = []
+    while len(steps) < RUNS:
+        steps += timed_runs(browser_type, server, link, measure)
+
+    shown = "the button, the mark and the count"
+    report.record(
+        *(
+            Row(
+                "R3",
+                f"{name}: {shown}",
+                [step[mark] for step in steps],
+                link.name,
+                limit=Limit(median=50, slowest=100),
+            )
+            for name, mark in (("Approve", "approve"), ("Flag", "flag"))
+        )
     )
 
 

@@ -45,11 +45,13 @@ export function ImageWall({
   images: { first, photos, colours, shared, shown },
   now,
   onLook,
+  onFlag,
 }: {
   listing: ReviewListing;
   images: Arranged;
   now: ReviewImage | undefined;
   onLook: (id: string) => void;
+  onFlag: (id: string) => void;
 }) {
   const tile = (image: ReviewImage) => (
     <Tile
@@ -58,6 +60,7 @@ export function ImageWall({
       isFirst={image === first}
       now={image === now}
       onLook={onLook}
+      onFlag={onFlag}
     />
   );
   const empty = shown.length < 2;

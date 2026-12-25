@@ -100,17 +100,20 @@ describe("a listing", () => {
     expect(screen.getByText("The lead of moth")).toBeInTheDocument();
   });
 
-  it("has every other image on one wall, each colour under its name", async () => {
+  it("has every image on one wall, with the flag of each but the one at the left", async () => {
     await opened(three());
     const names = tiles()
       .getAllByRole("button")
       .map((tile) => tile.getAttribute("aria-label") ?? tile.textContent);
     expect(names).toEqual([
       "Look at Woman at a cafe, Ivory",
+      "Flag Woman at a cafe, Ivory",
       "Look at Clip",
+      "Flag Clip",
       "Size guide",
       "Look at Folded, Ivory",
       "Look at Folded, Crimson",
+      "Flag Folded, Crimson",
     ]);
     expect(tiles().getByRole("heading", { name: "2 colours" })).toBeInTheDocument();
     expect(tiles().getByText("Crimson")).toBeInTheDocument();

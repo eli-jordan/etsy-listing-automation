@@ -19,6 +19,10 @@ export type Case =
   | { is: "loading" }
   | { is: "ready" };
 
+/** Whether an image is flagged. One that has changed since isn't any more. */
+export const hasFlag = (listing: ReviewListing, image: string) =>
+  listing.flags.some((flag) => flag.image === image && !flag.changed);
+
 const isFlagged = (listing: ReviewListing) => listing.flags.some((flag) => !flag.changed);
 
 const openLines = (listing: ReviewListing) => listing.setup.filter(({ state }) => state === "open");

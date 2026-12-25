@@ -2,11 +2,16 @@ import { createContext, useCallback, useContext, useSyncExternalStore } from "re
 import type { Pictures } from "./reviewRules";
 import type { Picture } from "./parts/usePicture";
 
+/** The place of a listing's first image at its large size. */
+export const FIRST = "first";
+
 /** How the pictures the seller has to look at have come, by their place on the page. Kept outside
  * React's state, so one that arrives draws the main button again and not the whole page. */
 class PictureBoard {
   private readonly places = new Map<string, Pictures>();
   private readonly listeners = new Set<() => void>();
+  /** The address of the last large first image to come. */
+  private seen = "";
 
   readonly state = (): Pictures => {
     const all = [...this.places.values()];
@@ -21,6 +26,16 @@ class PictureBoard {
 
   has(place: string) {
     return this.places.get(place) === "loaded";
+  }
+
+  /** Nobody waits for a first image a second time when they go back to it. */
+  hasSeen(place: string, src: string) {
+    return place === FIRST && this.seen === src;
+  }
+
+  come(place: string, src: string) {
+    if (place === FIRST) this.seen = src;
+    this.set(place, "loaded");
   }
 
   set(place: string, state: Pictures | null) {
@@ -48,15 +63,16 @@ const isThere = (element: HTMLImageElement | HTMLVideoElement) =>
  * mockup without its layers isn't what buyers get, so it counts as failed. `place`: null for a
  * picture the seller needn't look at. `small`: where the same image is on the page at a smaller
  * size. Once that has come nobody waits for this one. */
-export function useOnBoard(place: string | null, { failed, plain }: Picture, small = "") {
+export function useOnBoard(place: string | null, { src, failed, plain }: Picture, small = "") {
   const board = useContext(Board);
   const wrong = failed || plain;
   return useCallback(
     (element: HTMLImageElement | HTMLVideoElement | null) => {
       if (element === null || place === null) return;
-      const come = () => board.set(place, wrong ? "failed" : "loaded");
+      const come = () => (wrong ? board.set(place, "failed") : board.come(place, src));
+      const isKnown = board.has(small) || board.hasSeen(place, src);
       if (wrong || isThere(element)) come();
-      else board.set(place, board.has(small) ? "loaded" : "loading");
+      else board.set(place, isKnown ? "loaded" : "loading");
       const event = element instanceof HTMLVideoElement ? "loadedmetadata" : "load";
       element.addEventListener(event, come);
       return () => {
@@ -64,6 +80,6 @@ export function useOnBoard(place: string | null, { failed, plain }: Picture, sma
         board.set(place, null);
       };
     },
-    [board, place, wrong, small],
+    [board, place, src, wrong, small],
   );
 }

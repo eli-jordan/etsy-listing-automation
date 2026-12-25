@@ -45,7 +45,9 @@ The PRs stack in this order.
 | 3a | Room for a page that takes the whole window, and the review's sizes | hard |
 | 3b | The review page on a laptop: every image, the title and the lead | hard |
 | 3c | The next listing ready before it is asked for | hard |
-| 4 | Approve, flag and go on | standard |
+| 4a | The rules of a batch review, and what it holds while it is decided | standard |
+| 4b | Approve a listing of a batch and go on, by button or Enter | standard |
+| 4c | Flag an image that is wrong, and see the whole batch | standard |
 | 5 | Looking closer: zoom and the large view | standard |
 | 6 | Title, lead, tags and the setup question | standard |
 | 7 | Edit an image and come back | standard |
@@ -193,6 +195,12 @@ Exit when:
 - R1, R2, R6, R7 and R8 pass. G1, G2 and G3 pass.
 
 ### PR 4 — Approve, flag and go on
+
+Split for size into three PRs. **4a** has `reviewRules.ts` and the writes, which nothing on the page uses
+yet. **4b** has the main button, Enter, the note and *Undo*, the 450 ms wait, and the listing Enter goes to
+held ahead. **4c** has the flags, the marks and what waits under the count, the whole batch with the list
+of keys, the tests in a browser, and the speed rows R1 by Enter and R3. Between them they cover everything
+below.
 
 Spec: *The main button*, *Flags*, *When something goes wrong*. Interactions: *The main button and what
 stands beside it*, *Keys*, *The header* (marks, whole batch). Technical design: *State*. Mockups:
