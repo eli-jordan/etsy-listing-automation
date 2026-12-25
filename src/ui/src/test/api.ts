@@ -31,6 +31,8 @@ export interface Taken {
   query: URLSearchParams;
   headers: Headers;
   cache: RequestCache;
+  /** The browser sends it even after the page has gone. */
+  keepalive: boolean;
   /** Aborts when the page gives up on the request, as an event stream's close does. */
   signal: AbortSignal;
   body: unknown;
@@ -95,6 +97,7 @@ function install() {
       query: url.searchParams,
       headers: request.headers,
       cache: request.cache,
+      keepalive: request.keepalive,
       signal: request.signal,
       body: undefined,
     };

@@ -322,6 +322,9 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
   layouts, and `leave` is the one way to another listing: it saves, waits for the answer, does what the
   press was for (an approval) and goes. A refusal puts the words back in the field and cancels that.
   While words are unsaved, closing the tab and leaving the review ask first (`useUnsavedWarning`).
+- A write can wait seconds for a connection behind slow pictures. All of them are sent with `keepalive`
+  (`api/batchReview.ts`), so the browser still sends one whose page is closed, reloaded or dropped by a
+  phone. A second press on the same listing waits for the first one's answer, and isn't out yet then.
 - The fields are always there, over the words and see-through until pressed, so the browser itself puts
   the cursor where the press was.
 - `meta.refresh: "page"` reads it again when the window comes back. While `drafting` is over zero it is

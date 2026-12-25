@@ -222,7 +222,8 @@ The review is laid out for an upright phone. Held sideways, it keeps that layout
 - **A press the server refuses** goes back to how it was, with the message beside the button. Going on
   to the next listing doesn't wait for the answer. If an approval fails after the seller has moved on,
   the message names the listing and offers to go back. Until the server has answered every press, the
-  browser asks before the page is closed or reloaded.
+  browser asks before the page is closed or reloaded. An iPhone doesn't ask, so a press is sent even
+  when the page goes right after it.
 - **Words that can't be saved** stay in the field with the reason. The review doesn't leave the
   listing until they are saved or put back.
 - **No connection.** What is on screen stays. Approve and Flag fail with a message and can be pressed
