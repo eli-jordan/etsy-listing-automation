@@ -5,11 +5,11 @@ import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { OVER_REVIEW } from "../../editor/wayBack";
 import { useEditorLinks } from "../editorUrls";
 import { canFlag, hasFlag } from "../reviewRules";
+import { RING_ON_PHOTO } from "./buttons";
 import { Flag } from "./Flag";
 
 /** The look of what lies on an image or beside it, without a colour. */
-export const PILL =
-  "inline-flex min-h-[30px] items-center gap-[6px] rounded-pill border-0 px-[11px] py-[3px] whitespace-nowrap [box-shadow:0_1px_3px_rgb(32_30_29/14%)] [font:600_var(--text-md)/1.3_var(--font-body)]";
+export const PILL = `${RING_ON_PHOTO} inline-flex min-h-[30px] items-center gap-[6px] rounded-pill border-0 px-[11px] py-[3px] whitespace-nowrap [box-shadow:0_1px_3px_rgb(32_30_29/14%)] [font:600_var(--text-md)/1.3_var(--font-body)]`;
 
 /** The same on the images' own cream. */
 export const PLAIN = "bg-[rgb(255_254_251/94%)] text-text";

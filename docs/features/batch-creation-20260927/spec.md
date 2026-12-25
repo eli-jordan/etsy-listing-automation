@@ -428,15 +428,16 @@ active run.
 
 ## Review workflow
 
-The persistent batch summary is the batch's only dedicated review surface. It
+The persistent batch summary shows how a batch stands, and
+[the review](../batch-review-20261224/spec.md) goes through it from listing to
+listing, to look at each and approve it. The summary opens the review and
 shows the final listing name, creation and AI status, validation or runtime
 error, proposal readiness/staleness, and the independent Reviewed flag for each
 row. It provides the relevant Resume, Retry, rename-batch, open-listing, and
 review-state actions.
 
 The ordinary listings table is unchanged: there is no batch filter, because the
-summary already lists and opens every listing in the batch. There is no separate
-next/previous batch review editor in the first version.
+summary already lists and opens every listing in the batch.
 
 Batches and unfinished staging sessions are reopened from a **Recent batches**
 table on the Listing templates page. Each row shows a status derived from its
@@ -448,11 +449,13 @@ progress. Complete does not require deploying, though a deploy marks its
 listing reviewed.
 
 **Mark reviewed** and **Mark needs review** are available from both the batch
-summary and listing editor. Reviewed is an explicit seller judgment:
+summary and listing editor. The review calls the same flag *Approved*. Reviewed is an explicit seller judgment:
 
 - opening a listing does not mark it reviewed;
 - accepting every proposal field does not mark it reviewed;
 - a later listing edit or regenerated proposal does not reset it;
+- only **Mark needs review**, and a flag on one of the listing's images in the
+  review, clear it;
 - a failed AI row may still be marked reviewed after manual completion or an
   intentional decision not to use AI;
 - a full apply of the listing marks it reviewed, since deploying it is that

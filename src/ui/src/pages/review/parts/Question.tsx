@@ -5,8 +5,10 @@ import { OVER_REVIEW } from "../../editor/wayBack";
 import { type Answer, answersOf, PART } from "../reviewRules";
 import { Key } from "./Key";
 
+/** Under the pointer it has a tint and no ring. The pointer rests here from the button before, and a
+ * ring is this page's sign for what is chosen. */
 const ANSWER =
-  "flex min-h-[44px] min-w-0 cursor-pointer items-center gap-[12px] rounded-[8px] border-0 py-[3px] pr-[10px] pl-[14px] text-left text-ink-muted no-underline [background:var(--color-neutral-100)] [box-shadow:var(--shadow-sm)] [font:400_var(--text-sm)/1.3_var(--font-body)] hover:[box-shadow:0_0_0_2px_var(--color-accent)] max-[1360px]:gap-[7px] max-[1360px]:pr-[8px] max-[1360px]:pl-[10px] max-[1360px]:[font-size:var(--text-xs)]";
+  "flex min-h-[44px] min-w-0 cursor-pointer items-center gap-[12px] rounded-[8px] border-0 py-[3px] pr-[10px] pl-[14px] text-left text-ink-muted no-underline [background:var(--color-neutral-100)] [box-shadow:var(--shadow-sm)] [font:400_var(--text-sm)/1.3_var(--font-body)] hover:[background:color-mix(in_srgb,var(--color-accent)_9%,var(--color-neutral-100))] max-[1360px]:gap-[7px] max-[1360px]:pr-[8px] max-[1360px]:pl-[10px] max-[1360px]:[font-size:var(--text-xs)]";
 
 /** In the page's foot the two answers stand beside the question, on a card under it. At a phone's
  * foot they are as high as the button they stand for. */

@@ -69,7 +69,7 @@ export function ListingThumb({
       aria-label={name}
       aria-current={now ? "true" : undefined}
       onClick={() => onGo(listing.row)}
-      className={`relative aspect-square cursor-pointer rounded-[8px] border-0 bg-surface p-0 hover:[&>img]:opacity-100 [&>img]:block [&>img]:size-full [&>img]:rounded-[8px] [&>img]:object-cover aria-[current]:[outline:3px_solid_var(--color-accent)] aria-[current]:[outline-offset:2px] ${className} ${listing.reviewed && !now ? "[&>img]:opacity-72" : ""}`}
+      className={`relative aspect-square cursor-pointer rounded-[8px] border-0 bg-surface p-0 hover:[&>img]:opacity-100 [&>img]:block [&>img]:size-full [&>img]:rounded-[8px] [&>img]:object-cover aria-[current]:[outline:3px_solid_var(--color-accent)] aria-[current]:[outline-offset:2px] aria-[current]:focus-visible:[outline-color:var(--color-text)] ${className} ${listing.reviewed && !now ? "[&>img]:opacity-72" : ""}`}
     >
       {url === null ? <EmptyThumb className="size-full rounded-[8px]" /> : <Thumb url={url} />}
       {mark && (

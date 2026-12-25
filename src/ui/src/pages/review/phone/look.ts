@@ -1,3 +1,5 @@
+import { RING_ON_PHOTO } from "../parts/buttons";
+
 /** As wide as a phone, or a column of it in a wider window. */
 export const COLUMN = "mx-auto w-full max-w-[600px]";
 
@@ -14,8 +16,7 @@ export const FOOT =
   "relative z-1 grid flex-none gap-[8px] px-[16px] pt-[8px] pb-[max(14px,env(safe-area-inset-bottom))] in-data-over-keyboard:pb-[8px] [background:var(--color-neutral-100)] [box-shadow:0_-4px_18px_rgb(64_35_16/8%)]";
 
 /** What lies on the first image, without a colour. */
-export const PILL =
-  "inline-flex min-h-[44px] items-center gap-[6px] rounded-pill border-0 px-[14px] py-[3px] whitespace-nowrap [box-shadow:0_1px_3px_rgb(32_30_29/14%)] [font:600_var(--text-md)/1.3_var(--font-body)]";
+export const PILL = `${RING_ON_PHOTO} inline-flex min-h-[44px] items-center gap-[6px] rounded-pill border-0 px-[14px] py-[3px] whitespace-nowrap [box-shadow:0_1px_3px_rgb(32_30_29/14%)] [font:600_var(--text-md)/1.3_var(--font-body)]`;
 
 /** Beside the button, and as high: the foot never grows, so nothing on the page is covered. */
 const BESIDE = "grid max-w-[128px] min-h-[52px] flex-none content-center";

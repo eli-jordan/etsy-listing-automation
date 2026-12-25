@@ -843,6 +843,10 @@ fieldset label {
 .shell--whole .shell__main > .alert {
   margin: 12px 12px 0;
 }
+/* Where the page has its own, once its code is there. */
+.shell--whole .shell__main > .loading-line {
+  margin: var(--space-6) var(--space-6) 0;
+}
 /* Small and in the left margin: such a page has its button bottom right, and on a phone its own
    header, without pins. */
 .shell--whole .sim-bubble {

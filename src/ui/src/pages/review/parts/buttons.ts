@@ -11,3 +11,10 @@ export const LOOK = {
   next: NEXT,
   write: `${WAITS} hover:[background:var(--color-neutral-300)]!`,
 };
+
+/** The focus ring's own ground, for a button on a photo, which can have any colour. */
+export const RING_ON_PHOTO = "focus-visible:[box-shadow:0_0_0_6px_var(--color-neutral-100)]";
+
+/** The same for a button that is the whole photo, whose ring lies inside it. */
+export const RING_IN_PHOTO =
+  "[outline-offset:-4px] focus-visible:[box-shadow:inset_0_0_0_6px_var(--color-neutral-100)]";

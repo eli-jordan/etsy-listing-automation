@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
 import { useEditorLinks } from "../editorUrls";
-import { type Arranged, arranged } from "../images";
+import { type Arranged, arranged, describe } from "../images";
 import { Board, newBoard } from "../pictureBoard";
 import { LargeView } from "../parts/LargeView";
 import { NoImages } from "../parts/NoImages";
@@ -13,6 +13,7 @@ import { canFlag, hasFlag } from "../reviewRules";
 import { useAhead } from "../useAhead";
 import { keepEnterFree, type Keys, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
+import { useNextWait } from "../useNextWait";
 import { useOpening } from "../useOpening";
 import type { Reviewing } from "../useReview";
 import { useWall } from "../useWall";
@@ -101,7 +102,7 @@ export function LaptopReview({
   at,
   listing,
   batchUrl,
-  onGo,
+  onGo: leave,
 }: {
   reviewing: Reviewing;
   wording: Wording;
@@ -115,6 +116,7 @@ export function LaptopReview({
   const { review } = reviewing;
   const { listings } = review;
   const [board] = useState(newBoard);
+  const onGo = useNextWait(listing.row, board, leave);
   const [cover, setCover] = useState<{ row: string; is: "batch" | "large" | "tags" } | null>(null);
   /** How often a press needed the question about the setup answered first. */
   const [pointed, setPointed] = useState(0);
@@ -182,6 +184,7 @@ export function LaptopReview({
       >
         <div ref={page} tabIndex={-1} className="flex min-h-0 flex-1 flex-col [outline:none]">
           <p role="status" className="sr-only">
+            {open !== "large" && look.look && now && `${describe(now)}. `}
             {words(listing.name)}, {at + 1} of {listings.length}
           </p>
           <Header

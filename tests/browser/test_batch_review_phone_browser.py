@@ -257,11 +257,13 @@ def test_scrolling_by_hand_past_images_that_are_on_their_way_doesnt_count(
     assert page.evaluate(NEVER_SEEN) != []
 
     for _ in range(12):
-        if page.evaluate(NEVER_SEEN) == []:
+        # The page wants more of an image than `NEVER_SEEN` does, so its button says when to stop.
+        if main_button(page).filter(has_text=APPROVES).count():
             break
         swipe(page, (200, 600), (200, 350))
         page.wait_for_timeout(400)
     expect(main_button(page)).to_have_text("Approve and next")
+    assert page.evaluate(NEVER_SEEN) == []
 
 
 SLIDE_STANDS = """() => [...document.querySelectorAll('[data-stage] img')].every(i => i.complete)

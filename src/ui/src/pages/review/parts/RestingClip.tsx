@@ -27,6 +27,7 @@ export function RestingClip({
           preload="metadata"
           muted
           playsInline
+          aria-hidden="true"
           onError={onError}
           className={`absolute inset-0 block size-full ${fit === "cover" ? "object-cover" : "object-contain"}`}
         />

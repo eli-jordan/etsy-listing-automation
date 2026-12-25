@@ -2,6 +2,7 @@ import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/csr/Magnifyi
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { describe } from "../images";
 import { useOnBoard } from "../pictureBoard";
+import { RING_IN_PHOTO } from "./buttons";
 import { ClipStill } from "./ClipStill";
 import { GrowingPicture } from "./GrowingPicture";
 import { Trouble } from "./Trouble";
@@ -39,7 +40,7 @@ export function HeldPicture({
         aria-label={`${describe(image)}, larger`}
         title="Larger"
         onClick={onLarge}
-        className="group/larger absolute inset-0 cursor-zoom-in rounded-[10px] border-0 bg-transparent p-0 [outline-offset:-4px]"
+        className={`group/larger absolute inset-0 cursor-zoom-in rounded-[10px] border-0 bg-transparent p-0 ${RING_IN_PHOTO}`}
       >
         <span className="absolute top-[8px] right-[8px] grid size-[30px] place-items-center rounded-[50%] bg-[rgb(255_254_251/92%)] text-[15px] text-text opacity-0 group-hover:opacity-100 group-focus-visible/larger:opacity-100">
           <MagnifyingGlassPlusIcon weight="bold" aria-hidden="true" />

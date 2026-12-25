@@ -193,6 +193,25 @@ def test_a_reload_stays_on_the_listing_and_back_leaves_the_review(
     expect(page.get_by_text(batch.label).first).to_be_visible()
 
 
+def test_opening_the_review_loads_in_one_place(
+    page: Page, batch: Batch, calibrator_server: str, review: str
+) -> None:
+    """First its code comes, then its listings: one line, away from the window's edge."""
+    code: list[Route] = []
+    listings: list[Route] = []
+    page.route("**/assets/ReviewPage-*.js", partial(_hold, code))
+    page.route("**/api/batches/*/review", partial(_hold, listings))
+    page.goto(review)
+    line = page.get_by_role("status").filter(has_text="Loading")
+    expect(line).to_be_visible()
+    for_the_code = _box(line)
+    assert min(for_the_code["x"], for_the_code["y"]) >= 24
+    page.wait_for_timeout(100)
+    code[0].continue_()
+    page.wait_for_function("document.querySelector('.loading-line').parentElement.matches('.p-6')")
+    assert _box(line) == for_the_code
+
+
 def test_an_image_that_failed_loads_on_a_press(page, batch: Batch, review: str) -> None:
     """The answer it failed with isn't kept, and the rest of the listing doesn't wait for it."""
     wanted = re.compile(r"scene-preview\?.*colour=crimson.*scale=tile")

@@ -480,7 +480,7 @@ listing whose neighbour was on screen, no scene composed by a preview after the 
 | Store | `tests/core/unit/test_batch_store.py` | the table in *What a batch row remembers*, and old rows without the new fields |
 | Server | `tests/server/behaviour/test_batch_review_answer.py`, `test_batch_scene_warming_api.py` | each address: answers, refusals, what reached `listing.yaml`; pictures drawn ahead |
 | Page | Vitest beside the page | writes that wait, fail or arrive late, focus, names |
-| Browser | `tests/browser/test_batch_review_browser.py` | the way through a batch on a laptop and on a phone, sizes, keys, editing and coming back |
+| Browser | `tests/browser/test_batch_review_*.py` | the way through a batch on a laptop and on a phone, sizes, keys, editing and coming back, by keyboard alone, and by the accessibility tree |
 
 The deploy engine isn't touched. `tests/core/behaviour/test_deploy_marks_reviewed.py` gets the case of
 a flagged listing.
