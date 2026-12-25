@@ -4,7 +4,7 @@ import { useAllLoaded } from "../../hooks/useAllLoaded";
 import { useHeldPictures } from "../../hooks/useHeldPictures";
 import { galleryPicture } from "../../media";
 import { queryClient } from "../../shell/query";
-import { useHeldStills } from "./heldStills";
+import { clipsOf, useHeldStills } from "./heldStills";
 import { arranged } from "./images";
 import { nextWaiting } from "./reviewRules";
 import { addressNow, sceneCheckQuery } from "./sceneCheck";
@@ -28,11 +28,6 @@ const wallOf = (listing: ReviewListing) =>
   arranged(listing)
     .shown.filter(isPicture)
     .map((image) => galleryPicture(listing, image.entry, { size: "tile" }));
-
-const clipsOf = (listing: ReviewListing) =>
-  listing.images
-    .filter((image) => image.kind === "video")
-    .map((image) => galleryPicture(listing, image.entry));
 
 /** Where the seller can go in one press from the listing at `at`, the likeliest first: the next one
  * that waits, and the ones beside it, round the ends. `isFew`: only the next one that waits. */

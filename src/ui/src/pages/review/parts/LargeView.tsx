@@ -1,12 +1,10 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlassMinus";
-import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlassPlus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type CSSProperties, useRef, useState } from "react";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
-import { arranged, called, describe } from "../images";
+import { arranged, called, describe, type LargeProps } from "../images";
 import { canFlag, hasChanged } from "../reviewRules";
 import { useCover } from "../useCover";
 import { useKeys } from "../useKeys";
@@ -15,6 +13,7 @@ import { ImageTools } from "./ImageTools";
 import { Key } from "./Key";
 import { LookedAt } from "./LookedAt";
 import { Rail } from "./Rail";
+import { ZoomIcon } from "./ZoomIcon";
 
 const VIEW =
   "inline-flex min-h-[38px] cursor-pointer items-center gap-[7px] rounded-pill border-0 bg-transparent px-[10px] py-[5px] text-text [font:600_var(--text-md)/1.4_var(--font-body)] hover:[background:var(--color-neutral-200)]";
@@ -61,17 +60,7 @@ export function LargeView({
   onLook,
   onFlag,
   onClose,
-}: {
-  listing: ReviewListing;
-  image: ReviewImage;
-  /** The batch's listings, all of which have a shared image. */
-  count: number;
-  zoomed: boolean;
-  onZoom: () => void;
-  onLook: (id: string) => void;
-  onFlag: (id: string) => void;
-  onClose: () => void;
-}) {
+}: LargeProps) {
   const panel = useRef<HTMLDivElement>(null);
   useCover(panel, onClose);
   const images = arranged(listing);
@@ -148,11 +137,7 @@ export function LargeView({
             onClick={onZoom}
             className={`${VIEW} ${zoomed ? "[background:var(--color-neutral-200)]" : ""}`}
           >
-            {zoomed ? (
-              <MagnifyingGlassMinusIcon weight="bold" aria-hidden="true" />
-            ) : (
-              <MagnifyingGlassPlusIcon weight="bold" aria-hidden="true" />
-            )}
+            <ZoomIcon zoomed={zoomed} />
             {zoomed ? "Whole" : "Zoom"} <Key>Z</Key>
           </button>
         )}

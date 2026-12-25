@@ -1,13 +1,11 @@
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { galleryPicture, type PictureSize } from "../../../media";
 import { describe } from "../images";
 import { FIRST, useOnBoard } from "../pictureBoard";
-import { useSceneChecked } from "../sceneCheck";
 import { ClipStill } from "./ClipStill";
 import { GrowingPicture } from "./GrowingPicture";
 import { PlayingClip } from "./PlayingClip";
 import { Trouble } from "./Trouble";
-import { usePicture } from "./usePicture";
+import { usePictureOf } from "./usePicture";
 
 /** The image being looked at, whole or close up. A video plays, unless it is `covered`. */
 export function LookedAt({
@@ -33,9 +31,7 @@ export function LookedAt({
   covered?: boolean;
   onShape?: (shape: number) => void;
 }) {
-  const url = (size: PictureSize) => galleryPicture(listing, image.entry, { size });
-  const now = useSceneChecked(url("editor"));
-  const picture = usePicture(now(url("editor")));
+  const { url, now, picture } = usePictureOf(listing, image);
   // What every listing has isn't what this one waits for.
   const place = isFirst ? FIRST : "left";
   // The first image is what the seller looks at first, so its small one on the wall won't do.

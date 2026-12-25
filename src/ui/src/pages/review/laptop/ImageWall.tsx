@@ -1,5 +1,3 @@
-import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlassMinus";
-import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlassPlus";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
 import { plural } from "../../../plural";
@@ -8,6 +6,7 @@ import { Key } from "../parts/Key";
 import { Tile } from "../parts/Tile";
 import { usePicture } from "../parts/usePicture";
 import type { Wall } from "../useWall";
+import { ZoomIcon } from "../parts/ZoomIcon";
 
 /** An image every listing of the batch has: there is nothing to check in it on each. */
 function SharedLink({
@@ -50,11 +49,7 @@ function ZoomAll({ zoomed, onZoom }: { zoomed: boolean; onZoom: () => void }) {
       onClick={onZoom}
       className={`-mr-[6px] mb-[-4px] ml-auto inline-flex cursor-pointer items-center gap-[6px] rounded-pill border-0 py-[3px] pr-[6px] pl-[11px] whitespace-nowrap [font:600_var(--text-sm)/1.4_var(--font-body)] hover:text-text hover:[background:var(--color-neutral-200)] ${zoomed ? "text-text [background:var(--color-neutral-200)]" : "bg-transparent text-ink-muted"}`}
     >
-      {zoomed ? (
-        <MagnifyingGlassMinusIcon weight="bold" aria-hidden="true" />
-      ) : (
-        <MagnifyingGlassPlusIcon weight="bold" aria-hidden="true" />
-      )}
+      <ZoomIcon zoomed={zoomed} />
       {zoomed ? "Show whole shirts" : "Zoom all prints"}
       <Key className="min-w-[21px] bg-ink-8 px-[6px] py-[4px]">Z</Key>
     </button>

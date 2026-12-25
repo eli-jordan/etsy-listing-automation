@@ -10,6 +10,19 @@ interface Saying {
   onUndo?: () => void;
 }
 
+/** What stands beside the main button, on either layout. */
+export interface NoteProps {
+  applies: Case;
+  listing: ReviewListing;
+  reviewing: Reviewing;
+  /** The cursor is in the title or the lead: nothing else asks to be read. */
+  isWriting: boolean;
+  once: (act: () => void) => void;
+  onGo: (row: string) => void;
+  /** Goes on from a listing whose words have to be written first. */
+  onSkip: () => void;
+}
+
 /** What holds this listing back, its last answer or the last approval, with what Undo takes back. */
 export function noteOf(
   applies: Case,

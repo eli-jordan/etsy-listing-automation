@@ -1,6 +1,6 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useCallback, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
 import { useEditorLinks } from "../editorUrls";
@@ -13,9 +13,10 @@ import { canFlag, hasFlag } from "../reviewRules";
 import { useAhead } from "../useAhead";
 import { keepEnterFree, type Keys, useKeys } from "../useKeys";
 import { useLook } from "../useLook";
+import { useOpening } from "../useOpening";
 import type { Reviewing } from "../useReview";
 import { useWall } from "../useWall";
-import { type Wording, writeIn } from "../useWords";
+import { type Wording } from "../useWords";
 import { useZoom } from "../useZoom";
 import { Decision } from "./Decision";
 import { FirstImage } from "./FirstImage";
@@ -122,7 +123,6 @@ export function LaptopReview({
   const { ref, sizes, listings: sized } = useWall(listings, wording.isTouched);
   const images = arranged(listing);
   const look = useLook(listing.row, images);
-  const write = useSearchParams()[0].get("write");
   const { now, lookAt, step } = look;
   const editor = useEditorLinks(listing, now?.id ?? null);
 
@@ -170,11 +170,7 @@ export function LaptopReview({
         },
   );
 
-  // Tab begins at the header on each listing, with nothing ringed.
-  useEffect(() => page.current?.focus({ preventScroll: true }), [listing.row]);
-  useEffect(() => {
-    if (write === "title" || write === "lead") writeIn(write);
-  }, [write, listing.row]);
+  useOpening(page, listing.row);
 
   return (
     <Board value={board}>

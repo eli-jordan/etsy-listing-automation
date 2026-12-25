@@ -1,9 +1,8 @@
 import type { ReviewListing } from "../../../api/batches";
 import { ErrorText } from "../../../components/ui/ErrorText";
-import { noteOf } from "../noteOf";
-import type { Case } from "../reviewRules";
+import { type NoteProps, noteOf } from "../noteOf";
 import { refusalSays } from "../refusalSays";
-import type { Refusal, Reviewing } from "../useReview";
+import type { Refusal } from "../useReview";
 import { Says, Undo } from "./Undo";
 
 /** A press that failed: on this listing, or on one the seller has gone on from, with the way back
@@ -45,25 +44,7 @@ const OVER =
 /** What stands beside the main button: a press that failed, else what holds the listing back, else
  * the last answer or approval with the way to take it back. A question leaves no room beside it, so
  * then it is over that. */
-export function Note({
-  applies,
-  listing,
-  reviewing,
-  isWriting,
-  once,
-  onGo,
-  onSkip,
-}: {
-  applies: Case;
-  listing: ReviewListing;
-  reviewing: Reviewing;
-  /** The cursor is in the title or the lead: nothing else asks to be read. */
-  isWriting: boolean;
-  once: (act: () => void) => void;
-  onGo: (row: string) => void;
-  /** Goes on from a listing whose words have to be written first. */
-  onSkip: () => void;
-}) {
+export function Note({ applies, listing, reviewing, isWriting, once, onGo, onSkip }: NoteProps) {
   const { refusals, review } = reviewing;
   const here = refusals.filter(({ row }) => row === listing.row);
   const failed = here.length > 0 ? here : refusals;
