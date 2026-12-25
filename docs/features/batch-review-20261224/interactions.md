@@ -280,7 +280,7 @@ button. The app's own search, Ctrl K, isn't in the review.
 | An image that fails | Its place says *Didn't load* with *Retry*. The listing can't be approved until it loads |
 | Layers that can't be drawn | The plain mockup with the message the Images tab gives, and it counts as not loaded |
 | A listing with no images | *No images yet* at the left, and the blocking problem beside the button |
-| A listing with one image | No wall and no arrows. On a phone the button goes straight to *Approve and next* |
+| A listing with one image | No wall and no arrows. On a phone the button goes straight to *Approve and next*, after *Read the rest* where the words don't fit |
 | A batch with no colour images | The wall has no second part, for every listing alike |
 | Every row still drafting | *Nothing to review yet. 10 are being drafted.* and the way back |
 | Some rows still drafting | *2 still being drafted* under the last screen's heading. The page updates by itself |

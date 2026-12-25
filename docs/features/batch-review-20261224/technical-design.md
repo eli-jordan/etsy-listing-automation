@@ -352,6 +352,10 @@ screen and the picture there, at the same moment. What follows from that:
 | The picture was changed | no: it has another address |
 | The review was left, to the editor or the batch page | still, until another batch's review opens or the page reloads |
 
+The title and the lead come before that, on a listing with one image too. They count as read once their end has
+been on the screen, or while they are typed there, and are held in `seenImages.ts` by what they say. So
+*Undo* doesn't ask for them again, and other words do.
+
 An approved listing doesn't ask, and neither does one that can't be approved for another reason, except a
 flagged one.
 

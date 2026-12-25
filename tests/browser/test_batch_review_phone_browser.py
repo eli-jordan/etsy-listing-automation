@@ -284,14 +284,21 @@ def test_images_swiped_through_large_have_been_seen(
     expect(main_button(page)).to_have_text("Approve and next")
 
 
-def test_a_listing_with_one_image_goes_straight_to_approve(
+@pytest.mark.parametrize("device", ["390", "sideways", "iphone"], indirect=True)
+def test_a_listing_with_one_image_asks_only_for_words_that_do_not_fit(
     phone: Page, device: Device, batch: Batch, batch_page: str, workspace_root: Path
 ) -> None:
     name = batch.rows[WAITS].name
     media = read_workspace_yaml(listing_file(workspace_root, name))["media"]
     edit_listing(workspace_root, name, media=media[:1])
     _at(phone, batch_page, batch, WAITS)
-    assert see_every_image(phone, device.home_bar) == 0
+    fits = device.height > device.width
+    expect(main_button(phone)).to_have_text("Approve and next" if fits else "Read the rest")
+    assert see_every_image(phone, device.home_bar) == (0 if fits else 1)
+    for name in ("Title", "Lead"):
+        field = _box(phone.get_by_role("textbox", name=name))
+        assert field["y"] >= _box(phone.locator("main header"))["y"]
+        assert field["y"] + field["height"] <= _box(phone.locator("main footer"))["y"]
     expect(main_button(phone)).to_have_text("Approve and next")
 
 

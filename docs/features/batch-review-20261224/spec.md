@@ -209,8 +209,11 @@ the bottom stays under the thumb and first brings up what hasn't been seen:
 3. *5 more images*, for as long as some haven't been on screen
 4. *Approve and next*
 
-An image counts as seen once three quarters of it has been on screen and it has loaded. What was seen
-stays seen while the review is open. An approved listing doesn't ask for this again.
+A listing with one image has only the first and the last step.
+
+An image counts as seen once three quarters of it has been on screen and it has loaded. The words count as
+read once their end has been on screen. What was seen stays seen while the review is open, unless it
+changes. An approved listing doesn't ask for this again.
 
 Pressing an image opens it across the screen, and a swipe brings the next. Edit, Flag and Zoom are
 under it. The count at the top opens the whole batch.
