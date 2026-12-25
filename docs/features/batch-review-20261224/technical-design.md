@@ -448,8 +448,8 @@ while the image editor or a phone's Layers card holds the ways out, it asks for 
 The way back is `/batches/:id/review/:row?image=<id>`, or `/batches/:id/review/end`. *Edit* first puts
 the image in the review's own address, so the browser's Back finds it as well. The review reads its
 answer again when it mounts, and until that comes it shows the one it had. So the editor, once
-saved, writes the listing's words and picture versions into that answer: a new title is there at once, and
-a changed picture has a new address and shows as loading.
+saved, writes the listing's words and picture versions into that answer: a new title is there at once and
+isn't asked for any more, and a changed picture has a new address and shows as loading.
 
 ## The batch page
 

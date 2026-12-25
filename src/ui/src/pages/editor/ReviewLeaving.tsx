@@ -10,6 +10,7 @@ import { useHeldLeaving } from "../../hooks/useHeldLeaving";
 import { useIsPhone } from "../../phone/usePhone";
 import { showAnswer } from "../../shell/query";
 import type { ListingDetail } from "../../types";
+import { withWords } from "../review/reviewRules";
 import { type ReviewPlace, reviewUrl } from "./wayBack";
 
 /** A listing of the review as the editor saved it, as far as its words and pictures go: the review
@@ -20,12 +21,10 @@ function edited(
 ): ReviewListing {
   const isChanged = (id: string) =>
     JSON.stringify(versions[id]) !== JSON.stringify(before.picture_versions[id]);
+  const words = { title: etsy.title, lead: etsy.description.lead, tags: etsy.tags };
   return {
-    ...before,
+    ...withWords(before, words),
     name,
-    title: etsy.title,
-    lead: etsy.description.lead,
-    tags: etsy.tags,
     picture_versions: versions,
     images: before.images.flatMap((image) => {
       if (typeof image.entry === "string") return image;

@@ -510,6 +510,27 @@ describe("ListingEditorPage", () => {
       expect(await screen.findByText("review at /batches/b1/review")).toBeInTheDocument();
     });
 
+    it("hands the review a title it lacked, so it doesn't ask for one again", async () => {
+      const lacks = (part: "title" | "other") => ({ part, where: "Details", message: "" });
+      const { queryKey } = reviewQuery("b1");
+      const moth = reviewListing("moth", {
+        row: "r1",
+        title: "",
+        blocked: [lacks("title"), lacks("other")],
+      });
+      queryClient.setQueryData(queryKey, review([moth]));
+      await openListing({}, AT);
+      fakeListings().patchListing.mockResolvedValue(
+        detail({ etsy: { ...detail().etsy, title: "Mine" } }),
+      );
+      await editTitle();
+      fireEvent.click(await back());
+      expect(await screen.findByText(/^review at/)).toBeInTheDocument();
+      expect(queryClient.getQueryData<BatchReview>(queryKey)?.listings[0]?.blocked).toEqual([
+        lacks("other"),
+      ]);
+    });
+
     it("hands the review what it saved, so it never shows what was there before", async () => {
       const versions = (scene: string) => ({ "tee-black": { scene, layered: null } });
       const black = { id: "tee-black", template: "tee", colour: "black" };

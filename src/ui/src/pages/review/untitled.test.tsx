@@ -166,6 +166,19 @@ describe("a skipped listing", () => {
     expect(moth.getByText("Flagged")).toBeInTheDocument();
   });
 
+  it("is gone to again once its title was written in the editor", async () => {
+    const page = await openBatch([untitled("moth"), untitled("rain")]);
+    await skips();
+    await act(() => page.router.navigate("/listings/moth"));
+    page.change("row-moth", (listing) => ({ ...listing, title: "Written there", blocked: [] }));
+    await act(() => page.router.navigate("/batches/spring/review/row-moth"));
+    await waitFor(() => expect(button("Approve and next")).toBeInTheDocument());
+    press("j");
+    isOn("rain");
+    await skips();
+    isOn("moth");
+  });
+
   it("stays skipped through the editor, and is asked about when the review is opened anew", async () => {
     const page = await openBatch([untitled("moth"), untitled("rain"), untitled("lake")]);
     await skips();
