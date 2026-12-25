@@ -32,6 +32,7 @@ from tests.support.batch_review import PHOTOS, seed_full_batch, seed_review_batc
 from tests.support.builders import FIXTURE_LISTING, copy_listing, sell_many_colours
 from tests.support.clients import FakeClients
 from tests.support.marigold import wait_until
+from tests.support.mobile import PHONE_CONTEXT
 from tests.support.page_timer import (
     FRAMES_AT_ONCE,
     LOCAL,
@@ -666,6 +667,75 @@ def test_deciding_on_a_listing_of_a_review(
             )
             for name, mark in (("Approve", "approve"), ("Flag", "flag"))
         )
+    )
+
+
+def phone_words(at: int) -> str:
+    """:func:`review_words` on a phone, where the title is over the images."""
+    return review_words(at).replace("main section h2", "main [data-words] h2")
+
+
+def phone_says(count: str, button: str) -> str:
+    """The header's count, and the button at the foot."""
+    return (
+        f"document.querySelector('main header button').textContent.includes('{count}')"
+        f" && /^({button})/.test(document.querySelector('main [data-main]').textContent)"
+    )
+
+
+def see_every_image(timed: TimedPage) -> None:
+    """By the button at a phone's foot, and then back up to the first one."""
+    button = timed.page.locator("main [data-main]")
+    while not button.inner_text().startswith("Approve"):
+        timed.page.wait_for_timeout(600)
+        button.tap()
+        timed.page.wait_for_timeout(600)
+    timed.page.evaluate("document.querySelector('main [data-page]').scrollTo({ top: 0 })")
+    timed.page.wait_for_timeout(600)
+
+
+def test_deciding_and_going_on_with_a_thumb(
+    browser_type, photo_review: tuple[str, list[str]], link: Link, report: SpeedReport
+) -> None:
+    """On a phone. Each listing is new to its browser, and its images are looked at while it is
+    open. The flag comes off again before the listing is approved."""
+    review, rows = photo_review
+    server, _, path = review.partition("/batches/")
+
+    def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
+        undecided(review, rows)
+        timed.open(f"/batches/{path}/{rows[FIRST_WAITING]}", phone_words(FIRST_WAITING))
+        flag = timed.page.get_by_role("group", name="The image").get_by_role("button", name="Flag")
+        for at in range(FIRST_WAITING, ASKS):
+            see_every_image(timed)
+            flagged = timed.press(flag.tap, flag=phone_says("1 flagged", "Next"))
+            # Sooner it is the second half of a double tap, which flags once.
+            timed.page.wait_for_timeout(600)
+            flag.tap()
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            went = timed.press(
+                timed.page.locator("main [data-main]").tap,
+                words=phone_words(at + 1),
+                approve=phone_says(f"{at + 1} of 10", "See all|Read the"),
+            )
+            timed.quiet()
+            yield flagged | went
+
+    steps: list[dict[str, float]] = []
+    while len(steps) < RUNS:
+        steps += timed_runs(browser_type, server, link, measure, device=PHONE_CONTEXT)
+
+    def took(mark: str) -> list[float]:
+        return [step[mark] for step in steps]
+
+    prompt = Limit(median=50, slowest=100)
+    words = prompt if link is LOCAL else Limit(median=100, slowest=200)
+    first = "Next listing on a phone, by Approve: first image, title and lead"
+    shown = "the button and the count"
+    report.record(
+        Row("R1", first, took("words"), link.name, limit=words),
+        Row("R3", f"Approve on a phone: {shown}", took("approve"), link.name, limit=prompt),
+        Row("R3", f"Flag on a phone: {shown}", took("flag"), link.name, limit=prompt),
     )
 
 

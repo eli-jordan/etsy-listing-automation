@@ -445,7 +445,7 @@ starts, and doesn't start when one was a refusal.
 
 ## Measuring
 
-`tests/browser/test_speed.py` gets rows R1 to R4 and R6 to R8, with their limits, and R5 as a timed
+`tests/browser/test_speed.py` gets rows R1 to R4 and R6 to R8, R1 and R3 on a phone too, with their limits, and R5 as a timed
 request. They use a batch from a new `tests/support/batch_review.py`: ten listings like the mockup's,
 one with another price, and a variant with 25 listings of 20 images for R5. Each PR adds the rows it
 owns.
