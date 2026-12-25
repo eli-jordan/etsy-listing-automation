@@ -560,6 +560,28 @@ def test_the_question_and_the_note_over_it_are_whole(
     assert page.evaluate(CUT) == []
 
 
+def test_a_part_of_the_setup_shows_its_file_and_opens_where_it_is_chosen(
+    page: Page, batch: Batch, review: str
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 720})
+    name = batch.rows[0].name
+    page.goto(f"{review}/{batch.rows[0].id}")
+    on_listing(page, name)
+    part = page.get_by_role("list", name="Made with").get_by_role("link", name="Description")
+    file = page.get_by_text(DESCRIPTION, exact=True)
+    expect(file).to_be_hidden()
+    part.hover()
+    expect(file).to_be_visible()
+
+    part.click()
+    expect(page).to_have_url(re.compile(f"/listings/{name}/details"))
+    expect(page.get_by_label("Description Body")).to_be_in_viewport()
+    page.go_back()
+    on_listing(page, name)
+    page.mouse.move(0, 0)
+    expect(file).to_be_hidden()
+
+
 @pytest.mark.parametrize("size", [(1280, 720), (1440, 900)])
 def test_a_price_that_costs_the_same_and_what_waits_are_told_apart(
     page: Page, undecided: Batch, review: str, workspace_root: Path, size: tuple[int, int]

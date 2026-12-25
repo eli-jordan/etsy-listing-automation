@@ -40,7 +40,6 @@ export function Foot({
   covered,
   step,
   onDown,
-  pointed,
   onGo,
 }: {
   at: number;
@@ -52,8 +51,6 @@ export function Foot({
   step: Step | null;
   /** Brings up what comes next on the page. */
   onDown: () => void;
-  /** How often the seller was pointed at the question. */
-  pointed: number;
   onGo: (row: string, act?: () => void) => void;
 }) {
   const { review, refusals } = reviewing;
@@ -88,7 +85,6 @@ export function Foot({
           line={asks}
           batchs={review.setup[asks.part]}
           editor={editor.full}
-          pointed={pointed}
           onAnswer={answer}
         />
       ) : (

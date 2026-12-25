@@ -153,11 +153,11 @@ describe("a listing", () => {
       pricing: { name: "Launch sale", about: "$19.99", state: "kept" },
     });
     await opened([reviewListing("moth", { setup })]);
-    const parts = within(screen.getByRole("list", { name: "Made with" })).getAllByRole("listitem");
+    const parts = within(screen.getByRole("list", { name: "Made with" })).getAllByRole("link");
     expect(parts.map((part) => part.textContent)).toEqual([
-      "Heavy tee, same as the batch",
-      "Gift tee description, not the batch's",
-      "Launch sale kept, $19.99",
+      "Garment Heavy tee, same as the batch",
+      "Description Gift tee, not the batch's",
+      "Price Launch sale kept, $19.99",
     ]);
   });
 

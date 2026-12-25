@@ -40,10 +40,32 @@ const IMAGES = [
   image("shared", "Size guide"),
 ];
 
+/** What the batch's listing template chose. */
+const BATCHS: BatchReview["setup"] = {
+  garment: {
+    name: "Heavy tee",
+    about: null,
+    file: "garment-profiles/heavy-tee.yaml",
+    facts: [{ label: "Sizes", value: "S to 3XL" }],
+  },
+  description: {
+    name: "Everyday tee",
+    about: null,
+    file: "common-copy/everyday-tee.md",
+    facts: [{ label: "Starts with", value: "Soft cotton\nRelaxed fit" }],
+  },
+  pricing: {
+    name: "Standard tee",
+    about: "$24.99",
+    file: "pricing-plans/standard-tee.yaml",
+    facts: [{ label: "S to 3XL", value: "$24.99" }],
+  },
+};
+
 const SETUP: ReviewSetupLine[] = [
-  { part: "garment", name: "Heavy tee", about: null, state: "same", offer_batch: false },
-  { part: "description", name: "Everyday tee", about: null, state: "same", offer_batch: true },
-  { part: "pricing", name: "Standard tee", about: "$24.99", state: "same", offer_batch: true },
+  { part: "garment", ...BATCHS.garment, state: "same", offer_batch: false },
+  { part: "description", ...BATCHS.description, state: "same", offer_batch: true },
+  { part: "pricing", ...BATCHS.pricing, state: "same", offer_batch: true },
 ];
 
 /** The batch's setup, but for the parts given. */
@@ -81,11 +103,7 @@ export function review(listings: ReviewListing[], over: Partial<BatchReview> = {
     label: "Cottage & trail, spring",
     listing_template: "everyday-tee",
     drafting: 0,
-    setup: {
-      garment: { name: "Heavy tee", about: null },
-      description: { name: "Everyday tee", about: null },
-      pricing: { name: "Standard tee", about: "$24.99" },
-    },
+    setup: BATCHS,
     listings,
     ...over,
   };

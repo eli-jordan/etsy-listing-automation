@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from "react-router-dom";
-import type { ReviewListing } from "../../api/batches";
+import type { ReviewListing, SetupPart } from "../../api/batches";
 import { PHONE_QUERY, useMedia } from "../../phone/usePhone";
+import { FIELD } from "../editor/wayBack";
 
 /** A listing of the review opened in the editor, and where the editor's way back leads
  * (`editor/wayBack.ts` reads it). */
@@ -29,6 +30,13 @@ export const fullEditorUrl = (opened: Opened) => urlOf(opened);
 export const imageEditorUrl = (opened: Opened & { image: string }, isPhone: boolean) =>
   urlOf(opened, isPhone ? `/images/${encodeURIComponent(opened.image)}` : "/images");
 
+/** Where in the editor each part of a listing's setup is chosen. */
+const CHOSEN_AT: Record<SetupPart, [page: string, field: string]> = {
+  garment: ["/variants", `#${FIELD.garment}`],
+  description: ["/details", `#${FIELD.description}`],
+  pricing: ["/pricing", ""],
+};
+
 /** The editor's addresses for the listing and the image on screen. */
 export function useEditorLinks(listing: ReviewListing, image: string | null) {
   const { id: batch = "", row } = useParams();
@@ -37,8 +45,17 @@ export function useEditorLinks(listing: ReviewListing, image: string | null) {
   const isPhone = useMedia(PHONE_QUERY);
   const end = row === "end";
   const opened = { batch, listing, end };
+  const chosen = (part: SetupPart) => {
+    const [page, field] = CHOSEN_AT[part];
+    return urlOf({ ...opened, image }, page) + field;
+  };
   return {
     full: fullEditorUrl({ ...opened, image }),
+    setup: {
+      garment: chosen("garment"),
+      description: chosen("description"),
+      pricing: chosen("pricing"),
+    },
     image: image === null ? null : imageEditorUrl({ ...opened, image }, isPhone),
     /** Before going to one of them: a listing's own address gets the image, so the browser's Back
      * finds it as the editor's way back does. */

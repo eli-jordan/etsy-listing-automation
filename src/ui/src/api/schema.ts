@@ -12736,6 +12736,16 @@ export interface components {
        * @description The one fact worth checking about it: for prices, the lowest and the highest.
        */
       about: string | null;
+      /**
+       * Facts
+       * @description What is in it, to tell it from another: a price for each size, say.
+       */
+      facts: components["schemas"]["SetupFact"][];
+      /**
+       * File
+       * @description Its path in the workspace, ``null`` for what a listing has of its own.
+       */
+      file: string | null;
       /** Name */
       name: string;
       /**
@@ -13685,8 +13695,25 @@ export interface components {
        * @description The one fact worth checking about it: for prices, the lowest and the highest.
        */
       about: string | null;
+      /**
+       * Facts
+       * @description What is in it, to tell it from another: a price for each size, say.
+       */
+      facts: components["schemas"]["SetupFact"][];
+      /**
+       * File
+       * @description Its path in the workspace, ``null`` for what a listing has of its own.
+       */
+      file: string | null;
       /** Name */
       name: string;
+    };
+    /** SetupFact */
+    SetupFact: {
+      /** Label */
+      label: string;
+      /** Value */
+      value: string;
     };
     /** SetupRequest */
     SetupRequest: {

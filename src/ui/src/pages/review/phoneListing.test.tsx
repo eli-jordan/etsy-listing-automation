@@ -330,14 +330,8 @@ describe("what holds a listing back, on a phone", () => {
   it("asks about another price after the images", async () => {
     const setup = setupWith({ pricing: { name: "Launch sale", state: "open" } });
     const batch = await openOnPhone([reviewListing("moth", { setup }), reviewListing("rain")]);
-    const price = screen.getByRole("button", { name: /^Launch sale/ });
-    fireEvent.click(price);
-    await passes(10);
-    expect(document.querySelector("[data-pointed-at]")).toBeNull();
     goesBy(...OTHERS);
     const asked = screen.getByRole("group", { name: "Which price?" });
-    fireEvent.click(price);
-    expect(document.querySelector("[data-pointed-at]")).not.toBeNull();
     await passes(460);
     fireEvent.click(within(asked).getByRole("button", { name: /^Keep Launch sale/ }));
     expect(main()).toHaveTextContent("Approve and next");

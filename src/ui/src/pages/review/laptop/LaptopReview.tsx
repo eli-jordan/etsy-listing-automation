@@ -192,7 +192,7 @@ export function LaptopReview({
             at={at}
             listing={listing}
             batchUrl={batchUrl}
-            onPoint={point}
+            editor={editor}
             onGo={choose}
             open={open === "batch"}
             onOpen={showBatch}

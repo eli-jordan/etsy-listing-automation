@@ -223,7 +223,7 @@ export interface Answer {
  * changed in the full editor. */
 export function answersOf(
   { name, about, offer_batch: offered }: ReviewSetupLine,
-  batchs: BatchReview["setup"][SetupPart],
+  batchs: Pick<BatchReview["setup"][SetupPart], "name" | "about">,
 ): [Answer, Answer] {
   const keep: Answer = { does: "listing", words: `Keep ${name}`, about };
   return offered

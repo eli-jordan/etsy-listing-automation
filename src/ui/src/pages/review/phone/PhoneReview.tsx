@@ -1,5 +1,6 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
@@ -11,7 +12,7 @@ import { useEditorLinks } from "../editorUrls";
 import { arranged } from "../images";
 import { Board, newBoard } from "../pictureBoard";
 import { NoImages } from "../parts/NoImages";
-import { SetupLine } from "../parts/SetupLine";
+import { PartLine } from "../parts/PartLine";
 import { Words } from "../parts/Words";
 import { countOf, hasFlag } from "../reviewRules";
 import type { SeenImages } from "../seenImages";
@@ -28,6 +29,7 @@ import { OneImage } from "./OneImage";
 import { PhoneFirst } from "./PhoneFirst";
 import { PhoneCount, PhoneHeader } from "./PhoneHeader";
 import { PhoneWall } from "./PhoneWall";
+import { SetupSheet } from "./SetupSheet";
 import { TagsSheet } from "./TagsSheet";
 import { useCovers } from "./useCovers";
 import { useWalk, WORDS } from "./useWalk";
@@ -73,7 +75,6 @@ export function PhoneReview({
 
   const covers = useCovers(listing, images, page);
   const { image, covered, close } = covers;
-  const [pointed, setPointed] = useState(0);
   const { step, down } = useWalk({
     listing: wording.listing ?? listing,
     images,
@@ -138,17 +139,29 @@ export function PhoneReview({
               className="px-[16px] pt-[4px] pb-[12px] [--lead-room:22px] [--lead:16px] [--title-room:30px] [--title:20px] [&_textarea]:scroll-my-[28px]"
             >
               <Words listing={listing} wording={wording} />
-              <SetupLine
-                stacked
-                setup={listing.setup}
-                canAsk={(line) => !listing.reviewed && canAsk(listing, line)}
-                onAsk={(line) => settle(listing, line, "ask")}
-                onPoint={
-                  listing.reviewed
-                    ? null
-                    : () => (step ? goDown() : setPointed((times) => times + 1))
-                }
-              />
+              <div className="relative">
+                <ul
+                  aria-label="Made with"
+                  className="m-0 grid list-none justify-items-start gap-[3px] p-0 pr-[24px] text-md leading-[1.4] whitespace-nowrap"
+                >
+                  {listing.setup.map((line) => (
+                    <li key={line.part} className="max-w-full">
+                      <PartLine line={line} />
+                    </li>
+                  ))}
+                </ul>
+                {listing.setup.length > 0 && (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-label="See the files, sizes and prices"
+                    onClick={() => covers.open("setup")}
+                    className="absolute -inset-x-[8px] -inset-y-[6px] flex cursor-pointer items-center justify-end rounded-[10px] border-0 bg-transparent px-[12px] text-ink-muted"
+                  >
+                    <CaretRightIcon weight="bold" className="text-[13px]" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
             {/* What is seldom looked at comes before the images, so the last image is the end. */}
             <div className="grid auto-cols-fr grid-flow-col gap-[8px] px-[16px]">
@@ -198,7 +211,6 @@ export function PhoneReview({
           covered={covered}
           step={step}
           onDown={goDown}
-          pointed={pointed}
           onGo={onGo}
         />
       </div>
@@ -211,6 +223,19 @@ export function PhoneReview({
             close();
             onGo(row);
           }}
+          onClose={close}
+        />
+      )}
+      {covers.setup && (
+        <SetupSheet
+          setup={listing.setup}
+          batchs={reviewing.review.setup}
+          canAsk={(line) => !listing.reviewed && canAsk(listing, line)}
+          onAsk={(line) => {
+            close();
+            settle(listing, line, "ask");
+          }}
+          onEdit={(part) => edit(editor.setup[part])}
           onClose={close}
         />
       )}

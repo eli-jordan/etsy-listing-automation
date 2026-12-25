@@ -10,7 +10,7 @@ import {
   shows,
   slipsOut,
 } from "../../test/phoneReview";
-import { image, passes, reviewListing } from "../../test/review";
+import { image, passes, reviewListing, setupWith } from "../../test/review";
 import { allSaved } from "../../test/reviewPage";
 import { drag } from "../../test/touch";
 
@@ -139,6 +139,52 @@ describe("the tags, from the bottom of a phone", () => {
     await press("1 tag");
     expect(field()).toHaveValue("moth shirt");
     expect(inIt().getByRole("alert")).toHaveTextContent('"moth shirt" is already there.');
+  });
+});
+
+describe("what a listing is made with", () => {
+  const SEE = "See the files, sizes and prices";
+  const kept = () =>
+    two({ setup: setupWith({ pricing: { name: "Launch sale", about: "$19.99", state: "kept" } }) });
+  const part = (name: string) => within(inIt().getByRole("region", { name }));
+
+  it("opens as one sheet, with each part's file and what is in it", async () => {
+    await openOnPhone(kept());
+    await press(SEE);
+    expect(open()).toHaveAccessibleName("Made with");
+    expect(part("Garment").getByText("garment-profiles/heavy-tee.yaml")).toBeInTheDocument();
+    expect(part("Description").getByText(/Soft cotton/)).toBeInTheDocument();
+    expect(part("Price").getByText(/The batch's price is/)).toHaveTextContent("Standard tee");
+    await goBack();
+    expect(open()).toBeNull();
+    expect(heading()).toBe("Moth");
+  });
+
+  it("opens the editor where a part is chosen, and Back is the listing", async () => {
+    const { router } = await openOnPhone(kept());
+    await press(SEE);
+    fireEvent.click(part("Description").getByRole("button", { name: "Open in the editor" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/listings/moth/details"));
+    expect(router.state.location.hash).toBe("#details-description-source");
+    await act(() => router.navigate(-1));
+    expect(heading()).toBe("Moth");
+    expect(open()).toBeNull();
+  });
+
+  it("asks again about a part that was kept", async () => {
+    const batch = await openOnPhone(kept());
+    await press(SEE);
+    expect(part("Garment").queryByRole("button", { name: "Choose again" })).toBeNull();
+    fireEvent.click(part("Price").getByRole("button", { name: "Choose again" }));
+    await passes(20);
+    expect(open()).toBeNull();
+    await waitFor(() => expect(batch.listings()[0]?.setup[2]?.state).toBe("open"));
+  });
+
+  it("can't be asked about again on an approved listing", async () => {
+    await openOnPhone(kept().map((listing) => ({ ...listing, reviewed: true })));
+    await press(SEE);
+    expect(inIt().queryByRole("button", { name: "Choose again" })).toBeNull();
   });
 });
 

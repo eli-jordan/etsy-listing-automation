@@ -17,6 +17,13 @@ export const OVER_REVIEW = { from: "review" } as const;
 export const isOverReview = (state: unknown) =>
   (state as { from?: string } | null)?.from === OVER_REVIEW.from;
 
+/** The fields where a listing's garment and its description are chosen. After the `#` of a section's
+ * address, one is what the section opens at. */
+export const FIELD = {
+  garment: "variants-garment",
+  description: "details-description-source",
+} as const;
+
 /** The place in a batch's review that opened the editor. */
 export interface ReviewPlace {
   batch: string;

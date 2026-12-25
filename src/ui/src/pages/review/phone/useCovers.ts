@@ -4,8 +4,10 @@ import type { ReviewListing } from "../../../api/batches";
 import type { Arranged } from "../images";
 import { tileIn } from "./useWalk";
 
+type Sheet = "batch" | "tags" | "setup";
+
 type Cover =
-  | { is: "batch" | "tags" }
+  | { is: Sheet }
   /** `from`: the image it was opened at, or `null` by its address. */
   | { is: "image"; id: string; from: string | null };
 
@@ -31,8 +33,9 @@ export function useCovers(
     image,
     batch: cover?.is === "batch",
     tags: cover?.is === "tags",
-    covered: image !== undefined || cover?.is === "batch" || cover?.is === "tags",
-    open: (is: "batch" | "tags") => open({ is }),
+    setup: cover?.is === "setup",
+    covered: image !== undefined || (cover !== null && cover.is !== "image"),
+    open: (is: Sheet) => open({ is }),
     enlarge: (id: string) => open({ is: "image", id, from: id }),
     /** To another image, by a swipe or the row. */
     lookAt: (id: string) =>

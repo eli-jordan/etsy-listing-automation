@@ -678,10 +678,19 @@ class BatchDetail(ApiModel):
     reopens."""
 
 
+class SetupFact(ApiModel):
+    label: str
+    value: str
+
+
 class SetupChoice(ApiModel):
     name: str
     about: str | None
     """The one fact worth checking about it: for prices, the lowest and the highest."""
+    file: str | None
+    """Its path in the workspace, ``null`` for what a listing has of its own."""
+    facts: list[SetupFact]
+    """What is in it, to tell it from another: a price for each size, say."""
 
 
 class ReviewSetup(ApiModel):

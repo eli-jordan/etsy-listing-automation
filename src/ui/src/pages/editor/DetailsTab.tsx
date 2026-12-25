@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { client, dataOf } from "../../api/client";
 import { listCommonCopy } from "../../api/listings";
 import { etsySectionsQuery } from "../../api/queries";
@@ -12,7 +12,9 @@ import { AiTagsDrawer } from "./aiSeo/AiTagsDrawer";
 import { AiSummary } from "./aiSeo/AiSummary";
 import { MAX_TAGS } from "./aiSeo/aiSeoTags";
 import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
+import { arriveAt, viewScope } from "./editorView";
 import { useDrawerMotion } from "./useDrawerMotion";
+import { FIELD } from "./wayBack";
 import { GROWS } from "../../phone/GlassDetail";
 import { useIsPhone } from "../../phone/usePhone";
 import { ErrorText } from "../../components/ui/ErrorText";
@@ -35,10 +37,13 @@ type Props = {
   | {
       kind?: "listing";
       aiSeo: AiSeoMode;
+      /** It opens at what the description is written from. */
+      atBody?: boolean;
     }
   | {
       kind: "listing-template";
       aiSeo?: undefined;
+      atBody?: undefined;
     }
 );
 
@@ -46,7 +51,7 @@ const NO_SECTIONS: EtsySectionSummary[] = [];
 const NO_COPY: CommonCopySummary[] = [];
 
 export function DetailsTab(props: Props) {
-  const { detail, onUpdate, onFlush } = props;
+  const { detail, onUpdate, onFlush, atBody = false } = props;
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const phone = useIsPhone();
   const [tagDraft, setTagDraft] = useState("");
@@ -74,6 +79,13 @@ export function DetailsTab(props: Props) {
   const title = detail.etsy.title;
   const description = detail.etsy.description;
   const descriptionIssues = detail.issues.filter((i) => i.where === DESCRIPTION_ISSUE_WHERE);
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const scope = viewScope(props.kind ?? "listing", detail.name);
+  useLayoutEffect(() => {
+    // On a phone the section's own screen does it.
+    if (atBody && !phone && bodyRef.current) arriveAt(scope, bodyRef.current);
+  }, [atBody, phone, scope]);
 
   useEffect(() => {
     if (!previewOpen) return;
@@ -303,10 +315,13 @@ export function DetailsTab(props: Props) {
           </>
         )}
 
-        <div className={descriptionIssues.length > 0 ? "field field--invalid" : "field"}>
-          <label htmlFor="details-description-source">Description Body</label>
+        <div
+          ref={bodyRef}
+          className={descriptionIssues.length > 0 ? "field field--invalid" : "field"}
+        >
+          <label htmlFor={FIELD.description}>Description Body</label>
           <CommonCopyPicker
-            id="details-description-source"
+            id={FIELD.description}
             value={description.ref ?? null}
             items={commonCopy}
             own={INLINE_BODY}

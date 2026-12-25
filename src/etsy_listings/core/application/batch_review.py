@@ -10,12 +10,12 @@ from etsy_listings.core.application.batch_workflow import deployable, read_batch
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.listing_reads import (
     ListingView,
-    PricedSize,
     image_versions,
     pricing_summary,
     read_listing,
 )
 from etsy_listings.core.application.picture_versions import PictureVersions
+from etsy_listings.core.application.setup_choices import Choice, SetupChoices
 from etsy_listings.core.batches import (
     Batch,
     BatchRow,
@@ -30,13 +30,10 @@ from etsy_listings.core.batches.reviewing import (
     FlaggedImage,
     ImageKind,
     SetupState,
-    description_name,
     flagged_images,
     image_kinds,
     name_apart,
     offers_batch,
-    price_range,
-    pricing_name,
     setup_states,
     words,
 )
@@ -55,19 +52,11 @@ from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 
 
-@dataclass(frozen=True)
-class Choice:
-    name: str
-    about: str | None = None
-
-
-@dataclass(frozen=True)
-class SetupLine:
+@dataclass(frozen=True, kw_only=True)
+class SetupLine(Choice):
     """One setup part of a listing beside the batch's."""
 
     part: SetupPart
-    name: str
-    about: str | None
     state: SetupState
     offer_batch: bool
 
@@ -201,7 +190,8 @@ class _Reading:
         self._shared = {entry for entry in self._template.media if isinstance(entry, str)}
         self._matrices = {n for n, t in self._facts.templates.items() if t.kind == "colour-matrix"}
         self._photo_sizes: dict[tuple[str, str | None], tuple[int, int] | None] = {}
-        self.setup = self._choices(
+        self._choices = SetupChoices(workspace, self._facts)
+        self.setup = self._choices.of(
             self._template,
             pricing_summary(workspace, self._facts, self._template, resolve=self._frozen_file)[1],
         )
@@ -210,23 +200,9 @@ class _Reading:
         frozen = self._workspace.batch_template_dir(self._batch.id)
         return self._workspace.resolve_frozen_template_ref(ref, frozen_dir=frozen)
 
-    def _choices(
-        self, source: Listing | ListingTemplate, prices: list[PricedSize]
-    ) -> dict[SetupPart, Choice]:
-        profile = self._facts.garment_profile(source.garment_profile)
-        return {
-            "garment": Choice(
-                source.garment_profile if profile is None else str(profile.blueprint)
-            ),
-            "description": Choice(description_name(source.etsy.description)),
-            "pricing": Choice(
-                pricing_name(source), price_range(source, [priced.amount for priced in prices])
-            ),
-        }
-
     def _setup(self, row: BatchRow, view: ListingView) -> list[SetupLine]:
         listing = view.listing
-        choices = self._choices(listing, view.resolved_prices)
+        choices = self._choices.of(listing, view.resolved_prices)
         states = setup_states(listing, self._template, row.setup)
         same_garment = states["garment"] == "same"
 
@@ -242,6 +218,8 @@ class _Reading:
                 part=part,
                 name=name(part),
                 about=choices[part].about,
+                file=choices[part].file,
+                facts=choices[part].facts,
                 state=states[part],
                 offer_batch=offers_batch(part, same_garment=same_garment),
             )
