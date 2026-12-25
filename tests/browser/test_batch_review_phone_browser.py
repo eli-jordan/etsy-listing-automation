@@ -307,6 +307,45 @@ def test_a_listing_with_one_image_asks_only_for_words_that_do_not_fit(
     expect(main_button(phone)).to_have_text("Approve and next")
 
 
+IS_DRAWN = """canvas => {
+  const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  const { width, height } = canvas.getBoundingClientRect();
+  let lit = 0;
+  for (let at = 0; at < data.length; at += 4)
+    if (data[at + 3] === 255 && data[at] + data[at + 1] + data[at + 2] > 60) lit += 1;
+  return width > 60 && height > 60 && lit > data.length / 8;
+}"""
+"""A clip's still has a frame on it: half of it at least is neither clear nor black."""
+
+
+@pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
+def test_a_clip_shows_a_frame_on_the_wall_large_and_on_a_card(
+    phone: Page, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+
+    def is_drawn(place: Locator) -> None:
+        still = place.locator("canvas")
+        still.wait_for()
+        assert still.evaluate(IS_DRAWN)
+
+    _at(page, batch_page, batch, WAITS)
+    tile = page.get_by_role("button", name=re.compile("^Look at .*Clip"))
+    tile.scroll_into_view_if_needed()
+    is_drawn(tile)
+    tile.tap()
+    large = _sheet(page)
+    is_drawn(large.locator("[data-stage]"))
+    large.locator("[data-stage] video").wait_for()
+    page.wait_for_function("document.querySelector('[data-stage] video').currentTime > 0.2")
+    large.get_by_role("button", name=re.compile("^Flag")).tap()
+    large.get_by_role("button", name="Done").tap()
+    stands_still(page)
+    page.goto(f"{batch_page}/review/end")
+    card = page.get_by_role("article", name=named(batch.rows[WAITS].name))
+    is_drawn(card)
+
+
 def _type_a_title_in_the_editor(page: Page) -> None:
     page.get_by_role("link", name="Full editor").tap()
     page.get_by_role("link", name=re.compile("^Listing details")).tap()
