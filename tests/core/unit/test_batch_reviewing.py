@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
+from etsy_listings.core.batches import SetupPart
 from etsy_listings.core.batches.reviewing import (
-    SetupPart,
     description_name,
     image_kinds,
     price_range,

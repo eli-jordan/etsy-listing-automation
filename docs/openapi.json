@@ -2333,6 +2333,12 @@
             ],
             "title": "Error"
           },
+          "flagged": {
+            "default": false,
+            "description": "The seller flagged one of its images, and that image hasn't changed since.",
+            "title": "Flagged",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2431,6 +2437,7 @@
           "stale_reasons",
           "reviewable",
           "deployable",
+          "flagged",
           "lead_picture",
           "design_backdrop",
           "design_version"
@@ -7421,6 +7428,25 @@
           "day"
         ],
         "title": "FixedRule",
+        "type": "object"
+      },
+      "FlagRequest": {
+        "properties": {
+          "flagged": {
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "image": {
+            "description": "A gallery image's ``id``.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "flagged"
+        ],
+        "title": "FlagRequest",
         "type": "object"
       },
       "FollowUpItem": {
@@ -17755,6 +17781,26 @@
         "title": "ReviewBlocker",
         "type": "object"
       },
+      "ReviewFlag": {
+        "properties": {
+          "changed": {
+            "description": "The image was changed after it was flagged, so its flag holds nothing back.",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "image": {
+            "description": "The flagged image's ``id``.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "changed"
+        ],
+        "title": "ReviewFlag",
+        "type": "object"
+      },
       "ReviewImage": {
         "properties": {
           "colour": {
@@ -17846,6 +17892,14 @@
             "title": "Deployable",
             "type": "boolean"
           },
+          "flags": {
+            "description": "In the order they were put on.",
+            "items": {
+              "$ref": "#/components/schemas/ReviewFlag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
           "images": {
             "description": "The whole gallery in its order: the first that isn't a video is what buyers see first.",
             "items": {
@@ -17913,6 +17967,7 @@
           "on_etsy",
           "blocked",
           "setup",
+          "flags",
           "images",
           "picture_versions"
         ],
@@ -24643,6 +24698,88 @@
           }
         },
         "summary": "Review Batch",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/rows/{row}/flags": {
+      "put": {
+        "description": "Mark an image as wrong, or take the mark off. A flag takes the listing's approval away, and\napproving it takes its flags off.",
+        "operationId": "flag_image_api_batches__batch_id__rows__row__flags_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row",
+            "required": true,
+            "schema": {
+              "title": "Row",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewListing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such batch, row or image"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The row has no listing to review, or this can't be done to it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "The listing can't be read, or not be so written"
+          }
+        },
+        "summary": "Flag Image",
         "tags": [
           "batches"
         ]

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from pydantic import ValidationError
@@ -26,22 +26,47 @@ def edit_listing(
 ) -> InvalidListing | None:
     """``media_from``: the gallery's version that ``patch``'s ``media`` was edited from. A newer
     gallery refuses the whole patch, or it would delete the images added to it since."""
-    before: Document = {}
 
     def merge(raw: Document) -> Document:
         edited = "media" in patch and media_from is not None
         if edited and media_from != gallery_version(workspace.load_listing(name)):
             raise StaleGalleryError(name)
-        before.update(raw)
         return _merge(raw, patch)
 
+    return change_listing(workspace, name, merge, batches=batches)
+
+
+def change_listing(
+    workspace: Workspace,
+    name: str,
+    change: Callable[[Document], Document],
+    *,
+    batches: BatchStore,
+) -> InvalidListing | None:
+    """``change`` answers the new document from the one it is given, which nobody else can write
+    meanwhile. The listing's batch rows follow what changed."""
+    before: Document = {}
+
+    def changed(raw: Document) -> Document:
+        before.update(raw)
+        return change(raw)
+
     try:
-        merged = ListingDocuments(workspace).edit(name, merge, validate=True)
+        after = ListingDocuments(workspace).edit(name, changed, validate=True)
     except ValidationError as exc:
         return InvalidListing.of(exc)
-    assert merged is not None
-    _restore_rows_if_undeleted(batches, name, before, merged)
+    assert after is not None
+    _restore_rows_if_undeleted(batches, name, before, after)
+    gone = _images(before) - _images(after)
+    if gone:
+        batches.drop_flags(name, gone)
     return None
+
+
+def _images(document: Document) -> set[str]:
+    media = document.get("media")
+    entries = media if isinstance(media, list) else []
+    return {str(e.get("id") if isinstance(e, dict) else e) for e in entries}
 
 
 def _restore_rows_if_undeleted(

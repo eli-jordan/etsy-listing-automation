@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -667,7 +667,7 @@ def list_listings(
 
 
 def design_file_version(path: Path) -> str | None:
-    """Short file-stat token for a design file, used to make thumbnail URLs immutable."""
+    """Short file-stat token for a design or gallery file, as its thumbnail's URL carries it."""
     try:
         stamp = file_version(path)
     except OSError:
@@ -1099,6 +1099,31 @@ def _pictures(  # noqa: PLR0913 -- optional entry slice avoids computing unused 
         PictureInputs(facts, printed, partial(layer_boxes, listing.template_positions)),
         layers,
     )
+
+
+def image_versions(
+    workspace: Workspace,
+    facts: WorkspaceFacts,
+    listing: Listing,
+    name: str,
+    images: Container[str],
+) -> dict[str, str | None]:
+    """What each of ``images`` that is in the gallery shows now, by entry id or file ref. It is
+    ``None`` for a file that is gone."""
+    drawn = [e for e in listing.media if not isinstance(e, str) and e.id in images]
+    layers = LayeredImages(workspace, name, listing)
+    pictures = _pictures(workspace, facts, listing, name, layers, entries=drawn)
+    versions = {image: shown.layered or shown.scene for image, shown in pictures.items()}
+    files = [e for e in listing.media if isinstance(e, str) and e in images]
+    return versions | {ref: _file_ref_version(workspace, name, ref) for ref in files}
+
+
+def _file_ref_version(workspace: Workspace, name: str, ref: str) -> str | None:
+    try:
+        path = workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(name))
+    except InvalidRefError:
+        return None
+    return design_file_version(path)
 
 
 def _check_inputs(
