@@ -1,0 +1,203 @@
+.codex {
+  height: 100vh;
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+}
+.codex header,
+.codex-row,
+.codex-info > div,
+.codex-info strong,
+.codex nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.codex header {
+  padding: 12px 3vw;
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-neutral-100);
+}
+.codex header strong {
+  font-family: var(--font-heading);
+}
+.codex header span {
+  text-align: right;
+  min-width: 200px;
+  font-size: var(--text-md);
+}
+.codex nav button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  font-size: var(--text-md);
+}
+.codex nav button:has(svg) {
+  background: var(--color-accent-2-200);
+  color: var(--color-accent-2-700);
+}
+.codex nav button[aria-current="true"],
+.codex nav button:hover {
+  background: var(--color-accent);
+  color: var(--color-neutral-100);
+}
+.codex main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 30%;
+  gap: 2vw;
+  padding: 2.5vh 3vw 3vh;
+}
+.codex section,
+.codex aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.codex h1 {
+  font: 700 var(--text-xl) var(--font-heading);
+  margin: 0;
+}
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+}
+.codex-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  cursor: zoom-in;
+}
+.codex-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.codex-tile:hover {
+  outline: 3px solid var(--color-accent);
+}
+.codex-grid[data-zoom="true"] img:not([data-kind="card"]) {
+  transform: scale(1.32);
+}
+.codex-tile span,
+.codex-tile b {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  background: var(--color-neutral-100);
+  padding: 3px 8px;
+  font-size: var(--text-xs);
+  border-radius: 6px;
+  font-weight: 600;
+}
+.codex-tile b {
+  inset: 7px 7px auto auto;
+  background: var(--color-warning);
+  padding: 8px;
+}
+.codex aside,
+.codex dialog {
+  background: var(--color-neutral-100);
+  border: 1px solid var(--color-divider);
+  border-radius: 16px;
+  padding: 2vw;
+  overflow: auto;
+}
+.codex small,
+.codex details {
+  color: var(--ink-soft);
+  font-size: var(--text-md);
+}
+.codex summary {
+  cursor: pointer;
+}
+.codex h2 {
+  font: 700 var(--text-lg)/1.35 var(--font-heading);
+  margin: 6px 0 3vh;
+}
+.codex p {
+  line-height: 1.55;
+  margin: 6px 0 2vh;
+}
+.codex-info {
+  margin-top: auto;
+  padding: 2vh 0;
+  font-size: var(--text-md);
+}
+.codex-info strong {
+  justify-content: start;
+  color: var(--color-accent-2-700);
+  border-top: 1px solid var(--color-divider);
+  padding: 2vh 0 1vh;
+}
+.codex-info > div {
+  line-height: 2;
+  color: var(--ink-soft);
+}
+.codex-info b {
+  font-weight: 500;
+  color: var(--color-text);
+}
+.codex-info .codex-price {
+  display: block;
+  background: var(--color-surface);
+  padding: 12px;
+  border-radius: 10px;
+}
+.codex-price strong {
+  padding: 0;
+  border: 0;
+  color: var(--color-text);
+}
+.codex aside > .btn {
+  min-height: 46px;
+}
+.codex dialog {
+  margin: auto;
+  padding: 14px;
+}
+.codex dialog img {
+  height: 75vh;
+  margin-bottom: 14px;
+}
+.codex dialog::backdrop {
+  background: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
+@media (max-height: 780px) {
+  .codex aside {
+    padding: 18px;
+  }
+  .codex h2 {
+    margin-bottom: 12px;
+  }
+  .codex-info {
+    padding: 8px 0;
+  }
+  .codex p {
+    margin-bottom: 8px;
+  }
+}
+.codex button.codex-tile,
+.codex nav button {
+  padding: 0;
+  border: 0;
+}
+.codex nav button[aria-current="true"]:hover {
+  background: var(--color-accent-700);
+}
+.codex-grid[data-zoom="true"] img[data-kind="colour"] {
+  transform-origin: 50% 92%;
+}
+.codex nav button[data-held="true"]:not([aria-current="true"]) {
+  background: var(--color-warning);
+}
+.codex-tile:has(b) { outline: 4px solid var(--color-accent); outline-offset: -4px; } .codex-tile b {font-size:var(--text-lg);z-index:2;}

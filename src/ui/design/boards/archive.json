@@ -353,6 +353,102 @@
       },
       [
         "remote-send-v6"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v1"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v2"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v3"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v4"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v5"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v6"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v7"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v8"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v9"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v10"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v11"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v12"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v13"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v14"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v15"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "batch-review-v16"
       ]
     ],
     "scenes": {
@@ -1316,6 +1412,335 @@
           [
             "desktop",
             "desktop-custom"
+          ]
+        ]
+      },
+      "batch-review-v1": {
+        "rows": [
+          [
+            "a-one-at-a-time",
+            "b-contact-sheet",
+            "c-passes"
+          ]
+        ]
+      },
+      "batch-review-v2": {
+        "rows": [
+          [
+            "a-big-picture",
+            "b-open-large",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            {
+              "space": 2
+            },
+            "phone"
+          ]
+        ]
+      },
+      "batch-review-v3": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v4": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v5": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v6": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v7": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v8": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v9": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v10": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v11": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v12": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v13": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v14": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v15": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-v16": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
           ]
         ]
       }
@@ -2776,6 +3201,435 @@
     },
     {
       "frame": "remote-send-v6/desktop-custom"
+    },
+    {
+      "frame": "batch-review-v1/a-one-at-a-time"
+    },
+    {
+      "frame": "batch-review-v1/b-contact-sheet"
+    },
+    {
+      "frame": "batch-review-v1/c-passes"
+    },
+    {
+      "frame": "batch-review-v2/a-big-picture"
+    },
+    {
+      "frame": "batch-review-v2/b-open-large"
+    },
+    {
+      "frame": "batch-review-v2/flagged"
+    },
+    {
+      "frame": "batch-review-v2/price-differs"
+    },
+    {
+      "frame": "batch-review-v2/finished"
+    },
+    {
+      "frame": "batch-review-v2/phone"
+    },
+    {
+      "frame": "batch-review-v3/listing"
+    },
+    {
+      "frame": "batch-review-v3/flagged"
+    },
+    {
+      "frame": "batch-review-v3/price-differs"
+    },
+    {
+      "frame": "batch-review-v3/finished"
+    },
+    {
+      "frame": "batch-review-v3/long-batch"
+    },
+    {
+      "frame": "batch-review-v3/phone"
+    },
+    {
+      "frame": "batch-review-v3/phone-image"
+    },
+    {
+      "frame": "batch-review-v3/phone-price"
+    },
+    {
+      "frame": "batch-review-v3/phone-finished"
+    },
+    {
+      "frame": "batch-review-v4/listing"
+    },
+    {
+      "frame": "batch-review-v4/flagged"
+    },
+    {
+      "frame": "batch-review-v4/price-differs"
+    },
+    {
+      "frame": "batch-review-v4/finished"
+    },
+    {
+      "frame": "batch-review-v4/long-batch"
+    },
+    {
+      "frame": "batch-review-v4/phone"
+    },
+    {
+      "frame": "batch-review-v4/phone-image"
+    },
+    {
+      "frame": "batch-review-v4/phone-price"
+    },
+    {
+      "frame": "batch-review-v4/phone-finished"
+    },
+    {
+      "frame": "batch-review-v5/listing"
+    },
+    {
+      "frame": "batch-review-v5/flagged"
+    },
+    {
+      "frame": "batch-review-v5/price-differs"
+    },
+    {
+      "frame": "batch-review-v5/finished"
+    },
+    {
+      "frame": "batch-review-v5/long-batch"
+    },
+    {
+      "frame": "batch-review-v5/phone"
+    },
+    {
+      "frame": "batch-review-v5/phone-image"
+    },
+    {
+      "frame": "batch-review-v5/phone-price"
+    },
+    {
+      "frame": "batch-review-v5/phone-finished"
+    },
+    {
+      "frame": "batch-review-v6/listing"
+    },
+    {
+      "frame": "batch-review-v6/flagged"
+    },
+    {
+      "frame": "batch-review-v6/price-differs"
+    },
+    {
+      "frame": "batch-review-v6/finished"
+    },
+    {
+      "frame": "batch-review-v6/long-batch"
+    },
+    {
+      "frame": "batch-review-v6/phone"
+    },
+    {
+      "frame": "batch-review-v6/phone-image"
+    },
+    {
+      "frame": "batch-review-v6/phone-price"
+    },
+    {
+      "frame": "batch-review-v6/phone-finished"
+    },
+    {
+      "frame": "batch-review-v7/listing"
+    },
+    {
+      "frame": "batch-review-v7/flagged"
+    },
+    {
+      "frame": "batch-review-v7/price-differs"
+    },
+    {
+      "frame": "batch-review-v7/finished"
+    },
+    {
+      "frame": "batch-review-v7/long-batch"
+    },
+    {
+      "frame": "batch-review-v7/phone"
+    },
+    {
+      "frame": "batch-review-v7/phone-image"
+    },
+    {
+      "frame": "batch-review-v7/phone-price"
+    },
+    {
+      "frame": "batch-review-v7/phone-finished"
+    },
+    {
+      "frame": "batch-review-v8/listing"
+    },
+    {
+      "frame": "batch-review-v8/flagged"
+    },
+    {
+      "frame": "batch-review-v8/price-differs"
+    },
+    {
+      "frame": "batch-review-v8/finished"
+    },
+    {
+      "frame": "batch-review-v8/long-batch"
+    },
+    {
+      "frame": "batch-review-v8/phone"
+    },
+    {
+      "frame": "batch-review-v8/phone-image"
+    },
+    {
+      "frame": "batch-review-v8/phone-price"
+    },
+    {
+      "frame": "batch-review-v8/phone-finished"
+    },
+    {
+      "frame": "batch-review-v9/listing"
+    },
+    {
+      "frame": "batch-review-v9/flagged"
+    },
+    {
+      "frame": "batch-review-v9/price-differs"
+    },
+    {
+      "frame": "batch-review-v9/finished"
+    },
+    {
+      "frame": "batch-review-v9/long-batch"
+    },
+    {
+      "frame": "batch-review-v9/long-words"
+    },
+    {
+      "frame": "batch-review-v9/phone"
+    },
+    {
+      "frame": "batch-review-v9/phone-image"
+    },
+    {
+      "frame": "batch-review-v9/phone-price"
+    },
+    {
+      "frame": "batch-review-v9/phone-finished"
+    },
+    {
+      "frame": "batch-review-v10/listing"
+    },
+    {
+      "frame": "batch-review-v10/flagged"
+    },
+    {
+      "frame": "batch-review-v10/price-differs"
+    },
+    {
+      "frame": "batch-review-v10/finished"
+    },
+    {
+      "frame": "batch-review-v10/long-batch"
+    },
+    {
+      "frame": "batch-review-v10/long-words"
+    },
+    {
+      "frame": "batch-review-v10/phone"
+    },
+    {
+      "frame": "batch-review-v10/phone-image"
+    },
+    {
+      "frame": "batch-review-v10/phone-price"
+    },
+    {
+      "frame": "batch-review-v10/phone-finished"
+    },
+    {
+      "frame": "batch-review-v11/listing"
+    },
+    {
+      "frame": "batch-review-v11/flagged"
+    },
+    {
+      "frame": "batch-review-v11/price-differs"
+    },
+    {
+      "frame": "batch-review-v11/finished"
+    },
+    {
+      "frame": "batch-review-v11/long-batch"
+    },
+    {
+      "frame": "batch-review-v11/long-words"
+    },
+    {
+      "frame": "batch-review-v11/phone"
+    },
+    {
+      "frame": "batch-review-v11/phone-image"
+    },
+    {
+      "frame": "batch-review-v11/phone-price"
+    },
+    {
+      "frame": "batch-review-v11/phone-finished"
+    },
+    {
+      "frame": "batch-review-v12/listing"
+    },
+    {
+      "frame": "batch-review-v12/flagged"
+    },
+    {
+      "frame": "batch-review-v12/price-differs"
+    },
+    {
+      "frame": "batch-review-v12/finished"
+    },
+    {
+      "frame": "batch-review-v12/long-batch"
+    },
+    {
+      "frame": "batch-review-v12/long-words"
+    },
+    {
+      "frame": "batch-review-v12/phone"
+    },
+    {
+      "frame": "batch-review-v12/phone-image"
+    },
+    {
+      "frame": "batch-review-v12/phone-price"
+    },
+    {
+      "frame": "batch-review-v12/phone-finished"
+    },
+    {
+      "frame": "batch-review-v13/listing"
+    },
+    {
+      "frame": "batch-review-v13/flagged"
+    },
+    {
+      "frame": "batch-review-v13/price-differs"
+    },
+    {
+      "frame": "batch-review-v13/finished"
+    },
+    {
+      "frame": "batch-review-v13/long-batch"
+    },
+    {
+      "frame": "batch-review-v13/long-words"
+    },
+    {
+      "frame": "batch-review-v13/phone"
+    },
+    {
+      "frame": "batch-review-v13/phone-image"
+    },
+    {
+      "frame": "batch-review-v13/phone-price"
+    },
+    {
+      "frame": "batch-review-v13/phone-finished"
+    },
+    {
+      "frame": "batch-review-v14/listing"
+    },
+    {
+      "frame": "batch-review-v14/flagged"
+    },
+    {
+      "frame": "batch-review-v14/price-differs"
+    },
+    {
+      "frame": "batch-review-v14/finished"
+    },
+    {
+      "frame": "batch-review-v14/long-batch"
+    },
+    {
+      "frame": "batch-review-v14/long-words"
+    },
+    {
+      "frame": "batch-review-v14/phone"
+    },
+    {
+      "frame": "batch-review-v14/phone-image"
+    },
+    {
+      "frame": "batch-review-v14/phone-price"
+    },
+    {
+      "frame": "batch-review-v14/phone-finished"
+    },
+    {
+      "frame": "batch-review-v15/listing"
+    },
+    {
+      "frame": "batch-review-v15/flagged"
+    },
+    {
+      "frame": "batch-review-v15/price-differs"
+    },
+    {
+      "frame": "batch-review-v15/finished"
+    },
+    {
+      "frame": "batch-review-v15/long-batch"
+    },
+    {
+      "frame": "batch-review-v15/long-words"
+    },
+    {
+      "frame": "batch-review-v15/phone"
+    },
+    {
+      "frame": "batch-review-v15/phone-image"
+    },
+    {
+      "frame": "batch-review-v15/phone-price"
+    },
+    {
+      "frame": "batch-review-v15/phone-finished"
+    },
+    {
+      "frame": "batch-review-v16/listing"
+    },
+    {
+      "frame": "batch-review-v16/flagged"
+    },
+    {
+      "frame": "batch-review-v16/price-differs"
+    },
+    {
+      "frame": "batch-review-v16/finished"
+    },
+    {
+      "frame": "batch-review-v16/long-batch"
+    },
+    {
+      "frame": "batch-review-v16/long-words"
+    },
+    {
+      "frame": "batch-review-v16/phone"
+    },
+    {
+      "frame": "batch-review-v16/phone-image"
+    },
+    {
+      "frame": "batch-review-v16/phone-price"
+    },
+    {
+      "frame": "batch-review-v16/phone-finished"
     }
   ]
 }
