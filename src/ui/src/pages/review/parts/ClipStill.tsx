@@ -29,11 +29,10 @@ export function ClipStill({
       failed();
     };
     let stop = () => {};
-    if (still.canvas) show();
-    else {
+    if (still.state === "coming") {
       say("loading");
       stop = still.whenSettled(show);
-    }
+    } else show();
     return () => {
       stop();
       say(null);

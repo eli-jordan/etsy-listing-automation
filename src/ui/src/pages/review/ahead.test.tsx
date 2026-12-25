@@ -154,6 +154,18 @@ describe("a clip beside", () => {
     expect(tile().querySelector("canvas")).not.toBeNull();
   });
 
+  it("says that it didn't load when that was known before its listing came", async () => {
+    await opened();
+    await waitFor(() => expect(clipOf("rain")).toBeDefined());
+    const clip = clipOf("rain");
+    if (clip) fireEvent.error(clip);
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(screen.getByRole("button", { name: "Retry Clip" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry Clip" }));
+    comes(clipOf("rain"));
+    expect(tile().querySelector("canvas")).not.toBeNull();
+  });
+
   it("waits for the first images beside it, and only the nearest two are drawn", async () => {
     const waiting: (() => void)[] = [];
     vi.spyOn(FakePicture.prototype, "decode").mockImplementation(

@@ -18,6 +18,7 @@ export function letGo(clip: HTMLVideoElement) {
 export class Still {
   /** What to show, once it is drawn. */
   canvas: HTMLCanvasElement | null = null;
+  state: "coming" | "drawn" | "failed" = "coming";
   private readonly clip = document.createElement("video");
   private readonly settled = new Set<() => void>();
 
@@ -29,9 +30,9 @@ export class Still {
     clip.addEventListener("loadedmetadata", () => (clip.currentTime = POSTER_TIME));
     clip.addEventListener("seeked", () => {
       this.canvas = drawn(clip);
-      this.settle();
+      this.settle("drawn");
     });
-    clip.addEventListener("error", () => this.settle());
+    clip.addEventListener("error", () => this.settle("failed"));
     clip.src = url;
   }
 
@@ -52,7 +53,8 @@ export class Still {
     letGo(this.clip);
   }
 
-  private settle() {
+  private settle(state: "drawn" | "failed") {
+    this.state = state;
     const waiting = [...this.settled];
     this.letGo();
     waiting.forEach((then) => then());
