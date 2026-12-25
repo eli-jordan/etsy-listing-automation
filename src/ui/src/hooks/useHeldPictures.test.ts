@@ -2,7 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOST_HELD, useHeldPictures } from "./useHeldPictures";
 
-/** Pictures whose decoding the test settles by hand. */
+/** Pictures whose decoding the test settles by hand. As in Chromium, one whose address is taken away
+ * while it loads never does. */
 let asked: string[];
 let decoding: Map<string, { done: () => void; fail: () => void }>;
 
@@ -13,7 +14,6 @@ class FakePicture {
     return this.address;
   }
   set src(address: string) {
-    if (this.address) decoding.get(this.address)?.fail();
     this.address = address;
     if (address) asked.push(address);
   }
@@ -27,8 +27,10 @@ class FakePicture {
 const settle = (url: string, how: "done" | "fail" = "done") =>
   act(async () => decoding.get(url)?.[how]());
 
-function hold(urls: string[]) {
-  return renderHook((props) => useHeldPictures(props.urls), { initialProps: { urls } });
+function hold(urls: string[], most?: number) {
+  return renderHook((props: { urls: string[] | null }) => useHeldPictures(props.urls, most), {
+    initialProps: { urls: urls as string[] | null },
+  });
 }
 
 beforeEach(() => {
@@ -58,7 +60,6 @@ describe("useHeldPictures", () => {
     expect(asked).toEqual(["/a", "/b", "/c"]);
 
     rerender({ urls: ["/a", "/b"] });
-    await settle("/c", "fail");
     expect(asked).toEqual(["/a", "/b", "/c", "/a"]);
   });
 
@@ -71,6 +72,13 @@ describe("useHeldPictures", () => {
     expect(asked).toEqual(["/a", "/b", "/x", "/y"]);
   });
 
+  it("still loads two at a time when one it let go of settles after all", async () => {
+    const { rerender } = hold(["/a", "/b"]);
+    rerender({ urls: ["/w", "/x", "/y", "/z"] });
+    await settle("/a", "fail");
+    expect(asked).toEqual(["/a", "/b", "/w", "/x"]);
+  });
+
   it("holds a few at most", async () => {
     const urls = Array.from({ length: MOST_HELD + 3 }, (_, n) => `/${n}`);
     hold(urls);
@@ -78,5 +86,41 @@ describe("useHeldPictures", () => {
     for (const url of urls) await settle(url);
 
     expect(asked).toEqual(urls.slice(0, MOST_HELD));
+  });
+
+  it("holds as many as a page with small ones asks for", async () => {
+    const urls = Array.from({ length: 14 }, (_, n) => `/${n}`);
+    hold(urls, 12);
+
+    for (const url of urls) await settle(url);
+
+    expect(asked).toEqual(urls.slice(0, 12));
+  });
+
+  it("leaves everything as it is while the page can't say what comes next", async () => {
+    const { rerender } = hold(["/a", "/b", "/c"]);
+    await settle("/a");
+    rerender({ urls: null });
+    await settle("/b");
+    await settle("/c");
+
+    rerender({ urls: ["/a", "/b", "/c"] });
+    expect(asked).toEqual(["/a", "/b", "/c"]);
+  });
+
+  it("says when every one has loaded or failed", async () => {
+    const { result, rerender } = hold(["/a", "/b", "/c"]);
+    await settle("/a");
+    await settle("/b", "fail");
+    expect(result.current).toBe(false);
+    await settle("/c");
+    expect(result.current).toBe(true);
+
+    rerender({ urls: ["/c", "/d"] });
+    expect(result.current).toBe(false);
+    await settle("/d");
+    expect(result.current).toBe(true);
+    rerender({ urls: ["/d"] });
+    expect(result.current).toBe(true);
   });
 });

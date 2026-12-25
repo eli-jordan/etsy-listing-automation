@@ -8,6 +8,7 @@ import { editorUrl } from "../../batches/rowKinds";
 import { arranged } from "../images";
 import { SetupLine } from "../parts/SetupLine";
 import { Words } from "../parts/Words";
+import { useAhead } from "../useAhead";
 import { useKeys } from "../useKeys";
 import { useLook } from "../useLook";
 import { GAP, isLong, LONG_STEP, NAME, useWall, type Wall } from "../useWall";
@@ -119,10 +120,15 @@ export function LaptopReview({
   const images = arranged(listing);
   const { look, now, lookAt, step } = useLook(listing.row, images);
 
+  /** Round the ends. */
+  const from = (by: number) => listings.at((at + by) % listings.length);
   const go = (by: 1 | -1) => {
-    const next = listings[(at + by + listings.length) % listings.length];
+    const next = from(by);
     if (next) onGo(next.row);
   };
+  const beside = new Set([from(1), from(2), from(-1)].flatMap((each) => each ?? []));
+  beside.delete(listing);
+  useAhead(listing, [...beside]);
   useKeys({
     j: () => go(1),
     k: () => go(-1),

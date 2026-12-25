@@ -28,7 +28,7 @@ from etsy_listings.server.api.app import create_app
 
 from tests.conftest import FIXTURE_WORKSPACE
 from tests.support import orders
-from tests.support.batch_review import seed_full_batch
+from tests.support.batch_review import PHOTOS, seed_full_batch, seed_review_batch
 from tests.support.builders import FIXTURE_LISTING, copy_listing, sell_many_colours
 from tests.support.clients import FakeClients
 from tests.support.marigold import wait_until
@@ -112,6 +112,9 @@ SMOOTH = Limit(slowest=50)
 
 CODE_KB = 1279.1
 """The JavaScript every page loaded in the feature's speed record."""
+
+CODE_BEFORE_REVIEW_KB = 1078.5
+"""The same before a batch had a review, whose own code only its page loads."""
 
 HIGHLIGHTED_FOR_MS = 300
 
@@ -525,6 +528,81 @@ def test_reading_a_full_batch_to_review(browser_type, tmp_path: Path, report: Sp
     )
 
 
+@pytest.fixture
+def photo_review(browser_type, tmp_path: Path) -> Iterator[tuple[str, list[str]]]:
+    """The review's address and its rows, for ten listings of photos that the app has drawn."""
+    root = tmp_path / "photo-batch"
+    shutil.copytree(FIXTURE_WORKSPACE, root)
+    batch = seed_review_batch(root, pictures=PHOTOS)
+    rows = [row.id for row in batch.rows]
+    app = create_app(Workspace.discover(root_override=root), clients=FakeClients().factories())
+    with serve(app, name="photo batch server") as url:
+        review = f"{url}/batches/{batch.id}/review"
+        with timed_page(browser_type, url) as visitor:
+            for at, row in enumerate(rows):
+                visitor.open(f"/batches/{batch.id}/review/{row}", f"{review_words(at)}")
+        yield review, rows
+
+
+def review_words(at: int) -> str:
+    """The listing in that place of the batch, with its first image, title and lead."""
+    left = "document.querySelector('[role=group][aria-label=\"The image\"] img')"
+    return (
+        f"document.querySelector('main [role=status]')?.textContent.endsWith(', {at + 1} of 10')"
+        f" && {left}?.complete && {left}.naturalWidth > 0"
+        " && document.querySelector('main section h2').textContent"
+        f" && {left}.decode().then(() => true)"
+    )
+
+
+def review_wall(at: int) -> str:
+    """The same, with every image of its wall."""
+    return (
+        f"{review_words(at)} && [...document.querySelectorAll('main img')]"
+        ".every((image) => image.complete && image.naturalWidth > 0)"
+        " && [...document.querySelectorAll('main button[aria-label^=\"Look at\"]')]"
+        ".every((tile) => tile.querySelector('img, canvas'))"
+        " && Promise.all([...document.querySelectorAll('main img')].map((i) => i.decode()))"
+    )
+
+
+def test_going_to_the_next_listing_of_a_review(
+    browser_type, photo_review: tuple[str, list[str]], link: Link, report: SpeedReport
+) -> None:
+    """Each listing is new to its browser, and is gone to once the one before has been open for
+    three seconds."""
+    review, rows = photo_review
+    server, _, path = review.partition("/batches/")
+
+    def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
+        timed.open(f"/batches/{path}/{rows[0]}", review_words(0))
+        for at in range(1, len(rows)):
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            before = timed.page.evaluate("timer.now()")
+            press = partial(timed.page.keyboard.press, "j")
+            times = timed.press(press, words=review_words(at), wall=review_wall(at))
+            timed.quiet()
+            busy = timed.page.evaluate("from => timer.longestTask(from)", before)
+            yield times | {"shift": timed.layout_shift(), "busy": busy}
+
+    steps: list[dict[str, float]] = []
+    while len(steps) < RUNS:
+        steps += timed_runs(browser_type, server, link, measure)
+
+    def took(mark: str) -> list[float]:
+        return [step[mark] for step in steps]
+
+    words = Limit(median=50, slowest=100) if link is LOCAL else Limit(median=100, slowest=200)
+    came = "Next listing, by J"
+    first, task = "first image, title and lead", "longest task, 0 when under 50 ms"
+    report.record(
+        Row("R1", f"{came}: {first}", took("words"), link.name, limit=words),
+        Row("R2", f"{came}: its wall", took("wall"), link.name, limit=Limit(150, 300)),
+        Row("R6", f"{came}: layout shift", took("shift"), link.name, unit="shift", limit=STEADY),
+        Row("R7", f"{came}: {task}", took("busy"), link.name, limit=SMOOTH),
+    )
+
+
 def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) -> None:
     page = httpx.get(calibrator_server).text
     for kind, suffix in (("JavaScript", "js"), ("CSS", "css")):
@@ -534,3 +612,8 @@ def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) 
         report.record(
             Row("S9", f"{kind} every page loads", [decoded / 1000], unit="KB", limit=limit)
         )
+        if suffix == "js":
+            review = Limit(median=CODE_BEFORE_REVIEW_KB + 3)
+            report.record(
+                Row("R8", f"{kind} every page loads", [decoded / 1000], unit="KB", limit=review)
+            )

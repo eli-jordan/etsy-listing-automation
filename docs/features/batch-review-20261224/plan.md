@@ -21,7 +21,7 @@ The UI mockup is the marver scene
 |---|---|
 | P0 | Every delegate, builder and finisher, runs on `claudeAgent` `claude-opus-5-6` with `effort: high`, whatever the PR's difficulty. This replaces the implement-stack skill's model table. There is no fallback: when Claude has no headroom, hold the launch, tell the seller when it resets, and wait. It is carried over from the last stack. The seller was asked about it and started the stack without changing it. |
 | P1 | The seller was asked about C1–C7 and started the stack without changing any, so it is built as the spec is written. PR 11 still needs a yes to C7. |
-| P2 | The server comes first (PRs 1a, 1b, 2a and 2b), then the laptop, then the phone. The review can be reached by its address from PR 3. The batch page's button comes when that layout is complete: PR 8 for the laptop, PR 9 for the phone. |
+| P2 | The server comes first (PRs 1a, 1b, 2a and 2b), then the laptop, then the phone. The review can be reached by its address from PR 3b. The batch page's button comes when that layout is complete: PR 8 for the laptop, PR 9 for the phone. |
 | P3 | Until PR 8, *Finish* and *Approve and finish* go to the batch page. |
 | P4 | Speed is an exit condition, not a follow-up. A PR that misses a limit it owns isn't finished. If a limit can't be met, the delegate reports the measurement and the reason, and the seller decides. Nobody raises a limit. |
 | P5 | Speed runs happen one at a time with no other suite running. The orchestrator says when a finisher may take its turn. |
@@ -42,7 +42,9 @@ The PRs stack in this order.
 | 1b | A whole batch in one answer | standard |
 | 2a | Flag an image while reviewing a batch | standard |
 | 2b | Setup answers and words while reviewing a batch | standard |
-| 3 | The review page on a laptop: every image, the title and the lead | hard |
+| 3a | Room for a page that takes the whole window, and the review's sizes | hard |
+| 3b | The review page on a laptop: every image, the title and the lead | hard |
+| 3c | The next listing ready before it is asked for | hard |
 | 4 | Approve, flag and go on | standard |
 | 5 | Looking closer: zoom and the large view | standard |
 | 6 | Title, lead, tags and the setup question | standard |
@@ -151,6 +153,11 @@ Exit when:
 - G1, G2 and G3 pass.
 
 ### PR 3 — The review page on a laptop: every image, the title and the lead
+
+Split for size into three PRs. **3a** has the shell's look for a page that takes the whole window, and
+`useWall`. **3b** has the three addresses and the page itself, down to a failed image's *Retry*, and the
+walk in a browser. **3c** has what is held ahead, so that going to the next listing makes no request, one
+file for what every page loads, and the speed rows. Between them they cover everything below.
 
 Spec: *Opening and leaving*, *Images*, *Setup* (the line), *Speed*. Interactions: *The header*, *The
 first image and the wall*, *Sizes*, *Reading it without seeing it*, *States the mockup doesn't show*.

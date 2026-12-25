@@ -3,10 +3,10 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import type { ReactNode } from "react";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { useCheckedPicture } from "../../../hooks/useCheckedPicture";
 import { galleryPicture } from "../../../media";
 import { prefersReducedMotion } from "../../../phone/motion";
 import { called, describe } from "../images";
+import { useSceneChecked } from "../sceneCheck";
 import { Trouble } from "../parts/Trouble";
 import { usePicture } from "../parts/usePicture";
 
@@ -21,7 +21,7 @@ const KEY =
 function Shown({ listing, image }: { listing: ReviewListing; image: ReviewImage }) {
   const isVideo = image.kind === "video";
   const url = galleryPicture(listing, image.entry, { size: "editor" });
-  const picture = usePicture(useCheckedPicture(url, !isVideo));
+  const picture = usePicture(useSceneChecked(url));
   return (
     <>
       {isVideo ? (

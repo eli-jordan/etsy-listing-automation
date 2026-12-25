@@ -12,10 +12,9 @@ interface Props {
   clipRef?: RefObject<HTMLVideoElement | null>;
   label?: string;
   onDuration?: (seconds: number) => void;
-  onError?: () => void;
 }
 
-export function MutedClip({ src, clipRef, label, onDuration, onError }: Props) {
+export function MutedClip({ src, clipRef, label, onDuration }: Props) {
   return (
     <video
       ref={clipRef}
@@ -25,7 +24,6 @@ export function MutedClip({ src, clipRef, label, onDuration, onError }: Props) {
       muted
       loop
       playsInline
-      onError={onError}
       onLoadedMetadata={
         onDuration === undefined ? undefined : (event) => onDuration(event.currentTarget.duration)
       }
