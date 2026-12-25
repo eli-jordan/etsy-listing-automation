@@ -144,6 +144,12 @@ export const main = () => {
   return button;
 };
 
+/** The browser's Back, the phone's edge swipe or Android's button. */
+export async function goBack(): Promise<void> {
+  window.history.back();
+  await passes(20);
+}
+
 /** Presses the main button once it takes a press. */
 export async function pressMain(): Promise<void> {
   await passes(460);

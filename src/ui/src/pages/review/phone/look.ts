@@ -21,3 +21,7 @@ export const PILL =
 const BESIDE = "grid max-w-[128px] min-h-[52px] flex-none content-center";
 export const SAYS = `${BESIDE} pr-[4px] text-sm leading-[1.3] text-ink-muted [text-wrap:balance]`;
 export const TAKES_BACK = `${BESIDE} cursor-pointer justify-items-start rounded-[14px] border-0 px-[14px] py-0 text-left whitespace-nowrap text-ink-muted [background:var(--color-neutral-200)] [font:400_var(--text-xs)/1.3_var(--font-body)]`;
+
+/** A sheet in a window wider than a phone, where `phone/base.css` doesn't reach it. */
+export const SHEET =
+  "text-text min-[701px]:overflow-y-auto min-[701px]:[&_div:has(>h2)]:flex min-[701px]:[&_div:has(>h2)]:items-center min-[701px]:[&_div:has(>h2)]:justify-between min-[701px]:[&_h2]:m-0 min-[701px]:[&_h2]:text-lg min-[701px]:[&_h2+button]:min-h-[44px] min-[701px]:[&_h2+button]:cursor-pointer min-[701px]:[&_h2+button]:border-0 min-[701px]:[&_h2+button]:bg-transparent min-[701px]:[&_h2+button]:text-accent-700 min-[701px]:[&_h2+button]:[font:700_var(--text-base)/1.4_var(--font-body)]";

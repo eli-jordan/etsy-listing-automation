@@ -1,8 +1,9 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
+import { onPageEntry } from "../../../phone/sheetHistory";
 import { useAboveKeyboard } from "../../../phone/useAboveKeyboard";
 import { words } from "../../../words";
 import { useEditorLinks } from "../editorUrls";
@@ -18,11 +19,15 @@ import { useOpening } from "../useOpening";
 import type { Reviewing } from "../useReview";
 import type { Wording } from "../useWords";
 import { useZoom } from "../useZoom";
+import { BatchSheet } from "./BatchSheet";
 import { Foot } from "./Foot";
 import { COLUMN, NO_KEYS } from "./look";
+import { OneImage } from "./OneImage";
 import { PhoneFirst } from "./PhoneFirst";
 import { PhoneCount, PhoneHeader } from "./PhoneHeader";
 import { PhoneWall } from "./PhoneWall";
+import { TagsSheet } from "./TagsSheet";
+import { useCovers } from "./useCovers";
 import { useWalk, WORDS } from "./useWalk";
 
 const REST =
@@ -63,6 +68,8 @@ export function PhoneReview({
   const { zoomed, toggle } = useZoom(listing.row);
   const flag = (id: string) => reviewing.flag(listing, id, !hasFlag(listing, id));
 
+  const covers = useCovers(listing, images, page);
+  const { image, covered, close } = covers;
   const [pointed, setPointed] = useState(0);
   const { step, down } = useWalk({
     listing: wording.listing ?? listing,
@@ -70,14 +77,25 @@ export function PhoneReview({
     board,
     seen,
     page,
-    covered: false,
-    large: null,
+    covered,
+    large: image?.id ?? null,
     onMoved: forgetLast,
   });
   const goDown = () => {
     forgetLast();
     down();
   };
+
+  const navigate = useNavigate();
+  const opened = useEditorLinks(listing, image?.id ?? null);
+  const edit = (to: string) => {
+    close();
+    onPageEntry(() => {
+      opened.remember();
+      void navigate(to);
+    });
+  };
+
   useOpening(whole, listing.row);
 
   return (
@@ -91,7 +109,7 @@ export function PhoneReview({
           {words(listing.name)}, {at + 1} of {listings.length}
         </p>
         <PhoneHeader batchUrl={batchUrl} title={words(listing.name)}>
-          <PhoneCount listings={listings} open={false} onOpen={() => undefined} />
+          <PhoneCount listings={listings} open={covers.batch} onOpen={() => covers.open("batch")} />
         </PhoneHeader>
         <div
           ref={page}
@@ -106,8 +124,8 @@ export function PhoneReview({
                 listing={listing}
                 image={first}
                 zoomed={zoomed}
-                covered={false}
-                onLarge={() => undefined}
+                covered={image === first}
+                onLarge={() => covers.enlarge(first.id)}
                 onFlag={flag}
               />
             ) : (
@@ -132,12 +150,23 @@ export function PhoneReview({
             </div>
             {/* What is seldom looked at comes before the images, so the last image is the end. */}
             <div className="grid auto-cols-fr grid-flow-col gap-[8px] px-[16px]">
-              <button type="button" aria-haspopup="dialog" className={REST}>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={covers.tags}
+                onClick={() => covers.open("tags")}
+                className={REST}
+              >
                 {countOf(listing.tags)}
                 <CaretDownIcon weight="bold" className="text-[11px]" aria-hidden="true" />
               </button>
-              {shared.length > 0 && (
-                <button type="button" title="The same on every listing" className={REST}>
+              {shared[0] && (
+                <button
+                  type="button"
+                  title="The same on every listing"
+                  onClick={() => shared[0] && covers.enlarge(shared[0].id)}
+                  className={REST}
+                >
                   Size and info
                 </button>
               )}
@@ -154,7 +183,7 @@ export function PhoneReview({
               zoomed={zoomed}
               sharpen={sharpen}
               onZoom={shown.some(({ print }) => print) ? toggle : null}
-              onLarge={() => undefined}
+              onLarge={covers.enlarge}
             />
           )}
         </div>
@@ -164,13 +193,45 @@ export function PhoneReview({
           reviewing={reviewing}
           editor={editor}
           wording={wording}
-          covered={false}
+          covered={covered}
           step={step}
           onDown={goDown}
           pointed={pointed}
           onGo={onGo}
         />
       </div>
+      {covers.batch && (
+        <BatchSheet
+          title={reviewing.review.label}
+          listings={listings}
+          at={at}
+          onGo={(row) => {
+            close();
+            onGo(row);
+          }}
+          onClose={close}
+        />
+      )}
+      <TagsSheet
+        key={listing.row}
+        tags={listing.tags}
+        open={covers.tags}
+        onChange={(tags) => reviewing.tag(listing, tags)}
+        onClose={close}
+      />
+      {image && (
+        <OneImage
+          listing={listing}
+          image={image}
+          count={listings.length}
+          zoomed={zoomed}
+          onZoom={toggle}
+          onLook={covers.lookAt}
+          onFlag={flag}
+          onEdit={edit}
+          onClose={close}
+        />
+      )}
     </Board>
   );
 }

@@ -22,7 +22,7 @@ export function Trouble({
       type="button"
       aria-label={`Retry ${name}`}
       onClick={picture.retry}
-      className="pointer-events-auto inline-flex items-center gap-[5px] rounded-pill border-0 px-[10px] py-[4px] font-body text-xs font-semibold text-text [background:var(--color-neutral-100)] [box-shadow:0_0_0_1px_var(--color-neutral-400)] hover:text-accent-600"
+      className="pointer-events-auto relative inline-flex pointer-coarse:after:absolute pointer-coarse:after:-inset-x-[4px] pointer-coarse:after:-inset-y-[11px] pointer-coarse:after:content-[''] items-center gap-[5px] rounded-pill border-0 px-[10px] py-[4px] font-body text-xs font-semibold text-text [background:var(--color-neutral-100)] [box-shadow:0_0_0_1px_var(--color-neutral-400)] hover:text-accent-600"
     >
       <ArrowClockwiseIcon weight="bold" aria-hidden="true" /> Retry
     </button>

@@ -3,12 +3,12 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type CSSProperties, useRef, useState } from "react";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { words } from "../../../words";
-import { arranged, called, describe, type LargeProps } from "../images";
+import { arranged, describe, type LargeProps } from "../images";
 import { canFlag, hasChanged } from "../reviewRules";
 import { useCover } from "../useCover";
 import { useKeys } from "../useKeys";
 import { Changed } from "./Changed";
+import { ImageName } from "./ImageName";
 import { ImageTools } from "./ImageTools";
 import { Key } from "./Key";
 import { LookedAt } from "./LookedAt";
@@ -64,7 +64,7 @@ export function LargeView({
   const panel = useRef<HTMLDivElement>(null);
   useCover(panel, onClose);
   const images = arranged(listing);
-  const { first, shown } = images;
+  const { shown } = images;
   const at = shown.findIndex(({ id }) => id === image.id);
   const step = (by: 1 | -1) => {
     const next = shown[(at + by + shown.length) % shown.length];
@@ -96,14 +96,7 @@ export function LargeView({
             zoomed={zoomed}
           />
           <div className="grid w-[212px] flex-none content-start justify-items-start gap-[14px] pt-[58px]">
-            <p role="status" className="m-0 text-md leading-[1.4] text-ink-muted">
-              {image.kind === "shared" && count > 1
-                ? `The same on all ${count} listings`
-                : `${words(listing.name)}, ${at + 1} of ${shown.length}`}
-              <b className="block text-text [font:600_var(--text-lg)/1.2_var(--font-heading)]">
-                {called(image, first)}
-              </b>
-            </p>
+            <ImageName listing={listing} images={images} image={image} count={count} className="" />
             <ImageTools listing={listing} image={image} onFlag={onFlag} />
             {hasChanged(listing, image.id) && <Changed className="text-md font-semibold" />}
           </div>
