@@ -23,6 +23,7 @@ import type { EtsySectionSummary, EtsySectionsResponse, ListingSummary } from ".
 import { etsySectionsQuery, listingsQuery } from "../api/queries";
 import { EditableName } from "../components/EditableName";
 import { loadFailure, queryClient, showAnswer, useData } from "../shell/query";
+import { prefetchPage } from "../shell/pagePrefetch";
 import { useIsPhone } from "../phone/usePhone";
 import { BackLink } from "../components/ui/PageHead";
 import { BatchGlass } from "./batches/BatchGlass";
@@ -37,6 +38,7 @@ import {
   rowThumbnail,
 } from "./batches/rowKinds";
 import { BatchDeployButton, BatchRunStatus } from "./batchDeploy/BatchDeployReviewedButton";
+import { reviewUrl } from "./editor/wayBack";
 import { addDesignsPath } from "./batches/batchIndex";
 import { Chip } from "../components/ui/Chip";
 import { Pill } from "../components/ui/Pill";
@@ -87,7 +89,30 @@ function SectionCell({
 const DELETE_DETAILS =
   "Deleting the batch record keeps every listing, design, brief and proposal it made. Its queued and running AI work is cancelled first, and its review flags go with the record.";
 
-function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
+/** Opens the review, whose code is on its way by the time of the press. */
+function ReviewLink({ batch, left }: { batch: string; left: number }) {
+  const load = () => prefetchPage("/batches/:id/review");
+  return (
+    <Link
+      className={`btn ${left > 0 ? "btn-primary" : "btn-secondary"}`}
+      to={reviewUrl(batch)}
+      onPointerEnter={load}
+      onFocus={load}
+    >
+      Review{left > 0 && ` ${left} ${left === 1 ? "listing" : "listings"}`}
+    </Link>
+  );
+}
+
+function ReviewedCell({
+  batch,
+  row,
+  onReview,
+}: {
+  batch: string;
+  row: BatchRow;
+  onReview: (next: boolean) => void;
+}) {
   if (!row.reviewable) return <span className="text-ink-soft">—</span>;
   return (
     <span className="flex items-center gap-2 whitespace-nowrap max-[900px]:flex-wrap">
@@ -100,10 +125,12 @@ function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boole
         {row.reviewed ? "Reviewed" : "Mark reviewed"}
       </Chip>
       {row.flagged && (
-        <Pill tone="warn">
-          <FlagIcon size={12} weight="fill" aria-hidden="true" />
-          Flagged
-        </Pill>
+        <Link to={`${reviewUrl(batch)}/${row.id}?flagged=1`} className="no-underline">
+          <Pill tone="warn">
+            <FlagIcon size={12} weight="fill" aria-hidden="true" />
+            Flagged
+          </Pill>
+        </Link>
       )}
     </span>
   );
@@ -179,6 +206,8 @@ export function BatchSummaryPage() {
   const busy = count("drafting") + count("queued") > 0;
   const listings = rows.filter(isOpen);
   const reviewed = listings.filter((row) => row.reviewed).length;
+  const reviewable = rows.filter((row) => row.reviewable);
+  const left = reviewable.filter((row) => !row.reviewed).length;
   const [summaries, setSection, reloadSummaries] = useListingSummaries(
     listings.map((row) => row.name),
   );
@@ -343,29 +372,32 @@ export function BatchSummaryPage() {
 
           <div className={COUNTS}>
             <KindCounts kinds={kinds} />
-            <span className="flex-1" />
-            <Count>
-              <strong>
-                {reviewed} of {listings.length}
-              </strong>{" "}
-              reviewed
-            </Count>
-            <BatchRunStatus batchId={id} />
-            <BatchDeployButton
-              batchId={id}
-              deployable={rows.filter((row) => row.deployable).length}
-              onError={setError}
-            />
-            {needRetry > 0 && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => act(controlBatch(id, "retry"))}
-              >
-                <ArrowClockwiseIcon className={`${ICON} align-[-3px] mr-[6px]`} />
-                Retry {needRetry} failed
-              </button>
-            )}
+            <span className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+              <Count>
+                <strong>
+                  {reviewed} of {listings.length}
+                </strong>{" "}
+                reviewed
+              </Count>
+              <BatchRunStatus batchId={id} />
+              {reviewable.length > 0 && <ReviewLink batch={id} left={left} />}
+              <BatchDeployButton
+                isNext={left === 0}
+                batchId={id}
+                deployable={rows.filter((row) => row.deployable).length}
+                onError={setError}
+              />
+              {needRetry > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => act(controlBatch(id, "retry"))}
+                >
+                  <ArrowClockwiseIcon className={`${ICON} align-[-3px] mr-[6px]`} />
+                  Retry {needRetry} failed
+                </button>
+              )}
+            </span>
           </div>
 
           <table className="listings bc-table">
@@ -427,7 +459,11 @@ export function BatchSummaryPage() {
                       />
                     </td>
                     <td>
-                      <ReviewedCell row={row} onReview={(next) => review(row.id, next)} />
+                      <ReviewedCell
+                        batch={id}
+                        row={row}
+                        onReview={(next) => review(row.id, next)}
+                      />
                     </td>
                     <td className={END}>
                       {retryable && (

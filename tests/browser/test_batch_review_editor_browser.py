@@ -110,6 +110,10 @@ def _back_to_review(page: Page) -> Locator:
 
 
 def _is_back(page: Page, review: str, row: BatchRow) -> None:
+    """The review itself is there, or on a phone what it says instead. The browser's Back shows its
+    address before that: the router takes it back while the editor saves."""
+    narrow = page.get_by_role("heading", name="The review needs a wider window for now")
+    expect(_image(page).or_(narrow)).to_be_visible()
     expect(page).to_have_url(f"{review}/{row.id}?image={CAFE}")
 
 

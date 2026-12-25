@@ -26,7 +26,15 @@ from tests.support.batch_review import (
     STANDARD_PLAN,
     seed_review_batch,
 )
-from tests.support.batch_review_page import PICTURES_SHOWN, decided, looked_at
+from tests.support.batch_review_page import (
+    PICTURES_SHOWN,
+    decided,
+    has_decided,
+    looked_at,
+    named,
+    on_listing,
+    strip,
+)
 
 pytestmark = pytest.mark.browser
 
@@ -83,20 +91,6 @@ def review(batch: Batch, calibrator_server: str) -> str:
     return f"{calibrator_server}/batches/{batch.id}/review"
 
 
-def _named(name: str) -> str:
-    return name.replace("-", " ").title()
-
-
-def _strip(page):
-    return page.get_by_role("navigation", name="Listings in this batch")
-
-
-def _on(page, name: str) -> None:
-    """The listing on screen, by its place on the strip, whatever has been decided about it."""
-    named = re.compile(rf"^{_named(name)}(, .+)?$")
-    expect(_strip(page).locator("[aria-current]")).to_have_accessible_name(named)
-
-
 def _box(locator) -> dict[str, float]:
     box = locator.bounding_box()
     assert box is not None
@@ -116,7 +110,7 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
             _box(page.get_by_role("group", name="The image")),
             _box(page.get_by_role("region", name="Images")),
             _box(page.locator("main footer")),
-            _box(_strip(page)),
+            _box(strip(page)),
             _box(page.get_by_role("button", name="approved", expanded=False)),
         ]
 
@@ -125,10 +119,10 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
         box = _box(page.locator("main footer > div:last-child > :last-child"))
         return [box["x"] + box["width"], box["y"], box["height"]]
 
-    _on(page, batch.rows[0].name)
+    on_listing(page, batch.rows[0].name)
     before, end = places(), end_of_the_foot()
     for row in batch.rows:
-        _on(page, row.name)
+        on_listing(page, row.name)
         assert page.evaluate(SCROLLS) == [], row.name
         assert places() == before, row.name
         assert end_of_the_foot() == pytest.approx(end, abs=0.1), row.name
@@ -140,11 +134,43 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
         assert last["y"] + last["height"] <= foot["y"] + 1, row.name
         assert foot["y"] + foot["height"] == pytest.approx(height, abs=1)
         page.keyboard.press("j")
-    _on(page, batch.rows[0].name)
+    on_listing(page, batch.rows[0].name)
     page.keyboard.press("f")
     expect(page.get_by_role("button", name="Next", exact=True)).to_be_visible()
     assert places() == before, "flagged"
     assert end_of_the_foot() == pytest.approx(end, abs=0.1), "flagged"
+
+
+def test_nothing_moves_when_the_pictures_and_the_fonts_come(
+    page: Page, batch: Batch, review: str
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    held: list[Route] = []
+    holding = True
+
+    def hold(route: Route) -> None:
+        if holding and route.request.resource_type in ("image", "font"):
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/*", hold)
+    page.goto(f"{review}/{batch.rows[0].id}", wait_until="commit")
+    on_listing(page, batch.rows[0].name)
+    parts = [
+        strip(page),
+        page.get_by_role("group", name="The image"),
+        page.get_by_role("region", name="Images"),
+        page.locator("main footer"),
+    ]
+    before = [_box(part) for part in parts]
+    assert held
+    holding = False
+    for route in held:
+        route.continue_()
+    looked_at(page)
+    page.evaluate("async () => { await document.fonts.ready }")
+    assert [_box(part) for part in parts] == before
 
 
 def test_a_reload_stays_on_the_listing_and_back_leaves_the_review(
@@ -155,13 +181,13 @@ def test_a_reload_stays_on_the_listing_and_back_leaves_the_review(
     page.goto(review)
     # The first three are approved.
     first = 3
-    _on(page, batch.rows[first].name)
+    on_listing(page, batch.rows[first].name)
     for place in range(first + 1, first + 6):
         page.keyboard.press("j")
-        _on(page, batch.rows[place].name)
+        on_listing(page, batch.rows[place].name)
 
     page.reload()
-    _on(page, batch.rows[first + 5].name)
+    on_listing(page, batch.rows[first + 5].name)
     page.go_back()
     expect(page).to_have_url(f"{calibrator_server}/batches/{batch.id}")
     expect(page.get_by_text(batch.label).first).to_be_visible()
@@ -216,7 +242,7 @@ def test_going_to_the_next_listing_asks_the_server_for_nothing_it_shows(
         note = partial(_note, asked)
         page.on("request", note)
         page.keyboard.press("j")
-        _on(page, row.name)
+        on_listing(page, row.name)
         page.wait_for_function(PICTURES_SHOWN)
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(1000)
@@ -255,7 +281,7 @@ def test_a_batch_is_approved_by_enter_with_one_listing_held_back(
     page.goto(review)
     held = undecided.rows[4].name
     for row in undecided.rows:
-        _on(page, row.name)
+        on_listing(page, row.name)
         looked_at(page)
         if row.name == held:
             page.keyboard.press("f")
@@ -264,7 +290,7 @@ def test_a_batch_is_approved_by_enter_with_one_listing_held_back(
     expect(page).to_have_url(f"{review}/end")
     expect(page.get_by_role("heading", name="9 approved, 1 listing flagged")).to_be_visible()
     expected = {row.name: "approved" for row in undecided.rows} | {held: "flagged"}
-    assert decided(page, review) == expected
+    has_decided(page, review, expected)
 
 
 def test_enter_held_down_or_pressed_twice_approves_one_listing(
@@ -272,38 +298,38 @@ def test_enter_held_down_or_pressed_twice_approves_one_listing(
 ) -> None:
     first, second, third = undecided.rows[:3]
     page.goto(review)
-    _on(page, first.name)
+    on_listing(page, first.name)
     looked_at(page)
     for _ in range(40):
         page.keyboard.down("Enter")
         page.wait_for_timeout(50)
     page.keyboard.up("Enter")
-    _on(page, second.name)
-    assert decided(page, review) == {first.name: "approved"}
+    on_listing(page, second.name)
+    has_decided(page, review, {first.name: "approved"})
 
     page.keyboard.press("Enter")
     page.wait_for_timeout(100)
     page.keyboard.press("Enter")
     page.wait_for_timeout(500)
-    _on(page, third.name)
-    assert decided(page, review) == {first.name: "approved", second.name: "approved"}
+    on_listing(page, third.name)
+    has_decided(page, review, {first.name: "approved", second.name: "approved"})
 
 
 def test_a_click_leaves_enter_with_the_main_button(page, undecided: Batch, review: str) -> None:
     page.goto(review)
-    _on(page, undecided.rows[0].name)
+    on_listing(page, undecided.rows[0].name)
     looked_at(page)
     page.get_by_role("button", name="Next image").click()
     page.keyboard.press("Enter")
-    _on(page, undecided.rows[1].name)
+    on_listing(page, undecided.rows[1].name)
     looked_at(page)
     # The second click of a double click lands on the next listing.
     page.get_by_role("button", name="Approve and next").dblclick()
-    _on(page, undecided.rows[2].name)
+    on_listing(page, undecided.rows[2].name)
     looked_at(page)
     assert page.evaluate("document.activeElement.closest('button')") is None
     page.keyboard.press("Enter")
-    _on(page, undecided.rows[3].name)
+    on_listing(page, undecided.rows[3].name)
 
 
 def test_an_approval_shows_before_its_answer_and_is_put_back_when_refused(
@@ -313,11 +339,11 @@ def test_an_approval_shows_before_its_answer_and_is_put_back_when_refused(
     held: list[Route] = []
     page.route("**/reviewed", partial(_hold, held))
     page.goto(review)
-    _on(page, first.name)
+    on_listing(page, first.name)
     looked_at(page)
     page.keyboard.press("Enter")
-    _on(page, second.name)
-    ticked = _strip(page).get_by_role("button", name=f"{_named(first.name)}, approved")
+    on_listing(page, second.name)
+    ticked = strip(page).get_by_role("button", name=f"{named(first.name)}, approved")
     count = page.get_by_role("button", name="of 10 approved")
     expect(ticked).to_be_visible()
     expect(count).to_contain_text("1 of 10 approved")
@@ -326,25 +352,25 @@ def test_an_approval_shows_before_its_answer_and_is_put_back_when_refused(
 
     held[0].fulfill(status=409, json={"detail": "It is being deployed."})
     expect(page.get_by_role("alert")).to_contain_text(
-        f"{_named(first.name)} wasn't approved. It is being deployed."
+        f"{named(first.name)} wasn't approved. It is being deployed."
     )
     expect(ticked).to_have_count(0)
     expect(count).to_contain_text("0 of 10 approved")
-    _on(page, second.name)
+    on_listing(page, second.name)
     page.get_by_role("button", name="Go back").click()
-    _on(page, first.name)
+    on_listing(page, first.name)
 
 
 def test_the_keys_belong_to_the_page_only_while_nothing_else_has_them(
     page, undecided: Batch, review: str
 ) -> None:
     page.goto(review)
-    _on(page, undecided.rows[0].name)
+    on_listing(page, undecided.rows[0].name)
     looked_at(page)
 
     def nothing_happened() -> None:
         page.wait_for_timeout(100)
-        _on(page, undecided.rows[0].name)
+        on_listing(page, undecided.rows[0].name)
         assert decided(page, review) == {}
 
     keys = ("Enter", "f", "j")
@@ -430,7 +456,7 @@ def test_what_is_not_the_batchs_is_asked_one_part_at_a_time(
     plan: str,
 ) -> None:
     page.goto(f"{review}/{undecided.rows[1].id}")
-    _on(page, differing)
+    on_listing(page, differing)
 
     def settle(question: Locator) -> None:
         """Twice, as a double press does."""
@@ -449,7 +475,7 @@ def test_what_is_not_the_batchs_is_asked_one_part_at_a_time(
         settle(question)
         expect(question).to_have_count(0)
     expect(page.get_by_role("button", name="Approve and next")).to_be_visible()
-    _on(page, differing)
+    on_listing(page, differing)
     _in_the_file(page, workspace_root, differing, {"pricing_plan": plan, "text": text})
 
     # Not at once, where a third press on the question would land.
@@ -468,7 +494,7 @@ def test_another_garment_is_kept_or_changed_in_the_full_editor(
     (profiles / "light-tee.yaml").write_text(yaml.safe_dump(light), encoding="utf-8")
     _edit(workspace_root, differing, {"garment_profile": "light-tee"})
     page.goto(f"{review}/{undecided.rows[1].id}")
-    _on(page, differing)
+    on_listing(page, differing)
     garment = page.get_by_role("group", name="Which garment?")
     expect(garment.get_by_role("link", name="Full editor")).to_be_visible()
     page.wait_for_timeout(500)
@@ -489,11 +515,11 @@ def test_the_question_and_the_note_over_it_are_whole(
 ) -> None:
     page.set_viewport_size({"width": size[0], "height": size[1]})
     page.goto(f"{review}/{undecided.rows[0].id}")
-    _on(page, undecided.rows[0].name)
+    on_listing(page, undecided.rows[0].name)
     looked_at(page)
     page.keyboard.press("Enter")
-    _on(page, differing)
-    note = _box(page.get_by_text(f"{_named(undecided.rows[0].name)} approved"))
+    on_listing(page, differing)
+    note = _box(page.get_by_text(f"{named(undecided.rows[0].name)} approved"))
     question = page.get_by_role("group", name="Which description?")
     editor = _box(page.get_by_role("link", name="Full editor", exact=True))
     asked = _box(question)
@@ -522,7 +548,7 @@ def test_a_price_that_costs_the_same_and_what_waits_are_told_apart(
     _edit(workspace_root, own.name, {"price_overrides": {"crimson": {"S": "25.99 USD"}}})
     page.set_viewport_size({"width": size[0], "height": size[1]})
     page.goto(f"{review}/{own.id}")
-    _on(page, own.name)
+    on_listing(page, own.name)
     question = page.get_by_role("group", name="Which price?")
     prices = "$24.99 to $29.99"
     names = [f"Use Standard tee, {prices}", f"Keep Colour prices, {prices}"]
@@ -532,19 +558,20 @@ def test_a_price_that_costs_the_same_and_what_waits_are_told_apart(
     assert page.evaluate(CUT) == []
 
     count = page.get_by_role("button", name="approved", expanded=False)
-    before = _box(count), _box(_strip(page))
+    before = _box(count), _box(strip(page))
 
     def waits(words: str) -> None:
         says = count.get_by_text(words, exact=True)
         expect(says).to_be_visible()
         assert says.evaluate(IS_CUT) is False
-        assert (_box(count), _box(_strip(page))) == before
+        assert (_box(count), _box(strip(page))) == before
 
     waits("1 price to check")
     page.goto(f"{review}/{flagged.id}")
-    _on(page, flagged.name)
+    on_listing(page, flagged.name)
     page.keyboard.press("f")
     waits("1 flagged, 1 to check")
+    has_decided(page, review, {flagged.name: "flagged"})
     _edit(workspace_root, undecided.rows[3].name, {"etsy": {"title": ""}})
     page.reload()
     waits("3 need a look")
@@ -569,7 +596,7 @@ def test_a_title_and_a_lead_are_written_where_they_stand(
     etsy = _listing(workspace_root, name)["etsy"]
     title = etsy["title"]
     page.goto(review)
-    _on(page, name)
+    on_listing(page, name)
 
     # A press puts the cursor where it is.
     _field(page, "Title").click(position={"x": 160, "y": 18})
@@ -594,7 +621,7 @@ def test_a_title_and_a_lead_are_written_where_they_stand(
     _in_the_file(page, workspace_root, name, {"lead": "A lead of two lines.", "ref": DESCRIPTION})
     assert _listing(workspace_root, name)["etsy"]["title"] != title
     assert _listing(workspace_root, name)["etsy"]["tags"] == etsy["tags"]
-    _on(page, name)
+    on_listing(page, name)
     assert decided(page, review) == {}
 
 
@@ -604,7 +631,7 @@ def test_nothing_moves_while_a_title_grows(
 ) -> None:
     page.set_viewport_size({"width": size[0], "height": size[1]})
     page.goto(review)
-    _on(page, undecided.rows[0].name)
+    on_listing(page, undecided.rows[0].name)
     looked_at(page)
     boxes = """() => [...document.querySelectorAll('main *')]
         .filter(el => !el.closest('h2, svg') && !el.closest('div:has(> textarea)')
@@ -625,9 +652,9 @@ def test_nothing_moves_while_a_title_grows(
     assert page.evaluate(SCROLLS) == []
     page.keyboard.press("Enter")
     expect(page.get_by_title("Saved")).to_have_count(1)
-    images = [_box(page.get_by_role("group", name="The image")), _box(_strip(page))]
+    images = [_box(page.get_by_role("group", name="The image")), _box(strip(page))]
     page.get_by_role("button", name="Next image").click()
-    assert [_box(page.get_by_role("group", name="The image")), _box(_strip(page))] == images
+    assert [_box(page.get_by_role("group", name="The image")), _box(strip(page))] == images
 
 
 def test_going_on_saves_what_was_written_first(
@@ -636,17 +663,17 @@ def test_going_on_saves_what_was_written_first(
     first, second, third = undecided.rows[:3]
     held: list[Route] = []
     page.goto(review)
-    _on(page, first.name)
+    on_listing(page, first.name)
     looked_at(page)
     page.route("**/words", partial(_hold, held))
     _field(page, "Title").fill("Better Shirt")
     page.keyboard.press("Enter")
     page.keyboard.press("j")
     page.wait_for_timeout(500)
-    _on(page, first.name)
+    on_listing(page, first.name)
     assert len(held) == 1
     held.pop().continue_()
-    _on(page, second.name)
+    on_listing(page, second.name)
     _in_the_file(page, workspace_root, first.name, {"title": "Better Shirt"})
 
     # Pressed with the field still open, and refused.
@@ -657,7 +684,7 @@ def test_going_on_saves_what_was_written_first(
     held.pop().fulfill(status=422, json={"detail": "The file can't be written."})
     expect(page.get_by_role("alert")).to_have_text("Not saved. The file can't be written.")
     expect(_field(page, "Title")).to_have_value("Best Shirt")
-    _on(page, second.name)
+    on_listing(page, second.name)
     assert decided(page, review) == {}
     asked: list[str] = []
 
@@ -672,21 +699,17 @@ def test_going_on_saves_what_was_written_first(
 
     page.unroute("**/words")
     page.get_by_role("button", name="Approve and next").click()
-    _on(page, third.name)
+    on_listing(page, third.name)
     _in_the_file(page, workspace_root, second.name, {"title": "Best Shirt"})
-    assert decided(page, review) == {second.name: "approved"}
+    has_decided(page, review, {second.name: "approved"})
 
 
 def test_the_browsers_back_saves_first(
     page: Page, undecided: Batch, review: str, calibrator_server: str, workspace_root: Path
 ) -> None:
     page.goto(f"{calibrator_server}/batches/{undecided.id}")
-    page.get_by_text(undecided.label).first.wait_for()
-    page.evaluate(
-        "to => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }",
-        review,
-    )
-    _on(page, undecided.rows[0].name)
+    page.get_by_role("link", name="Review 10 listings").click()
+    on_listing(page, undecided.rows[0].name)
     _field(page, "Title").fill("Better Shirt")
     page.go_back()
     expect(page).to_have_url(f"{calibrator_server}/batches/{undecided.id}")
@@ -701,7 +724,7 @@ def test_a_listing_without_a_title_is_written_and_approved(
         etsy = _listing(workspace_root, row.name)["etsy"]
         _edit(workspace_root, row.name, {"etsy": {**etsy, "title": ""}})
     page.goto(f"{review}/{first.id}")
-    _on(page, first.name)
+    on_listing(page, first.name)
     looked_at(page)
     page.keyboard.press("Enter")
     expect(_field(page, "Title")).to_be_focused()
@@ -710,13 +733,13 @@ def test_a_listing_without_a_title_is_written_and_approved(
     page.wait_for_timeout(500)
     page.keyboard.press("Enter")
     # Passed over, since something keeps it from Etsy.
-    _on(page, undecided.rows[2].name)
+    on_listing(page, undecided.rows[2].name)
     page.keyboard.press("k")
-    _on(page, second.name)
+    on_listing(page, second.name)
     expect(page.get_by_role("button", name="Write a title first")).to_be_visible()
     page.get_by_role("button", name="Skip for now").click()
-    _on(page, undecided.rows[2].name)
-    assert decided(page, review) == {first.name: "approved"}
+    on_listing(page, undecided.rows[2].name)
+    has_decided(page, review, {first.name: "approved"})
     _in_the_file(page, workspace_root, first.name, {"title": "Written Here"})
 
 
@@ -725,7 +748,7 @@ def test_a_refresh_leaves_the_cursor_and_what_is_typed(
 ) -> None:
     name = undecided.rows[0].name
     page.goto(review)
-    _on(page, name)
+    on_listing(page, name)
     title = _field(page, "Title")
     title.fill("Half a thought")
     title.evaluate("it => it.setSelectionRange(4, 6)")
@@ -746,7 +769,7 @@ def test_tags_are_taken_out_and_added(
     name = undecided.rows[0].name
     before = _listing(workspace_root, name)["etsy"]["tags"]
     page.goto(review)
-    _on(page, name)
+    on_listing(page, name)
     looked_at(page)
     page.get_by_role("button", name=f"{len(before)} tags").click()
     panel = page.get_by_role("dialog", name="Tags")
@@ -773,7 +796,7 @@ def test_tags_are_taken_out_and_added(
     # The press beside the panel adds that, closes it, and approves nothing.
     page.get_by_role("button", name="Approve and next").click()
     expect(panel).to_have_count(0)
-    _on(page, name)
+    on_listing(page, name)
     expect(page.get_by_role("button", name="13 tags")).to_be_visible()
     _in_the_file(
         page, workspace_root, name, {"tags": [*before[2:], "moon gift", "left in the field"]}
@@ -841,14 +864,14 @@ def _settled(page: Page) -> None:
 def test_zoomed_every_print_is_in_the_middle_of_its_place(page, askew: Batch, review: str) -> None:
     """Or its photo's edge is at the edge of its place, where the print is close to that."""
     page.goto(f"{review}/{askew.rows[4].id}")
-    _on(page, askew.rows[4].name)
+    on_listing(page, askew.rows[4].name)
     page.wait_for_function(PICTURES_SHOWN)
     wall = page.get_by_role("region", name="Images")
     left = page.get_by_role("group", name="The image")
     page.keyboard.press("z")
     _settled(page)
     for name in ASKEW:
-        tile = wall.get_by_role("button", name=f"Look at {_named(name).capitalize()}")
+        tile = wall.get_by_role("button", name=f"Look at {named(name).capitalize()}")
         page.mouse.move(0, 0)
         (across, down), wide, edges = _where(tile)
         where = f"{name}: {across:.2f}, {down:.2f}, {wide:.2f} wide, edge at {edges}"
@@ -863,7 +886,7 @@ def test_zoomed_every_print_is_in_the_middle_of_its_place(page, askew: Batch, re
 
         tile.click()
         expect(left.get_by_role("img")).to_have_accessible_name(
-            re.compile(_named(name).capitalize())
+            re.compile(named(name).capitalize())
         )
         page.wait_for_function(PICTURES_SHOWN)
         (large_across, large_down), _, _ = _where(left)
@@ -899,7 +922,7 @@ def test_an_image_opens_as_large_as_the_window_allows(
     width, height = size
     page.set_viewport_size({"width": 1440, "height": 900})
     page.goto(f"{review}/{batch.rows[4].id}")
-    _on(page, batch.rows[4].name)
+    on_listing(page, batch.rows[4].name)
     page.keyboard.press("Space")
     dialog = page.get_by_role("dialog")
     expect(dialog).to_be_focused()
@@ -935,7 +958,7 @@ def test_the_large_view_takes_the_focus_and_gives_it_back(
     # Where the count of the approved ones is under *Close*.
     page.set_viewport_size({"width": 1440, "height": 900})
     page.goto(f"{review}/{undecided.rows[0].id}")
-    _on(page, undecided.rows[0].name)
+    on_listing(page, undecided.rows[0].name)
     looked_at(page)
     left = page.get_by_role("group", name="The image")
     dialog = page.get_by_role("dialog")
@@ -965,14 +988,14 @@ def test_the_large_view_takes_the_focus_and_gives_it_back(
     expect(dialog).to_have_count(0)
     page.wait_for_timeout(300)
     expect(dialog).to_have_count(0)
-    _on(page, undecided.rows[0].name)
+    on_listing(page, undecided.rows[0].name)
     assert decided(page, review) == before
 
 
 def test_a_video_plays_in_one_place_at_a_time(page, batch: Batch, review: str) -> None:
     """Each one there is keeps one of the six connections a page has."""
     page.goto(f"{review}/{batch.rows[0].id}")
-    _on(page, batch.rows[0].name)
+    on_listing(page, batch.rows[0].name)
     looked_at(page)
     page.evaluate(CLIPS_KEPT)
     clip = page.locator("video")
@@ -992,7 +1015,7 @@ def test_a_video_plays_in_one_place_at_a_time(page, batch: Batch, review: str) -
         expect(clip).to_have_count(1)
         page.wait_for_function(plays)
     page.keyboard.press("j")
-    _on(page, batch.rows[1].name)
+    on_listing(page, batch.rows[1].name)
     expect(clip).to_have_count(0)
     assert page.evaluate("() => window.clips.filter(it => it.src && !it.isConnected).length") == 0
     assert page.evaluate("() => window.clips.length") >= 5

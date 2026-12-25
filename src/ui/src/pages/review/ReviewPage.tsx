@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { reviewQuery } from "../../api/batchReview";
 import type { BatchReview, ReviewListing } from "../../api/batches";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -12,7 +12,7 @@ import { usePageUsable } from "../../telemetry/usable";
 import { reviewLeaving } from "../editor/lazyEditors";
 import { LaptopReview } from "./laptop/LaptopReview";
 import { LastScreen } from "./laptop/LastScreen";
-import { firstWaiting } from "./reviewRules";
+import { firstWaiting, hasFlag } from "./reviewRules";
 import { useReview } from "./useReview";
 import { useWords, type Wording } from "./useWords";
 
@@ -137,6 +137,13 @@ function Elsewhere({
   );
 }
 
+/** The batch page's address of a flagged listing, which can't name the image, as the image's own. */
+function AtFlagged({ listing }: { listing: ReviewListing }) {
+  const flagged = listing.images.find(({ id }) => hasFlag(listing, id));
+  const search = flagged ? new URLSearchParams({ image: flagged.id }).toString() : "";
+  return <Navigate to={{ search }} replace />;
+}
+
 /** The listing the address names, or where the address goes instead. */
 function Opened({
   id,
@@ -167,6 +174,7 @@ function Opened({
     },
     [navigate, batchUrl, row, leave],
   );
+  const asksForFlagged = useSearchParams()[0].has("flagged");
   // Kept here, so a window made narrow for a moment loses no words.
   const wording = useWords(listing, saveWords, go);
 
@@ -176,6 +184,7 @@ function Opened({
       return <LastScreen reviewing={reviewing} batchUrl={batchUrl} onGo={go} />;
     if (!listing || (gone && !wording.isUnsaved))
       return <Elsewhere row={row} review={review} after={gone ? at : null} batchUrl={batchUrl} />;
+    if (asksForFlagged) return <AtFlagged listing={listing} />;
     return (
       <LaptopReview
         reviewing={gone ? { ...reviewing, review: withGone(review, listing, at) } : reviewing}

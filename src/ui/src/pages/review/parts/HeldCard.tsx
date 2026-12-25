@@ -5,7 +5,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type ReactNode, useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { ReviewListing } from "../../../api/batches";
+import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { words } from "../../../words";
 import { useEditorLinks } from "../editorUrls";
@@ -64,36 +64,45 @@ const SIGNS: Record<CardPicture["state"], ReactNode> = {
   fine: <CheckIcon weight="bold" className="text-accent-2-700" aria-hidden="true" />,
 };
 
-/** What can be done about one of its images: mend it, or say that nothing was wrong. */
-function ImageOffers({
-  listing,
-  picture: { image, state },
-  end,
-}: {
+interface OfImage {
   listing: ReviewListing;
   picture: CardPicture;
   end: End;
-}) {
-  const editor = useEditorLinks(listing, image.id);
-  const to = (image.editable && editor.image) || editor.full;
+}
+
+/** Where one of its images is edited. */
+function useImageEditor(listing: ReviewListing, { id, editable }: ReviewImage) {
+  const editor = useEditorLinks(listing, id);
+  return (editable && editor.image) || editor.full;
+}
+
+/** The main thing to do about a flagged image. */
+function MendImage({ listing, picture: { image, state }, end }: OfImage) {
+  const to = useImageEditor(listing, image);
+  if (state !== "flagged") return null;
+  return (
+    <Link to={to} onClick={end.onLink} className={`${BUTTON} btn-primary`}>
+      {image.editable ? (
+        <>
+          <PencilSimpleIcon weight="bold" aria-hidden="true" /> Edit this image
+        </>
+      ) : (
+        <>
+          Open in full editor <ArrowSquareOutIcon weight="bold" aria-hidden="true" />
+        </>
+      )}
+    </Link>
+  );
+}
+
+/** What else can be done about an image: say that nothing was wrong, or edit it once more. */
+function ImageOffers({ listing, picture: { image, state }, end }: OfImage) {
+  const to = useImageEditor(listing, image);
   const isFlagged = state === "flagged";
   return (
     <>
-      {isFlagged && (
-        <Link to={to} onClick={end.onLink} className={`${BUTTON} btn-primary`}>
-          {image.editable ? (
-            <>
-              <PencilSimpleIcon weight="bold" aria-hidden="true" /> Edit this image
-            </>
-          ) : (
-            <>
-              Open in full editor <ArrowSquareOutIcon weight="bold" aria-hidden="true" />
-            </>
-          )}
-        </Link>
-      )}
       {state === "changed" && (
-        <Link to={to} onClick={end.onLink} className={`${QUIET} order-1 self-start`}>
+        <Link to={to} onClick={end.onLink} className={`${QUIET} self-start`}>
           {image.editable ? "Edit again" : "Open in full editor"}
         </Link>
       )}
@@ -103,7 +112,7 @@ function ImageOffers({
           type="button"
           title={isFlagged ? "On second look it is fine" : undefined}
           onClick={() => end.once(() => end.reviewing.flag(listing, image.id, !isFlagged))}
-          className={`${QUIET} order-1 self-start`}
+          className={`${QUIET} self-start`}
         >
           {isFlagged ? "Remove flag" : "Put the flag back"}
         </button>
@@ -259,7 +268,7 @@ export function HeldCard({ listing, end }: { listing: ReviewListing; end: End })
     </>
   );
   const foot = isOne && (
-    <div className="order-2 mt-auto flex">
+    <div className="mt-auto flex">
       <SeeListing listing={listing} end={end} />
     </div>
   );
@@ -300,8 +309,9 @@ export function HeldCard({ listing, end }: { listing: ReviewListing; end: End })
                   {describe(picture.image)}
                 </Standing>
               )}
-              <ImageOffers listing={listing} picture={picture} end={end} />
+              <MendImage listing={listing} picture={picture} end={end} />
               {at === pictures.length - 1 && offers}
+              <ImageOffers listing={listing} picture={picture} end={end} />
               {foot}
             </div>
           </div>

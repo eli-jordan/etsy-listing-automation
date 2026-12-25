@@ -55,7 +55,9 @@ The PRs stack in this order.
 | 6c | Change a listing's tags in the review | standard |
 | 7a | The editor leads back to the review that opened it | standard |
 | 7b | Edit an image from the review and see it changed | standard |
-| 8 | The last screen, Send, and Review on the batch page | standard |
+| 8a | The rules of a batch review's last screen | standard |
+| 8b | The last screen of a batch review, with a card for each listing held back | standard |
+| 8c | Send a reviewed batch, and open the review from the batch page | standard |
 | 9 | The review on a phone | hard |
 | 10 | The last speed check, and the guides | standard |
 | 11 | One word: approved | mechanical |
@@ -331,6 +333,12 @@ Exit when:
 - G1, G2 and G3 pass.
 
 ### PR 8 — The last screen, Send, and Review on the batch page
+
+Split for size into three PRs. **8a** has the rules for the cards and the heading, the parts of a
+listing the last screen shares, and an editor that keeps the image it was opened on while the pointer
+goes to its tools. **8b** has the last screen with its cards and the approved listings, and *Finish*
+going there. **8c** has *Send*, the batch page's *Review* and *Flagged* chip, and the browser test of
+the whole walk. Between them they cover everything below.
 
 Spec: *The last screen*, *Sending*, *Opening and leaving*. Interactions: *The last screen*, *The batch
 page*. Technical design: *Sending*, *The batch page*. Mockups: the five `laptop-end-*`. Meets A12, A17,

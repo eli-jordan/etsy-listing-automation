@@ -268,7 +268,7 @@ one the page then shows. `usePicture` follows one picture's loading, failing, *R
 | Address | Shows |
 |---|---|
 | `/batches/:id/review` | replaces itself with the first waiting listing, or the last screen |
-| `/batches/:id/review/:row` | one listing. `?image=<id>` has that image at the left, `?write=title` or `?write=lead` the cursor in that field |
+| `/batches/:id/review/:row` | one listing. `?image=<id>` has that image at the left, `?write=title` or `?write=lead` the cursor in that field. `?flagged=1`, which the batch page's chip has, replaces itself with the flagged image's |
 | `/batches/:id/review/end` | the last screen |
 
 A row's id is 16 hex characters, so `end` can't be one. Going from listing to listing replaces the
@@ -293,6 +293,7 @@ and one more for what the buyer simulator's pages share.
 | `reviewRules.ts` | pure: waiting and set aside, next, the main button's case, the counts, the last screen's cards, the sentences |
 | `useWall.ts` | the layout's sizes, for the whole batch at once |
 | `useAhead.ts`, `sceneCheck.ts`, `heldStills.ts` | the pictures and the clips' stills kept ready |
+| `useSend.ts` | *Send*: the deploy it starts, the one in its place, and what Enter says |
 | `useEnd.ts`, `useSettled.ts` | the last screen: held back and approved, the focus after a card goes, and presses that came too soon |
 | `refusalSays.ts` | what a press the server didn't take left as it was |
 | `useWords.ts` | the title and the lead while they are written, and going on once they are saved |
@@ -396,8 +397,11 @@ takes whether it is the filled one.
 ## Sending
 
 *Send* starts the run `BatchDeployButton` starts (`kind: "plan"`, `scope: "batch"`, `publish: false`)
-and opens `runReviewUrl(id)`. The part that starts it moves out of that component so both use it. The
-count is the rows with `deployable`, which is what the run will take.
+and opens `runReviewUrl(id)`. The part that starts it (`batchDeploy/startBatchDeploy.ts`) and the one that
+finds the batch's running deploy (`useBatchRun.ts`) moved out of that component, so both use them. The
+count is the rows with `deployable`, which is what the run will take. An approval shows at once, so a
+listing Etsy doesn't have counts before the server has said so. *Send* waits for every answer before it
+starts, and doesn't start when one was a refusal.
 
 ## Measuring
 

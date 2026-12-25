@@ -31,3 +31,10 @@ export const press = (key: string, init = {}) => fireEvent.keyDown(document.body
 
 /** Every write has its answer. One still out when a test ends changes the same row in the next. */
 export const allSaved = () => waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+/** Whether the browser closes the page without asking. */
+export const closesFreely = () => {
+  const closing = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(closing);
+  return !closing.defaultPrevented;
+};

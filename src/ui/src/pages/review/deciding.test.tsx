@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { type FakeApi, refusal } from "../../test/api";
 import { lookedAt, passes, picturesCome, review, reviewListing } from "../../test/review";
-import { openReview, press } from "../../test/reviewPage";
+import { closesFreely, openReview, press } from "../../test/reviewPage";
 
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => void vi.useRealTimers());
@@ -58,6 +58,16 @@ describe("approving", () => {
     await waitFor(() => expect(count()).toContain("1 of 3 approved"));
     expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
     expect(approvedOn(batch)).toEqual([]);
+  });
+
+  it("has the browser ask before the page is closed until the server has answered", async () => {
+    const { server } = await openReview(three());
+    const { refuse } = holdApprovals(server);
+    expect(closesFreely()).toBe(true);
+    press("Enter");
+    await waitFor(() => expect(closesFreely()).toBe(false));
+    await refuse("It was deleted.");
+    await waitFor(() => expect(closesFreely()).toBe(true));
   });
 
   it("doesn't wait for the listing before to be answered", async () => {

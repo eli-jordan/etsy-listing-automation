@@ -12,16 +12,13 @@ import { useKeys } from "../useKeys";
 import { useMainButton } from "../useMainButton";
 import type { Reviewing } from "../useReview";
 import { type Wording, writeIn } from "../useWords";
+import { BOX, NEXT, WAITS } from "./look";
 
-/** One box, whatever the button says. */
-const BOX =
-  "min-h-[52px] w-[clamp(224px,calc(var(--wall)*0.36),300px)] flex-none justify-center text-center";
-const NEXT =
-  "btn-secondary [border:1.5px_solid_var(--color-accent)] [background:var(--color-neutral-100)] text-accent-700 hover:[background:color-mix(in_srgb,var(--color-accent)_9%,var(--color-neutral-100))]!";
-
-const WRITE =
-  "border-0 [background:var(--color-neutral-200)] text-ink-soft hover:[background:var(--color-neutral-300)]!";
-const LOOK = { approve: "btn-primary", next: NEXT, write: WRITE };
+const LOOK = {
+  approve: "btn-primary",
+  next: NEXT,
+  write: `${WAITS} hover:[background:var(--color-neutral-300)]!`,
+};
 
 function MainButton({ button, onPress }: { button: Button; onPress: () => void }) {
   // It says Approve while the images are on their way.

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { refusal } from "../../test/api";
 import { passes, review, reviewListing } from "../../test/review";
-import { allSaved, openReview, press } from "../../test/reviewPage";
+import { allSaved, closesFreely, openReview, press } from "../../test/reviewPage";
 import { queryClient } from "../../shell/query";
 
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
@@ -56,12 +56,6 @@ function holdSaves({ server }: Batch) {
     refuse: (why = "It was deleted.", status = 422) => next(refusal(status, why)),
   };
 }
-
-const closesFreely = () => {
-  const closing = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(closing);
-  return !closing.defaultPrevented;
-};
 
 describe("a title and a lead being read", () => {
   it("are fields that hold what the page says, and pressing one only opens it", async () => {

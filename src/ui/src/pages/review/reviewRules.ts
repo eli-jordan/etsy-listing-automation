@@ -5,6 +5,7 @@ import type {
   ReviewSetupLine,
   SetupPart,
 } from "../../api/batches";
+import { words } from "../../words";
 import { arranged } from "./images";
 
 /** Etsy's most characters in a title. */
@@ -399,4 +400,67 @@ export function headingOf(listings: readonly ReviewListing[]): string {
     ...say(blocked, "can't go to Etsy"),
     ...say(others.length - blocked, "to approve"),
   ].join(", ");
+}
+
+export interface Sending {
+  /** What the button reads, or why it can't be pressed. */
+  words: string;
+  can: boolean;
+  /** Nothing is held back, so sending is what comes next. */
+  isNext: boolean;
+  /** What stays behind, and what goes with a setup of its own. */
+  says: string[];
+}
+
+const several = (listings: readonly ReviewListing[]) =>
+  listings.length < 3
+    ? listings.map(({ name }) => words(name)).join(" and ")
+    : `${listings.length} listings`;
+
+function staysSays(left: readonly ReviewListing[]): string[] {
+  if (left.length === 0) return [];
+  const wrong = left.filter(isSetAside).length;
+  const isOne = left.length === 1;
+  const fixed = isOne ? "until it's fixed" : "until they're fixed";
+  const mixed = wrong < left.length ? "until they're ready" : fixed;
+  return [
+    `${several(left)} ${isOne ? "stays" : "stay"} here ${wrong === 0 ? "until approved" : mixed}.`,
+  ];
+}
+
+function ownSetupSays(going: readonly ReviewListing[]): string[] {
+  const own = ({ setup }: ReviewListing) => setup.filter(({ state }) => state !== "same");
+  const kept = going.filter((listing) => own(listing).length > 0);
+  const [first] = kept;
+  if (!first) return [];
+  if (kept.length > 1) return [`${several(kept)} keep their own setup.`];
+  const [line, another] = own(first);
+  return [`${words(first.name)} keeps ${line && !another ? line.name : "its own setup"}.`];
+}
+
+/** The way on to Etsy. It takes what a deploy of the batch does: the approved listings with
+ * something new. */
+export function sendOf(listings: readonly ReviewListing[]): Sending {
+  const left = listings.filter((listing) => !listing.reviewed);
+  const going = listings.filter(({ deployable }) => deployable);
+  const isNext = left.length === 0;
+  if (going.length === 0) {
+    const isSent = left.length < listings.length;
+    return {
+      words: isSent ? "Nothing new to send" : "Nothing to send yet",
+      can: false,
+      isNext,
+      says: [],
+    };
+  }
+  const areNew = going.every((listing) => !listing.on_etsy);
+  const [count = ""] = areNew
+    ? say(going.length, "draft", "drafts")
+    : say(going.length, "listing", "listings");
+  return {
+    words: `Send ${count} to Etsy`,
+    can: true,
+    isNext,
+    says: [...staysSays(left), ...ownSetupSays(going)],
+  };
 }
