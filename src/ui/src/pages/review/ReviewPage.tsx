@@ -11,6 +11,7 @@ import { loadFailure, useData } from "../../shell/query";
 import { usePageUsable } from "../../telemetry/usable";
 import { reviewLeaving } from "../editor/lazyEditors";
 import { LaptopReview } from "./laptop/LaptopReview";
+import { LastScreen } from "./laptop/LastScreen";
 import { firstWaiting } from "./reviewRules";
 import { useReview } from "./useReview";
 import { useWords, type Wording } from "./useWords";
@@ -117,7 +118,6 @@ function Elsewhere({
   after: number | null;
   batchUrl: string;
 }) {
-  if (row === "end") return <Navigate to={batchUrl} replace />;
   if (listings.length === 0) return <NothingYet drafting={drafting} batchUrl={batchUrl} />;
   if (row === undefined)
     return <Navigate to={`${batchUrl}/review/${firstWaiting(listings)?.row ?? "end"}`} replace />;
@@ -172,6 +172,8 @@ function Opened({
 
   function page() {
     if (isNarrow) return <NarrowNotice batchUrl={batchUrl} />;
+    if (row === "end" && review.listings.length > 0)
+      return <LastScreen reviewing={reviewing} batchUrl={batchUrl} onGo={go} />;
     if (!listing || (gone && !wording.isUnsaved))
       return <Elsewhere row={row} review={review} after={gone ? at : null} batchUrl={batchUrl} />;
     return (

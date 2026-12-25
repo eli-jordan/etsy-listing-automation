@@ -44,13 +44,20 @@ export interface Refusal {
 
 const approved =
   (reviewed: boolean): Change =>
-  (listing) => ({ ...listing, reviewed, flags: reviewed ? [] : listing.flags });
+  (listing) => ({
+    ...listing,
+    reviewed,
+    // A new listing always has something to send. What Etsy has already, only the server compares.
+    deployable: reviewed && (listing.deployable || !listing.on_etsy),
+    flags: reviewed ? [] : listing.flags,
+  });
 
 const flagged =
   (image: string, on: boolean): Change =>
   (listing) => ({
     ...listing,
     reviewed: listing.reviewed && !on,
+    deployable: listing.deployable && !on,
     flags: [
       ...listing.flags.filter((flag) => flag.image !== image),
       ...(on ? [{ image, changed: false }] : []),
@@ -148,8 +155,10 @@ export function useReview(id: string, served: BatchReview) {
   );
   const [refusals, setRefusals] = useState<Refusal[]>([]);
   const [last, setLast] = useState<{ row: string } | null>(null);
-  /** The part answered last on the listing on screen. */
-  const [answered, setAnswered] = useState<{ row: string; part: SetupPart } | null>(null);
+  /** By row, the part answered last on a listing on screen. */
+  const [answered, setAnswered] = useState<Readonly<Record<string, SetupPart | undefined>>>({});
+  /** By row, the images whose flags were taken off on this visit. */
+  const [unflagged, setUnflagged] = useState<Readonly<Record<string, string[]>>>({});
   /** By `<row> <part>`, what was there before the batch's was put on it on this visit. */
   const [had, setHad] = useState<Readonly<Record<string, ReviewSetupLine>>>({});
   useEffect(() => {
@@ -186,11 +195,17 @@ export function useReview(id: string, served: BatchReview) {
     [id, write],
   );
   const flag = useCallback(
-    (listing: ReviewListing, image: string, on: boolean) =>
+    (listing: ReviewListing, image: string, on: boolean) => {
+      const { row } = listing;
+      setUnflagged((all) => {
+        const others = (all[row] ?? []).filter((each) => each !== image);
+        return { ...all, [row]: on ? others : [...others, image] };
+      });
       write(listing, on ? "flag" : "unflag", flagged(image, on), async () => {
-        const answer = await flagImage(id, listing.row, image, on);
+        const answer = await flagImage(id, row, image, on);
         return () => answer;
-      }),
+      });
+    },
     [id, write],
   );
   const settle = useCallback(
@@ -204,7 +219,7 @@ export function useReview(id: string, served: BatchReview) {
         ask: { ...(line.state === "same" ? (had[key] ?? line) : line), state: "open" },
       };
       if (choice === "batch") setHad((all) => ({ ...all, [key]: line }));
-      setAnswered(choice === "ask" ? null : { row, part });
+      setAnswered((all) => ({ ...all, [row]: choice === "ask" ? undefined : part }));
       write(listing, choice, withLine(expected[choice]), async () => {
         const answer = await answerSetup(id, row, part, choice);
         return () => answer;
@@ -262,14 +277,18 @@ export function useReview(id: string, served: BatchReview) {
     canAsk: ({ row }: ReviewListing, { part, state }: ReviewSetupLine) =>
       state === "kept" || (state === "same" && had[`${row} ${part}`] !== undefined),
     /** The part of a listing answered last, for as long as that listing is on screen. */
-    answeredOn: ({ row }: ReviewListing) =>
-      answered?.row === row ? lineOf(row, answered.part) : undefined,
+    answeredOn: ({ row }: ReviewListing) => {
+      const part = answered[row];
+      return part && lineOf(row, part);
+    },
+    /** The images of a listing whose flags were taken off on this visit. */
+    unflaggedOn: ({ row }: ReviewListing): readonly string[] => unflagged[row] ?? [],
     /** Presses that failed, oldest first, one for a listing. */
     refusals,
     /** The seller has seen what failed on this listing, and goes on. */
     leave: useCallback(
       (row: string) => {
-        setAnswered(null);
+        setAnswered({});
         setRefusals((all) =>
           all.filter(
             (refusal) =>

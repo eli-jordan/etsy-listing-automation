@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Sized, wallSizes } from "./useWall";
+import { readyAcross, type Sized, wallSizes } from "./useWall";
 
 const WORDS = {
   title:
@@ -155,4 +155,17 @@ it("leaves the longest words their lines under the first image", () => {
 it("keeps the first image in a low window, where words too long for it scroll", () => {
   const { picture } = wallSizes([listing(8, 10, LONGEST)], { width: 1280, height: 640 });
   expect(picture).toBeGreaterThanOrEqual(300);
+});
+
+describe("the approved listings on the last screen", () => {
+  it.each([
+    [9, 684, 692, 4],
+    [2, 1392, 692, 3],
+    [10, 1232, 528, 6],
+    [25, 1392, 692, 9],
+    [25, 684, 692, 7],
+    [25, 400, 200, 9],
+  ])("%i in %i x %i stand %i in a row", (count, width, height, across) => {
+    expect(readyAcross(count, { width, height })).toBe(across);
+  });
 });

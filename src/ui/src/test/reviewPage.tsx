@@ -8,12 +8,19 @@ import { renderAt } from "./router";
 
 /** Opens the review at a listing, by its name, with every picture there and the listing looked at.
  * Needs `vi.useFakeTimers`. */
-export async function openReview(listings: ReviewListing[], at = listings[0]?.name) {
+export const openReview = (listings: ReviewListing[], at = listings[0]?.name) =>
+  openAt(`row-${at}`, listings);
+
+/** The same on the last screen. */
+export const openEnd = (listings: ReviewListing[]) => openAt("end", listings);
+
+async function openAt(place: string, listings: ReviewListing[]) {
   const batch = serveBatch(listings);
-  const { router } = renderAt(`/batches/spring/review/row-${at}`, {
+  const { router } = renderAt(`/batches/spring/review/${place}`, {
     "/batches/:id": <p>the batch page</p>,
     "/batches/:id/review/:row?": <ReviewPage />,
     "/listings/:name/:section?": <p>the editor</p>,
+    "/listings/deploy/:run": <p>the deploy page</p>,
   });
   await screen.findByRole("heading", { name: "Cottage & trail, spring" });
   await lookedAt();
