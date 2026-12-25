@@ -66,7 +66,9 @@ export const Strip = memo(function Strip({
           listing={listing}
           now={place === at}
           onGo={onGo}
-          className={few ? "min-w-[23px] flex-[0_1_40px]" : "w-[40px] flex-none"}
+          // A width, because a flex basis doesn't count in the strip's own width: a thumbnail
+          // without its picture would be 0 px wide there, and the strip would grow as they come.
+          className={few ? "w-[40px] min-w-[23px]" : "w-[40px] flex-none"}
           markClass={`border-bg text-[10px] ${few ? "w-[clamp(17px,55%,22px)]" : "w-[20px]"}`}
         />
       ))}
