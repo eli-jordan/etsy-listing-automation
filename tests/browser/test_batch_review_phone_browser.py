@@ -302,6 +302,34 @@ def test_a_listing_with_one_image_asks_only_for_words_that_do_not_fit(
     expect(main_button(phone)).to_have_text("Approve and next")
 
 
+@pytest.mark.parametrize("closes", ["Done", "beside"])
+@pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
+def test_a_tag_that_cannot_be_added_is_told_before_the_tags_close(
+    phone: Page, batch: Batch, batch_page: str, closes: str
+) -> None:
+    page = phone
+    _at(page, batch_page, batch, WAITS)
+    page.get_by_role("button", name="13 tags").tap()
+    sheet = _sheet(page)
+    sheet.get_by_role("button", name=re.compile("^Remove ")).first.tap()
+    field = sheet.get_by_role("textbox", name="Add a tag")
+    field.tap()
+    too_long = "a tag that is longer than Etsy takes"
+    field.fill(too_long)
+
+    def close() -> None:
+        if closes == "Done":
+            sheet.get_by_role("button", name="Done").tap()
+        else:
+            page.touchscreen.tap(20, 20)
+
+    close()
+    expect(sheet.get_by_role("alert")).to_be_in_viewport()
+    expect(field).to_have_value(too_long)
+    close()
+    expect(sheet).to_have_count(0)
+
+
 @pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
 def test_back_closes_what_is_open_and_then_leaves_the_review(
     phone: Page, batch: Batch, batch_page: str

@@ -25,7 +25,8 @@ export function TagList({
   tags: readonly string[];
   field: TagField;
   onChange: (tags: string[]) => void;
-  /** What it is pressed with. */
+  /** What it is pressed with. Under a thumb nothing is added as the field loses the cursor: a sheet
+   * that grows then is no longer under the press that took it. */
   on: keyof typeof LOOKS;
 }) {
   const list = useRef<HTMLUListElement>(null);
@@ -73,7 +74,7 @@ export function TagList({
               enterKeyHint="done"
               onKeyDown={onKeyDown}
               onChange={field.onTyping}
-              onBlur={field.add}
+              onBlur={on === "pointer" ? field.add : undefined}
               className={`rounded-pill border-0 px-[13px] py-[5px] text-text [background:var(--color-neutral-200)] [font-family:var(--font-body)] leading-[1.4] ${look.field}`}
             />
           </li>

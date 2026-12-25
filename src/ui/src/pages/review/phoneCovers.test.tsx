@@ -95,15 +95,48 @@ describe("the tags, from the bottom of a phone", () => {
     );
   });
 
-  it("adds what is in the field as it closes, and keeps there what Etsy wouldn't take", async () => {
+  const done = () => fireEvent.click(inIt().getByRole("button", { name: "Done" }));
+  const beside = () => fireEvent.click(document.querySelector(".modal-backdrop") as HTMLElement);
+  const types = (tags: string) => fireEvent.change(field(), { target: { value: tags } });
+
+  it.each([
+    ["Done", done],
+    ["a press beside them", beside],
+  ])("add what is in the field by %s, and say once what Etsy won't take", async (_, closes) => {
     const batch = await openOnPhone(two({ tags: ["moth shirt"] }));
     await press("1 tag");
-    fireEvent.change(field(), { target: { value: "moon tee, moth shirt" } });
-    fireEvent.click(inIt().getByRole("button", { name: "Done" }));
-    expect(open()).toBeNull();
+    types("moon tee, moth shirt");
+    closes();
     await waitFor(() => expect(batch.listings()[0]?.tags).toEqual(["moth shirt", "moon tee"]));
+    expect(open()).toHaveAccessibleName("2 tags");
+    expect(field()).toHaveValue("moth shirt");
+    expect(inIt().getByRole("alert")).toHaveTextContent('"moth shirt" is already there.');
+    closes();
     await passes(20);
-    await press("2 tags");
+    expect(open()).toBeNull();
+  });
+
+  it("say it of each text, and close when there is none left", async () => {
+    await openOnPhone(two({ tags: ["moth shirt"] }));
+    await press("1 tag");
+    types("moth shirt");
+    done();
+    types("a tag that is much too long for Etsy");
+    done();
+    expect(inIt().getByRole("alert")).toBeInTheDocument();
+    types("");
+    done();
+    await passes(20);
+    expect(open()).toBeNull();
+  });
+
+  it("close by Back with such a tag too, which is there when they open again", async () => {
+    await openOnPhone(two({ tags: ["moth shirt"] }));
+    await press("1 tag");
+    types("moth shirt");
+    await goBack();
+    expect(open()).toBeNull();
+    await press("1 tag");
     expect(field()).toHaveValue("moth shirt");
     expect(inIt().getByRole("alert")).toHaveTextContent('"moth shirt" is already there.');
   });

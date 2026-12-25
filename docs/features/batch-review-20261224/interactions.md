@@ -153,6 +153,9 @@ Three things in the mockup are wrong on purpose or out of date, and the document
   already there says so and stays in the field.
 - Esc or a press beside the panel closes it. The press adds what is still in the field, and does
   nothing else on the main button. A tag the server refuses is named beside the button.
+- On a phone *Done* and a press beside the sheet add what is in the field. When Etsy won't take it they
+  leave the sheet open with the reason, and a second press closes it. Back and the swipe down close it
+  at once. The tag stays in the field either way.
 
 ## The main button and what stands beside it
 
