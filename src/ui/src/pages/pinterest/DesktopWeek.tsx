@@ -12,16 +12,8 @@ import { useData } from "../../shell/query";
 import { PinDetails } from "./PinDetails";
 import { PinImage } from "./PinImage";
 import { PatternLabel, PinChips, PinStatusTag, PostingNote } from "./pieces";
-import {
-  canApprove,
-  fillListingsQuery,
-  longWeekday,
-  monthDay,
-  type Pin,
-  type PinWeek,
-  weekday,
-  type WeekSlot,
-} from "./week";
+import type { Pin, PinWeek, WeekSlot } from "./week";
+import { canApprove, fillListingsQuery, longWeekday, monthDay, weekday } from "./weekPage";
 import { useWeek, type WeekActions, WeekContext } from "./weekActions";
 
 const stop = (fn: () => void) => (event: MouseEvent) => {

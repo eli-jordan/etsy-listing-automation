@@ -18,24 +18,20 @@ import { Spinner } from "../../components/ui/Spinner";
 import { plural } from "../../plural";
 import { useMenu } from "../../hooks/useMenuDismiss";
 import { useData } from "../../shell/query";
+import { imageBusy, type Pattern, type Pin, type PinStatus, type ScenePrompt } from "./week";
 import {
   dayOfMonth,
   clockTime,
   didntPost,
-  imageBusy,
   monthDay,
   optionsQuery,
   parsePrompt,
-  type Pattern,
-  type Pin,
-  type PinStatus,
   postsAt,
   type Reason,
   reasonOf,
-  type ScenePrompt,
   whyLine,
   weekday,
-} from "./week";
+} from "./weekPage";
 import { useWeek, type WeekActions } from "./weekActions";
 
 /* ——— Labels ——— */

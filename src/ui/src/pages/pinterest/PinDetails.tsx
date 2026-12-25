@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { useData } from "../../shell/query";
 import { DayChips, EditText, PinFacts, PinTools, PromptUsed, Variants } from "./pieces";
-import { optionsQuery, type Pin, whyLine } from "./week";
+import type { Pin } from "./week";
+import { optionsQuery, whyLine } from "./weekPage";
 
 const NONE: readonly string[] = [];
 
