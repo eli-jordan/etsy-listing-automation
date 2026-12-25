@@ -83,28 +83,30 @@ describe("the price of a listing that isn't the batch's", () => {
     expect(question("Which price?")).toBeInTheDocument();
     await waitFor(() => expect(answers(batch)).toHaveLength(2));
     await waitFor(() => expect(linesOf(batch)?.[2]).toBe("Launch sale, open"));
-    expect(line().getByText(/Launch sale, \$19.99 to \$25.99/)).toBeInTheDocument();
+    expect(
+      line().getByRole("link", { name: /Launch sale, \$19.99 to \$25.99/ }),
+    ).toBeInTheDocument();
   });
 
   it("is asked again from the setup line, for one kept on another visit too", async () => {
     const batch = await openReview([asking({ pricing: { ...SALE, state: "kept" } })]);
     expect(screen.queryByRole("group", { name: "Which price?" })).toBeNull();
-    fireEvent.click(line().getByRole("button", { name: /Launch sale kept/ }));
+    fireEvent.click(line().getByRole("button", { name: "Choose again" }));
     expect(question("Which price?")).toBeInTheDocument();
     await waitFor(() => expect(answers(batch)).toEqual([{ part: "pricing", choice: "ask" }]));
   });
 
   it("is asked again from the setup line once the batch's was put on it here", async () => {
     const batch = await openReview([asking({ pricing: SALE })]);
-    expect(line().queryByRole("button", { name: /Heavy tee/ })).toBeNull();
+    expect(line().queryByRole("button")).toBeNull();
     press("1");
     await passes(500);
-    fireEvent.click(line().getByRole("button", { name: /Standard tee/ }));
+    fireEvent.click(line().getByRole("button", { name: "Choose again" }));
     expect(question("Which price?")).toBeInTheDocument();
     await waitFor(() => expect(linesOf(batch)?.[2]).toBe("Launch sale, open"));
   });
 
-  it("isn't asked about on an approved listing, whose setup line can't be pressed", async () => {
+  it("isn't asked about on an approved listing, whose setup line can't ask again", async () => {
     const setup = setupWith({ pricing: SALE, description: { ...OWN_TEXT, state: "kept" } });
     await openReview([reviewListing("moth", { setup, reviewed: true })]);
     expect(question("Which price?")).toBeNull();
@@ -114,16 +116,63 @@ describe("the price of a listing that isn't the batch's", () => {
   });
 });
 
+describe("a part of the setup line", () => {
+  const part = (name: RegExp) => line().getByRole("link", { name });
+
+  it("says which file it comes from, what is in it, and that the batch has the same", async () => {
+    await openReview([asking({ pricing: SALE })]);
+    expect(part(/^Garment/)).toHaveAccessibleDescription(
+      "Heavy tee garment-profiles/heavy-tee.yaml Sizes S to 3XL The same as the batch's.",
+    );
+  });
+
+  it("says what the batch has when it is another", async () => {
+    const file = "pricing-plans/launch-sale.yaml";
+    const facts = [
+      { label: "S to XL", value: "$19.99" },
+      { label: "2XL", value: "$25.99" },
+    ];
+    await openReview([asking({ pricing: { ...SALE, file, facts } })]);
+    expect(part(/^Price/)).toHaveAccessibleDescription(
+      "Launch sale pricing-plans/launch-sale.yaml S to XL $19.99 2XL $25.99 " +
+        "The batch's price is Standard tee, $24.99 pricing-plans/standard-tee.yaml",
+    );
+  });
+
+  it.each([
+    ["description", "Own text", "It has no file of its own."],
+    ["garment", "gone", "There is no such garment profile."],
+  ] as const)("says so when there is no file for the %s", async (which, name, says) => {
+    await openReview([asking({ [which]: { name, state: "open", file: null, facts: [] } })]);
+    expect(line().getByText(says)).toBeInTheDocument();
+  });
+
+  it.each([
+    [/^Garment/, "/listings/moth/variants", "#variants-garment"],
+    [/^Description/, "/listings/moth/details", "#details-description-source"],
+    [/^Price/, "/listings/moth/pricing", ""],
+  ])("opens the editor where it is chosen: %s", async (name, page, field) => {
+    const { router } = await openReview([reviewListing("moth", { reviewed: true })]);
+    fireEvent.click(part(name));
+    const { pathname, search, hash } = router.state.location;
+    expect([pathname, search, hash]).toEqual([
+      page,
+      "?review=spring%2Frow-moth&image=folded-ivory",
+      field,
+    ]);
+    await act(() => router.navigate(-1));
+    expect(title("moth")).toBeInTheDocument();
+  });
+});
+
 describe("a press not meant for the question", () => {
-  it("chooses nothing: Enter only points at it, as does its part in the setup line", async () => {
+  it("chooses nothing: Enter only points at it", async () => {
     const batch = await openReview([asking({ pricing: SALE }), reviewListing("rain")]);
     const pointed = () => document.querySelectorAll("[data-pointed-at]").length;
     expect(pointed()).toBe(0);
     press("Enter");
     expect(pointed()).toBe(1);
     expect(screen.getByText("Pick a price first, with 1 or 2.")).toBeInTheDocument();
-    fireEvent.click(line().getByRole("button", { name: /Launch sale/ }));
-    expect(pointed()).toBe(1);
     expect(title("moth")).toBeInTheDocument();
     expect(answers(batch)).toEqual([]);
   });

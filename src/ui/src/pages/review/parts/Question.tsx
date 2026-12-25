@@ -41,7 +41,7 @@ export function Question({
   line,
   batchs,
   editor,
-  pointed,
+  pointed = 0,
   on = "foot",
   onAnswer,
 }: {
@@ -52,7 +52,7 @@ export function Question({
   editor: string;
   /** How often something else was pressed that this has to be answered before. Each time more it
    * blinks. */
-  pointed: number;
+  pointed?: number;
   /** Where it stands. The keys answer it only in the foot. */
   on?: keyof typeof LAID;
   onAnswer: (answer: Answer) => void;

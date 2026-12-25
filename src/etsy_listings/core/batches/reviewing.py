@@ -215,8 +215,13 @@ def price_range(source: Listing | ListingTemplate, prices: Sequence[Money]) -> s
     if not every:
         return None
     lowest, highest = (pick(every, key=attrgetter("amount")) for pick in (min, max))
-    ends = dict.fromkeys([lowest.amount, highest.amount])
-    symbol = _SYMBOLS.get(lowest.currency)
-    if symbol is None:
-        return f"{' to '.join(map(str, ends))} {lowest.currency}"
-    return " to ".join(f"{symbol}{amount}" for amount in ends)
+    if lowest.amount == highest.amount:
+        return price_text(lowest)
+    if lowest.currency in _SYMBOLS:
+        return f"{price_text(lowest)} to {price_text(highest)}"
+    return f"{lowest.amount} to {price_text(highest)}"
+
+
+def price_text(price: Money) -> str:
+    symbol = _SYMBOLS.get(price.currency)
+    return f"{price.amount} {price.currency}" if symbol is None else f"{symbol}{price.amount}"

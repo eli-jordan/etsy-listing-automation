@@ -29,6 +29,7 @@ import {
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { PrintsCard } from "./PrintsCard";
 import { useIsPhone } from "../../phone/usePhone";
+import { FIELD } from "./wayBack";
 import { printAreaUrl } from "../../api/mockupPreviews";
 import type { Sample } from "../../api/samples";
 import { newestProof, sampleMockupUrl } from "./perOrder";
@@ -138,9 +139,9 @@ export function VariantsTab({
 
   const garmentField = (
     <div className="field">
-      <label htmlFor="variants-garment">{phone ? "Shirt" : "Garment profile"}</label>
+      <label htmlFor={FIELD.garment}>{phone ? "Shirt" : "Garment profile"}</label>
       <select
-        id="variants-garment"
+        id={FIELD.garment}
         value={detail.garment_profile}
         onChange={(event) => pickProfile(event.target.value)}
       >

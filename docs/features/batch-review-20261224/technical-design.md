@@ -121,7 +121,7 @@ Take the batch's lock before the listing's document lock, the order `following_r
 BatchReview
   id, label, listing_template
   drafting: int
-  setup: {garment, description, pricing: {name, about}}
+  setup: {garment, description, pricing: {name, about, file, facts}}
   listings: [ReviewListing]
 
 ReviewListing
@@ -130,7 +130,8 @@ ReviewListing
   reviewed, deployable     as on BatchRowDetail
   on_etsy: bool            the lockfile has an Etsy listing id
   blocked: [{part, where, message}]   part is title, lead or other
-  setup: [{part, name, about, state, offer_batch}]
+  setup: [{part, name, about, file, facts, state, offer_batch}]
+                           facts is [{label, value}], made by `core/application/setup_choices.py`
   flags: [{image, changed}]
   images: [ReviewImage]
   picture_versions         as on ListingDetail, so `galleryPicture` in media.ts takes it
@@ -312,7 +313,7 @@ and one more for what the buyer simulator's pages share.
 | `useLook.ts` | the image at the left, and its place in the address |
 | `useKeys.ts` | the keys, given as a map from key to what it does |
 | `laptop/`, `phone/` | the two layouts |
-| `parts/` | image, tile, words, tags, setup line, question, note, large view, cards |
+| `parts/` | image, tile, words, tags, a part of the setup and what it is, question, note, large view, cards |
 
 `reviewRules.ts` answers the table in the spec's *The main button* as one function that returns which
 row applies. Both layouts, the keys and the last screen use it, and its tests are the table.

@@ -88,11 +88,16 @@ Three things in the mockup are wrong on purpose or out of date, and the document
   a laptop the list of keys. Choosing a listing there closes it.
 - **Setup line.** Garment, description, price, in that order, because the price is the longest and may
   change under the seller's eyes. A tick is the batch's. Amber with a warning sign is a part that
-  differs, and pressing it makes the question in the button's place blink once. A pin is a part the
-  seller kept. Pressing a pinned part, or one that was switched to the batch's here, asks again. On an
-  approved listing none of it can be pressed until *Undo*, because asking again would leave an approval
-  standing on something unsettled.
-- When the line doesn't fit, the garment and description names are cut first, and the price stays
+  differs. A pin is a part the seller kept.
+- Each part has its label before its name: *Garment Comfort Colors 1717*. Pointing at it, or reaching it
+  with Tab, opens a card under it with its file and what is in it. The card waits 0.12 s, so the pointer
+  on its way to the strip opens nothing. Pressing the part opens the editor: the garment on *Variants*,
+  the description at *Description Body*, the price on *Pricing*.
+- *Choose again* is in the card of a part that was kept, or switched to the batch's here. On an approved
+  listing it isn't there until *Undo*, because asking again would leave an approval standing on something
+  unsettled.
+- The line is as wide as the batch's longest from the start, and the strip has the room that is left. When
+  that is under three listings' worth, the garment and description names are cut first, and the price stays
   whole.
 
 ## The first image and the wall
@@ -253,8 +258,10 @@ button. The app's own search, Ctrl K, isn't in the review.
   and then reads *Next*.
 - **No title or lead.** The button is *Write a title first*, with *Skip for now* beside it. The walk
   through the images begins once the words are there.
-- **An odd price** is asked after the images. Pressing the amber line before that goes on to the
-  images.
+- **Setup.** A press anywhere on the three lines opens a sheet with what each part is, and under each
+  *Open in the editor* and, where it applies, *Choose again*. The lines stand too close together to be
+  three buttons.
+- **An odd price** is asked after the images.
 - **One image.** It fills the width, a swipe or a press on the row below brings another, and *Done*
   closes it. The image counts as seen.
 - Every control is at least 44 px high. The page keeps clear of the notch and the home bar.

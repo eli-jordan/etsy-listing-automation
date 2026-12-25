@@ -18264,6 +18264,26 @@
             "description": "The one fact worth checking about it: for prices, the lowest and the highest.",
             "title": "About"
           },
+          "facts": {
+            "description": "What is in it, to tell it from another: a price for each size, say.",
+            "items": {
+              "$ref": "#/components/schemas/SetupFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its path in the workspace, ``null`` for what a listing has of its own.",
+            "title": "File"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -18296,6 +18316,8 @@
         "required": [
           "name",
           "about",
+          "file",
+          "facts",
           "part",
           "state",
           "offer_batch"
@@ -20309,6 +20331,26 @@
             "description": "The one fact worth checking about it: for prices, the lowest and the highest.",
             "title": "About"
           },
+          "facts": {
+            "description": "What is in it, to tell it from another: a price for each size, say.",
+            "items": {
+              "$ref": "#/components/schemas/SetupFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its path in the workspace, ``null`` for what a listing has of its own.",
+            "title": "File"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -20316,9 +20358,29 @@
         },
         "required": [
           "name",
-          "about"
+          "about",
+          "file",
+          "facts"
         ],
         "title": "SetupChoice",
+        "type": "object"
+      },
+      "SetupFact": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "SetupFact",
         "type": "object"
       },
       "SetupRequest": {

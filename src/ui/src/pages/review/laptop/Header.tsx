@@ -1,9 +1,12 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { useState } from "react";
 import type { ReviewListing } from "../../../api/batches";
 import { BackToBatch } from "../parts/BackToBatch";
-import { SetupLine } from "../parts/SetupLine";
+import type { useEditorLinks } from "../editorUrls";
 import { needsOf } from "../reviewRules";
+import { widthOf } from "../setupWords";
 import type { Reviewing } from "../useReview";
+import { HeaderSetup } from "./HeaderSetup";
 import { Strip } from "./Strip";
 import { WholeBatch } from "./WholeBatch";
 
@@ -55,15 +58,11 @@ const DIMMED =
   "[background:linear-gradient(color-mix(in_srgb,var(--color-bg)_70%,rgb(32_30_29))_0_0)_top/100%_calc(100%-3px)_no-repeat]";
 
 export function Header({
-  reviewing: {
-    review: { label, listings },
-    canAsk,
-    settle,
-  },
+  reviewing: { review, canAsk, settle },
   at,
   listing,
   batchUrl,
-  onPoint,
+  editor,
   onGo,
   open,
   onOpen,
@@ -72,26 +71,32 @@ export function Header({
   at: number;
   listing: ReviewListing;
   batchUrl: string;
-  /** The amber part was pressed, whose question is in the foot. */
-  onPoint: () => void;
+  editor: ReturnType<typeof useEditorLinks>;
   onGo: (row: string) => void;
   /** The whole batch is over the page. */
   open: boolean;
   onOpen: (open: boolean) => void;
 }) {
+  const { label, listings } = review;
+  const [width] = useState(() => widthOf(listings.map(({ setup }) => setup)));
   return (
     <header
       className={`sticky top-0 z-2 flex h-(--head) flex-none items-center gap-[16px] px-(--edge) whitespace-nowrap ${open ? DIMMED : CREAM}`}
     >
       <BackToBatch url={batchUrl} />
-      {/* As wide as the longest setup line, whatever this listing's says, so the strip stays put. */}
-      <div className="min-w-0 flex-[1_0_550px] max-[1360px]:flex-[1_0_510px]">
+      {/* As wide as the batch's longest setup line, whatever this listing's says, so the strip stays
+       * put. The strip has what that leaves, and always room for a few listings. */}
+      <div
+        className="max-w-[calc(100%-430px)] min-w-0 flex-[1_0_auto] text-md max-[1360px]:text-sm"
+        style={{ flexBasis: width }}
+      >
         <h1 className="m-0 truncate text-lg leading-[1.15]">{label}</h1>
-        <SetupLine
-          setup={listing.setup}
+        <HeaderSetup
+          listing={listing}
+          batchs={review.setup}
+          editor={editor}
           canAsk={(line) => !listing.reviewed && canAsk(listing, line)}
           onAsk={(line) => settle(listing, line, "ask")}
-          onPoint={listing.reviewed ? null : onPoint}
         />
       </div>
       <Strip listings={listings} at={at} onGo={onGo} />

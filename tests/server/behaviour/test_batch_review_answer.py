@@ -18,6 +18,8 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.batch_review import (
+    DESCRIPTION,
+    GARMENT,
     SALE_PLAN,
     SIZES,
     STANDARD_PLAN,
@@ -83,6 +85,10 @@ def _setup(answer: dict[str, Any], name: str) -> dict[str, dict[str, Any]]:
     return {line["part"]: {k: v for k, v in line.items() if k != "part"} for line in lines}
 
 
+def _facts(part: dict[str, Any]) -> dict[str, str]:
+    return {fact["label"]: fact["value"] for fact in part["facts"]}
+
+
 def _listing(answer: dict[str, Any], name: str) -> dict[str, Any]:
     found: dict[str, Any] = next(one for one in answer["listings"] if one["name"] == name)
     return found
@@ -93,10 +99,10 @@ def test_the_setup_says_what_the_batch_chose_and_which_listing_has_something_els
 ) -> None:
     answer = _review(client, batch)
 
-    assert answer["setup"] == {
-        "garment": {"name": "Comfort Colors 1717", "about": None},
-        "description": {"name": "Everyday tee", "about": None},
-        "pricing": {"name": "Standard tee", "about": "$24.99 to $29.99"},
+    assert {part: (chose["name"], chose["about"]) for part, chose in answer["setup"].items()} == {
+        "garment": ("Comfort Colors 1717", None),
+        "description": ("Everyday tee", None),
+        "pricing": ("Standard tee", "$24.99 to $29.99"),
     }
     open_parts = {
         (listing["name"], line["part"])
@@ -105,12 +111,56 @@ def test_the_setup_says_what_the_batch_chose_and_which_listing_has_something_els
         if line["state"] == "open"
     }
     assert open_parts == {("sourdough-era", "pricing")}
-    assert _setup(answer, "sourdough-era")["pricing"] == {
-        "name": "Launch sale",
-        "about": "$19.99 to $24.99",
-        "state": "open",
-        "offer_batch": True,
+    pricing = _setup(answer, "sourdough-era")["pricing"]
+    assert (pricing["name"], pricing["about"]) == ("Launch sale", "$19.99 to $24.99")
+    assert pricing["offer_batch"]
+
+
+def test_each_part_says_its_file_and_what_is_in_it(
+    client: TestClient, workspace_root: Path, batch: Batch
+) -> None:
+    copy = "---\ntitle: Everyday tee\nsummary: Sizing and care\ntargets: [description]\n---\n"
+    (workspace_root / DESCRIPTION).write_text(f"{copy}Soft.\n\n  Relaxed fit.\nLast.\nMore.\n")
+    prices = {"XL": "24.99 USD", "XXL": "26.99 USD", "XXXL": "26.99 USD"}
+    edit_listing(workspace_root, "lake-days", prices=prices, price_overrides=COLOUR_PRICES)
+
+    setup = _setup(_review(client, batch), "lake-days")
+
+    assert {part: line["file"] for part, line in setup.items()} == {
+        "garment": f"garment-profiles/{GARMENT}.yaml",
+        "description": DESCRIPTION,
+        "pricing": STANDARD_PLAN,
     }
+    garment = _facts(setup["garment"])
+    assert garment["Sizes"] == "S to XXXL"
+    assert garment["Colours"] == "5 of the 10 it comes in"
+    assert garment["Print area"] == "90 × 108 px, front"
+    assert _facts(setup["description"]) == {
+        "About": "Sizing and care",
+        "Starts with": "Soft.\nRelaxed fit.\nLast.",
+    }
+    priced = _facts(setup["pricing"])
+    assert priced.pop("Priced apart") == "Crimson"
+    assert priced["XXL to XXXL"] == "$26.99"
+
+
+def test_what_has_no_file_shows_its_text_and_a_long_one_is_cut(
+    client: TestClient, workspace_root: Path, batch: Batch
+) -> None:
+    text = "It is long. " * 40
+    edit_listing(workspace_root, "lake-days", etsy={"description": {"lead": "Hi", "text": text}})
+    gone = {"description": {"lead": "Hi", "ref": "common-copy/gone.md"}}
+    edit_listing(workspace_root, "sourdough-era", etsy=gone)
+
+    answer = _review(client, batch)
+
+    own = _setup(answer, "lake-days")["description"]
+    assert own["file"] is None
+    start = _facts(own)["Starts with"]
+    assert start.endswith("…")
+    assert len(start) < 200
+    missing = _setup(answer, "sourdough-era")["description"]
+    assert (missing["file"], missing["facts"]) == ("common-copy/gone.md", [])
 
 
 def test_changing_the_listing_template_afterwards_changes_nothing(
@@ -235,9 +285,13 @@ def test_another_garment_is_the_listings_to_change_and_its_prices_go_with_it(
 
     answer = _review(client, batch)
 
-    garment = {"about": None, "state": "open", "offer_batch": False}
-    assert _setup(answer, "lake-days")["garment"] == {"name": "comfort-colors-eu", **garment}
-    assert _setup(answer, "sourdough-era")["garment"] == {"name": "gone", **garment}
+    eu, gone = (_setup(answer, name)["garment"] for name in ("lake-days", "sourdough-era"))
+    assert (eu["name"], eu["file"]) == (
+        "comfort-colors-eu",
+        "garment-profiles/comfort-colors-eu.yaml",
+    )
+    assert (gone["name"], gone["file"], gone["facts"]) == ("gone", None, [])
+    assert {(line["state"], line["offer_batch"]) for line in (eu, gone)} == {("open", False)}
     assert not _setup(answer, "sourdough-era")["pricing"]["offer_batch"]
 
 

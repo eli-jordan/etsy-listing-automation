@@ -96,6 +96,18 @@ One line names the garment, the description and the price, with a tick on each t
 "The batch's" means what the listing template said when the batch was made. The price shows the
 plan's name and its lowest and highest price.
 
+Pointing at a part shows what it is, so the seller knows that it is the right one:
+
+| Part | Shows |
+|---|---|
+| Garment | the profile's file, the garment, who prints it, the print area, its sizes, how many colours the listing sells |
+| Description | the text's file, its summary, its first three lines |
+| Price | the plan's file, the price of each size, the colours with prices of their own |
+
+It says too whether the batch has the same and, when it doesn't, what the batch has. Pressing a part opens
+the listing's editor where that part is chosen, and *Back to review* leads back. The app has no editor for
+the files themselves. On a phone a press on the setup shows all three in one sheet.
+
 A part that isn't the batch's is amber, and the review asks about it before the listing can be
 approved. See [Setup questions](#setup-questions).
 
@@ -161,8 +173,8 @@ Approving doesn't send anything to Etsy.
 - Garment has no *Use*: colours, mockups and prices all depend on it, so changing it is the editor's
   work. While the garment differs, price has no *Use* either.
 - *Use* writes the batch's values into the listing. Undo puts the listing's own back.
-- *Keep* is remembered, and the setup line says so: *Launch sale kept, $19.99 to $25.99*. Pressing it
-  asks again. The question also comes back when that part of the listing changes later.
+- *Keep* is remembered, and the setup line says so: *Launch sale kept, $19.99 to $25.99*. *Choose
+  again*, beside what the part is, asks again. The question also comes back when that part of the listing changes later.
 - An approved listing isn't asked.
 
 ## What can't go to Etsy yet

@@ -52,6 +52,7 @@ import { designLibraryQuery, garmentProfilesQuery, templatesQuery } from "../api
 import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
 import {
+  FIELD,
   isOverReview,
   keptSearch,
   reviewPlace,
@@ -597,6 +598,7 @@ function useReviewedImage(section: SectionId | null) {
 
 export function ListingEditorShell(props: ShellProps) {
   const { detail, update, flush, head } = props;
+  const { hash } = useLocation();
   const template = props.kind === "listing-template";
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const scope = viewScope(template ? "listing-template" : "listing", detail.name);
@@ -740,7 +742,13 @@ export function ListingEditorShell(props: ShellProps) {
           (aiSeo === null ? (
             <DetailsTab kind="listing-template" detail={detail} onUpdate={update} onFlush={flush} />
           ) : (
-            <DetailsTab detail={detail} onUpdate={update} onFlush={flush} aiSeo={aiSeo} />
+            <DetailsTab
+              detail={detail}
+              onUpdate={update}
+              onFlush={flush}
+              aiSeo={aiSeo}
+              atBody={hash === `#${FIELD.description}`}
+            />
           ))}
         {id === "customisation" && (
           <CustomisationTab
