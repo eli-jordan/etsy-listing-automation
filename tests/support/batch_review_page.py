@@ -9,7 +9,7 @@ from playwright.sync_api import Locator, Page, expect
 PICTURES_SHOWN = """() => [...document.querySelectorAll('main img')]
     .every(img => img.complete && img.naturalWidth > 0)
   && [...document.querySelectorAll('main button[aria-label^="Look at"]')]
-    .every(tile => tile.querySelector('img, canvas'))"""
+    .every(tile => tile.querySelector('img, canvas, video'))"""
 
 
 def named(name: str) -> str:
