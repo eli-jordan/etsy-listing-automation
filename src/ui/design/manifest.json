@@ -155,6 +155,11 @@
       "description": "Four directions for each order’s stage sequence on the Orders list (A dots, B icon chain, C edge bar, D lanes), plus B on the order page."
     },
     {
+      "name": "order-list-refine",
+      "title": "Order list refined",
+      "description": "The phone Orders page reworked over eleven independent review rounds. Today's page, then the pick (L) and its clickable prototype, then the earlier rounds A to K in order."
+    },
+    {
       "name": "orders-follow-ups",
       "title": "Orders with follow-ups",
       "description": "Follow-ups merged into the Orders page: the list, regular and custom order pages, phone, and the Follow-up messages tab."
@@ -665,6 +670,12 @@
       "frames": 8,
       "brief": "design/scenes/order-list-progress-v1/_brief.md",
       "description": "Snapshot v1 of order-list-progress (before B got the inline Next card). Four ways to show where each order is in its stage sequence on the Orders list (A dots, B icon chain, C edge bar, D stage lanes), desktop and phone."
+    },
+    {
+      "name": "order-list-refine",
+      "frames": 14,
+      "brief": "design/scenes/order-list-refine/_brief.md",
+      "description": "The phone Orders page, refined over review rounds: same information, swipe actions and stage chain, a stronger layout."
     },
     {
       "name": "orders-follow-ups",
@@ -6130,6 +6141,156 @@
       "description": "D on a phone: the lanes fold into a stage strip with a count per stage (tap to filter), and the list groups orders by the stage they're at.",
       "variantGroup": "order-list-progress/phone",
       "variant": "d"
+    },
+    {
+      "id": "order-list-refine/a-headline",
+      "file": "design/scenes/order-list-refine/a-headline.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "A · Headline",
+      "viewport": "mobile",
+      "description": "Round 1: a white card led by a big picture and the status as its headline, the chain across the full width, the dates in a footer.",
+      "variantGroup": "order-list-refine",
+      "variant": "a"
+    },
+    {
+      "id": "order-list-refine/b-portrait",
+      "file": "design/scenes/order-list-refine/b-portrait.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "B · Portrait",
+      "viewport": "mobile",
+      "description": "Round 1: the picture fills the card's left side from edge to edge, everything else stacks beside it.",
+      "variantGroup": "order-list-refine",
+      "variant": "b"
+    },
+    {
+      "id": "order-list-refine/c-banner",
+      "file": "design/scenes/order-list-refine/c-banner.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "C · Banner",
+      "viewport": "mobile",
+      "description": "Round 1: a solid colour banner says whose move it is, with the status and the chain on it; the picture and details sit below.",
+      "variantGroup": "order-list-refine",
+      "variant": "c"
+    },
+    {
+      "id": "order-list-refine/d-wash",
+      "file": "design/scenes/order-list-refine/d-wash.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "D · Wash",
+      "viewport": "mobile",
+      "description": "Round 2: A's order with C's colour as a soft wash. Status and margin head the card, then the Next sentence beside the picture, the full-width chain and one line of dates.",
+      "variantGroup": "order-list-refine",
+      "variant": "d"
+    },
+    {
+      "id": "order-list-refine/e-corner",
+      "file": "design/scenes/order-list-refine/e-corner.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "E · Corner",
+      "viewport": "mobile",
+      "description": "Round 3: the picture sits in the card's corner at twice the size; status, sentence, person and product stack beside it, then the chain, then one line that joins the two dates.",
+      "variantGroup": "order-list-refine",
+      "variant": "e"
+    },
+    {
+      "id": "order-list-refine/f-ledger",
+      "file": "design/scenes/order-list-refine/f-ledger.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "F · Ledger",
+      "viewport": "mobile",
+      "description": "Round 4: the corner card made shorter and quieter. Ships is always on the left and Due on the right, only trouble is tinted, and the site icons show only when they tell two people apart.",
+      "variantGroup": "order-list-refine",
+      "variant": "f"
+    },
+    {
+      "id": "order-list-refine/g-quiet",
+      "file": "design/scenes/order-list-refine/g-quiet.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "G · Quiet",
+      "viewport": "mobile",
+      "description": "Round 5: the ledger card about a fifth shorter. Colour is kept for what is wrong, orders that are waiting or done step back, and a sentence that repeats its status is dropped.",
+      "variantGroup": "order-list-refine",
+      "variant": "g"
+    },
+    {
+      "id": "order-list-refine/h-level",
+      "file": "design/scenes/order-list-refine/h-level.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "H · Level",
+      "viewport": "mobile",
+      "description": "Round 6: every card on one left edge and one height. Fixed picture, names on one line, flat tints, a plain selector, and the most urgent orders first.",
+      "variantGroup": "order-list-refine",
+      "variant": "h"
+    },
+    {
+      "id": "order-list-refine/i-phrase",
+      "file": "design/scenes/order-list-refine/i-phrase.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "I · Phrase",
+      "viewport": "mobile",
+      "description": "Round 7: the level card with its dates as two phrases, when it ships and by how much it beats the due date, then the due date. Shorter, and names are no longer cut off.",
+      "variantGroup": "order-list-refine",
+      "variant": "i"
+    },
+    {
+      "id": "order-list-refine/j-verdict",
+      "file": "design/scenes/order-list-refine/j-verdict.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "J · Verdict",
+      "viewport": "mobile",
+      "description": "Round 8: both dates sit together and early or late runs down the right edge, so lateness is one column to scan. The late order's title is the step to take.",
+      "variantGroup": "order-list-refine",
+      "variant": "j"
+    },
+    {
+      "id": "order-list-refine/k-fold",
+      "file": "design/scenes/order-list-refine/k-fold.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "K · Fold",
+      "viewport": "mobile",
+      "description": "Round 9: the dates move beside the picture and early or late moves up to the title, so the bottom row goes and four whole orders fit the first screen.",
+      "variantGroup": "order-list-refine",
+      "variant": "k"
+    },
+    {
+      "id": "order-list-refine/l-prototype",
+      "file": "design/scenes/order-list-refine/l-prototype.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "L · Clickable prototype",
+      "viewport": "mobile",
+      "description": "The pick without its status tabs: one button opens search and the filters. Swipes, order taps and undo work. The order page and the message are stand-ins.",
+      "variantGroup": "order-list-refine",
+      "variant": "l"
+    },
+    {
+      "id": "order-list-refine/l-settled",
+      "file": "design/scenes/order-list-refine/l-settled.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "L · Settled (the pick)",
+      "viewport": "mobile",
+      "description": "The winning direction, rounds 10 and 11. Names always sit under the title, only lateness is coloured, and a sentence shows only when it adds something."
+    },
+    {
+      "id": "order-list-refine/today",
+      "file": "design/scenes/order-list-refine/today.tsx",
+      "kind": "tsx",
+      "scene": "order-list-refine",
+      "title": "Today",
+      "viewport": "mobile",
+      "description": "The phone Orders page as the app builds it now: its real page component over the scene's orders."
     },
     {
       "id": "orders-follow-ups/asking-message",

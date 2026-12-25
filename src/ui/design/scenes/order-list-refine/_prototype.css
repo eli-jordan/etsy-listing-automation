@@ -1,0 +1,34 @@
+/* The clickable prototype's own pieces: the stand-in order page, the toast, the empty list. */
+.olp .olr-card { cursor: pointer; }
+.olp-order { position: fixed; inset: 0; z-index: 70; overflow-y: auto; padding: 14px 12px 40px; background: var(--color-bg); }
+.olp-order .olr-card { cursor: default; margin-bottom: 14px; }
+.olp-order__bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.olp-order__bar h2 { margin: 0; font-size: 21px; font-variant-numeric: tabular-nums; }
+.olp-go { display: block; width: 100%; min-height: 50px; margin-top: 8px; border: 0; border-radius: 14px; background: var(--color-text); color: #fff; font-size: 16px; font-weight: 600; }
+.olp-go--second { background: var(--color-neutral-100); color: var(--color-text); box-shadow: var(--shadow-sm); }
+.olp-note { margin: 16px 4px 0; font-size: 14px; line-height: 1.45; color: var(--ink-muted); }
+.olp-empty { margin: 48px 20px; text-align: center; font-size: 16px; line-height: 1.45; color: var(--ink-muted); }
+.olp-toasts { position: fixed; right: 14px; bottom: calc(var(--phone-tabbar-h, 80px) + 6px); left: 14px; z-index: 80; display: grid; justify-items: center; pointer-events: none; }
+.olp-toast { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 18px; border-radius: 23px; background: var(--color-text); color: #fff; font-size: 15px; box-shadow: 0 8px 24px rgb(32 30 29 / 24%); pointer-events: auto; }
+.olp-toast button { min-height: 46px; padding: 0 4px; border: 0; background: none; color: #fff; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .olp-order { animation: olp-in 0.24s ease-out; }
+  .olp-toast { animation: olp-up 0.2s ease-out; }
+  .olp-busy svg { animation: olp-turn 0.9s linear infinite; }
+}
+@keyframes olp-in { from { transform: translateX(100%); } }
+@keyframes olp-up { from { transform: translateY(12px); opacity: 0; } }
+@keyframes olp-turn { to { transform: rotate(360deg); } }
+
+/* One button for search and filters, filled while they hide any orders, as the app's filter button is. */
+.olp-find svg { width: 23px; height: 23px; }
+.olp-find--on { background: var(--color-accent); color: #fff; }
+.olp .olr-section { margin-top: 14px; }
+.olp .olr-list li:first-child .olr-section { margin-top: 8px; }
+.olp .olr-section b { margin-left: 3px; font-family: var(--font-body); font-size: 15px; font-weight: 600; color: var(--color-accent-700); font-variant-numeric: tabular-nums; }
+.olp-narrowed { margin: 2px 0 10px; }
+.olp-search { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0; padding: 0 14px; border: 1px solid var(--color-divider); border-radius: 24px; background: var(--color-neutral-100); }
+.olp-search:focus-within { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.olp-search svg { flex: none; width: 18px; height: 18px; color: var(--ink-soft); }
+.olp-search input, .olp-search input:hover, .olp-search input:focus-visible { flex: 1; min-width: 0; min-height: 46px; padding: 0; border: 0; outline: 0; box-shadow: none; background: none; font-size: 16px; }
+.olp-found { margin: 8px 4px 14px; font-size: 14px; color: var(--ink-muted); }
