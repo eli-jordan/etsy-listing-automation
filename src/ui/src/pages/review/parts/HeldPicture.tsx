@@ -1,13 +1,11 @@
 import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlassPlus";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { galleryPicture, type PictureSize } from "../../../media";
 import { describe } from "../images";
 import { useOnBoard } from "../pictureBoard";
-import { useSceneChecked } from "../sceneCheck";
 import { ClipStill } from "./ClipStill";
 import { GrowingPicture } from "./GrowingPicture";
 import { Trouble } from "./Trouble";
-import { usePicture } from "./usePicture";
+import { usePictureOf } from "./usePicture";
 
 /** An image a listing is held back for, which a press opens large. */
 export function HeldPicture({
@@ -19,9 +17,7 @@ export function HeldPicture({
   image: ReviewImage;
   onLarge: () => void;
 }) {
-  const url = (size: PictureSize) => galleryPicture(listing, image.entry, { size });
-  const now = useSceneChecked(url("editor"));
-  const picture = usePicture(now(url("editor")));
+  const { url, picture } = usePictureOf(listing, image);
   const watch = useOnBoard(image.id, picture);
   return (
     <div className="group relative aspect-square overflow-hidden rounded-[10px] bg-surface">

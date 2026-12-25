@@ -1,9 +1,8 @@
 import type { ReviewListing } from "../../../api/batches";
 import { ErrorText } from "../../../components/ui/ErrorText";
-import { words } from "../../../words";
-import { answeredSays, besideOf, type Case } from "../reviewRules";
+import { type NoteProps, noteOf } from "../noteOf";
 import { refusalSays } from "../refusalSays";
-import type { Refusal, Reviewing } from "../useReview";
+import type { Refusal } from "../useReview";
 import { Says, Undo } from "./Undo";
 
 /** A press that failed: on this listing, or on one the seller has gone on from, with the way back
@@ -42,60 +41,10 @@ export function Failed({
 const OVER =
   "absolute right-0 bottom-full z-1 mb-[6px] max-w-full rounded-[10px] px-[14px] py-[7px] [background:var(--color-neutral-100)] [box-shadow:var(--shadow-md)]";
 
-interface Saying {
-  says: string | null;
-  onUndo?: () => void;
-}
-
-/** What holds this listing back, its last answer or the last approval, with what Undo takes back. */
-function noteOf(
-  applies: Case,
-  listing: ReviewListing,
-  { last, approve, answeredOn, settle }: Reviewing,
-  once: (act: () => void) => void,
-  onGo: (row: string) => void,
-): Saying {
-  const says = besideOf(applies);
-  const unapprove = (which: ReviewListing) => () => {
-    approve(which, false);
-    onGo(which.row);
-  };
-  if (applies.is === "approved") return { says, onUndo: unapprove(listing) };
-  if (applies.is === "words") return { says };
-  // An image that didn't load says so in its own place too.
-  if (says !== null && applies.is !== "unloaded") return { says };
-  const answer = answeredOn(listing);
-  if (answer && applies.is !== "asks")
-    return {
-      says: answeredSays(answer),
-      // Where a second press on the question lands.
-      onUndo: () => once(() => settle(listing, answer, "ask")),
-    };
-  return last ? { says: `${words(last.name)} approved`, onUndo: unapprove(last) } : { says };
-}
-
 /** What stands beside the main button: a press that failed, else what holds the listing back, else
  * the last answer or approval with the way to take it back. A question leaves no room beside it, so
  * then it is over that. */
-export function Note({
-  applies,
-  listing,
-  reviewing,
-  isWriting,
-  once,
-  onGo,
-  onSkip,
-}: {
-  applies: Case;
-  listing: ReviewListing;
-  reviewing: Reviewing;
-  /** The cursor is in the title or the lead: nothing else asks to be read. */
-  isWriting: boolean;
-  once: (act: () => void) => void;
-  onGo: (row: string) => void;
-  /** Goes on from a listing whose words have to be written first. */
-  onSkip: () => void;
-}) {
+export function Note({ applies, listing, reviewing, isWriting, once, onGo, onSkip }: NoteProps) {
   const { refusals, review } = reviewing;
   const here = refusals.filter(({ row }) => row === listing.row);
   const failed = here.length > 0 ? here : refusals;

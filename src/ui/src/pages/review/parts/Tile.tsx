@@ -4,6 +4,7 @@ import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture, type PictureSize } from "../../../media";
 import { describe } from "../images";
 import { useOnBoard } from "../pictureBoard";
+import type { Near } from "../printZoom";
 import { hasChanged, hasFlag } from "../reviewRules";
 import { ClipStill } from "./ClipStill";
 import { CornerFlag } from "./Flag";
@@ -32,7 +33,7 @@ export function Tile({
   isFirst,
   now,
   side,
-  zoomed,
+  near,
   sharpen,
   onLook,
   onFlag,
@@ -45,11 +46,13 @@ export function Tile({
   now: boolean;
   /** Its width in CSS pixels. */
   side: number;
-  zoomed: boolean;
+  /** How near its print is brought, or `null` for the whole image. */
+  near: Near | null;
   /** Larger pictures may be asked for. */
   sharpen: boolean;
   onLook: (id: string) => void;
-  onFlag: (id: string) => void;
+  /** None where it is flagged when it is open large. */
+  onFlag: ((id: string) => void) | null;
 }) {
   const url = (size: PictureSize) => galleryPicture(listing, image.entry, { size });
   const picture = usePicture(url("tile"));
@@ -80,8 +83,9 @@ export function Tile({
             watch={watch}
             alt=""
             fit="cover"
-            print={zoomed ? image.print : null}
-            larger={zoomed && sharpen ? { url: url("editor"), from: "tile", side } : null}
+            print={near && image.print}
+            near={near ?? "close"}
+            larger={near === "close" && sharpen ? { url: url("editor"), from: "tile", side } : null}
           />
         )}
         {isVideo && (
@@ -108,7 +112,7 @@ export function Tile({
       <CornerFlag
         on={isFlagged}
         name={describe(image)}
-        onFlag={now ? null : () => onFlag(image.id)}
+        onFlag={now || onFlag === null ? null : () => onFlag(image.id)}
       />
       <Trouble picture={picture} name={describe(image)} small />
     </span>

@@ -7,7 +7,7 @@ export const FIRST = "first";
 
 /** How the pictures the seller has to look at have come, by their place on the page. Kept outside
  * React's state, so one that arrives draws the main button again and not the whole page. */
-class PictureBoard {
+export class PictureBoard {
   private readonly places = new Map<string, Pictures>();
   private readonly listeners = new Set<() => void>();
   /** The address of the last large first image to come. */
@@ -24,8 +24,13 @@ class PictureBoard {
     return () => void this.listeners.delete(changed);
   };
 
+  /** How the picture in that place has come. */
+  of(place: string) {
+    return this.places.get(place);
+  }
+
   has(place: string) {
-    return this.places.get(place) === "loaded";
+    return this.of(place) === "loaded";
   }
 
   /** Nobody waits for a first image a second time when they go back to it. */

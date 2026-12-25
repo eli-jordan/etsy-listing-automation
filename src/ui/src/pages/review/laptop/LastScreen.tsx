@@ -1,21 +1,18 @@
 import { type CSSProperties, useEffect, useRef } from "react";
-import { galleryPicture } from "../../../media";
-import { words } from "../../../words";
-import { useHeldStills } from "../heldStills";
+import { flaggedClips, useHeldStills } from "../heldStills";
 import { BackToBatch } from "../parts/BackToBatch";
 import { HeldCard } from "../parts/HeldCard";
 import { LargeView } from "../parts/LargeView";
-import { Failed } from "../parts/Note";
+import { LastNote } from "../parts/LastNote";
 import { ReadyListings } from "../parts/ReadyListings";
-import { Undo } from "../parts/Undo";
-import { hasFlag, headingOf } from "../reviewRules";
-import { type End, useEnd } from "../useEnd";
+import { headingOf } from "../reviewRules";
+import { useEnd } from "../useEnd";
 import { keepEnterFree, useKeys } from "../useKeys";
+import { useLarge } from "../useLarge";
 import { useMoreBelow } from "../useMoreBelow";
 import type { Reviewing } from "../useReview";
 import { useSend } from "../useSend";
 import { READY_GAP, readyAcross, useWall } from "../useWall";
-import { useZoom } from "../useZoom";
 import { SCREEN, styleOf } from "./look";
 import { Send } from "./Send";
 
@@ -30,24 +27,6 @@ const FOOT = "w-[calc(var(--picture)+var(--between)+var(--wall)+2*var(--edge))]"
 /** Scrolls, with room for the shadows and the signs that stand out of it. */
 const COLUMN = "-m-[6px] overflow-x-hidden overflow-y-auto p-[6px] [scrollbar-width:none]";
 const FADES = "data-more:[mask-image:linear-gradient(to_top,transparent,#000_64px)]";
-
-/** The left of the foot: a press that failed on a listing without a card, else the last approval. */
-function LastNote({ end: { reviewing, left }, onGo }: { end: End; onGo: (row: string) => void }) {
-  const { refusals, review, last, approve } = reviewing;
-  const elsewhere = refusals.filter(({ row }) => !left.some((listing) => listing.row === row));
-  if (elsewhere.length > 0)
-    return <Failed refusals={elsewhere} listings={review.listings} onGo={onGo} />;
-  const undo = () => {
-    if (!last) return;
-    approve(last, false);
-    onGo(last.row);
-  };
-  return (
-    <p role="status" className="m-0 flex flex-none items-center gap-[8px] text-ink-muted">
-      {last && <Undo says={`${words(last.name)} approved`} onUndo={undo} />}
-    </p>
-  );
-}
 
 /** After the last listing: a card for each that is held back, where the first image was, and the
  * approved ones where the wall was. */
@@ -68,14 +47,8 @@ export function LastScreen({
   const send = useSend(end);
   useKeys(large ? {} : { Enter: send.onEnter });
   const cards = useMoreBelow();
-  const { zoomed, toggle } = useZoom(large?.listing.row ?? "");
-  useHeldStills(
-    left.flatMap((listing) =>
-      listing.images
-        .filter(({ id, kind }) => kind === "video" && hasFlag(listing, id))
-        .map(({ entry }) => galleryPicture(listing, entry)),
-    ),
-  );
+  const image = useLarge(end);
+  useHeldStills(left.flatMap(flaggedClips));
   useEffect(() => page.current?.focus({ preventScroll: true }), []);
 
   const isDone = left.length === 0;
@@ -129,22 +102,11 @@ export function LastScreen({
         <footer
           className={`flex h-(--foot) flex-none items-center gap-[16px] px-(--edge) text-md ${FOOT}`}
         >
-          <LastNote end={end} onGo={onGo} />
+          <LastNote end={end} onGo={onGo} className="flex-none" />
           <Send send={send} />
         </footer>
       </div>
-      {large && (
-        <LargeView
-          listing={large.listing}
-          image={large.image}
-          count={listings.length}
-          zoomed={zoomed}
-          onZoom={toggle}
-          onLook={(id) => end.onLarge(large.listing, { id })}
-          onFlag={(id) => reviewing.flag(large.listing, id, !hasFlag(large.listing, id))}
-          onClose={() => end.onLarge(null)}
-        />
-      )}
+      {image && <LargeView {...image} />}
     </div>
   );
 }

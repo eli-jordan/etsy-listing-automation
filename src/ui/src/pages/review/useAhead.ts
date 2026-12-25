@@ -4,7 +4,7 @@ import { useAllLoaded } from "../../hooks/useAllLoaded";
 import { useHeldPictures } from "../../hooks/useHeldPictures";
 import { galleryPicture } from "../../media";
 import { queryClient } from "../../shell/query";
-import { useHeldStills } from "./heldStills";
+import { clipsOf, useHeldStills } from "./heldStills";
 import { arranged } from "./images";
 import { nextWaiting } from "./reviewRules";
 import { addressNow, sceneCheckQuery } from "./sceneCheck";
@@ -29,17 +29,13 @@ const wallOf = (listing: ReviewListing) =>
     .shown.filter(isPicture)
     .map((image) => galleryPicture(listing, image.entry, { size: "tile" }));
 
-const clipsOf = (listing: ReviewListing) =>
-  listing.images
-    .filter((image) => image.kind === "video")
-    .map((image) => galleryPicture(listing, image.entry));
-
 /** Where the seller can go in one press from the listing at `at`, the likeliest first: the next one
- * that waits, and the ones beside it, round the ends. */
-function near(listings: readonly ReviewListing[], at: number) {
+ * that waits, and the ones beside it, round the ends. `isFew`: only the next one that waits. */
+function near(listings: readonly ReviewListing[], at: number, isFew: boolean) {
   const from = (by: number) => listings.at((at + by) % listings.length);
-  const presses = new Set([nextWaiting(listings, at), from(1), from(-1)]);
-  const beside = new Set([nextWaiting(listings, at), from(1), from(2), from(-1)]);
+  const next = nextWaiting(listings, at);
+  const presses = new Set(isFew ? [next] : [next, from(1), from(-1)]);
+  const beside = new Set(isFew ? [next] : [next, from(1), from(2), from(-1)]);
   const others = (some: Set<ReviewListing | undefined>) =>
     [...some].flatMap((each) => (each && each !== listings[at] ? each : []));
   return { presses: others(presses), beside: others(beside) };
@@ -53,8 +49,11 @@ export function useAhead(
   listing: ReviewListing,
   listings: readonly ReviewListing[],
   at: number,
+  /** For a phone, whose memory and connection are smaller: the next one that waits, and none of
+   * `listing`'s own. */
+  isFew = false,
 ): boolean {
-  const { presses, beside } = near(listings, at);
+  const { presses, beside } = near(listings, at, isFew);
   const loaded = useAllLoaded(listing.row);
   const firsts = beside.flatMap((each) => largeOf(each, [arranged(each).first]));
   const checks = useQueries(
@@ -75,6 +74,9 @@ export function useAhead(
   useHeldStills(firstsReady ? [listing, ...presses].flatMap(clipsOf) : null);
   const { first, shown } = arranged(listing);
   const others = shown.filter((image) => image !== first);
-  useHeldPictures(ready ? largeOf(listing, others) : [], { most: MOST_IMAGES, decoded: false });
+  useHeldPictures(ready && !isFew ? largeOf(listing, others) : [], {
+    most: MOST_IMAGES,
+    decoded: false,
+  });
   return ready;
 }

@@ -1,5 +1,8 @@
 import { useState } from "react";
+import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { withoutLayers } from "../../../hooks/useLayersShown";
+import { galleryPicture, type PictureSize } from "../../../media";
+import { useSceneChecked } from "../sceneCheck";
 
 /** How loading an image has gone. */
 export interface Picture {
@@ -31,4 +34,13 @@ export function usePicture(url: string): Picture {
       setMet(withoutLayers(src) === src ? { ...now, failed: true } : { ...now, plain: true }),
     retry: () => setMet({ ...fresh(url), tries: now.tries + 1 }),
   };
+}
+
+/** An image's picture at the size it is looked at, with its address in any size: as the listing has
+ * it, or where it is `now`. */
+export function usePictureOf(listing: ReviewListing, { entry }: ReviewImage) {
+  const url = (size: PictureSize) => galleryPicture(listing, entry, { size });
+  const now = useSceneChecked(url("editor"));
+  const picture = usePicture(now(url("editor")));
+  return { url, now, picture };
 }

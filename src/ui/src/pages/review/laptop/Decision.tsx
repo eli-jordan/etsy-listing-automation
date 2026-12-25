@@ -1,24 +1,16 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { useContext } from "react";
-import { useNavigate } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
 import type { useEditorLinks } from "../editorUrls";
+import { LOOK } from "../parts/buttons";
 import { Key } from "../parts/Key";
 import { Note } from "../parts/Note";
 import { Question } from "../parts/Question";
-import { Board, usePicturesOn } from "../pictureBoard";
-import { type Answer, answersOf, type Button, nextWaiting } from "../reviewRules";
+import { answersOf, type Button } from "../reviewRules";
+import { useDecision } from "../useDecision";
 import { useKeys } from "../useKeys";
-import { useMainButton } from "../useMainButton";
 import type { Reviewing } from "../useReview";
 import { type Wording, writeIn } from "../useWords";
-import { BOX, NEXT, WAITS } from "./look";
-
-const LOOK = {
-  approve: "btn-primary",
-  next: NEXT,
-  write: `${WAITS} hover:[background:var(--color-neutral-300)]!`,
-};
+import { BOX } from "./look";
 
 function MainButton({ button, onPress }: { button: Button; onPress: () => void }) {
   // It says Approve while the images are on their way.
@@ -69,30 +61,16 @@ export function Decision({
   onGo: (row: string, act?: () => void) => void;
 }) {
   const { review } = reviewing;
-  const navigate = useNavigate();
-  const next = nextWaiting(review.listings, at);
-  const goOn = (act?: () => void) => onGo(next?.row ?? "end", act);
-  const { applies, button, press, once } = useMainButton({
-    listing: wording.listing ?? listing,
-    pictures: usePicturesOn(useContext(Board)),
-    more: next !== undefined,
+  const { applies, button, press, once, line, answer, goOn } = useDecision({
+    at,
+    listing,
+    reviewing,
+    editor,
+    wording,
     covered,
-    closed: wording.closed,
-    saving: wording.leavingTo !== null,
-    onApprove: () => goOn(() => reviewing.approve(listing, true)),
-    onNext: goOn,
     onWrite: writeIn,
+    onGo,
   });
-  const line = applies.is === "asks" ? applies.line : null;
-  const answer = ({ does }: Answer) => {
-    if (!line) return;
-    once(() => {
-      if (does === "editor") {
-        editor.remember();
-        void navigate(editor.full);
-      } else reviewing.settle(listing, line, does);
-    });
-  };
   const [first, second] = line ? answersOf(line, review.setup[line.part]) : [];
   const keys = {
     Enter: line ? onPoint : press,

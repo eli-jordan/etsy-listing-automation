@@ -1,6 +1,6 @@
 import { type Ref, useLayoutEffect, useRef, useState } from "react";
 import type { ReviewImage } from "../../../api/batches";
-import { type Fit, needsLarger, roomOf, zoomTo } from "../printZoom";
+import { type Fit, type Near, needsLarger, roomOf, zoomTo } from "../printZoom";
 import { useSharper } from "../useSharper";
 import type { Picture } from "./usePicture";
 
@@ -25,6 +25,7 @@ export function GrowingPicture({
   urgent = false,
   standIn,
   print,
+  near = "close",
   larger,
   onShape,
 }: {
@@ -38,6 +39,7 @@ export function GrowingPicture({
   standIn?: string;
   /** Brings this to the middle; `null` shows the whole image. */
   print: ReviewImage["print"];
+  near?: Near;
   /** The address of the next size, the size `picture` has, and the longer side of the place in CSS
    * pixels. */
   larger: { url: string; from: "tile" | "editor"; side: number } | null;
@@ -58,7 +60,7 @@ export function GrowingPicture({
   useLayoutEffect(measure, [picture.key, onShape]);
 
   const room = roomOf(shape, fit);
-  const zoom = print && zoomTo(print, room);
+  const zoom = print && zoomTo(print, room, near);
   const longest = Math.max(room.across, room.down) * (zoom?.scale ?? 1);
   const isWhole = !picture.failed && !picture.plain;
   const wants = larger && isWhole && needsLarger(larger.from, larger.side * longest);

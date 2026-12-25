@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from "react-router-dom";
 import type { ReviewListing } from "../../api/batches";
-import { useIsPhone } from "../../phone/usePhone";
+import { PHONE_QUERY, useMedia } from "../../phone/usePhone";
 
 /** A listing of the review opened in the editor, and where the editor's way back leads
  * (`editor/wayBack.ts` reads it). */
@@ -33,7 +33,8 @@ export const imageEditorUrl = (opened: Opened & { image: string }, isPhone: bool
 export function useEditorLinks(listing: ReviewListing, image: string | null) {
   const { id: batch = "", row } = useParams();
   const navigate = useNavigate();
-  const isPhone = useIsPhone();
+  // The editor's own, which has its phone layout on fewer screens than the review.
+  const isPhone = useMedia(PHONE_QUERY);
   const end = row === "end";
   const opened = { batch, listing, end };
   return {

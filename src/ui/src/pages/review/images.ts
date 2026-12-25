@@ -10,6 +10,19 @@ export interface Arranged {
   shown: ReviewImage[];
 }
 
+/** One image over the page, on either layout. */
+export interface LargeProps {
+  listing: ReviewListing;
+  image: ReviewImage;
+  /** The batch's listings, all of which have a shared image. */
+  count: number;
+  zoomed: boolean;
+  onZoom: () => void;
+  onLook: (id: string) => void;
+  onFlag: (id: string) => void;
+  onClose: () => void;
+}
+
 /** A listing's gallery by what there is to check in it. */
 export function arranged({ images }: Pick<ReviewListing, "images">): Arranged {
   const of = (...kinds: string[]) => images.filter((image) => kinds.includes(image.kind));

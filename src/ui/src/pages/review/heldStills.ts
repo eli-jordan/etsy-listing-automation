@@ -1,5 +1,8 @@
 import { useEffect } from "react";
+import type { ReviewImage, ReviewListing } from "../../api/batches";
 import { POSTER_TIME } from "../../hooks/useHoverPlay";
+import { galleryPicture } from "../../media";
+import { hasFlag } from "./reviewRules";
 
 /** The short side of a still, for a tile on a sharp screen. */
 const STILL = 480;
@@ -91,6 +94,20 @@ export function forgetStill(url: string) {
   held.get(url)?.letGo();
   held.delete(url);
 }
+
+const addressIn = (listing: ReviewListing) => (clip: ReviewImage) =>
+  galleryPicture(listing, clip.entry);
+const isClip = ({ kind }: ReviewImage) => kind === "video";
+
+/** The addresses of a listing's clips. */
+export const clipsOf = (listing: ReviewListing) =>
+  listing.images.filter(isClip).map(addressIn(listing));
+
+/** Those of the ones it is held back for. */
+export const flaggedClips = (listing: ReviewListing) =>
+  listing.images
+    .filter((image) => isClip(image) && hasFlag(listing, image.id))
+    .map(addressIn(listing));
 
 /** Keeps the stills of the clips at `urls` and lets go of the others; `null` leaves them as they
  * are. */
