@@ -136,3 +136,17 @@ def test_a_batch_goes_from_its_page_to_the_deploy_page_by_keyboard_alone(
     _tab_to(page, page.get_by_role("button", name="Send 10 drafts to Etsy"))
     page.keyboard.press("Space")
     page.wait_for_url("**/listings/deploy/*")
+
+
+def test_the_focus_shows_on_what_is_ringed_without_it(
+    page: Page, batch: Batch, calibrator_server: str
+) -> None:
+    """The listing and the image on screen."""
+    page.goto(f"{calibrator_server}/batches/{batch.id}/review")
+    current = page.locator("main [aria-current]")
+    expect(current).to_have_count(2)
+    colour = "element => getComputedStyle(element).outlineColor"
+    for ringed in current.all():
+        without = ringed.evaluate(colour)
+        _tab_to(page, ringed)
+        assert ringed.evaluate(colour) != without

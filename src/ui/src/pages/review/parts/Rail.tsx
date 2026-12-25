@@ -8,7 +8,8 @@ import { hasChanged, hasFlag } from "../reviewRules";
 import { ClipStill } from "./ClipStill";
 import { usePicture } from "./usePicture";
 
-const NOW = "[outline:3px_solid_var(--color-accent)] [outline-offset:1px]";
+const NOW =
+  "[outline:3px_solid_var(--color-accent)] [outline-offset:1px] group-focus-visible:[outline-color:var(--color-text)]";
 
 const MARK =
   "absolute top-[4px] right-[4px] grid size-[20px] place-items-center rounded-[50%] text-[11px] [box-shadow:0_0_0_2px_var(--color-neutral-100)]";
@@ -91,7 +92,7 @@ export function Rail({
           aria-label={nameOf(image)}
           aria-current={image === now ? "true" : undefined}
           onClick={() => onLook(image.id)}
-          className={`relative aspect-square min-w-0 cursor-pointer border-0 bg-transparent p-0 ${sizeOf(image, at)}`}
+          className={`group relative aspect-square min-w-0 cursor-pointer border-0 bg-transparent p-0 ${sizeOf(image, at)}`}
         >
           <span
             className={`block size-full overflow-hidden rounded-[6px] bg-surface ${image === now ? NOW : ""}`}

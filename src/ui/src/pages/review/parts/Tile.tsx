@@ -15,8 +15,9 @@ import { usePicture } from "./usePicture";
 const CHIP =
   "pointer-events-none absolute top-[7px] left-[7px] rounded-pill px-[9px] py-[3px] text-xs leading-[1.35] whitespace-nowrap";
 const CREAM = "bg-[rgb(255_254_251/92%)]";
+/** Its ring is there without the focus, which gives it another colour. */
 const NOW =
-  "[outline:3px_solid_var(--color-accent)] [outline-offset:-1px] after:[box-shadow:inset_0_0_0_4px_var(--color-neutral-100)]";
+  "[outline:3px_solid_var(--color-accent)] [outline-offset:-1px] focus-visible:[outline-color:var(--color-text)] after:[box-shadow:inset_0_0_0_4px_var(--color-neutral-100)]";
 const POINTED = "group-hover:after:[box-shadow:inset_0_0_0_2px_var(--color-accent-400)]";
 const FLAGGED = "after:[box-shadow:inset_0_0_0_3px_var(--color-warning)]";
 
