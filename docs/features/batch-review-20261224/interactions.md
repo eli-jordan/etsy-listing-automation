@@ -167,7 +167,8 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 - An answer has the same wait as the button: after it, neither a second press on the question nor one on
   what took its place does anything for 450 ms, *Undo* in the note included.
 - A question fills the room beside it, so while one shows the note is a small bubble over it.
-- A press within 450 ms of the listing, the question or a covering view changing does nothing.
+- A press within 450 ms of the listing, the question or a covering view changing does nothing. *Skip for
+  now* has the same wait, so a double click skips one listing.
 - A click with the mouse leaves no button focused, so Enter always means the main button.
 - A held key doesn't repeat Enter. ← → J and K do repeat.
 - While images are still loading the button has the words *Loading images* after 300 ms, in the same
@@ -247,6 +248,8 @@ button. The app's own search, Ctrl K, isn't in the review.
   are asked for or the page is scrolled more than 24 px, instead of for eight seconds.
 - **Flagged.** The button still walks through the images, with *Held back until it's fixed* beside it,
   and then reads *Next*.
+- **No title or lead.** The button is *Write a title first*, with *Skip for now* beside it. The walk
+  through the images begins once the words are there.
 - **An odd price** is asked after the images. Pressing the amber line before that goes on to the
   images.
 - **One image.** It fills the width, a swipe or a press on the row below brings another, and *Done*

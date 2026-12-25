@@ -47,14 +47,15 @@ it and brings up the next.
 | Flag | A mark on one image that says something is wrong with it. It has no reason |
 | Setup | A listing's garment profile, description template and pricing, compared with the batch's |
 | Shared image | An image or video that came with the listing template and is the same on every listing, such as a size guide |
-| Set aside | Flagged, or can't go to Etsy yet. The review passes over these until the last screen |
-| Waiting | Not approved and not set aside |
+| Set aside | Flagged, or can't go to Etsy yet for a reason the review can't mend. The review passes over these until the last screen |
+| Waiting | Not approved and not set aside. A listing that only lacks its title or lead, or whose title is too long, is waiting too |
+| Skipped | Passed over with *Skip for now*, for this visit |
 
 ## Opening and leaving
 
-- **Review 7 listings** on the batch page opens the first listing that is waiting. When none is
-  waiting it opens the last screen. The number is how many aren't approved. With none left it reads
-  **Review**.
+- **Review 7 listings** on the batch page opens the first listing that is waiting, with or without a
+  title. When none is waiting it opens the last screen. The number is how many aren't approved. With none
+  left it reads **Review**.
 - The review fills the window. The app's sidebar and tab bar aren't there.
 - The arrow at the top left goes back to the batch page. The review can be left and opened again at
   any time: approvals, flags and answers are kept, on every device.
@@ -119,10 +120,13 @@ There is one button, always in the same place. Its words say what it does, and E
 | has an image that didn't load | **Next** | *An image didn't load*. The image offers Retry |
 | has none of these | **Approve and next** | |
 
-The first row that applies wins. *Next* goes to the next waiting listing, going round to ones passed
-over earlier. When no other listing is waiting, *Next* reads **Finish**, *Approve and next* reads
+The first row that applies wins. *Next* goes to the next waiting listing that isn't skipped, going round
+to ones passed over earlier. When there is no other, *Next* reads **Finish**, *Approve and next* reads
 **Approve and finish**, and both open the last screen.
 
+- *Skip for now* goes on like *Next*, and the review doesn't come back to that listing by itself on this
+  visit. Writing the words it lacked ends that. Going to the listing by hand shows it as it is, and
+  opening the review from the batch page asks about it again.
 - After approving, *After Rain approved, Undo* stands beside the button for eight seconds. Undo takes
   the approval back and returns to that listing.
 - A second press right after the first does nothing, so nobody approves a listing they haven't seen.
@@ -165,7 +169,9 @@ The review shows a listing's blocking problems, the ones that stop a deploy toda
 lead is written on the spot. Anything else is fixed in the full editor. Warnings that don't stop a
 deploy aren't shown.
 
-Such a listing is set aside: it can't be approved in the review until the problem is gone.
+A listing with such a problem can't be approved in the review until the problem is gone. One that only
+lacks its words is reviewed in its turn, since they are written while its images are looked at. One with
+any other problem is set aside.
 *Mark reviewed* in the editor and on the batch page still works as today.
 
 ## The last screen
@@ -315,7 +321,7 @@ The plan names the criteria each PR meets.
 | A9 | Enter approves and goes on. Held down, or pressed twice in 450 ms, it approves one listing |
 | A10 | Undo within eight seconds takes the approval back and returns to that listing |
 | A11 | The main button shows what the table in *The main button* says for each row, and the first that applies wins |
-| A12 | *Next* never opens an approved or set-aside listing, goes round to ones passed over, and opens the last screen when none is left |
+| A12 | *Next* never opens an approved, set-aside or skipped listing, goes round to ones passed over, and opens the last screen when none is left |
 | A13 | A press the server refuses is put back with its message, also after the seller has moved on |
 | A14 | Title, lead and tags save in place. Esc puts back what was there, a title over 140 characters isn't saved, and an edited lead leaves the description template alone |
 | A15 | Every key in the interactions document's table does what it says, and none works while typing, with a modifier held, or through something that covers the page |

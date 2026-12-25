@@ -207,7 +207,7 @@ the app ask for it. Two more places do:
 
 - the routes that confirm a batch and retry a row (`confirm_staging`, `retry_batch_row`), for the
   listings they made, so a batch's pictures are drawn while the seller does something else;
-- `GET …/review`, for every listing in it, the ones waiting first and all ahead of other listings.
+- `GET …/review`, for every listing in it, the ones that aren't approved first and all ahead of other listings.
 
 The page reads its answer again on focus, and every five seconds while the batch drafts, so the review
 asks through `SceneWarmer.request_ahead`, with a digest of each listing's `scene` versions. The warmer
@@ -298,7 +298,7 @@ and one more for what the buyer simulator's pages share.
 |---|---|
 | `ReviewPage.tsx` | the read, the address, which layout |
 | `useReview.ts` | what the seller can do: approve, flag, answer, write, go. Sends the writes and shows them at once |
-| `reviewRules.ts` | pure: waiting and set aside, next, the main button's case, the counts, the last screen's cards, the sentences |
+| `reviewRules.ts` | pure: waiting, set aside and skipped, next, the main button's case, the counts, the last screen's cards, the sentences |
 | `useWall.ts` | the layout's sizes, for the whole batch at once |
 | `useAhead.ts`, `sceneCheck.ts`, `heldStills.ts` | the pictures and the clips' stills kept ready |
 | `useSend.ts` | *Send*: the deploy it starts, the one in its place, and what Enter says |
@@ -338,7 +338,15 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
 - `meta.refresh: "page"` reads it again when the window comes back. While `drafting` is over zero it is
   also read every five seconds, as the batch page does. A read never replaces a word being typed.
 - What only this visit knows: the image at the left, zoom, what was seen on a phone, a flag just
-  taken off, and the last approval for *Undo*.
+  taken off, the last approval for *Undo*, and the listings skipped.
+- **Skipped** listings are held by row with what was wrong with their words at that moment. One counts as
+  skipped only while the same is wrong, so writing the title ends it without anything to clear, and a
+  lead that is missing too is then asked for. `useReview.ts` keeps them outside the page, since *Edit*
+  leads out of the review and back, and empties them when the review is opened without a listing in the
+  address, on another batch, or by a reload.
+- Who waits is decided in `reviewRules.ts` alone (`firstWaiting`, `nextWaiting`). Where the review opens,
+  *Next*, *Finish* and the pictures loaded ahead ask it. The server has no such rule: it draws the
+  pictures of every listing that isn't approved first, and lists what blocks each.
 
 **What counts as seen on a phone.** `seenImages.ts` holds what was seen in the batch under review, by the
 address of the image's tile picture, and `useWalk` adds to it. Three quarters of the image have to be on the
