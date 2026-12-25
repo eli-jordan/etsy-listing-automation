@@ -825,6 +825,37 @@ fieldset label {
   padding: var(--space-6) var(--space-8);
 }
 
+/* A page that takes the whole window (AppShell's WHOLE): the page fills what a warning over it
+   leaves, and scrolls only in a window too low for it. */
+.shell--whole .sidebar {
+  display: none;
+}
+.shell--whole .shell__main {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden auto;
+  padding: 0;
+}
+.shell--whole .shell__main > .alert {
+  margin: 12px 12px 0;
+}
+/* Small and in the left margin: such a page has its button bottom right. */
+@media (min-width: 701px) {
+  .shell--whole .sim-bubble {
+    inset: auto auto 1px 1px;
+    align-items: flex-start;
+  }
+  .shell--whole .sim-bubble > button {
+    width: 22px;
+    height: 22px;
+  }
+  .shell--whole .sim-bubble > button svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
 /* — page head: title/breadcrumb + meta + trailing actions, shared by the
    listings list and the editor — */
 .page-head {

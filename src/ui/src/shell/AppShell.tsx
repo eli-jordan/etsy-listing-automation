@@ -43,6 +43,14 @@ function isDetail(pathname: string): boolean {
   return pathname.split("/").filter(Boolean).length >= 2 && !TABBED.test(pathname);
 }
 
+/** A page with a whole window to itself: no sidebar, no tab bar, no search, no gutters. */
+const WHOLE = /^\/batches\/[^/]+\/review(\/|$)/;
+
+function shellClass(pathname: string, isPhone: boolean): string {
+  if (WHOLE.test(pathname)) return "shell shell--whole";
+  return isPhone && isDetail(pathname) ? "shell shell--detail" : "shell";
+}
+
 export function AppShell() {
   const shopName = useData(workspaceQuery).data?.shop_name ?? null;
   const { pathname } = useLocation();
@@ -60,7 +68,7 @@ export function AppShell() {
   }, [matches]);
 
   return (
-    <div className={isPhone && isDetail(pathname) ? "shell shell--detail" : "shell"}>
+    <div className={shellClass(pathname, isPhone)}>
       <ShellSidebar
         shopName={shopName}
         footer={
@@ -77,7 +85,7 @@ export function AppShell() {
           </NavLink>
         }
       >
-        {!isPhone && <JumpButton />}
+        {!isPhone && !WHOLE.test(pathname) && <JumpButton />}
         <nav className="sidebar__nav">
           <NavLink to="/" end className={navClass}>
             <svg

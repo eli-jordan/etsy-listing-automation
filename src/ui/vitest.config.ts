@@ -46,6 +46,7 @@ const NODE_TESTS = [
   "src/pages/editor/colourSelection.test.ts",
   "src/pages/editor/focus.test.ts",
   "src/pages/editor/mediaEdits.test.ts",
+  "src/pages/review/useWall.test.ts",
 ];
 
 const jsdom = {

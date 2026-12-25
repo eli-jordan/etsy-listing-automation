@@ -286,6 +286,22 @@ describe("AppShell backup warning", () => {
   });
 });
 
+describe("a page that takes the whole window", () => {
+  // The sidebar goes by a rule in index.css, which jsdom doesn't load.
+  it("takes the sidebar's and the gutters' room, and the search's keys", () => {
+    const { container } = renderAt("/batches/spring/review/row-1");
+    expect(screen.getByText("batches content")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Search/ })).toBeNull();
+    expect(container.querySelector(".shell")).toHaveClass("shell--whole");
+  });
+
+  it("is only the review, not the batch it is of", () => {
+    const { container } = renderAt("/batches/spring");
+    expect(screen.getByRole("button", { name: /Search/ })).toBeInTheDocument();
+    expect(container.querySelector(".shell")).not.toHaveClass("shell--whole");
+  });
+});
+
 describe("push in the shell", () => {
   let push: FakePush | null = null;
   let stopListening: () => void = () => undefined;

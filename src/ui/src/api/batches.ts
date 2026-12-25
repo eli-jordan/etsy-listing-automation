@@ -20,6 +20,10 @@ export type AiReadinessBlock = components["schemas"]["AiReadinessBlock"];
 export type BatchIndexEntry = components["schemas"]["BatchIndexEntry"];
 export type BatchStatus = BatchIndexEntry["status"];
 export type ListingBatch = components["schemas"]["ListingBatch"];
+export type BatchReview = components["schemas"]["BatchReview"];
+export type ReviewListing = components["schemas"]["ReviewListing"];
+export type ReviewImage = components["schemas"]["ReviewImage"];
+export type ReviewSetupLine = components["schemas"]["ReviewSetupLine"];
 
 /** An upload refused before staging answers a 422 `ApiError` whose `remedy` says what to do. */
 export function stageDesigns(listingTemplate: string, files: File[]): Promise<StagingDetail> {
@@ -67,6 +71,12 @@ export const batchQuery = (id: string, how: ReadHow = {}) =>
     queryFn: ({ signal }) =>
       dataOf(client.GET("/api/batches/{batch_id}", { ...batchPath(id), ...readHow(how), signal })),
   });
+
+/** Everything the review shows of a batch, in one answer. */
+export const reviewQuery = (id: string) => ({
+  ...apiQuery($api.queryOptions("get", "/api/batches/{batch_id}/review", batchPath(id))),
+  meta: { refresh: "page" as const },
+});
 
 export function patchStaging(id: string, edit: Partial<StagingPatch>): Promise<StagingDetail> {
   return dataOf(
