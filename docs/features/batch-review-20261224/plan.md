@@ -58,7 +58,11 @@ The PRs stack in this order.
 | 8a | The rules of a batch review's last screen | standard |
 | 8b | The last screen of a batch review, with a card for each listing held back | standard |
 | 8c | Send a reviewed batch, and open the review from the batch page | standard |
-| 9 | The review on a phone | hard |
+| 9a | The batch review's parts, ready for a phone's layout | standard |
+| 9b | Review a listing on a phone, approved once its images were seen | hard |
+| 9c | The batch, the tags and one image over a phone's review | standard |
+| 9d | Finish a batch review on a phone, and open it from the batch page | standard |
+| 9e | A phone's way back from the editor, and its review tested by touch | standard |
 | 10 | The last speed check, and the guides | standard |
 | 11 | One word: approved | mechanical |
 
@@ -371,6 +375,12 @@ Exit when:
 
 ### PR 9 — The review on a phone
 
+Split for size into five PRs. **9a** has the parts of the laptop's review that a phone needs too, and
+the app's phone parts made ready for it. **9b** has a listing on a phone, with what was seen and what the
+button brings up next. **9c** has the batch, the tags and one image over it. **9d** has the last screen,
+and *Review* and *Flagged* on the batch's phone page. **9e** has the way back from the editor, the browser
+tests by touch and the speed on a phone. Between them they cover everything below.
+
 Spec: *On a phone*. Interactions: *On a phone*, *Sizes*, *The batch page*. Mockups: every `phone-*`.
 Meets A19, and A9 to A18 on a phone where they apply.
 
@@ -391,7 +401,7 @@ Exit when:
   main button is on screen, clear of the home bar, at every step.
 - *Approve and next* comes only after every image that isn't shared was on screen, by the button, by
   scrolling and by swiping in the large image. A fast fling past images doesn't count those that hadn't
-  loaded. A listing with one image goes straight to it.
+  loaded. A listing with one image goes straight to it, once its words were on the screen.
 - The whole walk of PR 8's test, by touch, ending with an approved batch.
 - The phone's back gesture closes an image or a sheet first, and then leaves the review.
 - A field at the bottom of the screen stays in view over the keyboard, and the page doesn't zoom in.

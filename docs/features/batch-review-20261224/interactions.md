@@ -262,7 +262,12 @@ button. The app's own search, Ctrl K, isn't in the review.
 - From 701 to 939 px, and on a tablet, the phone layout stands in a column 600 px wide.
 - A phone held sideways has the phone layout, with the first image no higher than the window less the
   header and the button.
-- Images on the wall are never under about 104 px, because a print can't be judged smaller than that.
+- Photos on the wall are never under about 104 px, because a print can't be judged smaller than that. On
+  a laptop that holds for the colours too.
+- On a phone the colours are 72 px at 360 px wide, 80 at 390 and 90 at 430. That is enough for what is
+  left to judge there, whether the print stands out from this shirt: it is the first image recoloured,
+  with the print in the same place. They start half zoomed, so the print is about as large as on a
+  photo. *Zoom all prints* and a press bring it closer.
 
 ## Reading it without seeing it
 
