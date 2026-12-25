@@ -162,6 +162,18 @@ def etsy_states(  # noqa: PLR0913 -- every argument after client_for is a test s
     return found
 
 
+def remembered_states(
+    root: Path, listing_ids: Iterable[int], store: StateStore
+) -> dict[int, str | None]:
+    """The states this process or ``store`` already knows. Etsy is never asked, not even in the
+    background."""
+    wanted = set(listing_ids)
+    with _memos_lock:
+        memo = _memos.setdefault(_root_key(root), {})
+    _recall(memo, wanted, store)
+    return _known(memo, wanted)
+
+
 def live_listing_ids(
     root: Path,
     listing_ids: Iterable[int],

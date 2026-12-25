@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import partial
@@ -23,8 +24,11 @@ import pytest
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.orders.runs import save_run
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api.app import create_app
 
+from tests.conftest import FIXTURE_WORKSPACE
 from tests.support import orders
+from tests.support.batch_review import seed_full_batch
 from tests.support.builders import FIXTURE_LISTING, copy_listing, sell_many_colours
 from tests.support.clients import FakeClients
 from tests.support.marigold import wait_until
@@ -38,6 +42,7 @@ from tests.support.page_timer import (
     timed_page,
     timed_runs,
 )
+from tests.support.server import serve
 from tests.support.speed import Limit, Row, SpeedReport
 from tests.support.t3 import key_design
 
@@ -497,6 +502,26 @@ def test_scrolling_the_colour_list(
             tasks.append(timed.longest_task(to_the_end))
     report.record(
         Row("S11", "Scroll the colour list to its end: longest task", tasks, limit=SMOOTH)
+    )
+
+
+def test_reading_a_full_batch_to_review(browser_type, tmp_path: Path, report: SpeedReport) -> None:
+    """25 listings of 20 images and a video, while the app draws their pictures: each read asks
+    for them ahead."""
+    root = tmp_path / "full-batch"
+    shutil.copytree(FIXTURE_WORKSPACE, root)
+    address = f"/api/batches/{seed_full_batch(root).id}/review"
+    app = create_app(Workspace.discover(root_override=root), clients=FakeClients().factories())
+    with (
+        serve(app, name="full batch server") as url,
+        timed_page(browser_type, url) as timed,
+    ):
+        timed.page.goto(f"{url}{SMALL_FILE}")
+        first, *again = [timed.request(address) for _ in range(RUNS + 1)]
+    what = "A batch of 25 listings with 20 images each"
+    report.record(
+        Row("R5", f"{what}: the first read after a start", [first]),
+        Row("R5", f"{what}: later reads", again, limit=Limit(median=200)),
     )
 
 

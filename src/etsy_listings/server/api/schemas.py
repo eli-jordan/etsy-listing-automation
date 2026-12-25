@@ -674,6 +674,95 @@ class BatchDetail(ApiModel):
     reopens."""
 
 
+class SetupChoice(ApiModel):
+    name: str
+    about: str | None
+    """The one fact worth checking about it: for prices, the lowest and the highest."""
+
+
+class ReviewSetup(ApiModel):
+    garment: SetupChoice
+    description: SetupChoice
+    pricing: SetupChoice
+
+
+class ReviewSetupLine(SetupChoice):
+    part: Literal["garment", "description", "pricing"]
+    state: Literal["same", "open"]
+    """``open`` while the listing has something else than its batch."""
+    offer_batch: bool
+    """Whether the batch's choice can be put on the listing: never a garment, nor prices while
+    the garment is another."""
+
+
+class ReviewBlocker(ApiModel):
+    """Something that keeps the listing from Etsy."""
+
+    part: Literal["title", "lead", "other"]
+    """``title`` and ``lead`` are mended where the review shows them."""
+    where: str
+    message: str
+
+
+class PrintSpot(ApiModel):
+    """Where the artwork is on a mockup's photo, in per cent of the photo."""
+
+    x: float
+    """The centre, from the left."""
+    y: float
+    """The centre, from the top."""
+    width: float
+
+
+class ReviewImage(ApiModel):
+    id: str
+    """The gallery entry's id, or a file's ref."""
+    entry: MediaEntry
+    kind: Literal["photo", "video", "colour", "shared"]
+    """``shared``: a file every listing of the batch got. ``colour``: one of the pictures that
+    show the listing's colours."""
+    label: str
+    colour: str | None
+    editable: bool
+    """A mockup or a canvas, which the editor's image page opens."""
+    print: PrintSpot | None
+    """``None`` for a file, a canvas, a mockup that prints in several places, and a photo that
+    can't be read."""
+
+
+class ReviewListing(ApiModel):
+    row: str
+    """The batch row's id."""
+    name: str
+    title: str
+    lead: str
+    tags: list[str]
+    reviewed: bool
+    deployable: bool
+    """As on a batch row: approved, with changes its last apply did not deploy."""
+    on_etsy: bool
+    """An apply has made its Etsy listing."""
+    blocked: list[ReviewBlocker]
+    """For a listing whose file can't be read, the reason; it then has no setup and no images."""
+    setup: list[ReviewSetupLine]
+    images: list[ReviewImage]
+    """The whole gallery in its order: the first that isn't a video is what buyers see first."""
+    picture_versions: dict[str, PictureVersions]
+
+
+class BatchReview(ApiModel):
+    """Every listing of a batch the seller can check, in the batch's order."""
+
+    id: str
+    label: str
+    listing_template: str
+    drafting: int
+    """Rows not in ``listings`` yet: queued or drafting, or their listing still being made."""
+    setup: ReviewSetup
+    """What the listing template chose when the batch was made, whatever it says now."""
+    listings: list[ReviewListing]
+
+
 class BatchPatch(ApiModel):
     """Rename the batch: its label only, never its identity."""
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -159,6 +160,146 @@ def test_a_listing_requested_twice_while_queued_is_warmed_once(workspace: Worksp
     _warmed(warmer)
 
     assert recorder.calls == [(FIXTURE_LISTING, "flat-lay-01", "moss")]
+
+
+def test_listings_about_to_be_looked_at_go_ahead_and_leave_the_one_in_hand_alone(
+    workspace: Workspace,
+) -> None:
+    """A page that asks again while its first listing is being drawn doesn't start it over."""
+    recorder = Recorder()
+    entered, release = threading.Event(), threading.Event()
+
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
+        recorder(workspace, name, template, colour, _sample)
+        entered.set()
+        assert release.wait(WAIT)
+
+    scenes = _scenes(("flat-lay-01", "black"), ("flat-lay-01", "ivory"))
+    warmer = SceneWarmer(workspace, scenes=scenes, warm=warm)
+    warmer.request("shown")
+    warmer.request("saved")
+    warmer.start()
+    try:
+        assert entered.wait(WAIT)
+        warmer.request_ahead({"shown": "s", "next": "n", "after": "a"})
+        warmer.request_ahead({"shown": "s", "next": "n", "after": "a"})
+        release.set()
+        assert warmer.wait_idle(timeout=WAIT)
+    finally:
+        warmer.stop()
+
+    drawn = [name for name, *_ in recorder.calls]
+    assert drawn == ["shown"] * 2 + ["next"] * 2 + ["after"] * 2 + ["saved"] * 2
+
+
+def _ahead(warmer: SceneWarmer, state: str) -> None:
+    warmer.request_ahead({FIXTURE_LISTING: state})
+    assert warmer.wait_idle(timeout=WAIT)
+
+
+@pytest.fixture
+def broken() -> set[str | None]:
+    """The colours that can't be drawn right now."""
+    return set()
+
+
+@pytest.fixture
+def ahead(workspace: Workspace, broken: set[str | None]) -> Iterator[tuple[SceneWarmer, Recorder]]:
+    recorder = Recorder()
+
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
+        recorder(workspace, name, template, colour, _sample)
+        if colour in broken:
+            raise MissingError("not ready")
+
+    scenes = _scenes(("flat-lay-01", "black"), ("flat-lay-01", "ivory"))
+    warmer = SceneWarmer(workspace, scenes=scenes, warm=warm)
+    warmer.start()
+    yield warmer, recorder
+    warmer.stop()
+
+
+def test_a_listing_a_page_shows_again_is_drawn_once_for_each_state_of_its_pictures(
+    ahead: tuple[SceneWarmer, Recorder],
+) -> None:
+    warmer, recorder = ahead
+
+    _ahead(warmer, "as made")
+    _ahead(warmer, "as made")
+    assert len(recorder.calls) == 2
+
+    _ahead(warmer, "edited")
+    assert len(recorder.calls) == 4
+
+    # A save asks without saying what changed, so it draws whatever the page asked for before.
+    warmer.request(FIXTURE_LISTING)
+    assert warmer.wait_idle(timeout=WAIT)
+    assert len(recorder.calls) == 6
+
+
+def test_a_scene_that_was_not_ready_is_tried_again_without_the_ones_that_were(
+    ahead: tuple[SceneWarmer, Recorder], broken: set[str | None]
+) -> None:
+    warmer, recorder = ahead
+    broken.add("ivory")
+    _ahead(warmer, "as made")
+
+    broken.clear()
+    _ahead(warmer, "as made")
+    _ahead(warmer, "as made")
+
+    assert [colour for *_, colour in recorder.calls] == ["black", "ivory", "ivory"]
+
+
+def test_a_draw_cut_short_goes_on_where_it_stopped(workspace: Workspace) -> None:
+    """Cut short by a save, whose own pass then draws everything."""
+    recorder = Recorder()
+    entered, release = threading.Event(), threading.Event()
+
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
+        recorder(workspace, name, template, colour, _sample)
+        entered.set()
+        assert release.wait(WAIT)
+
+    scenes = _scenes(("flat-lay-01", "black"), ("flat-lay-01", "ivory"))
+    warmer = SceneWarmer(workspace, scenes=scenes, warm=warm)
+    warmer.start()
+    try:
+        warmer.request_ahead({FIXTURE_LISTING: "as made"})
+        assert entered.wait(WAIT)
+        warmer.request(FIXTURE_LISTING)
+        release.set()
+        assert warmer.wait_idle(timeout=WAIT)
+        _ahead(warmer, "as made")
+        _ahead(warmer, "as made")
+    finally:
+        warmer.stop()
+
+    colours = [colour for *_, colour in recorder.calls]
+    assert colours == ["black", "black", "ivory", "ivory"]
+
+
+def test_pictures_that_change_while_they_are_drawn_are_drawn_again(workspace: Workspace) -> None:
+    recorder = Recorder()
+    entered, release = threading.Event(), threading.Event()
+
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
+        recorder(workspace, name, template, colour, _sample)
+        entered.set()
+        assert release.wait(WAIT)
+
+    warmer = SceneWarmer(workspace, scenes=_scenes(("flat-lay-01", "black")), warm=warm)
+    warmer.start()
+    try:
+        warmer.request_ahead({FIXTURE_LISTING: "as made"})
+        assert entered.wait(WAIT)
+        warmer.request_ahead({FIXTURE_LISTING: "edited"})
+        release.set()
+        assert warmer.wait_idle(timeout=WAIT)
+    finally:
+        warmer.stop()
+
+    assert len(recorder.calls) == 2
 
 
 def test_a_stopped_warmer_takes_no_more_requests(workspace: Workspace) -> None:

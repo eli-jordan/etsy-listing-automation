@@ -21,7 +21,7 @@ The UI mockup is the marver scene
 |---|---|
 | P0 | Every delegate, builder and finisher, runs on `claudeAgent` `claude-opus-5-6` with `effort: high`, whatever the PR's difficulty. This replaces the implement-stack skill's model table. There is no fallback: when Claude has no headroom, hold the launch, tell the seller when it resets, and wait. It is carried over from the last stack. The seller was asked about it and started the stack without changing it. |
 | P1 | The seller was asked about C1–C7 and started the stack without changing any, so it is built as the spec is written. PR 11 still needs a yes to C7. |
-| P2 | The server comes first (PRs 1 and 2), then the laptop, then the phone. The review can be reached by its address from PR 3. The batch page's button comes when that layout is complete: PR 8 for the laptop, PR 9 for the phone. |
+| P2 | The server comes first (PRs 1a, 1b and 2), then the laptop, then the phone. The review can be reached by its address from PR 3. The batch page's button comes when that layout is complete: PR 8 for the laptop, PR 9 for the phone. |
 | P3 | Until PR 8, *Finish* and *Approve and finish* go to the batch page. |
 | P4 | Speed is an exit condition, not a follow-up. A PR that misses a limit it owns isn't finished. If a limit can't be met, the delegate reports the measurement and the reason, and the seller decides. Nobody raises a limit. |
 | P5 | Speed runs happen one at a time with no other suite running. The orchestrator says when a finisher may take its turn. |
@@ -38,7 +38,8 @@ The PRs stack in this order.
 | PR | Title | Difficulty |
 |---|---|---|
 | 0 | Stack base: docs, mockup and today's speed | — |
-| 1 | A whole batch in one answer | standard |
+| 1a | Draw a new batch's pictures before anyone opens them | standard |
+| 1b | A whole batch in one answer | standard |
 | 2 | Flags, setup answers and words on a batch row | standard |
 | 3 | The review page on a laptop: every image, the title and the lead | hard |
 | 4 | Approve, flag and go on | standard |
@@ -74,6 +75,11 @@ Exit when: the PR is open, G3 passes on it, `npm run test:design` passes, and `n
 board. The stack base is this branch's last commit.
 
 ### PR 1 — A whole batch in one answer
+
+Split for size into two PRs. **1a** has the seeded batch, the warmer's callers in the routes that
+confirm a batch and retry a row, and a faster read of picture versions. **1b** has the review's answer,
+the warmer's caller in it, room for a full batch in the scene cache, and R5. Between them they cover
+everything below.
 
 Spec: *Opening and leaving*, *Setup questions* (what differs), *What can't go to Etsy yet*. Technical
 design: *The review's one answer*, *Setup*, *Pictures ready before they are asked for*. Meets A1, A2
@@ -413,7 +419,7 @@ Put in every brief:
   run `pytest -m e2e` on this machine.
 - The mockup runs with `npx marver dev` in `src/ui`. Read its code, don't import it. Remove
   `src/ui/.claude/` if marver makes it.
-- Screenshots: from PR 1 on, `uv run python -m tests.support.batch_review <dir>` writes the seeded
+- Screenshots: from PR 1a on, `uv run python -m tests.support.batch_review <dir>` writes the seeded
   workspace, and `etsy-listings simulator --root <dir> --workspace <dir>-sim --port <port> --static`
   serves a copy of it. The copy keeps batches (`_KEPT_STATE_TABLES` in
   `core/application/simulator/workspace_copy.py`).

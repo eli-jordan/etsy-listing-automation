@@ -572,6 +572,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/batches/{batch_id}/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Review Batch
+     * @description The whole batch, for going from listing to listing without another read. Etsy is never
+     *     asked: a state nobody has read yet counts as not published.
+     */
+    get: operations["review_batch_api_batches__batch_id__review_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/batches/{batch_id}/rows/{row}/retry": {
     parameters: {
       query?: never;
@@ -5665,6 +5686,27 @@ export interface components {
        * @constant
        */
       scope: "batch";
+    };
+    /**
+     * BatchReview
+     * @description Every listing of a batch the seller can check, in the batch's order.
+     */
+    BatchReview: {
+      /**
+       * Drafting
+       * @description Rows not in ``listings`` yet: queued or drafting, or their listing still being made.
+       */
+      drafting: number;
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Listing Template */
+      listing_template: string;
+      /** Listings */
+      listings: components["schemas"]["ReviewListing"][];
+      /** @description What the listing template chose when the batch was made, whatever it says now. */
+      setup: components["schemas"]["ReviewSetup"];
     };
     /**
      * BatchRowDetail
@@ -11666,6 +11708,24 @@ export interface components {
       /** Problems */
       problems: string[];
     };
+    /**
+     * PrintSpot
+     * @description Where the artwork is on a mockup's photo, in per cent of the photo.
+     */
+    PrintSpot: {
+      /** Width */
+      width: number;
+      /**
+       * X
+       * @description The centre, from the left.
+       */
+      x: number;
+      /**
+       * Y
+       * @description The centre, from the top.
+       */
+      y: number;
+    };
     /** PrintifyLookups */
     PrintifyLookups: {
       /** Available */
@@ -12374,6 +12434,100 @@ export interface components {
       /** @description What ``etsy.listing_defaults.return_policy`` stores. */
       terms: components["schemas"]["EtsyReturnPolicyDefaults-Output"];
     };
+    /**
+     * ReviewBlocker
+     * @description Something that keeps the listing from Etsy.
+     */
+    ReviewBlocker: {
+      /** Message */
+      message: string;
+      /**
+       * Part
+       * @description ``title`` and ``lead`` are mended where the review shows them.
+       * @enum {string}
+       */
+      part: "title" | "lead" | "other";
+      /** Where */
+      where: string;
+    };
+    /** ReviewImage */
+    ReviewImage: {
+      /** Colour */
+      colour: string | null;
+      /**
+       * Editable
+       * @description A mockup or a canvas, which the editor's image page opens.
+       */
+      editable: boolean;
+      /** Entry */
+      entry:
+        | components["schemas"]["TemplateMediaEntry"]
+        | components["schemas"]["CanvasMediaEntry"]
+        | string;
+      /**
+       * Id
+       * @description The gallery entry's id, or a file's ref.
+       */
+      id: string;
+      /**
+       * Kind
+       * @description ``shared``: a file every listing of the batch got. ``colour``: one of the pictures that
+       *     show the listing's colours.
+       * @enum {string}
+       */
+      kind: "photo" | "video" | "colour" | "shared";
+      /** Label */
+      label: string;
+      /**
+       * @description ``None`` for a file, a canvas, a mockup that prints in several places, and a photo that
+       *     can't be read.
+       */
+      print: components["schemas"]["PrintSpot"] | null;
+    };
+    /** ReviewListing */
+    ReviewListing: {
+      /**
+       * Blocked
+       * @description For a listing whose file can't be read, the reason; it then has no setup and no images.
+       */
+      blocked: components["schemas"]["ReviewBlocker"][];
+      /**
+       * Deployable
+       * @description As on a batch row: approved, with changes its last apply did not deploy.
+       */
+      deployable: boolean;
+      /**
+       * Images
+       * @description The whole gallery in its order: the first that isn't a video is what buyers see first.
+       */
+      images: components["schemas"]["ReviewImage"][];
+      /** Lead */
+      lead: string;
+      /** Name */
+      name: string;
+      /**
+       * On Etsy
+       * @description An apply has made its Etsy listing.
+       */
+      on_etsy: boolean;
+      /** Picture Versions */
+      picture_versions: {
+        [key: string]: components["schemas"]["PictureVersions"];
+      };
+      /** Reviewed */
+      reviewed: boolean;
+      /**
+       * Row
+       * @description The batch row's id.
+       */
+      row: string;
+      /** Setup */
+      setup: components["schemas"]["ReviewSetupLine"][];
+      /** Tags */
+      tags: string[];
+      /** Title */
+      title: string;
+    };
     /** ReviewPin */
     ReviewPin: {
       /** Approved At */
@@ -12471,6 +12625,39 @@ export interface components {
        * Format: date
        */
       week_id: string;
+    };
+    /** ReviewSetup */
+    ReviewSetup: {
+      description: components["schemas"]["SetupChoice"];
+      garment: components["schemas"]["SetupChoice"];
+      pricing: components["schemas"]["SetupChoice"];
+    };
+    /** ReviewSetupLine */
+    ReviewSetupLine: {
+      /**
+       * About
+       * @description The one fact worth checking about it: for prices, the lowest and the highest.
+       */
+      about: string | null;
+      /** Name */
+      name: string;
+      /**
+       * Offer Batch
+       * @description Whether the batch's choice can be put on the listing: never a garment, nor prices while
+       *     the garment is another.
+       */
+      offer_batch: boolean;
+      /**
+       * Part
+       * @enum {string}
+       */
+      part: "garment" | "description" | "pricing";
+      /**
+       * State
+       * @description ``open`` while the listing has something else than its batch.
+       * @enum {string}
+       */
+      state: "same" | "open";
     };
     /** ReviewedRequest */
     ReviewedRequest: {
@@ -13392,6 +13579,16 @@ export interface components {
       kind: "general" | "trademark";
       /** Message */
       message: string;
+    };
+    /** SetupChoice */
+    SetupChoice: {
+      /**
+       * About
+       * @description The one fact worth checking about it: for prices, the lowest and the highest.
+       */
+      about: string | null;
+      /** Name */
+      name: string;
     };
     /**
      * ShadeConfig
@@ -15717,6 +15914,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BatchDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  review_batch_api_batches__batch_id__review_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchReview"];
         };
       };
       /** @description Validation Error */

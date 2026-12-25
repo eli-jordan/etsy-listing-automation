@@ -150,6 +150,13 @@ def reviewable(row: BatchRow) -> bool:
     return has_listing(row) and row.ai not in DRAFTING
 
 
+def drafting(row: BatchRow) -> bool:
+    """Its listing isn't made yet, or its words aren't. A failed creation waits for the seller."""
+    if row.deleted or row.creation == "failed":
+        return False
+    return row.creation == "pending" or row.ai in DRAFTING
+
+
 def batch_status(rows: Sequence[BatchRow]) -> BatchStatus:
     live = [row for row in rows if has_listing(row)]
     if any(row.ai in DRAFTING for row in live):
