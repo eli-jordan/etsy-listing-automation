@@ -3,7 +3,7 @@ import { type To, useLocation, useMatch, useNavigate, useParams } from "react-ro
 import type { LightboxItem } from "../../../components/Lightbox";
 import { useIsPhone } from "../../../phone/usePhone";
 import type { ListingDetail, MediaEntry } from "../../../types";
-import { keptSearch, reviewPlace } from "../wayBack";
+import { isOverReview, keptSearch, type OVER_REVIEW, reviewPlace } from "../wayBack";
 import { isSection, type SectionId, sectionsFor } from "./sections";
 
 /**
@@ -62,11 +62,12 @@ export function imageIndex(media: readonly MediaEntry[], key: string | undefined
 
 /**
  * Set on a history entry: where it was opened from, which is where its Back returns. A section
- * the list opened, an image page the images list opened, or one the slideshow's Edit opened.
+ * the list opened, an image page the images list opened, or one the slideshow's Edit or a
+ * batch's review opened.
  * `slideshow` marks the entry the hero's tap pushed: the slideshow is open on it.
  */
 interface Marker {
-  from?: "list" | "images" | "slideshow";
+  from?: "list" | "images" | "slideshow" | (typeof OVER_REVIEW)["from"];
   slideshow?: boolean;
 }
 
@@ -209,7 +210,7 @@ export function usePhoneEditorAddress({
           // opened directly, to the Listing images section.
           close: () => {
             const review = from === "review" ? reviewPlace(search) : null;
-            if (review !== null) navigate(review.to);
+            if (review !== null && !isOverReview(state)) navigate(review.to);
             else if (from === null) navigate(`${base}/images${kept}`, { replace: true });
             else navigate(-1);
           },

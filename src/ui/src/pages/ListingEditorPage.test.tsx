@@ -21,6 +21,7 @@ import { type FakeBatches, fakeBatches } from "../test/batches";
 import { reviewQuery } from "../api/batchReview";
 import type { BatchReview } from "../api/batches";
 import { queryClient } from "../shell/query";
+import { OVER_REVIEW } from "./editor/wayBack";
 import { image, review, reviewListing } from "../test/review";
 
 let batches: FakeBatches;
@@ -346,6 +347,16 @@ describe("ListingEditorPage", () => {
       fireEvent.click(await back());
       expect(await screen.findByText(`review at ${to}`)).toBeInTheDocument();
     });
+
+    it("is a step back on a phone when the review is what the editor was opened over", () =>
+      onAPhone(async () => {
+        const { router } = await openListing({}, "/listings/take-a-hike");
+        await act(() => router.navigate("/batches/b1/review/r1?image=tee-black"));
+        await act(() => router.navigate(AT, { state: OVER_REVIEW }));
+        fireEvent.click(await screen.findByRole("button", { name: "Back to review" }));
+        expect(await screen.findByText(LISTING)).toBeInTheDocument();
+        expect(router.state.historyAction).toBe("POP");
+      }));
 
     it.each(["b1", "b1/", "/r1", ""])("takes %j for no review at all", async (review) => {
       const search = new URLSearchParams({ review, batch: "b1" });

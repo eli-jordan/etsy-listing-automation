@@ -6,6 +6,7 @@ import type { ReviewListing } from "../../../api/batches";
 import { onPageEntry } from "../../../phone/sheetHistory";
 import { useAboveKeyboard } from "../../../phone/useAboveKeyboard";
 import { words } from "../../../words";
+import { OVER_REVIEW } from "../../editor/wayBack";
 import { useEditorLinks } from "../editorUrls";
 import { arranged } from "../images";
 import { Board, newBoard } from "../pictureBoard";
@@ -92,7 +93,7 @@ export function PhoneReview({
     close();
     onPageEntry(() => {
       opened.remember();
-      void navigate(to);
+      void navigate(to, { state: OVER_REVIEW });
     });
   };
 
@@ -169,7 +170,7 @@ export function PhoneReview({
                   Size and info
                 </button>
               )}
-              <Link to={editor.full} onClick={editor.remember} className={REST}>
+              <Link to={editor.full} state={OVER_REVIEW} onClick={editor.remember} className={REST}>
                 Full editor <ArrowSquareOutIcon className="text-[14px]" aria-hidden="true" />
               </Link>
             </div>

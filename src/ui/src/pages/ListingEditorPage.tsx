@@ -51,7 +51,13 @@ import { listingBatchQuery, useListingBatch } from "./editor/useListingBatch";
 import { designLibraryQuery, garmentProfilesQuery, templatesQuery } from "../api/queries";
 import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
-import { keptSearch, reviewPlace, type ReviewPlace, reviewUrl } from "./editor/wayBack";
+import {
+  isOverReview,
+  keptSearch,
+  reviewPlace,
+  type ReviewPlace,
+  reviewUrl,
+} from "./editor/wayBack";
 import {
   isNullableString,
   useViewScroll,
@@ -184,7 +190,7 @@ function ListingEditorPageContent({
   const autosave = useAutosave(name, initial, { onNamed });
   const { detail, update, adopt, flush, commitName, save } = autosave;
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const { search, state } = useLocation();
   const fromBatch = useSearchParams()[0].get("batch");
   const fromReview = reviewPlace(search);
   const [leaving, setLeaving] = useState<LeavingPage | null>(null);
@@ -228,9 +234,13 @@ function ListingEditorPageContent({
             detail={detail}
             onBack={onBack}
             flush={flush}
-            back={wayBack(fromReview, fromBatch, member, (batch) =>
-              navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`),
-            )}
+            back={
+              phone && isOverReview(state)
+                ? { ...TO_REVIEW, onClick: () => navigate(-1) }
+                : wayBack(fromReview, fromBatch, member, (batch) =>
+                    navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`),
+                  )
+            }
             actions={
               detail.name !== "" && (
                 <ListingActions
@@ -279,7 +289,7 @@ function ListingEditorPageContent({
   );
 }
 
-const BACK_TO_REVIEW = "Back to review";
+const TO_REVIEW = { label: "Back to review", title: "Back to review" };
 
 function afterDelete(fromReview: ReviewPlace | null, fromBatch: string | null): string {
   if (fromReview !== null) return reviewUrl(fromReview.batch);
@@ -294,8 +304,7 @@ function wayBack(
   onBatch: (batch: string) => void,
 ): Crumb | null {
   // `ReviewLeaving` has it save first.
-  if (fromReview !== null)
-    return { label: BACK_TO_REVIEW, title: BACK_TO_REVIEW, to: fromReview.to };
+  if (fromReview !== null) return { ...TO_REVIEW, to: fromReview.to };
   return fromBatch === null ? null : backToBatch(fromBatch, member, onBatch);
 }
 

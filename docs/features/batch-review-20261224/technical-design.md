@@ -383,7 +383,9 @@ in the browser's history (`sheetHistory.ts`), so the phone's edge swipe and Andr
 A field with the cursor in it has none: the phone's own Back closes the keyboard, and the next one saves the
 words or asks. Going to a listing replaces the address, and so does *Edit*, which writes the image into it
 first. Out of a sheet or a large image either would replace the sheet's entry instead of the page's, so they
-wait until that is gone (`onPageEntry`). After the editor's way back, Back leaves for the batch page.
+wait until that is gone (`onPageEntry`). After the editor's way back, Back leaves for the batch page: on a
+phone that way is a step back when the review went to the editor itself, which its history entry says
+(`OVER_REVIEW` in `editor/wayBack.ts`).
 
 ### Existing parts it uses
 

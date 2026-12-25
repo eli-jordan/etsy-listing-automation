@@ -9,6 +9,7 @@ import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { useIsPhone } from "../../../phone/usePhone";
 import { words } from "../../../words";
+import { OVER_REVIEW } from "../../editor/wayBack";
 import { useEditorLinks } from "../editorUrls";
 import { describe } from "../images";
 import { Board, newBoard, usePicturesOn } from "../pictureBoard";
@@ -92,7 +93,7 @@ function MendImage({ listing, picture: { image, state }, end }: OfImage) {
   const to = useImageEditor(listing, image);
   if (state !== "flagged") return null;
   return (
-    <Link to={to} onClick={end.onLink} className={`${BUTTON} btn-primary`}>
+    <Link to={to} state={OVER_REVIEW} onClick={end.onLink} className={`${BUTTON} btn-primary`}>
       {image.editable ? (
         <>
           <PencilSimpleIcon weight="bold" aria-hidden="true" /> Edit this image
@@ -113,7 +114,7 @@ function ImageOffers({ listing, picture: { image, state }, end }: OfImage) {
   return (
     <>
       {state === "changed" && (
-        <Link to={to} onClick={end.onLink} className={`${QUIET} self-start`}>
+        <Link to={to} state={OVER_REVIEW} onClick={end.onLink} className={`${QUIET} self-start`}>
           {image.editable ? "Edit again" : "Open in full editor"}
         </Link>
       )}
@@ -155,6 +156,7 @@ function CardMain({
       <Link
         to={does === "write" ? write : editor.full}
         replace={does === "write"}
+        state={does === "write" ? undefined : OVER_REVIEW}
         onClick={end.onLink}
         className={`${BUTTON} btn-primary`}
       >
@@ -217,7 +219,7 @@ function ListingOffers({ listing, card, end }: { listing: ReviewListing; card: C
           pointed={pointed}
           onAnswer={({ does }) =>
             end.onceOn(listing, () => {
-              if (does === "editor") void navigate(editor.full);
+              if (does === "editor") void navigate(editor.full, { state: OVER_REVIEW });
               else reviewing.settle(listing, line, does);
             })
           }

@@ -2,6 +2,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
+import { OVER_REVIEW } from "../../editor/wayBack";
 import { useEditorLinks } from "../editorUrls";
 import { canFlag, hasFlag } from "../reviewRules";
 import { Flag } from "./Flag";
@@ -43,6 +44,7 @@ export function ImageTools({
       {to !== null && (
         <Link
           to={to}
+          state={OVER_REVIEW}
           onClick={edit}
           title="Edit this image"
           className={`${pill} ${PLAIN} no-underline hover:text-accent-600`}

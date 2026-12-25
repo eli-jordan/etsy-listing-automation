@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ReviewListing } from "../../api/batches";
+import { OVER_REVIEW } from "../editor/wayBack";
 import type { useEditorLinks } from "./editorUrls";
 import { Board, usePicturesOn } from "./pictureBoard";
 import { type Answer, type Field, nextWaiting } from "./reviewRules";
@@ -57,7 +58,7 @@ export function useDecision({
       main.once(() => {
         if (does === "editor") {
           editor.remember();
-          void navigate(editor.full);
+          void navigate(editor.full, { state: OVER_REVIEW });
         } else reviewing.settle(listing, line, does);
       });
     },

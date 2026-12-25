@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { onPageEntry } from "../../../phone/sheetHistory";
+import { OVER_REVIEW } from "../../editor/wayBack";
 import { flaggedClips, useHeldStills } from "../heldStills";
 import { HeldCard } from "../parts/HeldCard";
 import { LastNote } from "../parts/LastNote";
@@ -105,7 +106,7 @@ export function PhoneLastScreen({
           {...image}
           onEdit={(to) => {
             end.onLarge(null);
-            onPageEntry(() => void navigate(to));
+            onPageEntry(() => void navigate(to, { state: OVER_REVIEW }));
           }}
         />
       )}
