@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 import yaml
 from PIL import Image, ImageDraw
-from playwright.sync_api import Locator, Page, Route, expect
+from playwright.sync_api import Dialog, Locator, Page, Route, expect
 
 from etsy_listings.core.application.listing_edits import edit_listing
 from etsy_listings.core.batches import Batch, BatchStore
@@ -510,6 +510,194 @@ def test_the_question_and_the_note_over_it_are_whole(
     assert note["y"] + note["height"] <= asked["y"]
     assert question.evaluate(TRUNCATED) == []
     assert page.evaluate(CUT) == []
+
+
+def _field(page: Page, name: str) -> Locator:
+    return page.get_by_role("textbox", name=name, exact=True)
+
+
+def _heading(page: Page) -> Locator:
+    return page.locator("main section h2").first
+
+
+def test_a_title_and_a_lead_are_written_where_they_stand(
+    page: Page, undecided: Batch, review: str, workspace_root: Path
+) -> None:
+    name = undecided.rows[0].name
+    file = workspace_root / "listings" / name / "listing.yaml"
+    before = file.read_text(encoding="utf-8")
+    etsy = _listing(workspace_root, name)["etsy"]
+    title = etsy["title"]
+    page.goto(review)
+    _on(page, name)
+
+    # A press puts the cursor where it is.
+    _field(page, "Title").click(position={"x": 160, "y": 18})
+    page.keyboard.type("@")
+    typed = _field(page, "Title").input_value()
+    assert typed.replace("@", "") == title
+    assert 3 < typed.index("@") < len(title) - 10
+    page.keyboard.press("Escape")
+    expect(_heading(page)).to_have_text(title)
+    page.wait_for_timeout(300)
+    assert file.read_text(encoding="utf-8") == before
+
+    _field(page, "Title").click()
+    page.keyboard.press("End")
+    page.keyboard.type(", jfk1z Gift")
+    page.keyboard.press("Enter")
+    expect(page.locator("main section").get_by_title("Saved")).to_have_count(1)
+    _field(page, "Lead").fill("A lead of\ntwo lines.")
+    page.get_by_role("group", name="The image").click()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    _in_the_file(page, workspace_root, name, {"lead": "A lead of two lines.", "ref": DESCRIPTION})
+    assert _listing(workspace_root, name)["etsy"]["title"] != title
+    assert _listing(workspace_root, name)["etsy"]["tags"] == etsy["tags"]
+    _on(page, name)
+    assert _decided(page, review) == {}
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (1440, 900)])
+def test_nothing_moves_while_a_title_grows(
+    page: Page, undecided: Batch, review: str, size: tuple[int, int]
+) -> None:
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    page.goto(review)
+    _on(page, undecided.rows[0].name)
+    _looked_at(page)
+    boxes = """() => [...document.querySelectorAll('main *')]
+        .filter(el => !el.closest('h2, svg') && !el.closest('div:has(> textarea)')
+          && !el.closest('main footer > div'))
+        .map(el => { const box = el.getBoundingClientRect();
+          return [el.tagName, box.x, box.y, box.width, box.height].join(' '); })"""
+    title = _field(page, "Title")
+    title.fill("One line")
+    page.keyboard.press("Enter")
+    expect(page.get_by_title("Saved")).to_have_count(1)
+    title.click()
+    before = page.evaluate(boxes)
+    low = _box(title)["height"]
+    title.press_sequentially(", and Another Good Part of It" * 4)
+    assert _box(title)["height"] > low * 1.4
+    # The words under the field, and what they are pushed by, come after.
+    assert page.evaluate(boxes) == before
+    assert page.evaluate(SCROLLS) == []
+    page.keyboard.press("Enter")
+    expect(page.get_by_title("Saved")).to_have_count(1)
+    images = [_box(page.get_by_role("group", name="The image")), _box(_strip(page))]
+    page.get_by_role("button", name="Next image").click()
+    assert [_box(page.get_by_role("group", name="The image")), _box(_strip(page))] == images
+
+
+def test_going_on_saves_what_was_written_first(
+    page: Page, undecided: Batch, review: str, workspace_root: Path
+) -> None:
+    first, second, third = undecided.rows[:3]
+    held: list[Route] = []
+    page.goto(review)
+    _on(page, first.name)
+    _looked_at(page)
+    page.route("**/words", partial(_hold, held))
+    _field(page, "Title").fill("Better Shirt")
+    page.keyboard.press("Enter")
+    page.keyboard.press("j")
+    page.wait_for_timeout(500)
+    _on(page, first.name)
+    assert len(held) == 1
+    held.pop().continue_()
+    _on(page, second.name)
+    _in_the_file(page, workspace_root, first.name, {"title": "Better Shirt"})
+
+    # Pressed with the field still open, and refused.
+    _looked_at(page)
+    _field(page, "Title").fill("Best Shirt")
+    page.get_by_role("button", name="Approve and next").click()
+    page.wait_for_timeout(100)
+    held.pop().fulfill(status=422, json={"detail": "The file can't be written."})
+    expect(page.get_by_role("alert")).to_have_text("Not saved. The file can't be written.")
+    expect(_field(page, "Title")).to_have_value("Best Shirt")
+    _on(page, second.name)
+    assert _decided(page, review) == {}
+    asked: list[str] = []
+
+    def stay(dialog: Dialog) -> None:
+        asked.append(dialog.type)
+        dialog.dismiss()
+
+    page.once("dialog", stay)
+    page.close(run_before_unload=True)
+    page.wait_for_timeout(300)
+    assert asked == ["beforeunload"]
+
+    page.unroute("**/words")
+    page.get_by_role("button", name="Approve and next").click()
+    _on(page, third.name)
+    _in_the_file(page, workspace_root, second.name, {"title": "Best Shirt"})
+    assert _decided(page, review) == {second.name: "approved"}
+
+
+def test_the_browsers_back_saves_first(
+    page: Page, undecided: Batch, review: str, calibrator_server: str, workspace_root: Path
+) -> None:
+    page.goto(f"{calibrator_server}/batches/{undecided.id}")
+    page.get_by_text(undecided.label).first.wait_for()
+    page.evaluate(
+        "to => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }",
+        review,
+    )
+    _on(page, undecided.rows[0].name)
+    _field(page, "Title").fill("Better Shirt")
+    page.go_back()
+    expect(page).to_have_url(f"{calibrator_server}/batches/{undecided.id}")
+    _in_the_file(page, workspace_root, undecided.rows[0].name, {"title": "Better Shirt"})
+
+
+def test_a_listing_without_a_title_is_written_and_approved(
+    page: Page, undecided: Batch, review: str, workspace_root: Path
+) -> None:
+    first, second = undecided.rows[:2]
+    for row in (first, second):
+        etsy = _listing(workspace_root, row.name)["etsy"]
+        _edit(workspace_root, row.name, {"etsy": {**etsy, "title": ""}})
+    page.goto(f"{review}/{first.id}")
+    _on(page, first.name)
+    _looked_at(page)
+    page.keyboard.press("Enter")
+    expect(_field(page, "Title")).to_be_focused()
+    page.keyboard.type("Written Here")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(500)
+    page.keyboard.press("Enter")
+    # Passed over, since something keeps it from Etsy.
+    _on(page, undecided.rows[2].name)
+    page.keyboard.press("k")
+    _on(page, second.name)
+    expect(page.get_by_role("button", name="Write a title first")).to_be_visible()
+    page.get_by_role("button", name="Skip for now").click()
+    _on(page, undecided.rows[2].name)
+    assert _decided(page, review) == {first.name: "approved"}
+    _in_the_file(page, workspace_root, first.name, {"title": "Written Here"})
+
+
+def test_a_refresh_leaves_the_cursor_and_what_is_typed(
+    page: Page, undecided: Batch, review: str, workspace_root: Path
+) -> None:
+    name = undecided.rows[0].name
+    page.goto(review)
+    _on(page, name)
+    title = _field(page, "Title")
+    title.fill("Half a thought")
+    title.evaluate("it => it.setSelectionRange(4, 6)")
+    etsy = _listing(workspace_root, name)["etsy"]
+    description = {**etsy["description"], "lead": "Another lead."}
+    changed = {**etsy, "title": "From elsewhere", "description": description}
+    _edit(workspace_root, name, {"etsy": changed})
+    page.evaluate("dispatchEvent(new Event('focus'))")
+    expect(_field(page, "Lead")).to_have_value("Another lead.")
+    expect(title).to_be_focused()
+    expect(title).to_have_value("Half a thought")
+    assert title.evaluate("it => [it.selectionStart, it.selectionEnd]") == [4, 6]
 
 
 GREY, BLUE = (150, 150, 150), (30, 60, 220)

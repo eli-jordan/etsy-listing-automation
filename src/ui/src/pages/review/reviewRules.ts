@@ -38,10 +38,25 @@ const openLines = (listing: ReviewListing) => listing.setup.filter(({ state }) =
 
 /** The words Etsy wouldn't take, which the server lists among what blocks the listing. */
 function wrongWords({ title, blocked }: ReviewListing) {
-  if ([...title].length > TITLE_MOST) return "long title";
+  if (isTooLong(title)) return "long title";
   if (blocked.some(({ part }) => part === "title")) return "no title";
   return blocked.some(({ part }) => part === "lead") ? "no lead" : null;
 }
+
+/** What is written in its place on the page. */
+export type Field = "title" | "lead";
+
+export const isTooLong = (title: string) => [...title].length > TITLE_MOST;
+
+/** The listing as it is once these are saved. What it was blocked for that they mend is gone. */
+export const withWords = (
+  listing: ReviewListing,
+  words: Partial<Pick<ReviewListing, "title" | "lead" | "tags">>,
+): ReviewListing => ({
+  ...listing,
+  ...words,
+  blocked: listing.blocked.filter(({ part }) => part === "other" || !words[part]),
+});
 
 const PICTURES: Record<Pictures, Case> = {
   loading: { is: "loading" },
@@ -60,14 +75,25 @@ export function caseOf(listing: ReviewListing, pictures: Pictures): Case {
   if (wrong) return { is: "words", wrong };
   const [other] = listing.blocked;
   if (other) return { is: "blocked", where: other.where };
-  return PICTURES[pictures];
+  // Etsy takes none without images: they are still being read, after a title that kept them out.
+  return PICTURES[listing.images.length === 0 ? "loading" : pictures];
 }
 
 export interface Button {
-  /** `null` while the images are on their way. */
-  does: "approve" | "next" | null;
+  /** `null` while the images are on their way. `write` puts the cursor in what is wrong. */
+  does: "approve" | "next" | "write" | null;
   words: string;
 }
+
+/** The field that is written in when its words are wrong. */
+export const fieldOf = (wrong: Extract<Case, { is: "words" }>["wrong"]): Field =>
+  wrong === "no lead" ? "lead" : "title";
+
+const WRITE = {
+  "no title": "Write a title first",
+  "no lead": "Write the lead first",
+  "long title": "Shorten the title first",
+} as const;
 
 /** What the main button says and does; `null` where a question stands in its place. `more`: another
  * listing waits. */
@@ -81,16 +107,12 @@ export function buttonOf(applies: Case, more: boolean): Button | null {
         does: applies.is === "ready" ? "approve" : null,
         words: more ? "Approve and next" : "Approve and finish",
       };
+    case "words":
+      return { does: "write", words: WRITE[applies.wrong] };
     default:
       return { does: "next", words: more ? "Next" : "Finish" };
   }
 }
-
-const WRONG_WORDS = {
-  "no title": "Can't go to Etsy without a title",
-  "no lead": "Can't go to Etsy without a lead",
-  "long title": "The title is too long for Etsy",
-} as const;
 
 /** What stands beside the main button, or `null`. */
 export function besideOf(applies: Case): string | null {
@@ -99,8 +121,6 @@ export function besideOf(applies: Case): string | null {
       return "Approved";
     case "flagged":
       return "Held back until it's fixed";
-    case "words":
-      return WRONG_WORDS[applies.wrong];
     case "blocked":
       return `Can't go to Etsy yet: ${applies.where}`;
     case "unloaded":

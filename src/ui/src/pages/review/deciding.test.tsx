@@ -179,15 +179,14 @@ describe("a listing nobody has looked at", () => {
 
 describe("a listing there is nothing to approve on", () => {
   const FLAGGED = { flags: [{ image: "folded-ivory", changed: false }] };
-  const NO_TITLE = {
-    title: "",
-    blocked: [{ part: "title" as const, where: "Details", message: "Write a title." }],
-  };
 
   it.each([
     ["Approved", { reviewed: true }],
     ["Held back until it's fixed", FLAGGED],
-    ["Can't go to Etsy without a title", NO_TITLE],
+    [
+      "Can't go to Etsy yet: Listing Images",
+      { blocked: [{ part: "other" as const, where: "Listing Images", message: "None." }] },
+    ],
   ])("says %s, and has Next go on", async (says, over) => {
     const batch = await openReview([reviewListing("moth", over), reviewListing("rain")]);
     expect(screen.getByText(says)).toBeInTheDocument();

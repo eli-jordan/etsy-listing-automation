@@ -10,14 +10,14 @@ import { renderAt } from "./router";
  * Needs `vi.useFakeTimers`. */
 export async function openReview(listings: ReviewListing[], at = listings[0]?.name) {
   const batch = serveBatch(listings);
-  renderAt(`/batches/spring/review/row-${at}`, {
+  const { router } = renderAt(`/batches/spring/review/row-${at}`, {
     "/batches/:id": <p>the batch page</p>,
     "/batches/:id/review/:row?": <ReviewPage />,
     "/listings/:name": <p>the editor</p>,
   });
   await screen.findByRole("heading", { name: "Cottage & trail, spring" });
   await lookedAt();
-  return batch;
+  return { ...batch, router };
 }
 
 export const press = (key: string, init = {}) => fireEvent.keyDown(document.body, { key, ...init });

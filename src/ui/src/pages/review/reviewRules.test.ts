@@ -11,6 +11,7 @@ import {
   needsOf,
   nextWaiting,
   type Pictures,
+  withWords,
 } from "./reviewRules";
 
 const flag = (changed = false) => ({ image: "folded-ivory", changed });
@@ -37,15 +38,15 @@ describe("the main button", () => {
     ["is approved", APPROVED, "loaded", "approved", "Next", "Approved"],
     ["has a setup question open", ASKS, "loaded", "asks", null, null],
     ["is flagged", FLAGGED, "loaded", "flagged", "Next", "Held back until it's fixed"],
-    ["has no title", NO_TITLE, "loaded", "words", "Next", "Can't go to Etsy without a title"],
-    ["has no lead", NO_LEAD, "loaded", "words", "Next", "Can't go to Etsy without a lead"],
+    ["has no title", NO_TITLE, "loaded", "words", "Write a title first", null],
+    ["has no lead", NO_LEAD, "loaded", "words", "Write the lead first", null],
     [
       "has a title over 140 characters",
       LONG_TITLE,
       "loaded",
       "words",
-      "Next",
-      "The title is too long for Etsy",
+      "Shorten the title first",
+      null,
     ],
     [
       "can't go to Etsy for another reason",
@@ -66,8 +67,10 @@ describe("the main button", () => {
 
   it("approves only a listing that has none of these", () => {
     expect(buttonOf(of({}), true)?.does).toBe("approve");
-    for (const over of [APPROVED, FLAGGED, NO_TITLE, NO_LEAD, LONG_TITLE, BLOCKED])
+    for (const over of [APPROVED, FLAGGED, BLOCKED])
       expect(buttonOf(of(over), true)?.does).toBe("next");
+    for (const over of [NO_TITLE, NO_LEAD, LONG_TITLE])
+      expect(buttonOf(of(over), true)?.does).toBe("write");
     expect(buttonOf(of({}, "failed"), true)?.does).toBe("next");
   });
 
@@ -113,6 +116,26 @@ describe("the main button", () => {
 
   it("counts a title's characters as Etsy does, an emoji as one", () => {
     expect(of({ title: "🌲".repeat(140) }).is).toBe("ready");
+  });
+});
+
+describe("a listing with other words", () => {
+  const read = (over: Partial<ReviewListing>) => reviewListing("moth", over);
+
+  it("isn't blocked by what they mend, and still is by the rest", () => {
+    const listing = read({
+      ...NO_TITLE,
+      blocked: [blocked("title"), blocked("lead"), blocked("other")],
+    });
+    const mended = withWords(listing, { title: "A title" });
+    expect(mended.title).toBe("A title");
+    expect(mended.blocked.map(({ part }) => part)).toEqual(["lead", "other"]);
+    expect(withWords(listing, { tags: [] }).blocked).toEqual(listing.blocked);
+  });
+
+  it("has nothing to approve until its images are read, where a long title kept them out", () => {
+    const mended = withWords(read({ ...LONG_TITLE, images: [], setup: [] }), { title: "Short" });
+    expect(caseOf(mended, "loaded")).toEqual({ is: "loading" });
   });
 });
 

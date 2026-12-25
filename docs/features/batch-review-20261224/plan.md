@@ -282,8 +282,8 @@ Exit when:
 
 - A browser test changes a title and a lead and finds them in `listing.yaml`, with the description
   template untouched. Esc leaves the file as it was.
-- With a field open, J saves first and then goes on. A refused save stays on the listing with the
-  reason, and closing the tab asks.
+- With words not saved yet, J saves first and then goes on; with the cursor in the field it is a letter. A
+  refused save stays on the listing with the reason, and closing the tab asks.
 - The page's boxes don't move while a title goes from one line to three.
 - *Use* and *Keep* for price and description, by press and by 1 and 2. Garment offers *Full editor*, and
   price then has no *Use*. Two open parts are asked one after the other, never by one press.

@@ -97,7 +97,7 @@ describe("a listing", () => {
     expect(within(large()).getByRole("img", { name: "Folded, Ivory" })).toBeInTheDocument();
     expect(within(large()).getByText("First image, Ivory")).toBeInTheDocument();
     expect(title("moth")).toBeInTheDocument();
-    expect(screen.getByText("The lead of moth")).toBeInTheDocument();
+    expect(screen.getByText("The lead of moth", { selector: "p" })).toBeInTheDocument();
   });
 
   it("has every image on one wall, with the flag of each but the one at the left", async () => {
@@ -144,8 +144,8 @@ describe("a listing", () => {
 
   it("says when a title or a lead is missing", async () => {
     await opened([reviewListing("moth", { title: "", lead: "" })]);
-    expect(screen.getByText("No title yet")).toBeInTheDocument();
-    expect(screen.getByText("No lead yet")).toBeInTheDocument();
+    expect(screen.getByText("Write a title")).toBeInTheDocument();
+    expect(screen.getByText("Write the lead")).toBeInTheDocument();
   });
 
   it("says why it can't be read, in place of its images", async () => {
@@ -349,7 +349,9 @@ it("asks for a wider window in a narrow one", async () => {
   }));
   serveReview(() => review(three()));
   open("/row-moth");
-  expect(await screen.findByText("The review needs a wider window for now")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByText("The review needs a wider window for now")).toBeInTheDocument(),
+  );
   expect(screen.getByRole("link", { name: "Back to the batch" })).toBeInTheDocument();
   expect(title("moth")).toBeNull();
 });

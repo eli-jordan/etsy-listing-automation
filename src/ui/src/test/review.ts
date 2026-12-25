@@ -7,6 +7,7 @@ import type {
   ReviewListing,
   ReviewSetupLine,
 } from "../api/batches";
+import { withWords } from "../pages/review/reviewRules";
 import { fakeApi, refusal } from "./api";
 
 /** An image of a mockup, or of a file for a `video` and a `shared` one. */
@@ -187,6 +188,9 @@ export function serveBatch(listings: ReviewListing[]) {
       const { part, choice } = body as { part: Part; choice: "batch" | "listing" | "ask" };
       return change(params["row"], (listing) => settled(listing, part, choice));
     });
+  server.on("PUT", "/api/batches/{batch_id}/rows/{row}/words", ({ params, body }) =>
+    change(params["row"], (listing) => withWords(listing, body as Partial<ReviewListing>)),
+  );
   return { server, listings: () => now, change };
 }
 

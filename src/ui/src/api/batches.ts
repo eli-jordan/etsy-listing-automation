@@ -106,6 +106,16 @@ export const flagImage = (
     }),
   );
 
+/** Writes a listing's title, lead or tags, those given. */
+export const writeWords = (
+  id: string,
+  row: string,
+  words: Partial<Pick<ReviewListing, "title" | "lead" | "tags">>,
+): Promise<ReviewListing> =>
+  dataOf(
+    client.PUT("/api/batches/{batch_id}/rows/{row}/words", { ...rowPath(id, row), body: words }),
+  );
+
 /** Settles a part of a listing's setup, or takes that back. */
 export const answerSetup = (
   id: string,
