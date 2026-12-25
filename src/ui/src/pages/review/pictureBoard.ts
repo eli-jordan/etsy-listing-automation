@@ -1,0 +1,64 @@
+import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
+import type { Pictures } from "./reviewRules";
+import type { Picture } from "./parts/usePicture";
+
+/** How the pictures the seller has to look at have come, by their place on the page. Kept outside
+ * React's state, so one that arrives draws the main button again and not the whole page. */
+class PictureBoard {
+  private readonly places = new Map<string, Pictures>();
+  private readonly listeners = new Set<() => void>();
+
+  readonly state = (): Pictures => {
+    const all = [...this.places.values()];
+    if (all.includes("failed")) return "failed";
+    return all.includes("loading") ? "loading" : "loaded";
+  };
+
+  readonly subscribe = (changed: () => void) => {
+    this.listeners.add(changed);
+    return () => void this.listeners.delete(changed);
+  };
+
+  set(place: string, state: Pictures | null) {
+    if (state === null) this.places.delete(place);
+    else this.places.set(place, state);
+    this.listeners.forEach((changed) => changed());
+  }
+}
+
+export const newBoard = () => new PictureBoard();
+
+export const Board = createContext(newBoard());
+
+export const usePicturesOn = (board: PictureBoard): Pictures =>
+  useSyncExternalStore(board.subscribe, board.state);
+
+/** A clip counts once it can be played: whether its first frame is drawn, a browser may leave until
+ * someone plays it. */
+const isThere = (element: HTMLImageElement | HTMLVideoElement) =>
+  element instanceof HTMLVideoElement
+    ? element.readyState >= HTMLMediaElement.HAVE_METADATA
+    : element.complete && element.naturalWidth > 0;
+
+/** A ref for the element that shows `picture`, which has the board say how that place stands. A
+ * mockup without its layers isn't what buyers get, so it counts as failed. `place`: null for a
+ * picture the seller needn't look at. */
+export function useOnBoard(place: string | null, { failed, plain }: Picture) {
+  const board = useContext(Board);
+  const wrong = failed || plain;
+  return useCallback(
+    (element: HTMLImageElement | HTMLVideoElement | null) => {
+      if (element === null || place === null) return;
+      const come = () => board.set(place, wrong ? "failed" : "loaded");
+      if (wrong || isThere(element)) come();
+      else board.set(place, "loading");
+      const event = element instanceof HTMLVideoElement ? "loadedmetadata" : "load";
+      element.addEventListener(event, come);
+      return () => {
+        element.removeEventListener(event, come);
+        board.set(place, null);
+      };
+    },
+    [board, place, wrong],
+  );
+}

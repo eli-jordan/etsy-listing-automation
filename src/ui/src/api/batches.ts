@@ -78,6 +78,29 @@ export const reviewQuery = (id: string) => ({
   meta: { refresh: "page" as const },
 });
 
+/** Approves a listing of the batch, or takes that back. */
+export const approveRow = (id: string, row: string, reviewed: boolean): Promise<BatchDetail> =>
+  dataOf(
+    client.PUT("/api/batches/{batch_id}/rows/{row}/reviewed", {
+      ...rowPath(id, row),
+      body: { reviewed },
+    }),
+  );
+
+/** Marks an image of a listing as wrong, or takes the mark off. */
+export const flagImage = (
+  id: string,
+  row: string,
+  image: string,
+  flagged: boolean,
+): Promise<ReviewListing> =>
+  dataOf(
+    client.PUT("/api/batches/{batch_id}/rows/{row}/flags", {
+      ...rowPath(id, row),
+      body: { image, flagged },
+    }),
+  );
+
 export function patchStaging(id: string, edit: Partial<StagingPatch>): Promise<StagingDetail> {
   return dataOf(
     client.PATCH("/api/staging/{session_id}", {

@@ -6,7 +6,9 @@ import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
 import { prefersReducedMotion } from "../../../phone/motion";
 import { called, describe } from "../images";
+import { useOnBoard } from "../pictureBoard";
 import { useSceneChecked } from "../sceneCheck";
+import { Key } from "../parts/Key";
 import { Trouble } from "../parts/Trouble";
 import { usePicture } from "../parts/usePicture";
 
@@ -14,19 +16,20 @@ const FLOATS =
   "bg-[rgb(255_254_251/94%)] [box-shadow:0_1px_3px_rgb(32_30_29/14%)] border-0 text-text";
 const PILL = `${FLOATS} inline-flex max-w-full min-h-[30px] items-center gap-[6px] rounded-pill px-[11px] py-[3px] whitespace-nowrap [font:600_var(--text-md)/1.3_var(--font-body)]`;
 const ROUND = `${FLOATS} grid size-[34px] cursor-pointer place-items-center rounded-[50%] p-0 text-[14px] hover:text-accent-600`;
-const KEY =
-  "inline-grid min-w-[18px] place-items-center rounded-[5px] bg-ink-8 px-[5px] py-[3px] [font:600_var(--text-xs)/1_var(--font-body)]";
 
 /** The image being looked at, whole. A clip plays, muted. */
 function Shown({ listing, image }: { listing: ReviewListing; image: ReviewImage }) {
   const isVideo = image.kind === "video";
   const url = galleryPicture(listing, image.entry, { size: "editor" });
   const picture = usePicture(useSceneChecked(url));
+  // What every listing has isn't what this one waits for.
+  const watch = useOnBoard(image.kind === "shared" ? null : "left", picture);
   return (
     <>
       {isVideo ? (
         <video
           key={picture.key}
+          ref={watch}
           src={picture.src}
           aria-label={describe(image)}
           autoPlay={!prefersReducedMotion()}
@@ -39,6 +42,7 @@ function Shown({ listing, image }: { listing: ReviewListing; image: ReviewImage 
       ) : (
         <img
           key={picture.key}
+          ref={watch}
           src={picture.src}
           alt={describe(image)}
           draggable={false}
@@ -98,7 +102,7 @@ export function FirstImage({
             />
             <span className="truncate group-hover:hidden group-focus-visible:hidden">{name}</span>
             <span className="hidden group-hover:inline group-focus-visible:inline">
-              Back to the first image <kbd className={KEY}>Esc</kbd>
+              Back to the first image <Key>Esc</Key>
             </span>
           </button>
         )}
