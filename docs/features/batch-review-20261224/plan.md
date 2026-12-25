@@ -1,8 +1,8 @@
 # Reviewing a batch implementation plan
 
 Written 2026-12-24 from the [spec](spec.md), the [interactions document](interactions.md) and the
-[technical design](technical-design.md). Status: PRs 0–10 are built as a stack and not merged, and wait
-for the seller to try the review. PR 11 waits for a yes to C7. This plan owns the delivery sequence:
+[technical design](technical-design.md). Status: PRs 0–10b are built as a stack and not merged, and
+wait for the seller to try the review. PR 11 waits for a yes to C7. This plan owns the delivery sequence:
 
 - **spec.md** owns what the feature does, the acceptance criteria A1–A22, the speed limits R1–R8 and
   the choices C1–C7 the seller still has to confirm;
@@ -65,6 +65,7 @@ The PRs stack in this order.
 | 9d | Finish a batch review on a phone, and open it from the batch page | standard |
 | 9e | A phone's way back from the editor, and its review tested by touch | standard |
 | 10 | The last speed check, and the guides | standard |
+| 10b | A listing without a title is reviewed in its turn | standard |
 | 11 | One word: approved | mechanical |
 
 Size: under about 1,000 changed lines per PR, not counting regenerated OpenAPI and client files,
@@ -436,6 +437,28 @@ Exit when:
 - No link in `docs/` is broken by this stack.
 - G1, G2 and G3 pass.
 
+### PR 10b — A listing without a title is reviewed in its turn
+
+Not in the plan when the stack began. A new batch has no titles, so trying PR 10 showed the review opening
+on its last screen, with every listing set aside. Nothing but PR 11 stands on it, so it can be left out.
+
+Spec: *Words*, *The main button*, *What can't go to Etsy yet*. Technical design: *State*. Meets A12 as it
+reads now.
+
+Scope:
+
+- A listing that only lacks its title or lead, or whose title is too long, is waiting. The rule stays in
+  `reviewRules.ts` (P10).
+- *Skip for now* passes it over for this visit.
+- *Write the words* in `.claude/skills/verify-etsy-listings/features/batches.md`.
+
+Exit when:
+
+- A test each: a batch without titles; one listing without a title among nine others, at the start, in the
+  middle and last; with a flag, another blocking problem or another price as well; skipped, and then
+  written, flagged or the last one; written and approved at once; and all of it on a phone.
+- G1, G2 and G3 pass, and every R row is inside its limit.
+
 ### PR 11 — One word: approved
 
 Spec: C7. Only with the seller's yes (P1). Nothing stands on it, so it can be left out.
@@ -456,7 +479,7 @@ Exit when:
 - No behaviour changes: the only edits to tests are words.
 - G1, G2, G3 and G4 pass.
 
-If PR 11 is left out, G4 runs on PR 10.
+If PR 11 is left out, G4 runs on PR 10b, or on PR 10 without it.
 
 ## Shared gates
 
