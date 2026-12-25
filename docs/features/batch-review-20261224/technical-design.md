@@ -78,9 +78,14 @@ listing template's current document isn't read.
 
 | Part | Fields compared | Name | About |
 |---|---|---|---|
-| garment | `garment_profile` | the blank's brand and model (`str(profile.blueprint)`), or the profile's own name when it can't be read or both would read the same | |
-| description | `etsy.description.ref`, `etsy.description.text` | the ref's file name, *Own text*, or *Lead only* with neither | |
-| pricing | `pricing_plan`, `prices`, `price_overrides` | the plan's name without a `-<garment profile>` at its end, or *Own prices* | lowest and highest from `pricing_summary` and `price_overrides` |
+| garment | `garment_profile` | the blank's brand and model (`str(profile.blueprint)`), or the profile's own name when it can't be read | |
+| description | `etsy.description.ref`, `etsy.description.text` | the ref's file name, *Own text* (*Batch's text* in the listing template), or *Lead only* with neither | |
+| pricing | `pricing_plan`, `prices`, `price_overrides` | the plan's name without a `-<garment profile>` at its end, or *Own prices* (*Batch's prices*) | lowest and highest from `pricing_summary` and `price_overrides` |
+
+A part that differs never has the batch's name, so *Use* and *Keep* can't read the same. A garment then
+goes by its profile's own name, and a description by its file. A price goes by its plan's whole file name
+when the plan is another. With the same plan it is *Colour prices*, *Own prices*, or *Plan prices only*
+when it is the batch that adds to the plan.
 
 Compare validated models, not raw YAML, so a missing key and its default are the same. The lead isn't
 part of the description's comparison.
@@ -319,7 +324,7 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
 - What only this visit knows: the image at the left, zoom, what was seen on a phone, a flag just
   taken off, and the last approval for *Undo*.
 
-**What covers the page** (the whole batch, the large view) is one state in the layout, for the listing it was
+**What covers the page** (the whole batch, the large view, the tags) is one state in the layout, for the listing it was
 opened on, so another listing uncovers the page. The page gives up its keys meanwhile and the main button
 waits 450 ms again after it. The large view (`parts/LargeView.tsx`) has keys of its own and is given its
 listing and image, so the last screen can open it too. A video plays there and is a still at the left
@@ -342,7 +347,7 @@ query of its own next to it in `phone/usePhone.ts`.
 ### Existing parts it uses
 
 `useModal` for the large view and the whole batch, `PhoneSheet` for the phone's sheets, `sheetHistory.ts` so Back closes
-them, `useMenuDismiss` for the tags panel, `Chip`, `Tip`, `ErrorText`,
+them, `Chip`, `Tip`, `ErrorText`,
 `LoadingLine`, `MutedClip`, `BatchRunStatus`, `startRun`. Look in `components/ui/` before making a part.
 
 ## Edit, and back

@@ -33,6 +33,7 @@ from etsy_listings.core.batches.reviewing import (
     description_name,
     flagged_images,
     image_kinds,
+    name_apart,
     offers_batch,
     price_range,
     pricing_name,
@@ -228,12 +229,18 @@ class _Reading:
         choices = self._choices(listing, view.resolved_prices)
         states = setup_states(listing, self._template, row.setup)
         same_garment = states["garment"] == "same"
-        if not same_garment and choices["garment"] == self.setup["garment"]:
-            choices["garment"] = Choice(listing.garment_profile)
+
+        def name(part: SetupPart) -> str:
+            batchs = self.setup[part].name
+            if states[part] == "same":
+                return batchs
+            own = choices[part].name
+            return own if own != batchs else name_apart(part, listing, self._template)
+
         return [
             SetupLine(
                 part=part,
-                name=choices[part].name,
+                name=name(part),
                 about=choices[part].about,
                 state=states[part],
                 offer_batch=offers_batch(part, same_garment=same_garment),

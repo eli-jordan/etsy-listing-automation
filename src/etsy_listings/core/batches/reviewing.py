@@ -171,15 +171,38 @@ def words(name: str) -> str:
 def description_name(description: DescriptionConfig | TemplateDescriptionConfig) -> str:
     if description.ref is not None:
         return words(PurePosixPath(description.ref).stem)
-    return "Lead only" if description.text is None else "Own text"
+    if description.text is None:
+        return "Lead only"
+    return "Own text" if isinstance(description, DescriptionConfig) else "Batch's text"
 
 
 def pricing_name(source: Listing | ListingTemplate) -> str:
     """A plan is often saved as ``<plan>-<garment profile>``, whose end the garment says already."""
     if source.pricing_plan is None:
-        return "Own prices"
+        return "Own prices" if isinstance(source, Listing) else "Batch's prices"
     stem = PurePosixPath(source.pricing_plan).stem
     return words(stem.removesuffix(f"-{source.garment_profile}"))
+
+
+def name_apart(part: SetupPart, listing: Listing, template: ListingTemplate) -> str:
+    """Another name for ``part`` of ``listing``, which isn't its batch's and reads like it: what
+    the listing has of its own, or else its file."""
+    if part == "garment":
+        return listing.garment_profile
+    if part == "pricing":
+        return _pricing_apart(listing, template)
+    description = listing.etsy.description
+    return description.ref or description_name(description)
+
+
+def _pricing_apart(listing: Listing, template: ListingTemplate) -> str:
+    plan = listing.pricing_plan
+    if plan is not None and plan != template.pricing_plan:
+        whole = words(PurePosixPath(plan).stem)
+        return plan if whole == pricing_name(template) else whole
+    if not listing.price_overrides:
+        return "Own prices" if listing.prices else "Plan prices only"
+    return "Colour prices" if listing.prices == template.prices else "Own prices"
 
 
 _SYMBOLS = {"USD": "$", "GBP": "\N{POUND SIGN}", "EUR": "\N{EURO SIGN}"}

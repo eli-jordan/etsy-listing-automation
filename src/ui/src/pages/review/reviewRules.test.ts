@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ReviewListing, ReviewSetupLine } from "../../api/batches";
 import { reviewListing, setupWith } from "../../test/review";
 import {
+  addTags,
   answersOf,
   besideOf,
   buttonOf,
@@ -139,6 +140,39 @@ describe("a listing with other words", () => {
   });
 });
 
+describe("tags being added", () => {
+  const add = (text: string, tags = ["moth shirt"]) => addTags(tags, text);
+
+  it("are taken one by one between commas, without the room around them", () => {
+    expect(add(" moon tee ,, witchy gift,")).toEqual({
+      tags: ["moth shirt", "moon tee", "witchy gift"],
+      left: "",
+      why: null,
+    });
+    expect(add("  ")).toEqual({ tags: ["moth shirt"], left: "", why: null });
+  });
+
+  it.each<[text: string, why: string, tags?: string[], left?: string]>([
+    ["Moth Shirt", '"Moth Shirt" is already there.'],
+    ["moon, moon", '"moon" is already there.', ["moth shirt", "moon"], "moon"],
+    ["a tag of 21 characters", "Etsy allows 20 characters in a tag."],
+    [`ok, ${"🌙".repeat(21)}, fine`, "Etsy allows 20 characters in a tag.", ["moth shirt", "ok"]],
+  ])("stay in the field from the first Etsy wouldn't take: %s", (text, why, tags, left) => {
+    const added = add(text);
+    expect(added.why).toBe(why);
+    expect(added.tags).toEqual(tags ?? ["moth shirt"]);
+    expect(added.left).toBe(left ?? text.replace("ok, ", ""));
+  });
+
+  it("are thirteen at most", () => {
+    const twelve = Array.from({ length: 12 }, (_, at) => `tag ${at}`);
+    const added = add("one, two", twelve);
+    expect(added.tags).toHaveLength(13);
+    expect(added).toMatchObject({ left: "two", why: "Etsy allows 13 tags." });
+    expect(add("🌙".repeat(20), twelve).why).toBeNull();
+  });
+});
+
 describe("the question about a part of the setup", () => {
   const BATCHS = { name: "Standard tee", about: "$24.99 to $30.99" };
   const [garment, , pricing] = setupWith({
@@ -238,21 +272,37 @@ describe("a listing's mark in the batch", () => {
 });
 
 describe("what a batch still needs of the seller", () => {
-  it("counts each kind, a flagged listing with a question under both", () => {
-    const listings = [
-      reviewListing("a", FLAGGED),
-      reviewListing("b", { ...FLAGGED, ...ASKS }),
-      reviewListing("c", { setup: setupWith({ garment: { state: "open" } }) }),
-      reviewListing("d", BLOCKED),
-      reviewListing("e", { ...ASKS, ...APPROVED }),
-      reviewListing("f"),
-    ];
-    expect(needsOf(listings)).toBe(
-      "2 flagged, 1 garment to check, 1 price to check, 1 can't go to Etsy",
-    );
+  const FERN = { setup: setupWith({ garment: { state: "open" } }) };
+  const needs = (...over: Partial<ReviewListing>[]) =>
+    needsOf(over.map((each, at) => reviewListing(`listing-${at}`, each)));
+
+  it("is said in full while there is one kind", () => {
+    expect(needs(ASKS, {})).toEqual({ short: "1 price to check", all: "1 price to check" });
+    expect(needs(ASKS, ASKS).short).toBe("2 prices to check");
+    expect(needs(BLOCKED).short).toBe("1 can't go to Etsy");
+  });
+
+  it.each([
+    [[FLAGGED, ASKS], "1 flagged, 1 to check", "1 flagged, 1 price to check"],
+    [[ASKS, BLOCKED], "1 to check, 1 not ready", "1 price to check, 1 can't go to Etsy"],
+    [[FLAGGED, BLOCKED], "1 flagged, 1 not ready", "1 flagged, 1 can't go to Etsy"],
+    [[FERN, ASKS], "2 to check", "1 garment to check, 1 price to check"],
+    [[{ ...FLAGGED, ...ASKS }], "1 flagged, 1 to check", "1 flagged, 1 price to check"],
+  ])("%#: is shorter for two kinds", (over, short, all) => {
+    expect(needs(...over)).toEqual({ short, all });
+  });
+
+  it("is how many listings need the seller once there is more to say", () => {
+    expect(
+      needs({ ...FLAGGED, ...ASKS }, FLAGGED, FERN, BLOCKED, { ...ASKS, ...APPROVED }),
+    ).toEqual({
+      short: "4 need a look",
+      all: "2 flagged, 1 garment to check, 1 price to check, 1 can't go to Etsy",
+    });
+    expect(needs({ ...FLAGGED, ...ASKS, ...BLOCKED }).short).toBe("1 needs a look");
   });
 
   it("is nothing while listings only wait to be looked at", () => {
-    expect(needsOf([reviewListing("a"), reviewListing("b", APPROVED)])).toBe("");
+    expect(needs({}, APPROVED)).toEqual({ short: "", all: "" });
   });
 });

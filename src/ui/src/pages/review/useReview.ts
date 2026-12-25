@@ -23,7 +23,7 @@ const UNDO_MS = 8_000;
 /** What a write makes of its listing. */
 type Change = (listing: ReviewListing) => ReviewListing;
 
-export type Deed = "approve" | "unapprove" | "flag" | "unflag" | SetupChoice;
+export type Deed = "approve" | "unapprove" | "flag" | "unflag" | "tag" | "untag" | SetupChoice;
 
 interface Write {
   row: string;
@@ -41,6 +41,8 @@ export interface Refusal {
   /** The listing's. */
   name: string;
   deed: Deed;
+  /** What the deed was about, such as the tag. */
+  of: string;
   why: string;
 }
 
@@ -93,7 +95,7 @@ const isDeed = (deeds: readonly Write["deed"][]) => (write: Mutation) =>
   deeds.includes((write.state.variables as Write).deed);
 
 /** What changes the listing itself, which an approval goes by. */
-const CHANGES: Deed[] = ["batch", "listing", "ask"];
+const CHANGES: Deed[] = ["batch", "listing", "ask", "tag", "untag"];
 
 /** The server names the field first, for a program to read. */
 export const reasonOf = (failure: unknown) =>
@@ -161,14 +163,14 @@ export function useReview(id: string, served: BatchReview) {
   }, [last]);
 
   const write = useCallback(
-    ({ row, name }: ReviewListing, deed: Deed, expected: Change, send: Write["send"]) => {
+    ({ row, name }: ReviewListing, deed: Deed, expected: Change, send: Write["send"], of = "") => {
       const forget = (all: Refusal[]) => all.filter((refusal) => refusal.row !== row);
       setRefusals(forget);
       run(id, { row, deed, expected, send }).catch((failure: unknown) => {
         // A later press on the listing has taken this one's place.
         if (!writesOut(id, row).every(isDeed(["words"]))) return;
         const why = reasonOf(failure);
-        setRefusals((all) => [...forget(all), { row, name, deed, why }]);
+        setRefusals((all) => [...forget(all), { row, name, deed, of, why }]);
       });
     },
     [id],
@@ -214,6 +216,25 @@ export function useReview(id: string, served: BatchReview) {
     },
     [id, write, served.setup, had],
   );
+  const tag = useCallback(
+    (listing: ReviewListing, tags: string[]) => {
+      const added = tags.filter((each) => !listing.tags.includes(each));
+      const taken = listing.tags.filter((each) => !tags.includes(each));
+      const send = async () => {
+        const answer = await writeWords(id, listing.row, { tags });
+        return () => answer;
+      };
+      const of = (added.length > 0 ? added : taken).map((each) => `"${each}"`).join(", ");
+      write(
+        listing,
+        added.length > 0 ? "tag" : "untag",
+        (now) => withWords(now, { tags }),
+        send,
+        of,
+      );
+    },
+    [id, write],
+  );
   const saveWords = useCallback(
     ({ row }: ReviewListing, words: Partial<Record<Field, string>>) =>
       run(id, {
@@ -237,6 +258,8 @@ export function useReview(id: string, served: BatchReview) {
     flag,
     /** Answers the question about a part, or has it asked again. */
     settle,
+    /** Gives a listing these tags. */
+    tag,
     /** Saves a title, a lead or both. Rejects when the server refuses them. */
     saveWords,
     /** Whether a part was settled by the seller, and so can be asked about again. */

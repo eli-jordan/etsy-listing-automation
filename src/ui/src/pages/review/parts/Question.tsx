@@ -5,7 +5,7 @@ import { type Answer, answersOf, PART } from "../reviewRules";
 import { Key } from "./Key";
 
 const ANSWER =
-  "flex min-h-[44px] min-w-0 cursor-pointer items-center gap-[12px] rounded-[8px] border-0 py-[3px] pr-[10px] pl-[14px] text-left text-ink-muted no-underline [background:var(--color-neutral-100)] [box-shadow:var(--shadow-sm)] [font:400_var(--text-sm)/1.3_var(--font-body)] hover:[box-shadow:0_0_0_2px_var(--color-accent)] max-[1360px]:gap-[9px] max-[1360px]:pr-[8px] max-[1360px]:pl-[10px] max-[1360px]:[font-size:var(--text-xs)]";
+  "flex min-h-[44px] min-w-0 cursor-pointer items-center gap-[12px] rounded-[8px] border-0 py-[3px] pr-[10px] pl-[14px] text-left text-ink-muted no-underline [background:var(--color-neutral-100)] [box-shadow:var(--shadow-sm)] [font:400_var(--text-sm)/1.3_var(--font-body)] hover:[box-shadow:0_0_0_2px_var(--color-accent)] max-[1360px]:gap-[7px] max-[1360px]:pr-[8px] max-[1360px]:pl-[10px] max-[1360px]:[font-size:var(--text-xs)]";
 
 const nameOf = ({ words, about }: Answer) => (about === null ? words : `${words}, ${about}`);
 
@@ -58,7 +58,10 @@ export function Question({
         const inside = (
           <>
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-md font-semibold text-text max-[1360px]:text-sm">
+              {/* Without a price under it, a long name has the second line. */}
+              <b
+                className={`text-md font-semibold text-text max-[1360px]:text-sm ${answer.about === null ? "line-clamp-2 whitespace-normal" : "block truncate"}`}
+              >
                 {answer.words}
               </b>
               {answer.about}

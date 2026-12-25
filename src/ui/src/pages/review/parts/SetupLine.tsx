@@ -63,10 +63,10 @@ function Part({ line }: { line: ReviewSetupLine }) {
 }
 
 const OPEN =
-  "-mx-[4px] rounded-pill px-[8px] font-bold text-warning-ink bg-[color-mix(in_srgb,var(--color-warning)_22%,var(--color-neutral-100))]";
+  "-mx-[4px] rounded-pill px-[8px] max-[1360px]:px-[7px] font-bold text-warning-ink bg-[color-mix(in_srgb,var(--color-warning)_22%,var(--color-neutral-100))]";
 /** Open, it has the look of its place. */
 const PRESSED =
-  "flex min-w-0 cursor-pointer items-center gap-[6px] rounded-pill border-0 py-0 text-[length:inherit] leading-[inherit] font-[inherit]";
+  "flex min-w-0 cursor-pointer items-center gap-[6px] rounded-pill border-0 py-0 text-[length:inherit] leading-[inherit] font-[inherit] [font-weight:inherit] max-[1360px]:gap-[5px]";
 /** As wide as its words alone, so what is beside it stays where it is. */
 const AGAIN = `${PRESSED} -mx-[8px] bg-transparent px-[8px] text-[color:inherit] hover:[background:var(--color-neutral-200)]`;
 
@@ -94,7 +94,7 @@ export function SetupLine({
   return (
     <ul
       aria-label="Made with"
-      className="m-0 mt-[2px] flex h-[1.4em] list-none items-center gap-[14px] p-0 text-md leading-[1.4] whitespace-nowrap max-[1360px]:gap-[11px] max-[1360px]:text-sm"
+      className="m-0 mt-[2px] flex h-[1.4em] list-none items-center gap-[14px] p-0 text-md leading-[1.4] whitespace-nowrap max-[1360px]:gap-[8px] max-[1360px]:text-sm"
     >
       {setup.map((line) => {
         const press = pressOf(line);
@@ -102,7 +102,7 @@ export function SetupLine({
           <li
             key={line.part}
             title={PART[line.part]}
-            className={`flex items-center gap-[6px] ${line.part === "pricing" ? "flex-none" : "min-w-0"} ${line.state === "open" ? OPEN : ""}`}
+            className={`flex items-center gap-[6px] max-[1360px]:gap-[5px] ${line.part === "pricing" ? "flex-none" : "min-w-0"} ${line.state === "open" ? OPEN : ""}`}
           >
             {press ? (
               <button type="button" {...press}>

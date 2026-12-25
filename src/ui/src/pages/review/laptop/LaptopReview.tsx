@@ -20,6 +20,7 @@ import { Decision } from "./Decision";
 import { FirstImage } from "./FirstImage";
 import { Header } from "./Header";
 import { ImageWall } from "./ImageWall";
+import { TagsButton } from "./TagsButton";
 
 /** A big monitor is further away. */
 const FAR =
@@ -148,7 +149,7 @@ export function LaptopReview({
   const { review } = reviewing;
   const { listings } = review;
   const [board] = useState(newBoard);
-  const [cover, setCover] = useState<{ row: string; is: "batch" | "large" } | null>(null);
+  const [cover, setCover] = useState<{ row: string; is: "batch" | "large" | "tags" } | null>(null);
   /** How often a press needed the question about the setup answered first. */
   const [pointed, setPointed] = useState(0);
   const point = () => setPointed((times) => times + 1);
@@ -182,7 +183,11 @@ export function LaptopReview({
     },
     [onGo, uncover],
   );
-  const covering: Record<"batch" | "large", Keys> = { batch: { "?": uncover }, large: {} };
+  const covering: Record<"batch" | "large" | "tags", Keys> = {
+    batch: { "?": uncover },
+    large: {},
+    tags: {},
+  };
   useKeys(
     open
       ? covering[open]
@@ -260,6 +265,12 @@ export function LaptopReview({
               onFlag={flag}
             />
             <footer className="sticky bottom-0 flex items-center gap-[16px] bg-bg text-md whitespace-nowrap max-[1360px]:gap-[12px]">
+              <TagsButton
+                tags={listing.tags}
+                open={open === "tags"}
+                onOpen={(on) => setCover(on ? { row: listing.row, is: "tags" } : null)}
+                onChange={(tags) => reviewing.tag(listing, tags)}
+              />
               <Link
                 to={editorUrl(review.id, listing)}
                 title="Open this listing in the full editor"

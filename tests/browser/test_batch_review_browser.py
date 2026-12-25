@@ -46,12 +46,20 @@ SCROLLS = """() => [...document.querySelectorAll('main, main *')].filter(el => {
     || (/auto|scroll/.test(overflowX) && el.scrollWidth > el.clientWidth);
 }).map(el => el.getAttribute('aria-label') ?? el.className)"""
 
-CUT = """() => [...document.querySelectorAll('main header li span')]
-  .filter(el => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth)
-  .map(el => el.textContent)"""
+CUT = """() => [...document.querySelectorAll('main header li .truncate')].filter(el => {
+  // Half a pixel too little is an ellipsis too, and scrollWidth is in whole ones.
+  const whole = el.parentElement.appendChild(el.cloneNode(true));
+  whole.style.cssText = 'position: absolute; width: max-content';
+  const needs = whole.getBoundingClientRect().width;
+  whole.remove();
+  return needs > el.getBoundingClientRect().width + 0.05;
+}).map(el => el.textContent)"""
+
+IS_CUT = "el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1"
 
 TRUNCATED = """group => [...group.querySelectorAll('b')]
-  .filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent)"""
+  .filter(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1)
+  .map(el => el.textContent)"""
 
 
 @pytest.fixture
@@ -113,7 +121,7 @@ def test_every_listing_fits_the_window_and_nothing_moves_between_them(
 
     def end_of_the_foot() -> list[float]:
         """The main button, or the wider question that stands in its place."""
-        box = _box(page.locator("main footer > div > :last-child"))
+        box = _box(page.locator("main footer > div:last-child > :last-child"))
         return [box["x"] + box["width"], box["y"], box["height"]]
 
     _on(page, batch.rows[0].name)
@@ -391,7 +399,7 @@ def _listing(workspace_root: Path, name: str) -> dict[str, Any]:
 
 
 def _in_the_file(page: Page, workspace_root: Path, name: str, expected: dict[str, object]) -> None:
-    """Its price, title, lead and own text, once the write has got there."""
+    """Its price and its words, once the write has got there."""
     for _ in range(50):
         listing = _listing(workspace_root, name)
         words = {**listing["etsy"]["description"], **listing["etsy"]}
@@ -510,6 +518,54 @@ def test_the_question_and_the_note_over_it_are_whole(
     assert note["y"] + note["height"] <= asked["y"]
     assert question.evaluate(TRUNCATED) == []
     assert page.evaluate(CUT) == []
+
+    # And so is what was kept: in the setup line, and beside its Undo.
+    for part in ("description", "price"):
+        _looked_at(page)
+        page.keyboard.press("2")
+        expect(page.get_by_role("group", name=f"Which {part}?")).to_have_count(0)
+    kept = page.locator("main footer").get_by_text("Launch sale kept")
+    expect(kept).to_be_visible()
+    assert kept.evaluate(IS_CUT) is False
+    assert page.evaluate(CUT) == []
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (1440, 900)])
+def test_a_price_that_costs_the_same_and_what_waits_are_told_apart(
+    page: Page, undecided: Batch, review: str, workspace_root: Path, size: tuple[int, int]
+) -> None:
+    own, flagged = undecided.rows[1], undecided.rows[2]
+    _edit(workspace_root, own.name, {"price_overrides": {"crimson": {"S": "25.99 USD"}}})
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    page.goto(f"{review}/{own.id}")
+    _on(page, own.name)
+    question = page.get_by_role("group", name="Which price?")
+    prices = "$24.99 to $29.99"
+    names = [f"Use Standard tee, {prices}", f"Keep Colour prices, {prices}"]
+    for name in names:
+        expect(question.get_by_role("button", name=name, exact=True)).to_be_visible()
+    assert question.evaluate(TRUNCATED) == []
+    assert page.evaluate(CUT) == []
+
+    count = page.get_by_role("button", name="approved", expanded=False)
+    before = _box(count), _box(_strip(page))
+
+    def waits(words: str) -> None:
+        says = count.get_by_text(words, exact=True)
+        expect(says).to_be_visible()
+        assert says.evaluate(IS_CUT) is False
+        assert (_box(count), _box(_strip(page))) == before
+
+    waits("1 price to check")
+    page.goto(f"{review}/{flagged.id}")
+    _on(page, flagged.name)
+    page.keyboard.press("f")
+    waits("1 flagged, 1 to check")
+    _edit(workspace_root, undecided.rows[3].name, {"etsy": {"title": ""}})
+    page.reload()
+    waits("3 need a look")
+    page.keyboard.press("f")
+    waits("1 to check, 1 not ready")
 
 
 def _field(page: Page, name: str) -> Locator:
@@ -698,6 +754,47 @@ def test_a_refresh_leaves_the_cursor_and_what_is_typed(
     expect(title).to_be_focused()
     expect(title).to_have_value("Half a thought")
     assert title.evaluate("it => [it.selectionStart, it.selectionEnd]") == [4, 6]
+
+
+def test_tags_are_taken_out_and_added(
+    page: Page, undecided: Batch, review: str, workspace_root: Path
+) -> None:
+    name = undecided.rows[0].name
+    before = _listing(workspace_root, name)["etsy"]["tags"]
+    page.goto(review)
+    _on(page, name)
+    _looked_at(page)
+    page.get_by_role("button", name=f"{len(before)} tags").click()
+    panel = page.get_by_role("dialog", name="Tags")
+    expect(panel).to_contain_text("13 of 13. Take one out to add another.")
+    foot = _box(page.locator("main footer"))
+    assert _box(panel)["y"] + _box(panel)["height"] == pytest.approx(foot["y"], abs=1)
+
+    # By keyboard, which goes on from tag to tag.
+    first = panel.get_by_role("button", name=f"Remove {before[0]}", exact=True)
+    first.focus()
+    page.keyboard.press("Enter")
+    second = panel.get_by_role("button", name=f"Remove {before[1]}", exact=True)
+    expect(second).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(second).to_have_count(0)
+    field = panel.get_by_role("textbox", name="Add a tag")
+    field.fill(before[2].upper())
+    page.keyboard.press("Enter")
+    expect(panel.get_by_role("alert")).to_contain_text("is already there")
+    field.fill("moon gift")
+    page.keyboard.press("Enter")
+    expect(field).to_have_value("")
+    field.fill("left in the field")
+    # The press beside the panel adds that, closes it, and approves nothing.
+    page.get_by_role("button", name="Approve and next").click()
+    expect(panel).to_have_count(0)
+    _on(page, name)
+    expect(page.get_by_role("button", name="13 tags")).to_be_visible()
+    _in_the_file(
+        page, workspace_root, name, {"tags": [*before[2:], "moon gift", "left in the field"]}
+    )
+    assert _decided(page, review) == {}
 
 
 GREY, BLUE = (150, 150, 150), (30, 60, 220)

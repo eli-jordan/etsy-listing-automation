@@ -80,9 +80,12 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 - **Marks on the strip.** Approved has a tick, flagged a flag, an open setup question a coin for price
   and a warning sign otherwise. A listing that can't go to Etsy has the warning sign too. Pointing at
   one shows the listing's name and what the mark means.
-- **Count.** *3 of 10 approved*, and under it what is waiting for the seller: *1 flagged, 1 price to
-  check*. Pressing it opens the whole batch with names, and on a laptop the list of keys. Choosing a
-  listing there closes it.
+- **Count.** *3 of 10 approved*, and under it what is waiting for the seller, in the width there is.
+  One kind is said in full: *1 price to check*, *1 can't go to Etsy*. Two kinds are shorter: *1 flagged,
+  1 to check*, or *1 to check, 1 not ready*, where *to check* is any setup question. When some are
+  flagged, some have a question and some aren't ready, it is how many listings need the seller: *4 need a
+  look*. Pointing at it shows the full list. Pressing the count opens the whole batch with names, and on
+  a laptop the list of keys. Choosing a listing there closes it.
 - **Setup line.** Garment, description, price, in that order, because the price is the longest and may
   change under the seller's eyes. A tick is the batch's. Amber with a warning sign is a part that
   differs, and pressing it makes the question in the button's place blink once. A pin is a part the
@@ -146,7 +149,10 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 - A pasted line break becomes a space. The lead has a spelling check and the title doesn't.
 - An empty title or lead shows *Write a title* or *Write the lead* in its place, in amber.
 - Tags open in a small panel over the page's foot. × takes one out. The field to add one is there
-  while there are fewer than 13. Enter adds, and a tag that is too long or already there says so.
+  while there are fewer than 13. Enter adds, several between commas too, and a tag that is too long or
+  already there says so and stays in the field.
+- Esc or a press beside the panel closes it. The press adds what is still in the field, and does
+  nothing else on the main button. A tag the server refuses is named beside the button.
 
 ## The main button and what stands beside it
 
