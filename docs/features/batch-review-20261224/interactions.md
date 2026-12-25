@@ -160,6 +160,9 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 ## The main button and what stands beside it
 
 - It keeps its place and width. The words change and the box doesn't.
+- When it asks for words, as *Write a title first* does, it has the outline of *Next* and a pencil before
+  its words. The mockup doesn't have this state. The main button is pale only while it can't be
+  pressed.
 - A question takes its place with two answers, each with the name and the price range under it, and
   the keys 1 and 2: *Use Standard tee, $24.99 to $30.99*, and *Keep Launch sale, $19.99 to $25.99*.
   Where the batch's can't be put on it, as for garment, the first is *Keep* and the second *Full

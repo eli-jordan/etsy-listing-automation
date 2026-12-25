@@ -1,8 +1,8 @@
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import type { ReviewListing } from "../../../api/batches";
 import type { useEditorLinks } from "../editorUrls";
 import { LOOK, NEXT } from "../parts/buttons";
+import { MainWords } from "../parts/MainWords";
 import { Failed } from "../parts/Note";
 import { Question } from "../parts/Question";
 import type { Button } from "../reviewRules";
@@ -24,8 +24,7 @@ function MainButton({ button, onPress }: { button: Button; onPress: () => void }
       aria-disabled={button.does === null || undefined}
       className={`${MAIN} ${LOOK[does]}`}
     >
-      {does === "approve" && <CheckIcon weight="bold" className="flex-none" aria-hidden="true" />}
-      {button.words}
+      <MainWords does={does} words={button.words} />
     </button>
   );
 }

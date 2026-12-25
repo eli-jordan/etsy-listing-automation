@@ -1,8 +1,8 @@
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import type { ReviewListing } from "../../../api/batches";
 import type { useEditorLinks } from "../editorUrls";
 import { LOOK } from "../parts/buttons";
 import { Key } from "../parts/Key";
+import { MainWords } from "../parts/MainWords";
 import { Note } from "../parts/Note";
 import { Question } from "../parts/Question";
 import { answersOf, type Button } from "../reviewRules";
@@ -23,8 +23,7 @@ function MainButton({ button, onPress }: { button: Button; onPress: () => void }
       aria-disabled={button.does === null || undefined}
       className={`btn ${BOX} gap-[9px] text-[16px] whitespace-nowrap ${LOOK[does]}`}
     >
-      {approves && <CheckIcon weight="bold" className="flex-none" aria-hidden="true" />}
-      {button.words}
+      <MainWords does={does} words={button.words} />
       {does !== "write" && (
         <Key
           className={`min-w-[21px] px-[6px] py-[4px] ${approves ? "bg-[rgb(255_255_255/20%)]" : "bg-ink-8"}`}
