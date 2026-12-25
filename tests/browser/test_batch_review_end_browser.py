@@ -13,7 +13,7 @@ from playwright.sync_api import Locator, Page, Request, expect
 from etsy_listings.core.batches import Batch
 
 from tests.support.batch_review import seed_review_batch
-from tests.support.batch_review_page import decided, looked_at
+from tests.support.batch_review_page import decided, has_decided, looked_at, named, on_listing
 from tests.support.browser import drag, eventually, slide_to_adjust_position
 from tests.support.builders import edit_listing, offline_context
 
@@ -53,10 +53,6 @@ def starts(page: Page) -> list[Any]:
     return asked
 
 
-def _named(name: str) -> str:
-    return name.replace("-", " ").title()
-
-
 def _button(page: Page, name: str | re.Pattern[str]) -> Locator:
     return page.get_by_role("button", name=name, exact=True)
 
@@ -88,14 +84,14 @@ def test_a_batch_goes_from_its_page_through_the_review_to_the_deploy_page(
     page.goto(batch_page)
     page.get_by_role("link", name="Review 7 listings").click()
     for row in batch.rows[3:ASKS]:
-        page.wait_for_url(f"**/review/{row.id}")
+        on_listing(page, row.name)
         looked_at(page)
         if row is held:
             for name in (CAFE, TILES):
                 page.get_by_role("button", name=re.compile(f"^Look at {name}")).click()
                 page.keyboard.press("f")
         page.keyboard.press("Enter")
-    page.wait_for_url(f"**/review/{asks.id}")
+    on_listing(page, asks.name)
     looked_at(page)
     page.keyboard.press("2")
     page.wait_for_timeout(500)
@@ -103,7 +99,7 @@ def test_a_batch_goes_from_its_page_through_the_review_to_the_deploy_page(
 
     page.wait_for_url("**/review/end")
     _heading(page, "9 approved, 1 listing flagged")
-    card = page.get_by_role("article", name=_named(held.name))
+    card = page.get_by_role("article", name=named(held.name))
     edited = card.get_by_role("group", name=re.compile(CAFE))
     before = edited.get_by_role("img").get_attribute("src")
     page.wait_for_timeout(500)
@@ -129,7 +125,7 @@ def test_a_batch_goes_from_its_page_through_the_review_to_the_deploy_page(
     page.wait_for_timeout(300)
     assert starts == []
     approved = {row.name: "approved" for row in batch.rows}
-    eventually(page, lambda: decided(page, f"{batch_page}/review") == approved, "the approvals")
+    has_decided(page, f"{batch_page}/review", approved)
     page.wait_for_timeout(1000)
     send.dblclick()
     page.wait_for_url("**/listings/deploy/*")
@@ -199,8 +195,9 @@ def test_every_card_can_be_reached_and_the_screen_holds_still(
     cards.last.get_by_role("link", name="See the listing").scroll_into_view_if_needed()
     expect(page.locator("div[data-more]")).to_have_count(0)
     # The clip a card shows is a still, and plays only once it is large.
-    clip = page.get_by_role("article", name=_named(batch.rows[HELD].name))
+    clip = page.get_by_role("article", name=named(batch.rows[HELD].name))
     clip.locator("canvas").wait_for()
+    looked_at(page)
     clip.get_by_role("button", name="Clip, larger").click()
     expect(page.get_by_role("dialog").locator("video")).to_have_count(1)
     page.keyboard.press("Escape")
@@ -229,6 +226,8 @@ def test_a_flag_is_taken_off_and_put_back_at_once_and_a_reload_keeps_what_was_do
     page.wait_for_timeout(500)
     _button(page, "Remove flag").click()
     page.get_by_text("Flag removed").wait_for()
+    others = {row.name: "approved" for row in batch.rows if row is not held}
+    has_decided(page, review, others)
     page.reload()
     expect(page.get_by_text("Nothing flagged")).to_be_visible()
     _heading(page, "9 approved, 1 to approve")
@@ -260,7 +259,7 @@ def test_tab_goes_through_a_card_from_its_top_to_its_bottom(
     image = {"image": "woman-at-a-cafe", "flagged": True}
     _write(page, batch_page, asks.id, "flags", image)
     page.goto(f"{batch_page}/review/end")
-    card = page.get_by_role("article", name=_named(asks.name))
+    card = page.get_by_role("article", name=named(asks.name))
     card.get_by_role("button", name="Remove flag").wait_for()
     looked_at(page)
     card.get_by_role("button", name="Remove flag").press("Space")
