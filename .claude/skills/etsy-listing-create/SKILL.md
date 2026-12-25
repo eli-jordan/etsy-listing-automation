@@ -131,3 +131,5 @@ Done when `setup.py check <names>` shows every listing with 13 tags, a title, no
 ## 7. Report
 
 Finish with one row per listing: colours, hero, any print moves, title, and the path to its `sheet.jpg`. Then list what the seller should look at first: brief fixes, tags kept without data, leftover mockup notes, and anything uncertain. Say that the listings are local drafts, and that `plan` and `apply` remain the seller's to run.
+
+End the report with the address of the batch's review, where the seller looks at each listing, approves it and sends the approved ones on. `create` printed it as `review`: `<url>/batches/<batch id>/review`, for example `http://127.0.0.1:8000/batches/3f2a…/review`. Give one for each batch you made.

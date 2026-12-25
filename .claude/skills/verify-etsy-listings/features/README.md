@@ -102,7 +102,7 @@ Shell, listings and the listing editor:
 Deploy, batches and templates:
 
 - [Plan and deploy](./deploy.md): single-listing and batch deploy, the issues banner and the deleted-on-Etsy remedies.
-- [Batches](./batches.md): new batch, staging and the batch summary.
+- [Batches](./batches.md): new batch, staging, the batch summary, and the review from listing to listing on a laptop and a phone.
 - [Listing Templates](./listing-templates.md): the library, the editor, clone, delete and start batch.
 - [Mockup Templates](./mockup-templates.md): the calibrator, kind picker, labels, rename and the Marigold editor and Prepare.
 - [Graphic components](./graphic-components.md): the components library, the component editor, using a component on an image, and delete.
