@@ -4,6 +4,7 @@ next, at an address of its own."""
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from functools import partial
 from io import BytesIO
 from pathlib import Path
@@ -16,7 +17,7 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import Dialog, Locator, Page, Route, expect
 
 from etsy_listings.core.application.listing_edits import edit_listing
-from etsy_listings.core.batches import Batch, BatchStore
+from etsy_listings.core.batches import Batch, BatchRow, BatchStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batch_review import (
@@ -735,14 +736,18 @@ def test_the_browsers_back_saves_first(
     _in_the_file(page, workspace_root, undecided.rows[0].name, {"title": "Better Shirt"})
 
 
+def _without_a_title(workspace_root: Path, rows: Iterable[BatchRow]) -> None:
+    for row in rows:
+        etsy = _listing(workspace_root, row.name)["etsy"]
+        _edit(workspace_root, row.name, {"etsy": {**etsy, "title": ""}})
+
+
 def test_a_listing_without_a_title_is_written_and_approved(
     page: Page, undecided: Batch, review: str, workspace_root: Path
 ) -> None:
     first, second = undecided.rows[:2]
-    for row in (first, second):
-        etsy = _listing(workspace_root, row.name)["etsy"]
-        _edit(workspace_root, row.name, {"etsy": {**etsy, "title": ""}})
-    page.goto(f"{review}/{first.id}")
+    _without_a_title(workspace_root, (first, second))
+    page.goto(review)
     on_listing(page, first.name)
     looked_at(page)
     page.keyboard.press("Enter")
@@ -751,15 +756,29 @@ def test_a_listing_without_a_title_is_written_and_approved(
     page.keyboard.press("Enter")
     page.wait_for_timeout(500)
     page.keyboard.press("Enter")
-    # Passed over, since something keeps it from Etsy.
-    on_listing(page, undecided.rows[2].name)
-    page.keyboard.press("k")
     on_listing(page, second.name)
+    looked_at(page)
     expect(page.get_by_role("button", name="Write a title first")).to_be_visible()
     page.get_by_role("button", name="Skip for now").click()
     on_listing(page, undecided.rows[2].name)
     has_decided(page, review, {first.name: "approved"})
     _in_the_file(page, workspace_root, first.name, {"title": "Written Here"})
+
+
+def test_a_batch_without_titles_is_looked_at_and_skipped_up_to_the_last_screen(
+    page: Page, undecided: Batch, review: str, workspace_root: Path
+) -> None:
+    _without_a_title(workspace_root, undecided.rows)
+    page.goto(review)
+    for row in undecided.rows:
+        on_listing(page, row.name)
+        looked_at(page)
+        expect(page.get_by_role("button", name="Write a title first")).to_be_visible()
+        page.get_by_role("button", name="Skip for now").click()
+    expect(page).to_have_url(f"{review}/end")
+    expect(page.get_by_role("heading", name="10 can't go to Etsy")).to_be_visible()
+    page.goto(review)
+    on_listing(page, undecided.rows[0].name)
 
 
 def test_a_refresh_leaves_the_cursor_and_what_is_typed(

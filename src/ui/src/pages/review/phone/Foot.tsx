@@ -58,7 +58,7 @@ export function Foot({
   onGo: (row: string, act?: () => void) => void;
 }) {
   const { review, refusals } = reviewing;
-  const { applies, button, press, once, line, answer, goOn } = useDecision({
+  const { applies, button, press, once, line, answer, skip } = useDecision({
     at,
     listing,
     reviewing,
@@ -101,7 +101,7 @@ export function Foot({
             isWriting={wording.cursor !== null}
             once={once}
             onGo={onGo}
-            onSkip={() => goOn()}
+            onSkip={skip}
           />
           {step ? (
             <button

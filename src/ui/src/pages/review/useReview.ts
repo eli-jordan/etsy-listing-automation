@@ -13,7 +13,7 @@ import {
 import { errorMessage } from "../../errors";
 import { useClosingWarning } from "../../hooks/useUnsavedWarning";
 import { queryClient, showAnswer } from "../../shell/query";
-import { type Field, withWords } from "./reviewRules";
+import { type Field, skip, type Skipped, withWords } from "./reviewRules";
 
 const UNDO_MS = 8_000;
 
@@ -150,13 +150,29 @@ function run(id: string, write: Write): Promise<void> {
   return answer;
 }
 
+let lastVisit: { batch: string; skipped: Skipped } = { batch: "", skipped: {} };
+
+/** What was skipped on this visit. It outlives the page, since *Edit* leads out of the review and
+ * back, and goes when a review is opened `anew`. */
+function skippedIn(batch: string, anew: boolean): Skipped {
+  if (anew || lastVisit.batch !== batch) lastVisit = { batch, skipped: {} };
+  return lastVisit.skipped;
+}
+
 /** The batch as the seller has it: what the server last said, seen through the presses it hasn't
  * answered. A refused one leaves nothing to put back. */
 export function useReview(
   id: string,
   served: BatchReview,
-  /** The last approval can be taken back until `forgetLast`, and not for eight seconds. */
-  { keepsLast = false } = {},
+  {
+    keepsLast,
+    anew,
+  }: {
+    /** The last approval can be taken back until `forgetLast`, and not for eight seconds. */
+    keepsLast: boolean;
+    /** It is opened from its beginning, and not at a listing. */
+    anew: boolean;
+  },
 ) {
   const waiting = useMutationState(
     {
@@ -179,6 +195,7 @@ export function useReview(
   const [unflagged, setUnflagged] = useState<Readonly<Record<string, string[]>>>({});
   /** By `<row> <part>`, what was there before the batch's was put on it on this visit. */
   const [had, setHad] = useState<Readonly<Record<string, ReviewSetupLine>>>({});
+  const [skipped, setSkipped] = useState(() => skippedIn(id, anew));
   useEffect(() => {
     if (!last || keepsLast) return;
     const timer = setTimeout(() => setLast(null), UNDO_MS);
@@ -291,6 +308,12 @@ export function useReview(
     tag,
     /** Saves a title, a lead or both. Rejects when the server refuses them. */
     saveWords,
+    skipped,
+    /** Passes a listing over for this visit, for as long as its words aren't written. */
+    skip: (listing: ReviewListing) => {
+      lastVisit = { batch: id, skipped: skip(lastVisit.skipped, listing) };
+      setSkipped(lastVisit.skipped);
+    },
     /** Whether a part was settled by the seller, and so can be asked about again. */
     canAsk: ({ row }: ReviewListing, { part, state }: ReviewSetupLine) =>
       state === "kept" || (state === "same" && had[`${row} ${part}`] !== undefined),

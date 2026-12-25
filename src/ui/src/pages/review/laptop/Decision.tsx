@@ -61,7 +61,7 @@ export function Decision({
   onGo: (row: string, act?: () => void) => void;
 }) {
   const { review } = reviewing;
-  const { applies, button, press, once, line, answer, goOn } = useDecision({
+  const { applies, button, press, once, line, answer, skip } = useDecision({
     at,
     listing,
     reviewing,
@@ -87,7 +87,7 @@ export function Decision({
         isWriting={wording.cursor !== null}
         once={once}
         onGo={onGo}
-        onSkip={() => goOn()}
+        onSkip={skip}
       />
       {line && (
         <Question

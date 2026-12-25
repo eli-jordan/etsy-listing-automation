@@ -134,7 +134,7 @@ export function LaptopReview({
     const next = listings.at(((going < 0 ? at : going) + by) % listings.length);
     if (next) onGo(next.row);
   };
-  const sharpen = useAhead(listing, listings, at);
+  const sharpen = useAhead(listing, reviewing, at);
   const { zoomed, toggle } = useZoom(listing.row);
   const onZoom = images.shown.some(({ print }) => print) ? toggle : null;
 

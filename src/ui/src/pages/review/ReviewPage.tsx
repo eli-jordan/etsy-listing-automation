@@ -108,19 +108,27 @@ function useNamed(listings: readonly ReviewListing[], row: string | undefined) {
 /** Where the address goes when the batch has no listing it names. */
 function Elsewhere({
   row,
-  review: { listings, drafting },
+  reviewing: {
+    review: { listings, drafting },
+    skipped,
+  },
   after,
   batchUrl,
 }: {
   row: string | undefined;
-  review: BatchReview;
+  reviewing: Reviewing;
   /** The place of the listing it named until now, or `null`. */
   after: number | null;
   batchUrl: string;
 }) {
   if (listings.length === 0) return <NothingYet drafting={drafting} batchUrl={batchUrl} />;
   if (row === undefined)
-    return <Navigate to={`${batchUrl}/review/${firstWaiting(listings)?.row ?? "end"}`} replace />;
+    return (
+      <Navigate
+        to={`${batchUrl}/review/${firstWaiting(listings, skipped)?.row ?? "end"}`}
+        replace
+      />
+    );
   // The one in its place, or the last.
   const next = after === null ? undefined : (listings[after] ?? listings.at(-1));
   if (next) return <Navigate to={`${batchUrl}/review/${next.row}`} replace />;
@@ -169,7 +177,7 @@ function Opened({
   isNarrow: boolean;
 }) {
   const navigate = useNavigate();
-  const reviewing = useReview(id, served, { keepsLast: isNarrow });
+  const reviewing = useReview(id, served, { keepsLast: isNarrow, anew: row === undefined });
   const seen = seenIn(id);
   const { review, leave, saveWords } = reviewing;
   const { listing, at, gone } = useNamed(review.listings, row);
@@ -195,7 +203,9 @@ function Opened({
     if (row === "end" && review.listings.length > 0)
       return isNarrow ? <PhoneLastScreen {...end} seen={seen} /> : <LastScreen {...end} />;
     if (!listing || (gone && !wording.isUnsaved))
-      return <Elsewhere row={row} review={review} after={gone ? at : null} batchUrl={batchUrl} />;
+      return (
+        <Elsewhere row={row} reviewing={reviewing} after={gone ? at : null} batchUrl={batchUrl} />
+      );
     if (asksForFlagged) return <AtFlagged listing={listing} />;
     return (
       <Layout

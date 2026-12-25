@@ -11,6 +11,9 @@ import { renderAt } from "./router";
 export const openReview = (listings: ReviewListing[], at = listings[0]?.name) =>
   openAt(`row-${at}`, listings);
 
+/** The same by the batch page's button, which names no listing. */
+export const openBatch = (listings: ReviewListing[]) => openAt("", listings);
+
 /** The same on the last screen. */
 export const openEnd = (listings: ReviewListing[]) => openAt("end", listings);
 
