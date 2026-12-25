@@ -55,8 +55,8 @@ WATCH = """() => {
         const { top, bottom, height } = tile.getBoundingClientRect();
         const shows = Math.min(bottom, foot.getBoundingClientRect().top)
           - Math.max(top, head.getBoundingClientRect().bottom);
-        const picture = [...tile.querySelectorAll('img, canvas')]
-          .some(each => each.tagName === 'CANVAS' || (each.complete && each.naturalWidth > 0));
+        const picture = [...tile.querySelectorAll('img, canvas, video')]
+          .some(each => each.tagName !== 'IMG' || (each.complete && each.naturalWidth > 0));
         if (picture && shows >= height * 0.7)
           (window.wasSeen[listing] ??= new Set()).add(tile.getAttribute('aria-label'));
       }
@@ -80,7 +80,7 @@ STANDS_STILL = """() => {
   const come = button !== null
     && [...document.querySelectorAll('main img')].every(img => img.complete && img.naturalWidth > 0)
     && [...document.querySelectorAll('main [aria-label^="Look at"]')]
-      .every(tile => tile.querySelector('img, canvas'));
+      .every(tile => tile.querySelector('img, canvas, video'));
   const now = `${location.pathname} ${come} ${button?.closest('footer').textContent}`
     + ` ${document.querySelector('main [data-page]')?.scrollTop}`;
   if (window.stoodStill?.now !== now) window.stoodStill = { now, since: performance.now() };

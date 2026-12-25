@@ -1,7 +1,8 @@
-import { useContext, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useContext, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { forgetStill, stillOf, toShow } from "../heldStills";
 import { Board } from "../pictureBoard";
 import type { Pictures } from "../reviewRules";
+import { RestingClip } from "./RestingClip";
 
 /** A clip's still, there at once when it was drawn ahead. */
 export function ClipStill({
@@ -18,15 +19,23 @@ export function ClipStill({
 }) {
   const board = useContext(Board);
   const box = useRef<HTMLSpanElement>(null);
-  const failed = useEffectEvent(onError);
+  /** The address of a clip that has no still and may still play. */
+  const [undrawn, setUndrawn] = useState<string | null>(null);
+  const fail = () => {
+    if (place !== null) board.set(place, "failed");
+    forgetStill(url);
+    setUndrawn(null);
+    onError();
+  };
+  const failed = useEffectEvent(fail);
   useLayoutEffect(() => {
     const still = stillOf(url);
     const say = (state: Pictures | null) => place !== null && board.set(place, state);
     const show = () => {
-      say(still.canvas ? "loaded" : "failed");
-      if (still.canvas) return box.current?.replaceChildren(toShow(still.canvas));
-      forgetStill(url);
-      failed();
+      if (still.state === "failed") return failed();
+      say("loaded");
+      if (still.canvas) box.current?.replaceChildren(toShow(still.canvas));
+      else setUndrawn(url);
     };
     let stop = () => {};
     if (still.state === "coming") {
@@ -36,8 +45,11 @@ export function ClipStill({
     return () => {
       stop();
       say(null);
+      setUndrawn(null);
     };
   }, [board, place, url]);
+  if (undrawn === url)
+    return <RestingClip url={url} loads={place !== null} fit={fit} onError={fail} />;
   return (
     <span
       ref={box}

@@ -307,15 +307,25 @@ def test_a_listing_with_one_image_asks_only_for_words_that_do_not_fit(
     expect(main_button(phone)).to_have_text("Approve and next")
 
 
-IS_DRAWN = """canvas => {
+ON_CANVAS = """canvas => {
   const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   const { width, height } = canvas.getBoundingClientRect();
-  let lit = 0;
-  for (let at = 0; at < data.length; at += 4)
-    if (data[at + 3] === 255 && data[at] + data[at + 1] + data[at + 2] > 60) lit += 1;
-  return width > 60 && height > 60 && lit > data.length / 8;
+  const pixels = { clear: 0, black: 0, lit: 0 };
+  for (let at = 0; at < data.length; at += 4) {
+    if (data[at + 3] < 255) pixels.clear += 1;
+    else pixels[data[at] + data[at + 1] + data[at + 2] > 60 ? 'lit' : 'black'] += 1;
+  }
+  return { shown: [width, height], size: [canvas.width, canvas.height], ...pixels };
 }"""
-"""A clip's still has a frame on it: half of it at least is neither clear nor black."""
+
+
+def _has_a_frame(place: Locator) -> None:
+    """A clip's still is there, and at least half of it is neither clear nor black."""
+    still = place.locator("canvas")
+    still.wait_for()
+    on = still.evaluate(ON_CANVAS)
+    assert min(on["shown"]) > 60, f"{on}"
+    assert on["lit"] > on["clear"] + on["black"], f"{on}"
 
 
 @pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
@@ -324,18 +334,13 @@ def test_a_clip_shows_a_frame_on_the_wall_large_and_on_a_card(
 ) -> None:
     page = phone
 
-    def is_drawn(place: Locator) -> None:
-        still = place.locator("canvas")
-        still.wait_for()
-        assert still.evaluate(IS_DRAWN)
-
     _at(page, batch_page, batch, WAITS)
     tile = page.get_by_role("button", name=re.compile("^Look at .*Clip"))
     tile.scroll_into_view_if_needed()
-    is_drawn(tile)
+    _has_a_frame(tile)
     tile.tap()
     large = _sheet(page)
-    is_drawn(large.locator("[data-stage]"))
+    _has_a_frame(large.locator("[data-stage]"))
     large.locator("[data-stage] video").wait_for()
     page.wait_for_function("document.querySelector('[data-stage] video').currentTime > 0.2")
     large.get_by_role("button", name=re.compile("^Flag")).tap()
@@ -343,7 +348,50 @@ def test_a_clip_shows_a_frame_on_the_wall_large_and_on_a_card(
     stands_still(page)
     page.goto(f"{batch_page}/review/end")
     card = page.get_by_role("article", name=named(batch.rows[WAITS].name))
-    is_drawn(card)
+    _has_a_frame(card)
+
+
+FRAMES_COME_LATE = """times => {
+  const draw = CanvasRenderingContext2D.prototype.drawImage;
+  let missed = 0;
+  CanvasRenderingContext2D.prototype.drawImage = function (of, ...where) {
+    if (of instanceof HTMLVideoElement && missed++ < times) return;
+    draw.call(this, of, ...where);
+  };
+}"""
+"""A clip's frame isn't there the first `times` that a page draws it."""
+
+
+@pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
+def test_a_clip_whose_frame_comes_late_shows_it(phone: Page, batch: Batch, batch_page: str) -> None:
+    phone.add_init_script(f"({FRAMES_COME_LATE})(3)")
+    _at(phone, batch_page, batch, WAITS)
+    tile = phone.get_by_role("button", name=re.compile("^Look at .*Clip"))
+    tile.scroll_into_view_if_needed()
+    _has_a_frame(tile)
+
+
+@pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
+def test_a_listing_is_approved_on_a_phone_that_never_draws_its_clip(
+    phone: Page, device: Device, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+    page.add_init_script(f"({FRAMES_COME_LATE})(Infinity)")
+    _at(page, batch_page, batch, WAITS)
+    tile = page.get_by_role("button", name=re.compile("^Look at .*Clip"))
+    tile.scroll_into_view_if_needed()
+    clip = tile.locator("video")
+    clip.wait_for()
+    page.wait_for_function("document.querySelector('main video').readyState >= 2")
+    assert clip.evaluate("clip => clip.paused && clip.currentTime") == 0.5
+    expect(tile.locator("canvas")).to_have_count(0)
+    expect(page.get_by_role("button", name=re.compile("^Retry"))).to_have_count(0)
+    tile.tap()
+    page.wait_for_function("document.querySelector('[data-stage] video').currentTime > 0.6")
+    _sheet(page).get_by_role("button", name="Done").tap()
+    stands_still(page)
+    see_every_image(page, device.home_bar)
+    expect(main_button(page)).to_have_text("Approve and next")
 
 
 def _type_a_title_in_the_editor(page: Page) -> None:

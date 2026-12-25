@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { galleryPicture } from "../../media";
-import { image, review, reviewListing, serveReview } from "../../test/review";
+import { framesAre, image, review, reviewListing, serveReview } from "../../test/review";
 import { renderAt } from "../../test/router";
 import { ReviewPage } from "./ReviewPage";
 
@@ -132,7 +132,7 @@ describe("a clip beside", () => {
       if (element instanceof HTMLVideoElement) made.push(element);
       return element;
     });
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    framesAre("black");
   });
 
   it("is there as a still in the press that goes to its listing", async () => {

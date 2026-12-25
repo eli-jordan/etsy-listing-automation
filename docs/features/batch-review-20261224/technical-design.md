@@ -228,6 +228,14 @@ The page then keeps ahead of the seller, once the listing on screen has its own 
 | A still of their clips | `useHeldStills`, drawn on a canvas | 480 px |
 | The other images of the listing on screen, for a press on the wall | `useHeldPictures`, as they came and not decoded | editor |
 
+A still counts as drawn once a frame is on its canvas, which one pixel that isn't clear says. WebKit can
+say `seeked` some 25 ms before it has the frame, with `readyState` 4 and no event for when it does. That was
+12 of 1,470 clips on a loaded Mac, and all of them drew on a later try. So the page looks for it every 25 ms
+for two seconds. A clip that never gets to its place is given up after ten seconds. Where no still comes, the
+tile has the clip itself, paused half a second in, over a play sign (`parts/RestingClip.tsx`), and counts as
+loaded. Only one clip on the page does this at a time, since it keeps its connection. Other places have the
+sign. If that clip fails too, the tile says *Didn't load*.
+
 `useHeldPictures` stops at eight, counted for 900 px pictures, and loads two at a time. The review
 passes other numbers for the walls: 44 at most, and four at a time, since three walls take longer than
 three seconds on a slow link two by two. A tile decodes to about 0.5 MB, so three walls and four editor
@@ -344,7 +352,7 @@ screen and the picture there, at the same moment. What follows from that:
 | It loads, or is uncovered, in the frame it leaves the screen | no. `useWalk` has the observer look at it again before it counts, since the last record may be a frame old |
 | It is higher than the window | once it fills three quarters of the window |
 | It failed | never. Once it was on the screen the button no longer goes to it, and says *Next*, not *Approve*. After *Retry* it has to come by again |
-| A clip | by its still |
+| A clip | by its still, or by the clip itself where the browser gives no still |
 | It is open large, by a press, a swipe or the row | yes, once its tile picture is there |
 | It is on the page under a sheet or a large image | no |
 | Behind the button | can't happen: the foot is not over the images |
