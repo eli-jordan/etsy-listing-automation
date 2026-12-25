@@ -1,5 +1,6 @@
 import { batchRowThumbnailUrl, type BatchDetail, type BatchRow } from "../../api/batches";
 import { listingDesignThumbnailUrl } from "../../api/listings";
+import { reviewUrl } from "../editor/wayBack";
 
 /** A row whose listing exists and opens in the editor. */
 export const isOpen = (row: BatchRow) => row.creation === "created" && !row.deleted;
@@ -11,6 +12,13 @@ export const rowThumbnail = (batch: string, row: BatchRow) =>
 
 export const editorUrl = (batch: string, row: Pick<BatchRow, "name">) =>
   `/listings/${encodeURIComponent(row.name)}?batch=${encodeURIComponent(batch)}`;
+
+/** It isn't approved yet, and can be. */
+export const waitsForReview = (row: BatchRow) => row.reviewable && !row.reviewed;
+
+/** The review at a flagged listing, with the flagged image on screen. */
+export const flaggedUrl = (batch: string, row: Pick<BatchRow, "id">) =>
+  `${reviewUrl(batch)}/${row.id}?flagged=1`;
 
 /** A batch row's state, as its progress counts it. */
 export type Kind =

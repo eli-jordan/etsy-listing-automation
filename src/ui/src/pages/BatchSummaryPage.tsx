@@ -23,22 +23,23 @@ import type { EtsySectionSummary, EtsySectionsResponse, ListingSummary } from ".
 import { etsySectionsQuery, listingsQuery } from "../api/queries";
 import { EditableName } from "../components/EditableName";
 import { loadFailure, queryClient, showAnswer, useData } from "../shell/query";
-import { prefetchPage } from "../shell/pagePrefetch";
 import { useIsPhone } from "../phone/usePhone";
 import { BackLink } from "../components/ui/PageHead";
 import { BatchGlass } from "./batches/BatchGlass";
 import { KindCounts, ProgressBar } from "./batches/BatchProgress";
+import { ReviewLink } from "./batches/ReviewLink";
 import {
   counter,
   drafting,
   editorUrl,
+  flaggedUrl,
   isOpen,
   isRetryable,
   kindOf,
   rowThumbnail,
+  waitsForReview,
 } from "./batches/rowKinds";
 import { BatchDeployButton, BatchRunStatus } from "./batchDeploy/BatchDeployReviewedButton";
-import { reviewUrl } from "./editor/wayBack";
 import { addDesignsPath } from "./batches/batchIndex";
 import { Chip } from "../components/ui/Chip";
 import { Pill } from "../components/ui/Pill";
@@ -89,21 +90,6 @@ function SectionCell({
 const DELETE_DETAILS =
   "Deleting the batch record keeps every listing, design, brief and proposal it made. Its queued and running AI work is cancelled first, and its review flags go with the record.";
 
-/** Opens the review, whose code is on its way by the time of the press. */
-function ReviewLink({ batch, left }: { batch: string; left: number }) {
-  const load = () => prefetchPage("/batches/:id/review");
-  return (
-    <Link
-      className={`btn ${left > 0 ? "btn-primary" : "btn-secondary"}`}
-      to={reviewUrl(batch)}
-      onPointerEnter={load}
-      onFocus={load}
-    >
-      Review{left > 0 && ` ${left} ${left === 1 ? "listing" : "listings"}`}
-    </Link>
-  );
-}
-
 function ReviewedCell({
   batch,
   row,
@@ -125,7 +111,7 @@ function ReviewedCell({
         {row.reviewed ? "Reviewed" : "Mark reviewed"}
       </Chip>
       {row.flagged && (
-        <Link to={`${reviewUrl(batch)}/${row.id}?flagged=1`} className="no-underline">
+        <Link to={flaggedUrl(batch, row)} className="no-underline">
           <Pill tone="warn">
             <FlagIcon size={12} weight="fill" aria-hidden="true" />
             Flagged
@@ -206,8 +192,6 @@ export function BatchSummaryPage() {
   const busy = count("drafting") + count("queued") > 0;
   const listings = rows.filter(isOpen);
   const reviewed = listings.filter((row) => row.reviewed).length;
-  const reviewable = rows.filter((row) => row.reviewable);
-  const left = reviewable.filter((row) => !row.reviewed).length;
   const [summaries, setSection, reloadSummaries] = useListingSummaries(
     listings.map((row) => row.name),
   );
@@ -380,9 +364,9 @@ export function BatchSummaryPage() {
                 reviewed
               </Count>
               <BatchRunStatus batchId={id} />
-              {reviewable.length > 0 && <ReviewLink batch={id} left={left} />}
+              <ReviewLink batch={id} rows={rows} />
               <BatchDeployButton
-                isNext={left === 0}
+                isNext={!rows.some(waitsForReview)}
                 batchId={id}
                 deployable={rows.filter((row) => row.deployable).length}
                 onError={setError}

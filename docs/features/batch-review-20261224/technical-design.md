@@ -428,9 +428,9 @@ shows as loading, and everything else is there at once.
 
 ## The batch page
 
-`BatchSummaryPage.tsx` and `batches/BatchGlass.tsx` get the *Review* button and the *Flagged* chip.
-The number is the reviewable rows that aren't reviewed, which the page already has. `BatchDeployButton`
-takes whether it is the filled one.
+`BatchSummaryPage.tsx` and `batches/BatchGlass.tsx` get the *Review* button (`batches/ReviewLink.tsx`) and the
+*Flagged* chip. The number is the reviewable rows that aren't reviewed, which the page already has.
+`BatchDeployButton` takes whether it is the filled one.
 
 ## Sending
 
