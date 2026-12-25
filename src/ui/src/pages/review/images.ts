@@ -1,4 +1,5 @@
 import type { ReviewImage, ReviewListing } from "../../api/batches";
+import { mediaKind } from "../../media";
 
 export interface Arranged {
   /** What buyers see first: Etsy shows a video after the first image. */
@@ -23,6 +24,9 @@ export interface LargeProps {
   onClose: () => void;
 }
 
+/** Whether it plays. Its `kind` doesn't say so of a file every listing has, which is `shared`. */
+export const isVideo = ({ entry }: ReviewImage) => mediaKind(entry) === "video";
+
 /** A listing's gallery by what there is to check in it. */
 export function arranged({ images }: Pick<ReviewListing, "images">): Arranged {
   const of = (...kinds: string[]) => images.filter((image) => kinds.includes(image.kind));
@@ -30,7 +34,7 @@ export function arranged({ images }: Pick<ReviewListing, "images">): Arranged {
   const colours = of("colour");
   const shared = of("shared");
   return {
-    first: images.find((image) => image.kind !== "video") ?? images[0],
+    first: images.find((image) => !isVideo(image)) ?? images[0],
     photos,
     colours,
     shared,

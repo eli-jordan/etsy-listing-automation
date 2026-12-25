@@ -4,7 +4,7 @@ import { EmptyThumb } from "../../../components/ui/EmptyState";
 import { galleryPicture, type PictureSize } from "../../../media";
 import { useIsPhone } from "../../../phone/usePhone";
 import { words } from "../../../words";
-import { arranged } from "../images";
+import { arranged, isVideo } from "../images";
 import { GrowingPicture } from "./GrowingPicture";
 import { usePicture } from "./usePicture";
 
@@ -13,7 +13,7 @@ function First({ listing, side }: { listing: ReviewListing; side: number }) {
   const url = (size: PictureSize) => (first ? galleryPicture(listing, first.entry, { size }) : "");
   const picture = usePicture(url("tile"));
   // Only a clip is first when the gallery has nothing else, and it has no small picture.
-  if (!first || first.kind === "video" || picture.failed)
+  if (!first || isVideo(first) || picture.failed)
     return <EmptyThumb className="size-full rounded-[8px]" />;
   return (
     <GrowingPicture

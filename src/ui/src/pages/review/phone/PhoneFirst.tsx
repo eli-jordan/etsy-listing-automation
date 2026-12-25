@@ -1,5 +1,5 @@
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { called, describe } from "../images";
+import { called, describe, isVideo } from "../images";
 import { RING_IN_PHOTO } from "../parts/buttons";
 import { Changed } from "../parts/Changed";
 import { ImageTools, PLAIN } from "../parts/ImageTools";
@@ -44,7 +44,7 @@ export function PhoneFirst({
         covered={covered}
       />
       {/* A clip is first only when there is nothing else, and has its own controls there. */}
-      {image.kind !== "video" && (
+      {!isVideo(image) && (
         <button
           type="button"
           aria-label={`${describe(image)}, larger`}

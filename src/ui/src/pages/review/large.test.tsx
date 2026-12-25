@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReviewListing } from "../../api/batches";
-import { image, lookedAt, passes, reviewListing } from "../../test/review";
+import { image, lookedAt, passes, reviewListing, sharedVideo } from "../../test/review";
 import { openReview, press } from "../../test/reviewPage";
 
 beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
@@ -175,4 +175,28 @@ it("plays a video in the large view, and only there", async () => {
   press("Escape");
   expect(document.querySelectorAll("video")).toHaveLength(1);
   expect(within(left()).getByLabelText("Clip")).toBeInTheDocument();
+});
+
+describe("a video every listing has", () => {
+  const film = sharedVideo("Size film");
+  const batch = () => [
+    reviewListing("slow-mornings", { images: [...IMAGES, film] }),
+    reviewListing("rain", { images: [...IMAGES, film] }),
+  ];
+
+  it("isn't asked for as a picture on the wall", async () => {
+    await openReview(batch());
+    const link = wall().getByRole("button", { name: "Size film" });
+    expect(link.querySelector("img")).toBeNull();
+    expect(wall().getByRole("button", { name: "Size guide" }).querySelector("img")).not.toBeNull();
+  });
+
+  it("plays large, without a flag", async () => {
+    await openReview(batch());
+    fireEvent.click(wall().getByRole("button", { name: "Size film" }));
+    expect(inLarge().getByLabelText("Size film", { selector: "video" })).toBeInTheDocument();
+    expect(inLarge().getByText("The same on all 2 listings")).toBeInTheDocument();
+    expect(inLarge().queryByRole("button", { name: /^Flag/ })).toBeNull();
+    expect(row().getByRole("button", { current: true })).toHaveAccessibleName("Size film, video");
+  });
 });

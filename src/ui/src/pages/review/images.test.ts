@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { image, reviewListing } from "../../test/review";
-import { arranged, called } from "./images";
+import { image, reviewListing, sharedVideo } from "../../test/review";
+import { arranged, called, isVideo } from "./images";
 
 const video = image("video", "Clip");
 const ivory = image("colour", "Folded", "Ivory");
@@ -20,6 +20,15 @@ it("puts photos and videos before colours, and what every listing shares last", 
 
 it("has a gallery of nothing but a video start with it", () => {
   expect(arranged({ ...listing, images: [video] }).first).toBe(video);
+});
+
+it("knows a video every listing has from the images they share", () => {
+  const film = sharedVideo("Size film");
+  expect([video, film, guide, cafe].map(isVideo)).toEqual([true, true, false, false]);
+  expect(arranged({ ...listing, images: [film, guide, ivory] })).toMatchObject({
+    first: guide,
+    shared: [film, guide],
+  });
 });
 
 it("calls an image by what tells it apart", () => {

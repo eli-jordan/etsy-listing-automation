@@ -1,6 +1,6 @@
 import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlassPlus";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { describe } from "../images";
+import { describe, isVideo } from "../images";
 import { useOnBoard } from "../pictureBoard";
 import { RING_IN_PHOTO } from "./buttons";
 import { ClipStill } from "./ClipStill";
@@ -22,7 +22,7 @@ export function HeldPicture({
   const watch = useOnBoard(image.id, picture);
   return (
     <div className="group relative aspect-square overflow-hidden rounded-[10px] bg-surface">
-      {image.kind === "video" ? (
+      {isVideo(image) ? (
         <ClipStill key={picture.key} url={picture.src} place={image.id} onError={picture.onError} />
       ) : (
         <GrowingPicture

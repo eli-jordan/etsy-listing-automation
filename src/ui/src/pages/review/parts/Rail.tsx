@@ -3,7 +3,7 @@ import { FlagIcon } from "@phosphor-icons/react/dist/csr/Flag";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
-import { type Arranged, describe } from "../images";
+import { type Arranged, describe, isVideo } from "../images";
 import { hasChanged, hasFlag } from "../reviewRules";
 import { ClipStill } from "./ClipStill";
 import { usePicture } from "./usePicture";
@@ -17,7 +17,7 @@ const MARK =
 function Thumb({ listing, image }: { listing: ReviewListing; image: ReviewImage }) {
   const picture = usePicture(galleryPicture(listing, image.entry, { size: "tile" }));
   if (picture.failed) return null;
-  if (image.kind === "video")
+  if (isVideo(image))
     return (
       <>
         <ClipStill key={picture.key} url={picture.src} place={null} onError={picture.onError} />
@@ -73,7 +73,7 @@ export function Rail({
   const nameOf = (image: ReviewImage) =>
     [
       describe(image),
-      image.kind === "video" && "video",
+      isVideo(image) && "video",
       hasFlag(listing, image.id) && "flagged",
       hasChanged(listing, image.id) && "changed",
     ]
