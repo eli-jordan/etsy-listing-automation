@@ -1,5 +1,5 @@
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { describe } from "../images";
+import { describe, isVideo } from "../images";
 import { FIRST, useOnBoard } from "../pictureBoard";
 import { ClipStill } from "./ClipStill";
 import { GrowingPicture } from "./GrowingPicture";
@@ -40,15 +40,15 @@ export function LookedAt({
   // The first image is what the seller looks at first, so its small one on the wall won't do.
   const small = isFirst ? "" : image.id;
   const watch = useOnBoard(large || image.kind === "shared" ? null : place, picture, small);
-  const isVideo = image.kind === "video";
+  const plays = isVideo(image);
   const isStill = covered || beside;
   const grows = (zoomed || large) && !beside;
   return (
     <>
-      {isVideo && isStill && (
+      {plays && isStill && (
         <ClipStill url={picture.src} place={null} fit="contain" onError={picture.onError} />
       )}
-      {isVideo && !isStill && (
+      {plays && !isStill && (
         <PlayingClip
           key={picture.key}
           picture={picture}
@@ -57,7 +57,7 @@ export function LookedAt({
           aside={!large}
         />
       )}
-      {!isVideo && (
+      {!plays && (
         <GrowingPicture
           picture={picture}
           watch={watch}

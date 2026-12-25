@@ -26,6 +26,12 @@ export function image(kind: ReviewImage["kind"], label: string, colour?: string)
   };
 }
 
+/** A video every listing has. */
+export function sharedVideo(label: string): ReviewImage {
+  const file = `common-media/${label.toLowerCase().replaceAll(" ", "-")}.mp4`;
+  return { ...image("shared", label), id: file, entry: file };
+}
+
 const IMAGES = [
   image("colour", "Folded", "Ivory"),
   image("photo", "Woman at a cafe", "Ivory"),

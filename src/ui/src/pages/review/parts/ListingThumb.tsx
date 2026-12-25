@@ -7,7 +7,7 @@ import type { ReviewListing } from "../../../api/batches";
 import { EmptyThumb } from "../../../components/ui/EmptyState";
 import { galleryPicture } from "../../../media";
 import { words } from "../../../words";
-import { arranged } from "../images";
+import { arranged, isVideo } from "../images";
 import { type Mark, markOf } from "../reviewRules";
 import { usePicture } from "./usePicture";
 
@@ -30,7 +30,7 @@ function Thumb({ url }: { url: string }) {
 function thumbUrl(listing: ReviewListing): string | null {
   const { first } = arranged(listing);
   // Only a clip is first when the gallery has nothing else, and it has no small picture.
-  if (first === undefined || first.kind === "video") return null;
+  if (first === undefined || isVideo(first)) return null;
   return galleryPicture(listing, first.entry, { size: "tile" });
 }
 

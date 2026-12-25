@@ -5,7 +5,7 @@ import { useHeldPictures } from "../../hooks/useHeldPictures";
 import { galleryPicture } from "../../media";
 import { queryClient } from "../../shell/query";
 import { clipsOf, useHeldStills } from "./heldStills";
-import { arranged } from "./images";
+import { arranged, isVideo } from "./images";
 import { nextWaiting } from "./reviewRules";
 import { addressNow, sceneCheckQuery } from "./sceneCheck";
 import type { Reviewing } from "./useReview";
@@ -18,7 +18,7 @@ const WALL_AT_ONCE = 4;
 /** Etsy's most on a listing. */
 const MOST_IMAGES = 20;
 
-const isPicture = (image: ReviewImage) => image.kind !== "video";
+const isPicture = (image: ReviewImage) => !isVideo(image);
 
 const largeOf = (listing: ReviewListing, images: readonly (ReviewImage | undefined)[]) =>
   images.flatMap((image) =>

@@ -3,7 +3,7 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
-import { called, describe } from "../images";
+import { called, describe, isVideo } from "../images";
 import { RING_IN_PHOTO, RING_ON_PHOTO } from "../parts/buttons";
 import { Changed } from "../parts/Changed";
 import { ImageTools, PILL, PLAIN } from "../parts/ImageTools";
@@ -65,10 +65,10 @@ export function FirstImage({
         type="button"
         aria-label={`${describe(image)}, larger`}
         onClick={onLarge}
-        className={`group/larger absolute border-0 bg-transparent p-0 ${image.kind === "video" ? "right-[12px] bottom-[82px] cursor-pointer rounded-pill" : WHOLE}`}
+        className={`group/larger absolute border-0 bg-transparent p-0 ${isVideo(image) ? "right-[12px] bottom-[82px] cursor-pointer rounded-pill" : WHOLE}`}
       >
         <span
-          className={`${PLAIN} inline-flex items-center gap-[6px] rounded-pill px-[11px] py-[5px] opacity-0 [box-shadow:0_1px_3px_rgb(32_30_29/14%)] [font:600_var(--text-sm)/1.3_var(--font-body)] group-hover/picture:opacity-100 group-focus-visible/larger:opacity-100 ${image.kind === "video" ? "" : "absolute right-[12px] bottom-[12px]"}`}
+          className={`${PLAIN} inline-flex items-center gap-[6px] rounded-pill px-[11px] py-[5px] opacity-0 [box-shadow:0_1px_3px_rgb(32_30_29/14%)] [font:600_var(--text-sm)/1.3_var(--font-body)] group-hover/picture:opacity-100 group-focus-visible/larger:opacity-100 ${isVideo(image) ? "" : "absolute right-[12px] bottom-[12px]"}`}
         >
           <ArrowsOutIcon weight="bold" aria-hidden="true" /> Larger <Key>Space</Key>
         </span>

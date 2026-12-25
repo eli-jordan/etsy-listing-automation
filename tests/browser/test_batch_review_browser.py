@@ -4,7 +4,7 @@ next, at an address of its own."""
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import partial
 from io import BytesIO
 from pathlib import Path
@@ -1057,3 +1057,56 @@ def test_a_video_plays_in_one_place_at_a_time(page, batch: Batch, review: str) -
     expect(clip).to_have_count(0)
     assert page.evaluate("() => window.clips.filter(it => it.src && !it.isConnected).length") == 0
     assert page.evaluate("() => window.clips.length") >= 5
+
+
+def answer_with(page, change: Callable[[dict[str, Any]], None]) -> None:
+    """Has the review's answer come with each of its images put through `change`."""
+
+    def fulfil(route) -> None:
+        answer = route.fetch()
+        body = answer.json()
+        for listing in body["listings"]:
+            for image in listing["images"]:
+                change(image)
+        route.fulfill(response=answer, json=body)
+
+    page.route("**/api/batches/*/review", fulfil)
+
+
+def test_a_video_every_listing_has_plays_too(page, batch: Batch, review: str) -> None:
+    """The server calls one `shared`, as it does the size guide, and not a video."""
+
+    def share(image: dict[str, Any]) -> None:
+        if image["kind"] == "video":
+            image["kind"] = "shared"
+
+    answer_with(page, share)
+    page.goto(f"{review}/{batch.rows[0].id}")
+    on_listing(page, batch.rows[0].name)
+    looked_at(page)
+    page.get_by_role("region", name="Images").get_by_role(
+        "button", name=re.compile("clip", re.IGNORECASE)
+    ).click()
+    expect(page.get_by_role("dialog").locator("video")).to_have_count(1)
+    page.wait_for_function(
+        "() => { const it = document.querySelector('video'); return it && it.currentTime > 0; }"
+    )
+    expect(page.get_by_text("Didn't load")).to_have_count(0)
+
+
+def test_long_names_of_shared_images_leave_room_for_the_rest(
+    page, batch: Batch, review: str
+) -> None:
+    def rename(image: dict[str, Any]) -> None:
+        if image["kind"] in ("shared", "video"):
+            image.update(kind="shared", label=f"{image['label']} for a shirt with a long name")
+
+    answer_with(page, rename)
+    page.goto(f"{review}/{batch.rows[0].id}")
+    on_listing(page, batch.rows[0].name)
+    images = page.get_by_role("region", name="Images")
+    zoom = images.get_by_role("button", name="Zoom all prints").bounding_box()
+    heading = images.get_by_role("heading").bounding_box()
+    place = images.bounding_box()
+    assert zoom["x"] + zoom["width"] <= place["x"] + place["width"] + 8
+    assert heading["height"] < 30

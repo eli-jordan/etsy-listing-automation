@@ -1,7 +1,9 @@
+import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
 import { plural } from "../../../plural";
-import type { Arranged } from "../images";
+import { type Arranged, isVideo } from "../images";
+import { ClipStill } from "../parts/ClipStill";
 import { Key } from "../parts/Key";
 import { Tile } from "../parts/Tile";
 import { usePicture } from "../parts/usePicture";
@@ -22,21 +24,39 @@ function SharedLink({
   return (
     <button
       type="button"
-      title="The same on every listing"
+      title={`${image.label}, the same on every listing`}
       onClick={() => onLarge(image.id)}
-      className="mb-[-4px] inline-flex cursor-pointer items-center gap-[6px] border-0 bg-transparent p-0 whitespace-nowrap text-ink-muted [font:600_var(--text-sm)/1.4_var(--font-body)] hover:text-accent-700"
+      className="mb-[-4px] inline-flex min-w-0 cursor-pointer items-center gap-[6px] border-0 bg-transparent p-0 whitespace-nowrap text-ink-muted [font:600_var(--text-sm)/1.4_var(--font-body)] hover:text-accent-700"
     >
       {!picture.failed && (
-        <img
-          key={picture.key}
-          src={picture.src}
-          alt=""
-          decoding="sync"
-          onError={picture.onError}
-          className="size-[24px] rounded-[4px] object-cover [box-shadow:0_0_0_1px_rgb(32_30_29/14%)]"
-        />
+        <span className="relative block size-[24px] flex-none overflow-hidden rounded-[4px] [box-shadow:0_0_0_1px_rgb(32_30_29/14%)] [&_svg]:text-[12px]">
+          {isVideo(image) ? (
+            <>
+              <ClipStill
+                key={picture.key}
+                url={picture.src}
+                place={null}
+                onError={picture.onError}
+              />
+              <PlayIcon
+                weight="fill"
+                className="absolute inset-0 m-auto text-[#fff] [filter:drop-shadow(0_0_2px_rgb(32_30_29/70%))]"
+                aria-hidden="true"
+              />
+            </>
+          ) : (
+            <img
+              key={picture.key}
+              src={picture.src}
+              alt=""
+              decoding="sync"
+              onError={picture.onError}
+              className="block size-full object-cover"
+            />
+          )}
+        </span>
       )}
-      {image.label}
+      <span className="truncate">{image.label}</span>
     </button>
   );
 }
@@ -47,7 +67,7 @@ function ZoomAll({ zoomed, onZoom }: { zoomed: boolean; onZoom: () => void }) {
     <button
       type="button"
       onClick={onZoom}
-      className={`-mr-[6px] mb-[-4px] ml-auto inline-flex cursor-pointer items-center gap-[6px] rounded-pill border-0 py-[3px] pr-[6px] pl-[11px] whitespace-nowrap [font:600_var(--text-sm)/1.4_var(--font-body)] hover:text-text hover:[background:var(--color-neutral-200)] ${zoomed ? "text-text [background:var(--color-neutral-200)]" : "bg-transparent text-ink-muted"}`}
+      className={`-mr-[6px] mb-[-4px] ml-auto inline-flex flex-none cursor-pointer items-center gap-[6px] rounded-pill border-0 py-[3px] pr-[6px] pl-[11px] whitespace-nowrap [font:600_var(--text-sm)/1.4_var(--font-body)] hover:text-text hover:[background:var(--color-neutral-200)] ${zoomed ? "text-text [background:var(--color-neutral-200)]" : "bg-transparent text-ink-muted"}`}
     >
       <ZoomIcon zoomed={zoomed} />
       {zoomed ? "Show whole shirts" : "Zoom all prints"}
@@ -108,7 +128,7 @@ export function ImageWall({
           </div>
           <div className="flex h-[44px] items-end gap-[18px] pb-[10px]">
             {colours.length > 0 && (
-              <h2 className="m-0 tracking-normal [font:600_var(--text-md)/1.3_var(--font-body)]">
+              <h2 className="m-0 flex-none tracking-normal [font:600_var(--text-md)/1.3_var(--font-body)]">
                 {plural(colours.length, "colour")}
               </h2>
             )}

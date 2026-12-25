@@ -1,7 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { galleryPicture } from "../../media";
-import { framesAre, image, review, reviewListing, serveReview } from "../../test/review";
+import {
+  framesAre,
+  image,
+  review,
+  reviewListing,
+  serveReview,
+  sharedVideo,
+} from "../../test/review";
 import { renderAt } from "../../test/router";
 import { ReviewPage } from "./ReviewPage";
 
@@ -95,6 +102,14 @@ it("holds where Enter goes before the listing beside it", async () => {
     ...[hike, rain, lake, sage].map(large),
     ...[hike, rain, sage].flatMap(wall),
   ]);
+});
+
+it("never holds a video every listing has as a picture", async () => {
+  const film = sharedVideo("Size film");
+  const withFilm = listings.map((listing) => ({ ...listing, images: [...IMAGES, film] }));
+  await opened([], withFilm);
+  await waitFor(() => expect(held).toContain(pictureOf(moth, 2, "editor")));
+  expect(held.filter((address) => address.endsWith(".mp4"))).toEqual([]);
 });
 
 it("checks a first image before it is wanted, so going to it asks nothing", async () => {

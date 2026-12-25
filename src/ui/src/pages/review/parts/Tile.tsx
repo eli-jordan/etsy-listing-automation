@@ -2,7 +2,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture, type PictureSize } from "../../../media";
-import { describe } from "../images";
+import { describe, isVideo } from "../images";
 import { useOnBoard } from "../pictureBoard";
 import type { Near } from "../printZoom";
 import { hasChanged, hasFlag } from "../reviewRules";
@@ -58,7 +58,7 @@ export function Tile({
   const url = (size: PictureSize) => galleryPicture(listing, image.entry, { size });
   const picture = usePicture(url("tile"));
   const watch = useOnBoard(image.id, picture);
-  const isVideo = image.kind === "video";
+  const plays = isVideo(image);
   const isFlagged = hasFlag(listing, image.id);
   const isChanged = hasChanged(listing, image.id);
   const isPhoto = image.kind === "photo";
@@ -76,7 +76,7 @@ export function Tile({
         onClick={() => onLook(image.id)}
         className={`relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border-0 bg-surface p-0 font-body text-text after:absolute after:inset-0 after:rounded-[8px] after:content-[''] ${edgeOf(now, isFlagged)}`}
       >
-        {isVideo ? (
+        {plays ? (
           <ClipStill
             key={picture.key}
             url={picture.src}
@@ -94,7 +94,7 @@ export function Tile({
             larger={near === "close" && sharpen ? { url: url("editor"), from: "tile", side } : null}
           />
         )}
-        {isVideo && (
+        {plays && (
           <span
             className={`${CHIP} inline-flex items-center gap-[5px] bg-[rgb(32_30_29/74%)] font-semibold text-[#fff]`}
           >
