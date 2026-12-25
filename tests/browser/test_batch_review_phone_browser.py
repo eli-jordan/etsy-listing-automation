@@ -354,7 +354,7 @@ def _is_large(large: Locator, powers: ClipPowers) -> None:
     clip = stage.locator("video").element_handle()
     page.wait_for_function("clip => clip.readyState >= 2", arg=clip)
     expect(page.get_by_role("button", name=RETRY)).to_have_count(0)
-    if powers.plays:
+    if powers.loops:
         page.wait_for_function("clip => clip.currentTime > 0.6", arg=clip)
 
 

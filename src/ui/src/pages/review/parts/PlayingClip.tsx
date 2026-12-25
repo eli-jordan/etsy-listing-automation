@@ -31,7 +31,10 @@ export function PlayingClip({
   useLayoutEffect(() => {
     const playing = clip.current;
     return () => {
-      if (playing) letGo(playing);
+      // React's strict mode cleans up once with the element still on the page.
+      queueMicrotask(() => {
+        if (playing && !playing.isConnected) letGo(playing);
+      });
     };
   }, []);
   return (

@@ -42,12 +42,16 @@ ASK = """async url => {
     return pen.getImageData(0, 0, 1, 1).data[3] > 0;
   });
 
-  const playing = made();
-  playing.autoplay = true;
-  document.body.append(playing);
-  playing.src = url;
-  const plays = await becomes(() => playing.currentTime > 0.2);
-  return { draws, plays };
+  const plays = async loop => {
+    const playing = made();
+    Object.assign(playing, { autoplay: true, controls: true, loop, preload: 'metadata' });
+    document.body.append(playing);
+    playing.src = `${url}#t=0.5`;
+    const does = await becomes(() => playing.currentTime > 0.6);
+    playing.remove();
+    return does;
+  };
+  return { draws, plays: await plays(false), loops: await plays(true) };
 }"""
 
 
@@ -56,18 +60,23 @@ class ClipPowers:
     draws: bool
     """A paused clip can be drawn on a canvas after a seek."""
     plays: bool
-    """A muted clip plays on by itself."""
+    """A muted clip plays on by itself from half a second in."""
+    loops: bool
+    """It does so set to start over at its end, as the page's clips are."""
 
 
 def ask_clip_powers(context: BrowserContext, server: str, clip: str, *, webkit: bool) -> ClipPowers:
-    """WebKit on Linux plays through GStreamer and may do neither. Chromium, and WebKit on a Mac, do
-    both, so a *no* from them is a fault."""
+    """WebKit on Linux plays through GStreamer. It gives no frame of a paused clip, and once a clip
+    with `loop` seeks while it plays, to its start at half a second or back from its end, it goes on
+    seeking to 0 for good. Without `loop` it plays the same clip. Chromium, and WebKit on a Mac, do
+    all of it, so a *no* from them is a fault."""
     page = context.new_page()
     empty = f"{server}/empty"
     page.route(empty, lambda route: route.fulfill(content_type="text/html", body="<body></body>"))
     page.goto(empty)
     powers = ClipPowers(**page.evaluate(ASK, f"{server}{clip}"))
     page.close()
+    assert powers.plays, f"{powers}"
     if not webkit or sys.platform == "darwin":
-        assert powers == ClipPowers(draws=True, plays=True), f"{powers}"
+        assert powers == ClipPowers(draws=True, plays=True, loops=True), f"{powers}"
     return powers

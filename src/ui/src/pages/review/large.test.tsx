@@ -169,7 +169,7 @@ it("plays a video in the large view, and only there", async () => {
   fireEvent.click(within(left()).getByRole("button", { name: "Clip, larger" }));
   expect(document.querySelectorAll("video")).toHaveLength(1);
   expect(inLarge().getByLabelText("Clip")).toMatchObject({ muted: true, loop: true });
-  expect(atTheLeft).not.toHaveAttribute("src");
+  await waitFor(() => expect(atTheLeft).not.toHaveAttribute("src"));
   // Its place at the left isn't empty meanwhile, nor the wall's or the row's.
   expect(document.querySelectorAll("canvas")).toHaveLength(4);
   press("Escape");
