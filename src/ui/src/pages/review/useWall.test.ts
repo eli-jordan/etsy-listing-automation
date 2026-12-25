@@ -22,74 +22,74 @@ const listing = (photos: number, colours: number, words = WORDS): Sized => ({
 const WINDOWS = ["1280x720", "1366x768", "1440x790", "1440x900", "1920x1080"] as const;
 type Window = (typeof WINDOWS)[number];
 
-/** The first image, a photo and a colour in the mockup of the review, by window. */
-type Mockup = Record<Window, [picture: number, photo: number, colour: number]>;
+/** At least these for the first image and a photo, by window. */
+type Least = Record<Window, [picture: number, photo: number]>;
 
-const CASES: [name: string, batch: Sized[], mockup: Mockup][] = [
+const CASES: [name: string, batch: Sized[], least: Least][] = [
+  [
+    "eight photos and as many colours, as most listings have",
+    [listing(8, 8), listing(7, 6)],
+    {
+      "1280x720": [440, 175],
+      "1366x768": [520, 180],
+      "1440x790": [510, 200],
+      "1440x900": [560, 190],
+      "1920x1080": [760, 260],
+    },
+  ],
   [
     "ten listings like the mockup's",
     [listing(8, 10), listing(8, 4), listing(7, 10)],
     {
-      "1280x720": [460, 134.5, 106],
-      "1366x768": [533, 147.8, 116.6],
-      "1440x790": [517, 149.3, 117.8],
-      "1440x900": [620, 180, 142.4],
-      "1920x1080": [838, 230, 182.4],
+      "1280x720": [430, 160],
+      "1366x768": [480, 175],
+      "1440x790": [490, 175],
+      "1440x900": [560, 190],
+      "1920x1080": [760, 260],
     },
   ],
   [
     "the fullest gallery Etsy takes",
     [listing(10, 10), listing(1, 2)],
     {
-      "1280x720": [461, 120.2, 120.2],
-      "1366x768": [533, 132.2, 132.2],
-      "1440x790": [518, 133.6, 133.6],
-      "1440x900": [526, 161.2, 161.2],
-      "1920x1080": [781, 206.2, 206.2],
+      "1280x720": [400, 150],
+      "1366x768": [480, 150],
+      "1440x790": [480, 160],
+      "1440x900": [560, 150],
+      "1920x1080": [760, 205],
     },
   ],
   [
     "the longest title and lead",
     [listing(8, 10), listing(8, 10, LONGEST)],
     {
-      "1280x720": [434, 134.5, 106],
-      "1366x768": [503, 147.8, 116.6],
-      "1440x790": [511, 149.3, 117.8],
-      "1440x900": [610, 180, 142.4],
-      "1920x1080": [824, 230, 182.4],
+      "1280x720": [410, 160],
+      "1366x768": [480, 175],
+      "1440x790": [490, 175],
+      "1440x900": [560, 190],
+      "1920x1080": [760, 260],
     },
   ],
   [
     "no colours",
     [listing(8, 0)],
     {
-      "1280x720": [400, 195, 0],
-      "1366x768": [400, 216.5, 0],
-      "1440x790": [400, 235, 0],
-      "1440x900": [645, 233.7, 0],
-      "1920x1080": [837, 293.7, 0],
-    },
-  ],
-  [
-    "no photos",
-    [listing(0, 10)],
-    {
-      "1280x720": [400, 0, 154.4],
-      "1366x768": [400, 0, 171.6],
-      "1440x790": [400, 0, 186.4],
-      "1440x900": [400, 0, 186.4],
-      "1920x1080": [742, 0, 269.5],
+      "1280x720": [440, 175],
+      "1366x768": [520, 180],
+      "1440x790": [510, 200],
+      "1440x900": [560, 190],
+      "1920x1080": [760, 260],
     },
   ],
   [
     "one image each",
     [listing(1, 0), listing(0, 1)],
     {
-      "1280x720": [400, 0, 0],
-      "1366x768": [400, 0, 0],
-      "1440x790": [400, 0, 0],
-      "1440x900": [400, 0, 0],
-      "1920x1080": [400, 0, 0],
+      "1280x720": [400, 0],
+      "1366x768": [400, 0],
+      "1440x790": [400, 0],
+      "1440x900": [560, 0],
+      "1920x1080": [760, 0],
     },
   ],
 ];
@@ -112,7 +112,7 @@ function stands(count: number, across: number, size: number, under = 0): number 
   return rows === 0 ? 0 : rows * (size + under) + (rows - 1) * 8;
 }
 
-describe.each(CASES)("the sizes for %s", (_, batch, mockup) => {
+describe.each(CASES)("the sizes for %s", (_, batch, least) => {
   it.each(WINDOWS)("fit a window of %s", (name) => {
     const window = sizeOf(name);
     const wall = wallSizes(batch, window);
@@ -130,13 +130,25 @@ describe.each(CASES)("the sizes for %s", (_, batch, mockup) => {
     expect(wall.picture).toBeLessThan(window.height - wall.head);
   });
 
-  it.each(WINDOWS)("are as large as the mockup's at %s", (name) => {
-    const { picture, photo, colour } = wallSizes(batch, sizeOf(name));
-    const [mockPicture, mockPhoto, mockColour] = mockup[name];
-    expect(picture).toBeGreaterThanOrEqual(mockPicture - 4);
-    expect(photo).toBeGreaterThanOrEqual(mockPhoto - 4);
-    expect(colour).toBeGreaterThanOrEqual(mockColour - 4);
+  it.each(WINDOWS)("have a large first image and large photos at %s", (name) => {
+    const { picture, photo } = wallSizes(batch, sizeOf(name));
+    expect(picture).toBeGreaterThanOrEqual(least[name][0]);
+    expect(photo).toBeGreaterThanOrEqual(least[name][1]);
   });
+});
+
+it.each(WINDOWS)("shows colours small beside the photos at %s", (name) => {
+  for (const batch of [[listing(8, 8)], [listing(8, 10)], [listing(10, 10)], [listing(4, 12)]]) {
+    const { photo, colour } = wallSizes(batch, sizeOf(name));
+    expect(colour).toBeLessThan(photo / 2);
+    expect(colour).toBeGreaterThanOrEqual(70);
+  }
+});
+
+it("shows colours as large as photos when there are no photos", () => {
+  const { photo, colour } = wallSizes([listing(0, 10)], { width: 1440, height: 900 });
+  expect(colour).toBe(photo);
+  expect(colour).toBeGreaterThan(180);
 });
 
 it("gives a batch of single images the room a wall would take", () => {
@@ -145,11 +157,11 @@ it("gives a batch of single images the room a wall would take", () => {
 });
 
 it("leaves the longest words their lines under the first image", () => {
-  const window = { width: 1440, height: 900 };
+  const window = { width: 1440, height: 790 };
   const short = wallSizes([listing(8, 10, { title: "Short", lead: "Short" })], window);
   const long = wallSizes([listing(8, 10, LONGEST)], window);
   expect(long.picture).toBeLessThan(short.picture);
-  expect([long.wall, long.photo]).toEqual([short.wall, short.photo]);
+  expect(long.photo).toBeGreaterThanOrEqual(short.photo);
 });
 
 it("keeps the first image in a low window, where words too long for it scroll", () => {

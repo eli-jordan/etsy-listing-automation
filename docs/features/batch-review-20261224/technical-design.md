@@ -388,9 +388,11 @@ meanwhile: only one exists at a time.
 ### Layout
 
 `useWall` is given every listing in the batch and the room there is, and returns one set of sizes: how
-many photos and colours go across, and the width of the first image. It tries each pair of columns
-and scores them, as the mockup does. The longest title and lead in the batch decide how much height the
-words get. Sizes change with the window or when listings join, and not while words are being edited.
+many photos go across, with twice as many colours, and how the width divides between the wall and the
+first image. It tries three to eight photos across, each at every width of the wall whose rows fit the
+height, and scores them. The score adds the logarithms of the first image's width and a photo's, so
+neither takes all the room, and takes off for empty margins and empty places in the last row. The
+longest title and lead in the batch decide how much height the words get. Sizes change with the window or when listings join, and not while words are being edited.
 
 It is a pure function of the listings' counts and text lengths and the window, inside a hook that
 measures. Its unit tests are the five window sizes with the fullest listing and the longest words.

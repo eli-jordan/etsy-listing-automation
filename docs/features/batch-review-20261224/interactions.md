@@ -244,7 +244,7 @@ button. The app's own search, Ctrl K, isn't in the review.
 - **First screen.** First image, title, lead, the setup as three short lines, then *13 tags*, *Size and
   info* and *Full editor*. *See all images* takes the seller to the start of the other images, and
   each press after that goes on by a screen less 60 px.
-- **Wall.** Photos and the video three to a row, then colours four to a row with their names.
+- **Wall.** Photos and the video three to a row, then colours five to a row with their names.
   The colours start half zoomed, because they are the first image recoloured and what is left to see
   is how the print reads. *Zoom all prints* brings everything close, and turns off with the listing.
 - **Undo** is a button beside the main one that names what it takes back. It stays until the images
@@ -268,12 +268,14 @@ button. The app's own search, Ctrl K, isn't in the review.
 - From 701 to 939 px, and on a tablet, the phone layout stands in a column 600 px wide.
 - A phone held sideways has the phone layout, with the first image no higher than the window less the
   header and the button.
-- Photos on the wall are never under about 104 px, because a print can't be judged smaller than that. On
-  a laptop that holds for the colours too.
-- On a phone the colours are 72 px at 360 px wide, 80 at 390 and 90 at 430. That is enough for what is
-  left to judge there, whether the print stands out from this shirt: it is the first image recoloured,
-  with the print in the same place. They start half zoomed, so the print is about as large as on a
-  photo. *Zoom all prints* and a press bring it closer.
+- On a laptop two colours stand under each photo, so a colour is a little under half as wide. The mockup
+  had them nearly as large as the photos, and the first version made them larger in a low window. The
+  seller asked for small colours and large photos on 2026-12-25, after trying it on their own batches.
+- With eight photos and eight colours, the first image, a photo and a colour are about 412, 192 and
+  92 px wide at 1280 x 720, 564, 194 and 93 at 1440 x 900, and 764, 264 and 128 at 1920 x 1080. Colours
+  don't go under about 70 px.
+- On a phone the photos are three to a row and the colours five, 65 px at 390 px wide. They start half
+  zoomed, so the print is about as large as on a photo. *Zoom all prints* and a press bring it closer.
 
 ## Reading it without seeing it
 
