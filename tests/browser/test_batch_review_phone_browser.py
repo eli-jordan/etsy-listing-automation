@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ from tests.support.batch_review_phone import (
 )
 from tests.support.browser import centre, drag, eventually, is_phone
 from tests.support.builders import edit_listing, listing_file, offline_context
+from tests.support.clip_powers import ClipPowers, ask_clip_powers
 from tests.support.mobile import swipe
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -328,27 +330,74 @@ def _has_a_frame(place: Locator) -> None:
     assert on["lit"] > on["clear"] + on["black"], f"{on}"
 
 
+RETRY = re.compile("^Retry")
+
+
+def _rests(place: Locator) -> None:
+    """The clip itself is there, paused where its still would be, with nothing to try again."""
+    clip = place.locator("video")
+    clip.wait_for()
+    page = place.page
+    page.wait_for_function("clip => clip.readyState >= 2", arg=clip.element_handle())
+    assert clip.evaluate("clip => clip.paused && clip.currentTime") == 0.5
+    expect(place.locator("canvas")).to_have_count(0)
+    expect(page.get_by_role("button", name=RETRY)).to_have_count(0)
+
+
+def _is_large(large: Locator, powers: ClipPowers) -> None:
+    """The clip is open large and plays, over its still where the browser gives one."""
+    page, stage = large.page, large.locator("[data-stage]")
+    if powers.draws:
+        _has_a_frame(stage)
+    else:
+        expect(stage.locator("canvas")).to_have_count(0)
+    clip = stage.locator("video").element_handle()
+    page.wait_for_function("clip => clip.readyState >= 2", arg=clip)
+    expect(page.get_by_role("button", name=RETRY)).to_have_count(0)
+    if powers.plays:
+        page.wait_for_function("clip => clip.currentTime > 0.6", arg=clip)
+
+
+@pytest.fixture(scope="session")
+def known_powers() -> dict[bool, ClipPowers]:
+    return {}
+
+
+@pytest.fixture
+def clip_powers(
+    phone: Page,
+    device: Device,
+    batch: Batch,
+    calibrator_server: str,
+    known_powers: dict[bool, ClipPowers],
+) -> ClipPowers:
+    """Asked once of each browser."""
+    if device.webkit not in known_powers:
+        clip = f"/api/files/listings/{batch.rows[WAITS].name}/clip.mp4"
+        known_powers[device.webkit] = ask_clip_powers(
+            phone.context, calibrator_server, clip, webkit=device.webkit
+        )
+    return known_powers[device.webkit]
+
+
 @pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
-def test_a_clip_shows_a_frame_on_the_wall_large_and_on_a_card(
-    phone: Page, batch: Batch, batch_page: str
+def test_a_clip_is_there_on_the_wall_large_and_on_a_card(
+    phone: Page, batch: Batch, batch_page: str, clip_powers: ClipPowers
 ) -> None:
     page = phone
-
+    is_there = _has_a_frame if clip_powers.draws else _rests
     _at(page, batch_page, batch, WAITS)
     tile = page.get_by_role("button", name=re.compile("^Look at .*Clip"))
     tile.scroll_into_view_if_needed()
-    _has_a_frame(tile)
+    is_there(tile)
     tile.tap()
     large = _sheet(page)
-    _has_a_frame(large.locator("[data-stage]"))
-    large.locator("[data-stage] video").wait_for()
-    page.wait_for_function("document.querySelector('[data-stage] video').currentTime > 0.2")
+    _is_large(large, clip_powers)
     large.get_by_role("button", name=re.compile("^Flag")).tap()
     large.get_by_role("button", name="Done").tap()
     stands_still(page)
     page.goto(f"{batch_page}/review/end")
-    card = page.get_by_role("article", name=named(batch.rows[WAITS].name))
-    _has_a_frame(card)
+    is_there(page.get_by_role("article", name=named(batch.rows[WAITS].name)))
 
 
 FRAMES_COME_LATE = """times => {
@@ -363,7 +412,11 @@ FRAMES_COME_LATE = """times => {
 
 
 @pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
-def test_a_clip_whose_frame_comes_late_shows_it(phone: Page, batch: Batch, batch_page: str) -> None:
+def test_a_clip_whose_frame_comes_late_shows_it(
+    phone: Page, batch: Batch, batch_page: str, clip_powers: ClipPowers
+) -> None:
+    if not clip_powers.draws:
+        pytest.skip("this browser never gives a frame of a paused clip to draw")
     phone.add_init_script(f"({FRAMES_COME_LATE})(3)")
     _at(phone, batch_page, batch, WAITS)
     tile = phone.get_by_role("button", name=re.compile("^Look at .*Clip"))
@@ -373,21 +426,16 @@ def test_a_clip_whose_frame_comes_late_shows_it(phone: Page, batch: Batch, batch
 
 @pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
 def test_a_listing_is_approved_on_a_phone_that_never_draws_its_clip(
-    phone: Page, device: Device, batch: Batch, batch_page: str
+    phone: Page, device: Device, batch: Batch, batch_page: str, clip_powers: ClipPowers
 ) -> None:
     page = phone
     page.add_init_script(f"({FRAMES_COME_LATE})(Infinity)")
     _at(page, batch_page, batch, WAITS)
     tile = page.get_by_role("button", name=re.compile("^Look at .*Clip"))
     tile.scroll_into_view_if_needed()
-    clip = tile.locator("video")
-    clip.wait_for()
-    page.wait_for_function("document.querySelector('main video').readyState >= 2")
-    assert clip.evaluate("clip => clip.paused && clip.currentTime") == 0.5
-    expect(tile.locator("canvas")).to_have_count(0)
-    expect(page.get_by_role("button", name=re.compile("^Retry"))).to_have_count(0)
+    _rests(tile)
     tile.tap()
-    page.wait_for_function("document.querySelector('[data-stage] video').currentTime > 0.6")
+    _is_large(_sheet(page), replace(clip_powers, draws=False))
     _sheet(page).get_by_role("button", name="Done").tap()
     stands_still(page)
     see_every_image(page, device.home_bar)
