@@ -1,0 +1,176 @@
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import type { ReviewListing } from "../../../api/batches";
+import { useAboveKeyboard } from "../../../phone/useAboveKeyboard";
+import { words } from "../../../words";
+import { useEditorLinks } from "../editorUrls";
+import { arranged } from "../images";
+import { Board, newBoard } from "../pictureBoard";
+import { NoImages } from "../parts/NoImages";
+import { SetupLine } from "../parts/SetupLine";
+import { Words } from "../parts/Words";
+import { countOf, hasFlag } from "../reviewRules";
+import type { SeenImages } from "../seenImages";
+import { useAhead } from "../useAhead";
+import { useOpening } from "../useOpening";
+import type { Reviewing } from "../useReview";
+import type { Wording } from "../useWords";
+import { useZoom } from "../useZoom";
+import { Foot } from "./Foot";
+import { COLUMN, NO_KEYS } from "./look";
+import { PhoneFirst } from "./PhoneFirst";
+import { PhoneCount, PhoneHeader } from "./PhoneHeader";
+import { PhoneWall } from "./PhoneWall";
+import { useWalk, WORDS } from "./useWalk";
+
+const REST =
+  "flex min-h-[44px] cursor-pointer items-center justify-center gap-[7px] rounded-[10px] border-0 px-[8px] whitespace-nowrap text-ink-muted no-underline [background:var(--color-neutral-200)] [font:600_var(--text-sm)/1.4_var(--font-body)]";
+
+/** One listing on a phone, read from top to bottom: its first image, title and lead, and then every
+ * other image. The button under the thumb brings up what hasn't been seen, and then approves. */
+export function PhoneReview({
+  reviewing,
+  wording,
+  seen,
+  at,
+  listing,
+  batchUrl,
+  onGo,
+}: {
+  reviewing: Reviewing;
+  wording: Wording;
+  /** The images seen so far, on every listing. */
+  seen: SeenImages;
+  /** `listing`'s place in the batch. */
+  at: number;
+  listing: ReviewListing;
+  batchUrl: string;
+  /** Once the listing's words are saved; `act` is done just before. */
+  onGo: (row: string, act?: () => void) => void;
+}) {
+  const { listings } = reviewing.review;
+  const { canAsk, settle, forgetLast } = reviewing;
+  const [board] = useState(newBoard);
+  const whole = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  useAboveKeyboard(whole);
+  const images = arranged(listing);
+  const { first, photos, colours, shared, shown } = images;
+  const editor = useEditorLinks(listing, first?.id ?? null);
+  const sharpen = useAhead(listing, listings, at, true);
+  const { zoomed, toggle } = useZoom(listing.row);
+  const flag = (id: string) => reviewing.flag(listing, id, !hasFlag(listing, id));
+
+  const [pointed, setPointed] = useState(0);
+  const { step, down } = useWalk({
+    listing: wording.listing ?? listing,
+    images,
+    board,
+    seen,
+    page,
+    covered: false,
+    large: null,
+    onMoved: forgetLast,
+  });
+  const goDown = () => {
+    forgetLast();
+    down();
+  };
+  useOpening(whole, listing.row);
+
+  return (
+    <Board value={board}>
+      <div
+        ref={whole}
+        tabIndex={-1}
+        className={`${COLUMN} ${NO_KEYS} flex min-h-0 flex-1 flex-col bg-bg text-text [outline:none]`}
+      >
+        <p role="status" className="sr-only">
+          {words(listing.name)}, {at + 1} of {listings.length}
+        </p>
+        <PhoneHeader batchUrl={batchUrl} title={words(listing.name)}>
+          <PhoneCount listings={listings} open={false} onOpen={() => undefined} />
+        </PhoneHeader>
+        <div
+          ref={page}
+          data-page
+          // In pixels: from `flex-1`'s 0% Chromium takes the container's height as none on a phone.
+          className="relative min-h-0 flex-[1_1_0px] overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size] [scrollbar-width:none]"
+        >
+          {/* The first screen is the listing by itself: the images begin under its edge. */}
+          <div className="grid min-h-[100cqh] grid-rows-[auto_minmax(0,1fr)_auto] pb-[12px]">
+            {first ? (
+              <PhoneFirst
+                listing={listing}
+                image={first}
+                zoomed={zoomed}
+                covered={false}
+                onLarge={() => undefined}
+                onFlag={flag}
+              />
+            ) : (
+              <NoImages blocked={listing.blocked} className="h-[min(100cqw,60cqh)]" />
+            )}
+            <div
+              {...{ [WORDS]: true }}
+              className="px-[16px] pt-[4px] pb-[12px] [--lead:16px] [--title:20px] [&_textarea]:scroll-my-[28px]"
+            >
+              <Words listing={listing} wording={wording} />
+              <SetupLine
+                stacked
+                setup={listing.setup}
+                canAsk={(line) => !listing.reviewed && canAsk(listing, line)}
+                onAsk={(line) => settle(listing, line, "ask")}
+                onPoint={
+                  listing.reviewed
+                    ? null
+                    : () => (step ? goDown() : setPointed((times) => times + 1))
+                }
+              />
+            </div>
+            {/* What is seldom looked at comes before the images, so the last image is the end. */}
+            <div className="grid auto-cols-fr grid-flow-col gap-[8px] px-[16px]">
+              <button type="button" aria-haspopup="dialog" className={REST}>
+                {countOf(listing.tags)}
+                <CaretDownIcon weight="bold" className="text-[11px]" aria-hidden="true" />
+              </button>
+              {shared.length > 0 && (
+                <button type="button" title="The same on every listing" className={REST}>
+                  Size and info
+                </button>
+              )}
+              <Link to={editor.full} onClick={editor.remember} className={REST}>
+                Full editor <ArrowSquareOutIcon className="text-[14px]" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+          {[...photos, ...colours].some((image) => image !== first) && (
+            <PhoneWall
+              key={listing.row}
+              listing={listing}
+              images={images}
+              zoomed={zoomed}
+              sharpen={sharpen}
+              onZoom={shown.some(({ print }) => print) ? toggle : null}
+              onLarge={() => undefined}
+            />
+          )}
+        </div>
+        <Foot
+          at={at}
+          listing={listing}
+          reviewing={reviewing}
+          editor={editor}
+          wording={wording}
+          covered={false}
+          step={step}
+          onDown={goDown}
+          pointed={pointed}
+          onGo={onGo}
+        />
+      </div>
+    </Board>
+  );
+}

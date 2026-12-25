@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { reviewQuery } from "../../api/batchReview";
 import type { BatchReview, ReviewListing } from "../../api/batches";
@@ -6,18 +6,18 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { BackLink } from "../../components/ui/PageHead";
-import { PHONE_LANDSCAPE_QUERY, useMedia } from "../../phone/usePhone";
+import { onPageEntry } from "../../phone/sheetHistory";
+import { PhoneLayout, REVIEW_PHONE_QUERY, useMedia } from "../../phone/usePhone";
 import { loadFailure, useData } from "../../shell/query";
 import { usePageUsable } from "../../telemetry/usable";
 import { reviewLeaving } from "../editor/lazyEditors";
 import { LaptopReview } from "./laptop/LaptopReview";
 import { LastScreen } from "./laptop/LastScreen";
+import { PhoneReview } from "./phone/PhoneReview";
 import { firstWaiting, hasFlag } from "./reviewRules";
-import { useReview } from "./useReview";
+import { SeenImages } from "./seenImages";
+import { type Reviewing, useReview } from "./useReview";
 import { useWords, type Wording } from "./useWords";
-
-/** Where there is no room for the two columns, which a phone's width isn't the only one of. */
-const NARROW_QUERY = `(width < 940px), ${PHONE_LANDSCAPE_QUERY}`;
 
 const DRAFTING_POLL_MS = 5_000;
 
@@ -88,10 +88,13 @@ function Leaving({ asks }: { asks: Wording["asks"] }) {
 }
 
 /** The batch with a listing that has left it, where that was. */
-const withGone = ({ listings, ...batch }: BatchReview, gone: ReviewListing, at: number) => ({
-  ...batch,
-  listings: [...listings.slice(0, at), gone, ...listings.slice(at)],
-});
+function withGone(reviewing: Reviewing, gone: ReviewListing, at: number): Reviewing {
+  const { listings, ...batch } = reviewing.review;
+  return {
+    ...reviewing,
+    review: { ...batch, listings: [...listings.slice(0, at), gone, ...listings.slice(at)] },
+  };
+}
 
 /** The listing the address names and its place. Once it has left the batch it is `gone`, as it was
  * last. */
@@ -144,6 +147,15 @@ function AtFlagged({ listing }: { listing: ReviewListing }) {
   return <Navigate to={{ search }} replace />;
 }
 
+/** A listing in the layout for the window's width. */
+function Layout({
+  isNarrow,
+  seen,
+  ...listing
+}: ComponentProps<typeof LaptopReview> & { isNarrow: boolean; seen: SeenImages }) {
+  return isNarrow ? <PhoneReview {...listing} seen={seen} /> : <LaptopReview {...listing} />;
+}
+
 /** The listing the address names, or where the address goes instead. */
 function Opened({
   id,
@@ -160,7 +172,8 @@ function Opened({
   isNarrow: boolean;
 }) {
   const navigate = useNavigate();
-  const reviewing = useReview(id, served);
+  const reviewing = useReview(id, served, { keepsLast: isNarrow });
+  const [seen] = useState(() => new SeenImages());
   const { review, leave, saveWords } = reviewing;
   const { listing, at, gone } = useNamed(review.listings, row);
 
@@ -169,8 +182,10 @@ function Opened({
   const go = useCallback(
     (next: string) => {
       if (next === row) return;
-      if (row !== undefined) leave(row);
-      void navigate(`${batchUrl}/review/${next}`, { replace: true, flushSync: true });
+      onPageEntry(() => {
+        if (row !== undefined) leave(row);
+        void navigate(`${batchUrl}/review/${next}`, { replace: true, flushSync: true });
+      });
     },
     [navigate, batchUrl, row, leave],
   );
@@ -178,16 +193,18 @@ function Opened({
   // Kept here, so a window made narrow for a moment loses no words.
   const wording = useWords(listing, saveWords, go);
 
+  const end = { reviewing, batchUrl, onGo: go };
   function page() {
-    if (isNarrow) return <NarrowNotice batchUrl={batchUrl} />;
     if (row === "end" && review.listings.length > 0)
-      return <LastScreen reviewing={reviewing} batchUrl={batchUrl} onGo={go} />;
+      return isNarrow ? <NarrowNotice batchUrl={batchUrl} /> : <LastScreen {...end} />;
     if (!listing || (gone && !wording.isUnsaved))
       return <Elsewhere row={row} review={review} after={gone ? at : null} batchUrl={batchUrl} />;
     if (asksForFlagged) return <AtFlagged listing={listing} />;
     return (
-      <LaptopReview
-        reviewing={gone ? { ...reviewing, review: withGone(review, listing, at) } : reviewing}
+      <Layout
+        isNarrow={isNarrow}
+        seen={seen}
+        reviewing={gone ? withGone(reviewing, listing, at) : reviewing}
         wording={wording}
         at={at}
         listing={listing}
@@ -198,7 +215,7 @@ function Opened({
   }
   return (
     <>
-      {page()}
+      <PhoneLayout value={isNarrow}>{page()}</PhoneLayout>
       <Leaving asks={wording.asks} />
     </>
   );
@@ -207,19 +224,18 @@ function Opened({
 /** The listings of a batch one after another, to look at each before it goes to Etsy. */
 export function ReviewPage() {
   const { id = "", row } = useParams();
-  const isNarrow = useMedia(NARROW_QUERY);
+  const isNarrow = useMedia(REVIEW_PHONE_QUERY);
   const read = useData({
     ...reviewQuery(id),
     refetchInterval: ({ state }) => (state.data?.drafting ? DRAFTING_POLL_MS : false),
   });
   const batchUrl = `/batches/${encodeURIComponent(id)}`;
-  usePageUsable(isNarrow || read.data !== undefined);
+  usePageUsable(read.data !== undefined);
   // The editor's part that saves before the way back here.
   useEffect(() => reviewLeaving.whenQuiet(), []);
 
   if (read.data)
     return <Opened id={id} served={read.data} row={row} batchUrl={batchUrl} isNarrow={isNarrow} />;
-  if (isNarrow) return <NarrowNotice batchUrl={batchUrl} />;
   const failure = loadFailure(read);
   return (
     <div className="p-6">
