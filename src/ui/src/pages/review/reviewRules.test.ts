@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { ReviewListing, ReviewSetupLine } from "../../api/batches";
-import { reviewListing, setupWith } from "../../test/review";
+import type { ReviewListing, ReviewSetupLine, SetupPart } from "../../api/batches";
+import { image, reviewListing, setupWith } from "../../test/review";
 import {
   addTags,
   answersOf,
   besideOf,
   buttonOf,
+  cardOf,
   caseOf,
   firstWaiting,
+  headingOf,
   markOf,
   needsOf,
   nextWaiting,
@@ -21,6 +23,8 @@ const blocked = (part: "title" | "lead" | "other", where = "Details") => ({
   where,
   message: `Something about ${where}.`,
 });
+
+type Wrong = "title" | "lead" | "other";
 
 const APPROVED = { reviewed: true };
 const ASKS = { setup: setupWith({ pricing: { state: "open" } }) };
@@ -304,5 +308,202 @@ describe("what a batch still needs of the seller", () => {
 
   it("is nothing while listings only wait to be looked at", () => {
     expect(needs({}, APPROVED)).toEqual({ short: "", all: "" });
+  });
+});
+
+describe("a listing's card on the last screen", () => {
+  const CHANGED = { flags: [flag(true)] };
+  const FERN = { setup: setupWith({ garment: { state: "open" } }) };
+  const LONG_UNREAD = { ...LONG_TITLE, images: [], setup: [] };
+  const UNREADABLE = { ...BLOCKED, images: [], setup: [], title: "" };
+  const cafe = "woman-at-a-cafe-ivory";
+  const REMOVED = ["folded-ivory"];
+  const card = (
+    over: Partial<ReviewListing>,
+    unflagged: string[] = [],
+    pictures: Pictures = "loaded",
+  ) => cardOf(reviewListing("moth", over), pictures, unflagged);
+  /** What it says and offers, in the order it stands there. */
+  const read = ({ pictures, line, trouble, button }: ReturnType<typeof card>) => [
+    ...pictures.flatMap(({ image, says }) => (says ? [`${image.id}: ${says}`] : [])),
+    ...(line ? [`asks ${line.part}`] : []),
+    ...(trouble ? [trouble.says] : []),
+    ...(button ? [`[${button.words}]`] : []),
+  ];
+
+  it.each<[string, Partial<ReviewListing>, string[], string[]]>([
+    ["a flag", FLAGGED, [], ["folded-ivory: Flagged"]],
+    [
+      "two flags",
+      { flags: [{ image: cafe, changed: false }, flag()] },
+      [],
+      ["folded-ivory: Flagged", `${cafe}: Flagged`],
+    ],
+    [
+      "two flags, one image changed since",
+      { flags: [{ image: cafe, changed: false }, flag(true)] },
+      [],
+      ["folded-ivory: Image changed", `${cafe}: Flagged`],
+    ],
+    ["a changed image", CHANGED, [], ["folded-ivory: Image changed", "[Approve]"]],
+    ["a flag taken off", {}, REMOVED, ["folded-ivory: Flag removed", "[Approve]"]],
+    [
+      "one flag taken off and one left",
+      { flags: [{ image: cafe, changed: false }] },
+      REMOVED,
+      ["folded-ivory: Flag removed", `${cafe}: Flagged`],
+    ],
+    ["nothing", {}, [], ["folded-ivory: Nothing flagged", "[Approve]"]],
+    [
+      "a question",
+      ASKS,
+      [],
+      ["folded-ivory: Nothing flagged", "asks pricing", "[Pick a price first]"],
+    ],
+    [
+      "a question about the garment",
+      FERN,
+      [],
+      ["folded-ivory: Nothing flagged", "asks garment", "[Pick a garment first]"],
+    ],
+    [
+      "two questions",
+      { setup: setupWith({ description: { state: "open" }, pricing: { state: "open" } }) },
+      [],
+      ["folded-ivory: Nothing flagged", "asks description", "[Pick a description first]"],
+    ],
+    ["a flag and a question", { ...FLAGGED, ...ASKS }, [], ["folded-ivory: Flagged"]],
+    [
+      "a changed image and a question",
+      { ...CHANGED, ...ASKS },
+      [],
+      ["folded-ivory: Image changed", "asks pricing", "[Pick a price first]"],
+    ],
+    ["no title", NO_TITLE, [], ["No title yet", "[Write it]"]],
+    ["no lead", NO_LEAD, [], ["No lead yet", "[Write it]"]],
+    [
+      "neither",
+      { title: "", lead: "", blocked: [blocked("title"), blocked("lead")] },
+      [],
+      ["No title yet", "[Write it]"],
+    ],
+    ["a long title", LONG_UNREAD, [], ["The title is over 140 characters", "[Shorten it]"]],
+    ["no title and a flag", { ...NO_TITLE, ...FLAGGED }, [], ["folded-ivory: Flagged"]],
+    [
+      "no title and a question",
+      { ...NO_TITLE, ...ASKS },
+      [],
+      ["asks pricing", "No title yet", "[Write it]"],
+    ],
+    [
+      "no title and a changed image",
+      { ...NO_TITLE, ...CHANGED },
+      [],
+      ["folded-ivory: Image changed", "No title yet", "[Write it]"],
+    ],
+    ["another problem", BLOCKED, [], ["Can't go to Etsy yet", "[Open in full editor]"]],
+    ["another problem and a flag", { ...BLOCKED, ...FLAGGED }, [], ["folded-ivory: Flagged"]],
+    [
+      "another problem and a flag taken off",
+      BLOCKED,
+      REMOVED,
+      ["folded-ivory: Flag removed", "Can't go to Etsy yet", "[Open in full editor]"],
+    ],
+    [
+      "another problem and a question",
+      { ...BLOCKED, ...ASKS },
+      [],
+      ["asks pricing", "Can't go to Etsy yet", "[Open in full editor]"],
+    ],
+    [
+      "a file that can't be read",
+      UNREADABLE,
+      [],
+      ["Can't go to Etsy yet", "[Open in full editor]"],
+    ],
+  ])("with %s", (_, over, unflagged, says) => {
+    expect(read(card(over, unflagged))).toEqual(says);
+  });
+
+  it("has a video that was flagged", () => {
+    const clip = image("video", "Clip");
+    expect(read(card({ flags: [{ image: clip.id, changed: false }] }))).toEqual([
+      `${clip.id}: Flagged`,
+    ]);
+  });
+
+  it("says what the problem is", () => {
+    expect(card(BLOCKED).trouble?.why).toEqual(["Something about Listing Images."]);
+  });
+
+  it("can't approve images that haven't come", () => {
+    expect(card({}, [], "loading").button).toEqual({ does: null, words: "Approve" });
+    expect(card({}, [], "failed").button).toEqual({ does: null, words: "An image didn't load" });
+    expect(card(NO_TITLE, [], "loading").button?.does).toBe("write");
+  });
+});
+
+it("has a card for every pair of things wrong, and doing what the cards offer mends them all", () => {
+  const listing = (flags: ReviewListing["flags"], parts: SetupPart[], wrong: Wrong[]) =>
+    reviewListing("moth", {
+      flags,
+      setup: setupWith(Object.fromEntries(parts.map((part) => [part, { state: "open" }]))),
+      ...(wrong.includes("title") && { title: "" }),
+      ...(wrong.includes("lead") && { lead: "" }),
+      blocked: wrong.map((part) => blocked(part)),
+    });
+  /** The listing once the seller has done the first thing its card offers. */
+  function mended(now: ReviewListing): ReviewListing {
+    const { pictures, line, trouble, button } = cardOf(now, "loaded", []);
+    const flagged = pictures.find(({ state }) => state === "flagged");
+    if (flagged)
+      return { ...now, flags: now.flags.filter(({ image }) => image !== flagged.image.id) };
+    if (line)
+      return { ...now, setup: now.setup.map((l) => (l === line ? { ...l, state: "kept" } : l)) };
+    if (trouble?.field) return withWords(now, { [trouble.field]: "Written" });
+    if (button?.does === "editor") return { ...now, blocked: [] };
+    return { ...now, reviewed: button?.does === "approve" };
+  }
+  const second = { image: "folded-crimson", changed: false };
+  const flags = [[], [flag()], [flag(), second], [flag(true)], [flag(true), second]];
+  const parts: SetupPart[][] = [[], ["pricing"], ["garment", "description"]];
+  const wrongs: Wrong[][] = [
+    [],
+    ["title"],
+    ["lead"],
+    ["title", "lead"],
+    ["other"],
+    ["lead", "other"],
+  ];
+  const all = flags.flatMap((f) => parts.flatMap((p) => wrongs.map((w) => listing(f, p, w))));
+  for (const start of all) {
+    let now = start;
+    for (let steps = 0; steps < 7 && !now.reviewed; steps++) now = mended(now);
+    expect(now).toMatchObject({ reviewed: true, blocked: [] });
+  }
+});
+
+describe("the last screen's heading", () => {
+  const says = (...over: Partial<ReviewListing>[]) =>
+    headingOf(over.map((each, at) => reviewListing(`listing-${at}`, each)));
+  const FERN = { setup: setupWith({ garment: { state: "open" } }) };
+
+  it.each<[string, Partial<ReviewListing>[]]>([
+    ["All 2 approved", [APPROVED, APPROVED]],
+    ["1 approved", [APPROVED]],
+    ["1 approved, 1 listing flagged", [APPROVED, FLAGGED]],
+    ["2 listings flagged", [FLAGGED, { flags: [flag(), { image: "clip", changed: false }] }]],
+    ["1 price to check", [ASKS]],
+    ["1 approved, 2 prices to check", [APPROVED, ASKS, ASKS]],
+    ["2 to check", [ASKS, FERN]],
+    ["1 can't go to Etsy", [BLOCKED]],
+    ["1 approved, 1 to approve", [APPROVED, {}]],
+    ["1 listing flagged", [{ ...FLAGGED, ...ASKS, ...BLOCKED }]],
+    [
+      "1 approved, 1 listing flagged, 1 price to check, 2 can't go to Etsy, 1 to approve",
+      [APPROVED, FLAGGED, ASKS, NO_TITLE, BLOCKED, {}],
+    ],
+  ])("is %s", (heading, over) => {
+    expect(says(...over)).toBe(heading);
   });
 });

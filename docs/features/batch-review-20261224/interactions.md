@@ -215,6 +215,9 @@ button. The app's own search, Ctrl K, isn't in the review.
 - *Edit* on a laptop opens the editor's Images tab with that image shown, where *Adjust position* and
   *Edit image* both are. The page opens scrolled to that image, with its buttons under it, and
   scrolls by itself only that once. On a phone it opens that image's page.
+- The preview keeps that image while the pointer crosses the list of templates on its way to those
+  buttons. A template under the pointer is shown, as on any other visit, once the pointer has been over
+  the preview's side of the page or something was pressed.
 - A second *Back to review* stands beside those buttons, so a print is moved and left without
   scrolling. When the change can't be saved, the reason shows at the bottom of the window. The editor
   opened any other way has neither, and opens at its top as before.

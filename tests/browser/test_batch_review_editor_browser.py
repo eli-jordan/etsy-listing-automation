@@ -14,7 +14,13 @@ from playwright.sync_api import Locator, Page, Route, expect
 from etsy_listings.core.batches import Batch, BatchRow
 
 from tests.support.batch_review import FOLDED, seed_review_batch
-from tests.support.browser import drag, eventually, listing_yaml
+from tests.support.browser import (
+    centre,
+    drag,
+    eventually,
+    listing_yaml,
+    slide_to_adjust_position,
+)
 from tests.support.builders import edit_listing
 from tests.support.mobile import swipe
 
@@ -203,6 +209,46 @@ def test_a_print_is_moved_and_left_without_scrolling(
 
     _is_back(page, review, row)
     assert _picture(page) != before
+
+
+@pytest.mark.parametrize("window", WINDOWS, ids=lambda window: f"{window['width']}")
+@pytest.mark.parametrize("way", ["the listing", "the large view"])
+def test_the_mouse_reaches_an_images_tools_past_the_templates(
+    page: Page, review: str, row: BatchRow, window: Any, way: str
+) -> None:
+    page.set_viewport_size(window)
+    _look_at_the_cafe(page, review, row)
+    if way == "the large view":
+        _image(page).get_by_role("button", name=re.compile("larger$")).click()
+        page.get_by_role("dialog").get_by_role("link", name="Edit", exact=True).click()
+        slide_to_adjust_position(page, CAFE)
+    else:
+        page.get_by_role("link", name="Edit", exact=True).click()
+        # A hand drifts: the straight line runs just above the templates.
+        slide_to_adjust_position(page, CAFE, by_template=2)
+
+    template = page.locator(".loc-tmpl__head", has_text="flat-lay-01")
+    page.mouse.move(*centre(template), steps=20)
+    expect(page.locator(".preview-foot")).to_contain_text("flat-lay-01")
+
+
+def test_a_template_under_the_pointer_is_previewed_on_any_other_visit(
+    page: Page, review: str, row: BatchRow
+) -> None:
+    """One the mouse goes to, and one that is scrolled under it."""
+    page.set_viewport_size(WINDOWS[1])
+    page.goto(f"{review.split('/batches/')[0]}/listings/{row.name}/images")
+    page.get_by_role("switch", name="Adjust position").wait_for()
+    page.wait_for_load_state("networkidle")
+    heads = page.locator(".loc-tmpl__head")
+    foot = page.locator(".preview-foot")
+    page.mouse.move(*centre(heads.first), steps=20)
+    first = heads.first.locator(".loc-tmpl__name").inner_text()
+    expect(foot).to_contain_text(first)
+    page.mouse.wheel(0, 150)
+    under = page.locator(".loc-tmpl__head:hover .loc-tmpl__name")
+    expect(under).not_to_have_text(first)
+    expect(foot).to_contain_text(under.inner_text())
 
 
 def test_the_editor_goes_to_the_image_once(page: Page, review: str, row: BatchRow) -> None:

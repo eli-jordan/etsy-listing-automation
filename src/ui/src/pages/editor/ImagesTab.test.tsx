@@ -201,6 +201,34 @@ describe("ImagesTab", () => {
     expect(screen.getByText("mockup-templates/flat-lay-01/black.png")).toBeInTheDocument();
   });
 
+  describe("opened on an image", () => {
+    const WHITE = "mockup-templates/flat-lay-01/white.png";
+    const BLACK = "mockup-templates/flat-lay-01/black.png";
+
+    async function openOnTheSecond() {
+      const media = [flatLay("black"), { ...flatLay("white"), id: "second" }];
+      const opensOn = { image: "second", visit: "one" };
+      renderTab({ colors: ["black", "white"], media }, { opensOn });
+      const head = await screen.findByText("flat-lay-01");
+      fireEvent.mouseEnter(head);
+      expect(screen.getByText(WHITE)).toBeInTheDocument();
+      return head;
+    }
+
+    it("shows a template that is hovered once the pointer has been over the stage", async () => {
+      const head = await openOnTheSecond();
+      fireEvent.pointerOver(screen.getByText(WHITE));
+      fireEvent.mouseEnter(head);
+      expect(screen.getByText(BLACK)).toBeInTheDocument();
+    });
+
+    it("shows a colour that is hovered once something in the list was pressed", async () => {
+      fireEvent.click(await openOnTheSecond());
+      fireEvent.mouseEnter(button("black"));
+      expect(screen.getByText(BLACK)).toBeInTheDocument();
+    });
+  });
+
   it("adds what is being previewed straight from the preview", async () => {
     const { onUpdate } = renderTab({ colors: ["black"] });
     await openTemplate();

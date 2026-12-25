@@ -3,6 +3,7 @@ writes, decoded pictures, CSS tokens and pointer drags."""
 
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -140,6 +141,25 @@ def drag(
     page.mouse.up()
     if holding is not None:
         page.keyboard.up(holding)
+
+
+def slide_to_adjust_position(page: Any, image: str, *, by_template: int | None = None) -> None:
+    """In an editor opened on ``image``, takes the mouse from the press that opened it to *Adjust
+    position*, straight or by way of a template of the list, and presses that."""
+    adjust = page.locator(".preview-pane").get_by_role("switch", name="Adjust position")
+    adjust.wait_for()
+    templates = page.locator(".loc-tmpl__head")
+    templates.first.wait_for()
+    page.wait_for_load_state("networkidle")
+    foot = page.locator(".preview-foot", has_text=image)
+    foot.wait_for()
+    if by_template is not None:
+        page.mouse.move(*centre(templates.nth(by_template)), steps=20)
+    page.mouse.move(*centre(adjust), steps=20)
+    page.wait_for_timeout(100)
+    assert foot.count() == 1
+    adjust.click()
+    page.get_by_role("button", name=re.compile("^Design position")).wait_for()
 
 
 _INKS = """img => {

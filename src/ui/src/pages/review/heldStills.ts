@@ -38,6 +38,11 @@ export class Still {
     return () => void this.settled.delete(then);
   }
 
+  /** Something on the page shows it once it is drawn. */
+  get isAwaited() {
+    return this.settled.size > 0;
+  }
+
   /** Ends the clip's load, if it is still on its way. */
   letGo() {
     this.settled.clear();
@@ -97,5 +102,11 @@ export function useHeldStills(urls: readonly string[] | null): void {
     for (const url of [...held.keys()]) if (!wanted.includes(url)) forgetStill(url);
     wanted.forEach(stillOf);
   }, [key]);
-  useEffect(() => () => [...held.keys()].forEach(forgetStill), []);
+  // The page that comes next may be waiting for one already.
+  useEffect(
+    () => () => {
+      for (const [url, still] of [...held]) if (!still.isAwaited) forgetStill(url);
+    },
+    [],
+  );
 }
