@@ -17,7 +17,7 @@ const LAID = {
     part: "inline-block max-[1360px]:first-letter:uppercase",
   },
   card: {
-    box: "grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))]",
+    box: "grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))] group-data-[phone]/held:col-span-full",
     asks: "col-span-full px-[6px] pt-[2px]",
     which: "",
     part: "",

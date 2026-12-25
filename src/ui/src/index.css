@@ -827,13 +827,16 @@ fieldset label {
 
 /* A page that takes the whole window (AppShell's WHOLE): the page fills what a warning over it
    leaves, and scrolls only in a window too low for it. */
+.shell--whole {
+  height: 100dvh;
+  min-height: 0;
+}
 .shell--whole .sidebar {
   display: none;
 }
 .shell--whole .shell__main {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
   overflow: hidden auto;
   padding: 0;
 }

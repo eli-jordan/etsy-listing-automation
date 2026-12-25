@@ -2,6 +2,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import type { ReviewListing } from "../../../api/batches";
 import { EmptyThumb } from "../../../components/ui/EmptyState";
 import { galleryPicture, type PictureSize } from "../../../media";
+import { useIsPhone } from "../../../phone/usePhone";
 import { words } from "../../../words";
 import { arranged } from "../images";
 import { GrowingPicture } from "./GrowingPicture";
@@ -26,6 +27,9 @@ function First({ listing, side }: { listing: ReviewListing; side: number }) {
   );
 }
 
+const LAPTOP = { text: "text-md", name: "truncate leading-[21px]" };
+const PHONE = { text: "text-xs", name: "line-clamp-2 leading-[1.35]" };
+
 /** The approved listings, by first image and name. A press opens one. */
 export function ReadyListings({
   listings,
@@ -40,20 +44,19 @@ export function ReadyListings({
   /** Each says that it is approved, which one heading says for all when nothing else is there. */
   signed: boolean;
   onGo: (row: string) => void;
+  /** Its columns and the room between them. */
   className: string;
 }) {
+  const { text, name } = useIsPhone() ? PHONE : LAPTOP;
   return (
-    <ul
-      aria-label="Approved"
-      className={`m-0 grid list-none content-start gap-[16px] p-0 text-md ${className}`}
-    >
+    <ul aria-label="Approved" className={`m-0 grid list-none content-start p-0 ${className}`}>
       {listings.map((listing) => (
         <li key={listing.row}>
           <button
             type="button"
             title={`Open ${words(listing.name)}`}
             onClick={() => onGo(listing.row)}
-            className="group block w-full cursor-pointer border-0 bg-transparent p-0 text-left font-body text-md text-text"
+            className={`group block w-full cursor-pointer border-0 bg-transparent p-0 text-left font-body text-text ${text}`}
           >
             <span className="relative mb-[7px] block aspect-square">
               <span className="block size-full overflow-hidden rounded-[8px] bg-surface group-hover:[box-shadow:0_0_0_3px_var(--color-accent)]">
@@ -68,7 +71,7 @@ export function ReadyListings({
                 </span>
               )}
             </span>
-            <span className="block truncate leading-[21px]">{words(listing.name)}</span>
+            <span className={`block ${name}`}>{words(listing.name)}</span>
           </button>
         </li>
       ))}

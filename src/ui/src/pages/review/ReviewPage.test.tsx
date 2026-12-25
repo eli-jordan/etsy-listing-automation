@@ -359,17 +359,3 @@ it("opens the listing that took the place of one that left the batch", async () 
   await waitFor(() => expect(title("lake")).toBeInTheDocument());
   expect(pathOf(page)).toBe("/batches/spring/review/row-lake");
 });
-
-it("asks for a wider window for the last screen, in a narrow one", async () => {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("940px"),
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }));
-  serveReview(() => review(three()));
-  open("/end");
-  await waitFor(() =>
-    expect(screen.getByText("The review needs a wider window for now")).toBeInTheDocument(),
-  );
-  expect(screen.getByRole("link", { name: "Back to the batch" })).toBeInTheDocument();
-});

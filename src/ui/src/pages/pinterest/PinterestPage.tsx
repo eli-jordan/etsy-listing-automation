@@ -14,7 +14,8 @@ import { PhoneWeek } from "./PhoneWeek";
 import { PinStatsTab } from "./PinStats";
 import { SettingsTab } from "./Settings";
 import { YearTab } from "./Year";
-import { type PinWeek, weekMeta, weekQuery, weekTabLabel } from "./week";
+import { type PinWeek, weekQuery } from "./week";
+import { weekMeta, weekTabLabel } from "./weekPage";
 import { useWeekActions } from "./weekActions";
 import "./pinterest.css";
 

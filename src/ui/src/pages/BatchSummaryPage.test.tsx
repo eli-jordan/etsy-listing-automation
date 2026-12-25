@@ -673,6 +673,31 @@ describe("BatchSummaryPage on a phone", () => {
     expect(within(cardFor(list, "lake-loop")).queryByText("Flagged")).toBeNull();
   });
 
+  it("opens the review from the first button under its name, which leaves Deploy the second", async () => {
+    await loadedOnPhone([row("night-hike-club", { flagged: true }), row("lake-loop")]);
+    const review = screen.getByRole("link", { name: "Review 2 listings" });
+    expect(review).toHaveAttribute("href", "/batches/b1/review");
+    expect(review).toHaveClass("btn-primary");
+    expect(screen.getByRole("button", { name: /^Deploy reviewed/ })).toHaveClass("btn-secondary");
+  });
+
+  it("leaves the first place to Deploy once every listing is reviewed", async () => {
+    await loadedOnPhone([row("night-hike-club", { reviewed: true, deployable: true })]);
+    expect(screen.getByRole("link", { name: "Review" })).toHaveClass("btn-secondary");
+    expect(screen.getByRole("button", { name: /^Deploy reviewed/ })).toHaveClass("btn-primary");
+  });
+
+  it("offers no review while nothing can be reviewed", async () => {
+    await loadedOnPhone([row("pine-ridge-run", { ai: "queued", reviewable: false })]);
+    expect(screen.queryByRole("link", { name: /^Review/ })).toBeNull();
+  });
+
+  it("opens the review at the flagged image from a card's chip", async () => {
+    const list = await loadedOnPhone([row("night-hike-club", { flagged: true })]);
+    const chip = within(cardFor(list, "night-hike-club")).getByRole("link", { name: "Flagged" });
+    expect(chip).toHaveAttribute("href", "/batches/b1/review/night-hike-club?flagged=1");
+  });
+
   it("fans out each listing's first image from lead_picture without fetching listing detail, plain when layers can't be drawn", async () => {
     await loadedOnPhone([
       row("night-hike-club", {

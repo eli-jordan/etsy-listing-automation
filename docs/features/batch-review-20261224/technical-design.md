@@ -329,9 +329,9 @@ row applies. Both layouts, the keys and the last screen use it, and its tests ar
 - What only this visit knows: the image at the left, zoom, what was seen on a phone, a flag just
   taken off, and the last approval for *Undo*.
 
-**What counts as seen on a phone.** `ReviewPage` holds what was seen while the review is open, by the address
-of the image's tile picture, and `useWalk` adds to it. Three quarters of the image have to be on the screen
-and the picture there, at the same moment. What follows from that:
+**What counts as seen on a phone.** `seenImages.ts` holds what was seen in the batch under review, by the
+address of the image's tile picture, and `useWalk` adds to it. Three quarters of the image have to be on the
+screen and the picture there, at the same moment. What follows from that:
 
 | Case | Seen |
 |---|---|
@@ -347,10 +347,14 @@ and the picture there, at the same moment. What follows from that:
 | Behind the button | can't happen: the foot is not over the images |
 | The listing is opened again | still, from before |
 | The picture was changed | no: it has another address |
-| The review was left, to the editor too | no: it starts again |
+| The review was left, to the editor or the batch page | still, until another batch's review opens or the page reloads |
 
 An approved listing doesn't ask, and neither does one that can't be approved for another reason, except a
 flagged one.
+
+A card on the last screen shows an image or two of its listing. Until the others were seen it has *See all
+images*, which opens the listing, where it would have *Approve*. An image that is only looked at large from
+the last screen doesn't count.
 
 **What covers the page** (the whole batch, the large view, the tags) is one state in the layout, for the listing it was
 opened on, so another listing uncovers the page. The page gives up its keys meanwhile and the main button
@@ -424,9 +428,9 @@ shows as loading, and everything else is there at once.
 
 ## The batch page
 
-`BatchSummaryPage.tsx` and `batches/BatchGlass.tsx` get the *Review* button and the *Flagged* chip.
-The number is the reviewable rows that aren't reviewed, which the page already has. `BatchDeployButton`
-takes whether it is the filled one.
+`BatchSummaryPage.tsx` and `batches/BatchGlass.tsx` get the *Review* button (`batches/ReviewLink.tsx`) and the
+*Flagged* chip. The number is the reviewable rows that aren't reviewed, which the page already has.
+`BatchDeployButton` takes whether it is the filled one.
 
 ## Sending
 

@@ -114,8 +114,7 @@ export function PhoneReview({
         <div
           ref={page}
           data-page
-          // In pixels: from `flex-1`'s 0% Chromium takes the container's height as none on a phone.
-          className="relative min-h-0 flex-[1_1_0px] overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size] [scrollbar-width:none]"
+          className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size] [scrollbar-width:none]"
         >
           {/* The first screen is the listing by itself: the images begin under its edge. */}
           <div className="grid min-h-[100cqh] grid-rows-[auto_minmax(0,1fr)_auto] pb-[12px]">

@@ -13,9 +13,10 @@ import { usePageUsable } from "../../telemetry/usable";
 import { reviewLeaving } from "../editor/lazyEditors";
 import { LaptopReview } from "./laptop/LaptopReview";
 import { LastScreen } from "./laptop/LastScreen";
+import { PhoneLastScreen } from "./phone/PhoneLastScreen";
 import { PhoneReview } from "./phone/PhoneReview";
 import { firstWaiting, hasFlag } from "./reviewRules";
-import { SeenImages } from "./seenImages";
+import { type SeenImages, seenIn } from "./seenImages";
 import { type Reviewing, useReview } from "./useReview";
 import { useWords, type Wording } from "./useWords";
 
@@ -65,10 +66,6 @@ function NothingYet({ drafting, batchUrl }: { drafting: number; batchUrl: string
     </Notice>
   );
 }
-
-const NarrowNotice = ({ batchUrl }: { batchUrl: string }) => (
-  <Notice title="The review needs a wider window for now" batchUrl={batchUrl} />
-);
 
 /** Asks whoever leaves the review with words that aren't saved. */
 function Leaving({ asks }: { asks: Wording["asks"] }) {
@@ -173,7 +170,7 @@ function Opened({
 }) {
   const navigate = useNavigate();
   const reviewing = useReview(id, served, { keepsLast: isNarrow });
-  const [seen] = useState(() => new SeenImages());
+  const seen = seenIn(id);
   const { review, leave, saveWords } = reviewing;
   const { listing, at, gone } = useNamed(review.listings, row);
 
@@ -196,7 +193,7 @@ function Opened({
   const end = { reviewing, batchUrl, onGo: go };
   function page() {
     if (row === "end" && review.listings.length > 0)
-      return isNarrow ? <NarrowNotice batchUrl={batchUrl} /> : <LastScreen {...end} />;
+      return isNarrow ? <PhoneLastScreen {...end} seen={seen} /> : <LastScreen {...end} />;
     if (!listing || (gone && !wording.isUnsaved))
       return <Elsewhere row={row} review={review} after={gone ? at : null} batchUrl={batchUrl} />;
     if (asksForFlagged) return <AtFlagged listing={listing} />;

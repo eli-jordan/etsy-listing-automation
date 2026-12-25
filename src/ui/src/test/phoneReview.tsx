@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { onTestFinished, vi } from "vitest";
 import type { ReviewListing } from "../api/batches";
 import { ReviewPage } from "../pages/review/ReviewPage";
+import { seenIn } from "../pages/review/seenImages";
 import { words } from "../words";
 import { passes, picturesCome, serveBatch } from "./review";
 import { renderAt } from "./router";
@@ -121,6 +122,8 @@ export async function openOnPhone(
   }: { at?: string; search?: string; pictures?: boolean; phone?: boolean } = {},
 ) {
   withWindow();
+  // Nothing was seen of the batch before.
+  seenIn("another");
   onPhone({ phone, narrow: true });
   const batch = serveBatch(listings);
   const place = at === "end" ? "end" : `row-${at}`;

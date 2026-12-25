@@ -1,6 +1,7 @@
 import { type MouseEvent, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { ReviewImage, ReviewListing } from "../../api/batches";
 import { cardOf } from "./reviewRules";
+import type { SeenImages } from "./seenImages";
 import type { Reviewing } from "./useReview";
 import { useSettled } from "./useSettled";
 
@@ -23,12 +24,15 @@ export function useEnd({
   reviewing,
   batchUrl,
   page,
+  seen,
   onGo,
 }: {
   reviewing: Reviewing;
   batchUrl: string;
   /** Gets the focus when nothing else on it can. */
   page: RefObject<HTMLElement | null>;
+  /** What was seen on a phone, where a listing's images aren't all on one screen. */
+  seen?: SeenImages;
   onGo: (row: string) => void;
 }) {
   const { listings } = reviewing.review;
@@ -61,6 +65,9 @@ export function useEnd({
     left,
     ready,
     large,
+    /** It has images that haven't been on the screen, `here` being those on its card. */
+    isUnseen: (listing: ReviewListing, here: readonly ReviewImage[]) =>
+      seen !== undefined && !seen.hasAll(listing, here),
     /** `null` closes it. */
     onLarge: (listing: ReviewListing | null, { id }: Pick<ReviewImage, "id"> = { id: "" }) =>
       setOpened(listing && { row: listing.row, image: id }),
