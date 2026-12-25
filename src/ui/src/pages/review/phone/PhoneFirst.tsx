@@ -1,5 +1,6 @@
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { called, describe } from "../images";
+import { RING_IN_PHOTO } from "../parts/buttons";
 import { Changed } from "../parts/Changed";
 import { ImageTools, PLAIN } from "../parts/ImageTools";
 import { LookedAt } from "../parts/LookedAt";
@@ -48,7 +49,7 @@ export function PhoneFirst({
           type="button"
           aria-label={`${describe(image)}, larger`}
           onClick={onLarge}
-          className="absolute inset-0 border-0 bg-transparent p-0 [outline-offset:-4px]"
+          className={`absolute inset-0 border-0 bg-transparent p-0 ${RING_IN_PHOTO}`}
         />
       )}
       <div className="pointer-events-none absolute inset-[12px_12px_auto] flex items-start justify-between gap-[10px] [&>*]:pointer-events-auto">

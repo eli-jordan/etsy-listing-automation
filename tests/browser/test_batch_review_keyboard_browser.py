@@ -154,3 +154,21 @@ def test_the_focus_shows_on_what_is_ringed_without_it(
         without = ringed.evaluate(colour)
         _tab_to(page, ringed)
         assert ringed.evaluate(colour) != without
+
+
+def test_the_focus_on_a_photo_has_its_own_ground(
+    page: Page, batch: Batch, calibrator_server: str
+) -> None:
+    """A photo can have the ring's colour."""
+    page.goto(f"{calibrator_server}/batches/{batch.id}/review")
+    on_photos = [
+        _picture(page).get_by_role("button", name="larger"),
+        _picture(page).get_by_role("link", name="Edit"),
+        _picture(page).get_by_role("button", name="Flag"),
+        _picture(page).get_by_role("button", name="Next image"),
+        page.get_by_role("button", name=re.compile("^Flag Man by blue tiles")),
+    ]
+    for button in on_photos:
+        _tab_to(page, button)
+        ground = button.evaluate("element => getComputedStyle(element).boxShadow")
+        assert ground.startswith("rgb(255, 254, 251) 0px 0px 0px 6px"), ground

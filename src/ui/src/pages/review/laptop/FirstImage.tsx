@@ -4,6 +4,7 @@ import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { called, describe } from "../images";
+import { RING_IN_PHOTO, RING_ON_PHOTO } from "../parts/buttons";
 import { Changed } from "../parts/Changed";
 import { ImageTools, PILL, PLAIN } from "../parts/ImageTools";
 import { Key } from "../parts/Key";
@@ -11,7 +12,8 @@ import { LookedAt } from "../parts/LookedAt";
 import { hasChanged } from "../reviewRules";
 
 const NAME = `${PILL} ${PLAIN} min-w-0`;
-const ROUND = `${PLAIN} grid size-[34px] cursor-pointer place-items-center rounded-[50%] border-0 p-0 text-[14px] [box-shadow:0_1px_3px_rgb(32_30_29/14%)] hover:text-accent-600`;
+const WHOLE = `inset-0 cursor-zoom-in rounded-[10px] ${RING_IN_PHOTO}`;
+const ROUND = `${PLAIN} ${RING_ON_PHOTO} grid size-[34px] cursor-pointer place-items-center rounded-[50%] border-0 p-0 text-[14px] [box-shadow:0_1px_3px_rgb(32_30_29/14%)] hover:text-accent-600`;
 
 /** The large image at the left, with its name and the way back to the first one at its top, and
  * the arrows at its foot. Nothing covers its middle, where the print is. */
@@ -63,7 +65,7 @@ export function FirstImage({
         type="button"
         aria-label={`${describe(image)}, larger`}
         onClick={onLarge}
-        className={`group/larger absolute border-0 bg-transparent p-0 ${image.kind === "video" ? "right-[12px] bottom-[82px] cursor-pointer rounded-pill" : "inset-0 cursor-zoom-in rounded-[10px] [outline-offset:-4px]"}`}
+        className={`group/larger absolute border-0 bg-transparent p-0 ${image.kind === "video" ? "right-[12px] bottom-[82px] cursor-pointer rounded-pill" : WHOLE}`}
       >
         <span
           className={`${PLAIN} inline-flex items-center gap-[6px] rounded-pill px-[11px] py-[5px] opacity-0 [box-shadow:0_1px_3px_rgb(32_30_29/14%)] [font:600_var(--text-sm)/1.3_var(--font-body)] group-hover/picture:opacity-100 group-focus-visible/larger:opacity-100 ${image.kind === "video" ? "" : "absolute right-[12px] bottom-[12px]"}`}

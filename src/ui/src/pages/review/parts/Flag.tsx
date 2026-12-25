@@ -1,5 +1,6 @@
 import { FlagIcon } from "@phosphor-icons/react/dist/csr/Flag";
 import type { MouseEvent } from "react";
+import { RING_ON_PHOTO } from "./buttons";
 import { Key } from "./Key";
 
 const says = (on: boolean) => (on ? "Remove the flag" : "Something is wrong with this one");
@@ -36,8 +37,7 @@ export function Flag({
   );
 }
 
-const CORNER =
-  "absolute top-[6px] right-[6px] z-1 grid size-[30px] place-items-center rounded-[50%] text-[15px]";
+const CORNER = `${RING_ON_PHOTO} absolute top-[6px] right-[6px] z-1 grid size-[30px] place-items-center rounded-[50%] text-[15px]`;
 
 const CORNER_ON = `${ON} hover:[background:color-mix(in_srgb,var(--color-warning)_82%,var(--color-warning-ink))]`;
 const CORNER_OFF =
