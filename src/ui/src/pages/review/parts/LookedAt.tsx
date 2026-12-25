@@ -16,6 +16,7 @@ export function LookedAt({
   side,
   large = false,
   covered = false,
+  beside = false,
   onShape,
 }: {
   listing: ReviewListing;
@@ -29,6 +30,8 @@ export function LookedAt({
   large?: boolean;
   /** The same image is large over it. */
   covered?: boolean;
+  /** It is next to the one looked at and out of sight, so the picture it has is large enough. */
+  beside?: boolean;
   onShape?: (shape: number) => void;
 }) {
   const { url, now, picture } = usePictureOf(listing, image);
@@ -38,12 +41,14 @@ export function LookedAt({
   const small = isFirst ? "" : image.id;
   const watch = useOnBoard(large || image.kind === "shared" ? null : place, picture, small);
   const isVideo = image.kind === "video";
+  const isStill = covered || beside;
+  const grows = (zoomed || large) && !beside;
   return (
     <>
-      {isVideo && covered && (
+      {isVideo && isStill && (
         <ClipStill url={picture.src} place={null} fit="contain" onError={picture.onError} />
       )}
-      {isVideo && !covered && (
+      {isVideo && !isStill && (
         <PlayingClip
           key={picture.key}
           picture={picture}
@@ -58,10 +63,10 @@ export function LookedAt({
           watch={watch}
           alt={describe(image)}
           fit={large ? "own" : "contain"}
-          urgent
+          urgent={!beside}
           standIn={url("tile")}
           print={zoomed ? image.print : null}
-          larger={zoomed || large ? { url: now(url("full")), from: "editor", side } : null}
+          larger={grows ? { url: now(url("full")), from: "editor", side } : null}
           {...(onShape && { onShape })}
         />
       )}

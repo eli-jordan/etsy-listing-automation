@@ -1,9 +1,7 @@
 import { useRef } from "react";
 import type { ReviewListing } from "../../../api/batches";
-import { words } from "../../../words";
 import { Key } from "../parts/Key";
-import { ListingThumb } from "../parts/ListingThumb";
-import { markOf } from "../reviewRules";
+import { ListingList } from "../parts/ListingList";
 import { useCover } from "../useCover";
 
 const KEYS = [
@@ -21,8 +19,6 @@ const KEYS = [
 
 /** More than these are shown smaller. */
 const FEW = 15;
-
-const needsSeller = (listing: ReviewListing) => !listing.reviewed && markOf(listing) !== null;
 
 /** Every listing of the batch by name, to go anywhere in it, and what the keys do. Lies over the
  * page, under the header. */
@@ -49,27 +45,12 @@ export function WholeBatch({
       tabIndex={-1}
       className={`absolute top-[64px] right-(--edge) z-3 max-h-[calc(100vh-90px)] overflow-auto rounded-[16px] p-[18px] [background:var(--color-neutral-100)] [box-shadow:var(--shadow-md)] [outline:none] ${few ? "w-[620px]" : "w-[780px]"}`}
     >
-      <ul
-        className={`m-0 grid list-none gap-x-[14px] gap-y-[16px] p-0 ${few ? "grid-cols-[repeat(5,1fr)]" : "grid-cols-[repeat(7,1fr)]"}`}
-      >
-        {listings.map((listing, place) => (
-          <li key={listing.row}>
-            <ListingThumb
-              listing={listing}
-              now={place === at}
-              onGo={onGo}
-              className="block w-full"
-              markClass="w-[24px] border-neutral-100 text-[12px]"
-            />
-            <span
-              aria-hidden="true"
-              className={`block pt-[10px] text-xs leading-[1.3] whitespace-normal ${needsSeller(listing) ? "font-bold text-[#8a5f06]" : "text-ink-muted"}`}
-            >
-              {words(listing.name)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <ListingList
+        listings={listings}
+        at={at}
+        onGo={onGo}
+        className={`gap-x-[14px] gap-y-[16px] ${few ? "grid-cols-[repeat(5,1fr)]" : "grid-cols-[repeat(7,1fr)]"}`}
+      />
       <ul
         aria-label="Keys"
         className="m-0 flex list-none flex-wrap gap-x-[18px] gap-y-[7px] p-0 pt-[16px] text-sm text-ink-muted"

@@ -40,19 +40,35 @@ function Thumb({ listing, image }: { listing: ReviewListing; image: ReviewImage 
   );
 }
 
-/** Every image of the listing as one small row, in the wall's order, with room between its groups.
- * They get smaller when there are many. */
+const ROW = "min-w-0 flex-[0_1_auto] justify-center gap-[7px] p-[4px]";
+
+/** A finger's 44 px is left of each on a phone 360 px wide, with the most a listing has: twenty
+ * images and a video. */
+function rowsOf(count: number): string {
+  if (count > 18) return "grid grid-cols-7 gap-[4px] -mx-[4px]";
+  return `grid gap-[7px] ${count > 15 ? "grid-cols-6" : "grid-cols-5 min-[560px]:grid-cols-7"}`;
+}
+
+/** Every image of the listing, small, in the wall's order: as one row, with room between its groups
+ * and smaller when there are many, or `inRows` for a phone. */
 export function Rail({
   listing,
   images: { shown, colours, shared },
   now,
   onLook,
+  inRows = false,
 }: {
   listing: ReviewListing;
   images: Arranged;
   now: ReviewImage;
   onLook: (id: string) => void;
+  inRows?: boolean;
 }) {
+  const startsGroup = (image: ReviewImage) => image === colours[0] || image === shared[0];
+  const sizeOf = (image: ReviewImage, at: number) => {
+    if (inRows) return "w-full";
+    return `w-[52px] flex-[0_1_52px] ${at > 0 && startsGroup(image) ? "ml-[14px]" : ""}`;
+  };
   const nameOf = (image: ReviewImage) =>
     [
       describe(image),
@@ -66,7 +82,7 @@ export function Rail({
     <div
       role="group"
       aria-label="All images"
-      className="flex min-w-0 flex-[0_1_auto] justify-center gap-[7px] p-[4px]"
+      className={inRows ? rowsOf(shown.length) : `flex ${ROW}`}
     >
       {shown.map((image, at) => (
         <button
@@ -75,7 +91,7 @@ export function Rail({
           aria-label={nameOf(image)}
           aria-current={image === now ? "true" : undefined}
           onClick={() => onLook(image.id)}
-          className={`relative aspect-square w-[52px] min-w-0 flex-[0_1_52px] cursor-pointer border-0 bg-transparent p-0 ${at > 0 && (image === colours[0] || image === shared[0]) ? "ml-[14px]" : ""}`}
+          className={`relative aspect-square min-w-0 cursor-pointer border-0 bg-transparent p-0 ${sizeOf(image, at)}`}
         >
           <span
             className={`block size-full overflow-hidden rounded-[6px] bg-surface ${image === now ? NOW : ""}`}
