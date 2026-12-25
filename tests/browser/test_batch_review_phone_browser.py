@@ -1,0 +1,442 @@
+"""Reviewing a batch on a phone: one listing after another with one thumb and one button, which
+approves nothing that wasn't on the screen."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from playwright.sync_api import Locator, Page, Request, Route, expect
+
+from etsy_listings.core.batches import Batch
+
+from tests.support.batch_review import seed_review_batch
+from tests.support.batch_review_page import decided, has_decided, named
+from tests.support.batch_review_phone import (
+    DEVICES,
+    NEVER_SEEN,
+    WATCH,
+    Device,
+    assert_fits,
+    has_home_bar,
+    main_button,
+    on_listing,
+    see_every_image,
+    stands_still,
+)
+from tests.support.browser import centre, drag, is_phone
+from tests.support.builders import edit_listing, listing_file, offline_context
+from tests.support.mobile import swipe
+from tests.support.workspace_files import read_workspace_yaml
+
+pytestmark = pytest.mark.browser
+
+CAFE, TILES = "Woman at a cafe", "Man by blue tiles"
+WAITS, HELD, ASKS = 3, 4, 9
+"""The places of the first listing that waits, the one the walk holds back, and the one with another
+price."""
+FIRST_TILE = "Look at Folded with hat, Ivory"
+APPROVES = re.compile("^Approve")
+
+
+@pytest.fixture
+def batch(workspace_root: Path) -> Batch:
+    return seed_review_batch(workspace_root)
+
+
+@pytest.fixture
+def app_options(batch: Batch) -> dict[str, Any]:
+    """The server reads the shop's currency when it starts, so the batch and its shop come first."""
+    return {"context_factory": offline_context}
+
+
+@pytest.fixture
+def batch_page(batch: Batch, calibrator_server: str) -> str:
+    return f"{calibrator_server}/batches/{batch.id}"
+
+
+@pytest.fixture
+def device(request: pytest.FixtureRequest) -> Device:
+    return DEVICES[getattr(request, "param", "390")]
+
+
+@pytest.fixture
+def phone(device: Device, request: pytest.FixtureRequest) -> Iterator[Page]:
+    browser = request.getfixturevalue("webkit_browser" if device.webkit else "browser_type")
+    context = browser.new_context(**device.context)
+    context.set_default_timeout(60_000)
+    context.add_init_script(f"({WATCH})()")
+    page = context.new_page()
+    if device.home_bar:
+        has_home_bar(page)
+    yield page
+    context.close()
+
+
+@pytest.fixture
+def starts(phone: Page) -> list[Any]:
+    """The deploys the page has started."""
+    asked: list[Any] = []
+
+    def note(request: Request) -> None:
+        if request.url.endswith("/api/runs") and request.method == "POST":
+            asked.append(request.post_data_json)
+
+    phone.on("request", note)
+    return asked
+
+
+def _box(locator: Locator) -> dict[str, float]:
+    box = locator.bounding_box()
+    assert box is not None
+    return dict(box)
+
+
+def _sheet(page: Page, name: str | re.Pattern[str] = "") -> Locator:
+    return page.get_by_role("dialog", name=name) if name else page.get_by_role("dialog")
+
+
+def _back_closes_it(page: Page) -> None:
+    """A press right after that is meant for what was open, so it doesn't count."""
+    page.go_back()
+    expect(_sheet(page)).to_have_count(0)
+    page.wait_for_function("!history.state?.phoneSheet")
+    stands_still(page)
+
+
+def _at(page: Page, batch_page: str, batch: Batch, place: int) -> str:
+    """Opens the listing, by way of the batch's page. Answers the listing's address."""
+    page.goto(batch_page)
+    page.get_by_role("link", name=re.compile("^Review")).wait_for()
+    here = f"{batch_page}/review/{batch.rows[place].id}"
+    page.evaluate(
+        "to => { history.pushState(null, '', to); dispatchEvent(new PopStateEvent('popstate')) }",
+        here,
+    )
+    on_listing(page, batch.rows[place].name)
+    stands_still(page)
+    return here
+
+
+def _flag_from_the_wall(page: Page, name: str) -> None:
+    """Opens the image large, flags it there and closes it by the button."""
+    page.get_by_role("button", name=re.compile(f"^Look at {name}")).tap()
+    large = _sheet(page, re.compile(f"^{name}"))
+    large.get_by_role("button", name="Flag", exact=True).tap()
+    expect(large.get_by_role("button", name="Flagged", exact=True)).to_be_visible()
+    large.get_by_role("button", name="Done").tap()
+    expect(large).to_have_count(0)
+
+
+def _move_the_print(page: Page, device: Device) -> None:
+    """On the image's own page of the editor, by a finger where the browser has one."""
+    page.get_by_role("button", name="Adjust position").tap()
+    print_box = page.get_by_role("button", name=re.compile("^Design position"))
+    print_box.wait_for(state="visible")
+    page.wait_for_function("document.getAnimations().every(one => one.playState !== 'running')")
+    print_box.scroll_into_view_if_needed()
+    if device.webkit:
+        drag(page, print_box, 30, 0, steps=8)
+    else:
+        x, y = centre(print_box)
+        swipe(page, (x, y), (x + 30, y))
+    page.get_by_role("button", name="Done").click()
+
+
+def _mend_what_is_flagged(page: Page, device: Device, held: Locator) -> None:
+    """From the last screen: one image in the editor, and the other is fine on second look."""
+    edited = held.get_by_role("group", name=re.compile(CAFE))
+    edited.get_by_role("link", name="Edit this image").tap()
+    # A window of 768 px has the review's phone layout and the editor's desktop one.
+    is_phones = is_phone(page)
+    if is_phones:
+        _move_the_print(page, device)
+    back = page.get_by_role("button", name="Back to review")
+    back.or_(page.get_by_role("link", name="Back to review")).first.click()
+    page.wait_for_url("**/review/end")
+    held.get_by_role("button", name="Remove flag").first.wait_for()
+    if is_phones:
+        expect(edited.get_by_text("Image changed")).to_be_visible()
+    for _ in range(held.get_by_role("button", name="Remove flag").count()):
+        stands_still(page)
+        held.get_by_role("button", name="Remove flag").first.tap()
+    expect(held.get_by_role("button", name="Remove flag")).to_have_count(0)
+    stands_still(page)
+    # Its images were all seen, before the editor.
+    held.get_by_role("button", name="Approve").tap()
+
+
+def _hold_back(page: Page) -> None:
+    for name in (CAFE, TILES):
+        _flag_from_the_wall(page, name)
+    stands_still(page)
+    main_button(page).filter(has_text="Next").tap()
+
+
+def _keep_its_price(page: Page) -> None:
+    page.get_by_role("button", name=re.compile("^Keep")).tap()
+    stands_still(page)
+    main_button(page).filter(has_text="Approve and finish").tap()
+
+
+def _approve(page: Page) -> None:
+    main_button(page).filter(has_text="Approve and next").tap()
+
+
+@pytest.mark.parametrize("device", list(DEVICES), indirect=True)
+def test_a_batch_goes_from_its_page_through_the_review_to_the_deploy_page(
+    phone: Page,
+    device: Device,
+    batch: Batch,
+    batch_page: str,
+    starts: list[Any],
+) -> None:
+    page, held = phone, batch.rows[HELD]
+    decisions = {HELD: _hold_back, ASKS: _keep_its_price}
+    page.goto(batch_page)
+    page.get_by_role("link", name="Review 7 listings").tap()
+    for place, row in enumerate(batch.rows[WAITS:], start=WAITS):
+        on_listing(page, row.name)
+        assert see_every_image(page, device.home_bar) > 0
+        assert page.evaluate(NEVER_SEEN) == []
+        decisions.get(place, _approve)(page)
+
+    page.wait_for_url("**/review/end")
+    heading = page.get_by_role("heading", level=2)
+    expect(heading).to_have_text("9 approved, 1 listing flagged")
+    stands_still(page)
+    assert_fits(page, device.home_bar)
+    _mend_what_is_flagged(page, device, page.get_by_role("article", name=named(held.name)))
+
+    expect(heading).to_have_text("All 10 approved")
+    has_decided(page, f"{batch_page}/review", {row.name: "approved" for row in batch.rows})
+    # Sooner a press on it may have been meant for the last approval.
+    page.wait_for_timeout(1000)
+    assert_fits(page, device.home_bar)
+    assert starts == []
+    main_button(page).filter(has_text="Send 10 drafts to Etsy").tap()
+    page.wait_for_url("**/listings/deploy/*")
+    page.get_by_role("heading", name="Review batch changes").wait_for()
+    assert starts == [{"kind": "plan", "scope": "batch", "batch_id": batch.id, "publish": False}]
+
+
+def test_scrolling_by_hand_past_images_that_are_on_their_way_doesnt_count(
+    phone: Page, batch: Batch, batch_page: str
+) -> None:
+    page, held, is_held = phone, [], True
+
+    def hold(route: Route) -> None:
+        if is_held and route.request.resource_type == "image":
+            held.append(route)
+        else:
+            route.fallback()
+
+    page.route("**/api/**", hold)
+    page.goto(f"{batch_page}/review/{batch.rows[WAITS].id}")
+    main_button(page).wait_for()
+    # Thrown to the end at once, and back up before anything has come.
+    for start, end in ((640, 100), (640, 60), (640, 60), (200, 700), (200, 760), (200, 760)):
+        swipe(page, (200, start), (200, end), steps=3)
+        page.wait_for_timeout(250)
+    page.wait_for_function("document.querySelector('main [data-page]').scrollTop === 0")
+    is_held = False
+    for route in held:
+        route.continue_()
+    stands_still(page)
+    expect(main_button(page)).not_to_have_text(APPROVES)
+    assert page.evaluate(NEVER_SEEN) != []
+
+    for _ in range(12):
+        if page.evaluate(NEVER_SEEN) == []:
+            break
+        swipe(page, (200, 600), (200, 350))
+        page.wait_for_timeout(400)
+    expect(main_button(page)).to_have_text("Approve and next")
+
+
+SLIDE_STANDS = """() => [...document.querySelectorAll('[data-stage] img')].every(i => i.complete)
+  && document.getAnimations().every(one => one.playState !== 'running')"""
+
+
+def test_images_swiped_through_large_have_been_seen(
+    phone: Page, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+    _at(page, batch_page, batch, WAITS)
+    page.get_by_role("button", name=re.compile(", larger$")).tap()
+    large = _sheet(page)
+    rail = large.get_by_role("group", name="All images").get_by_role("button")
+    names = set()
+    rail.first.tap()
+    expect(rail.first).to_have_attribute("aria-current", "true")
+    for left in range(rail.count(), 0, -1):
+        name = large.get_attribute("aria-label") or ""
+        names.add(name)
+        page.wait_for_function(SLIDE_STANDS)
+        if left > 1:
+            swipe(page, (330, 380), (60, 380), steps=6)
+            expect(large).not_to_have_accessible_name(name)
+    assert len(names) == rail.count()
+    large.get_by_role("button", name="Done").click()
+    expect(main_button(page)).to_have_text("Approve and next")
+
+
+def test_a_listing_with_one_image_goes_straight_to_approve(
+    phone: Page, device: Device, batch: Batch, batch_page: str, workspace_root: Path
+) -> None:
+    name = batch.rows[WAITS].name
+    media = read_workspace_yaml(listing_file(workspace_root, name))["media"]
+    edit_listing(workspace_root, name, media=media[:1])
+    _at(phone, batch_page, batch, WAITS)
+    assert see_every_image(phone, device.home_bar) == 0
+    expect(main_button(phone)).to_have_text("Approve and next")
+
+
+@pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
+def test_back_closes_what_is_open_and_then_leaves_the_review(
+    phone: Page, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+    here = _at(page, batch_page, batch, WAITS)
+    page.get_by_role("button", name=re.compile(r"of 10 approved")).tap()
+    _sheet(page).get_by_role("button", name=re.compile("Lake Days")).wait_for()
+    _back_closes_it(page)
+
+    page.get_by_role("button", name="13 tags").tap()
+    _sheet(page).get_by_text("13 of 13").wait_for()
+    _back_closes_it(page)
+
+    page.get_by_role("button", name=re.compile(", larger$")).tap()
+    _sheet(page).get_by_role("button", name="Done").wait_for()
+    _back_closes_it(page)
+    expect(page).to_have_url(here)
+
+    page.get_by_role("group", name="The image").get_by_role("link", name="Edit").tap()
+    page.get_by_role("button", name="Back to review").click()
+    page.wait_for_url(re.compile(re.escape(here)))
+    on_listing(page, batch.rows[WAITS].name)
+    stands_still(page)
+    page.go_back()
+    expect(page).to_have_url(batch_page)
+
+
+def test_going_to_another_listing_from_the_sheet_keeps_back_on_the_batch(
+    phone: Page, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+    _at(page, batch_page, batch, WAITS)
+    page.get_by_role("button", name=re.compile(r"of 10 approved")).tap()
+    _sheet(page).get_by_role("button", name=re.compile("Lake Days")).tap()
+    page.wait_for_url(f"**/review/{batch.rows[6].id}")
+    on_listing(page, batch.rows[6].name)
+    stands_still(page)
+    page.go_back()
+    expect(page).to_have_url(batch_page)
+
+
+KEYBOARD = """() => {
+  const real = visualViewport;
+  const fake = new EventTarget();
+  Object.assign(fake, { width: real.width, height: innerHeight, offsetTop: 0, offsetLeft: 0,
+    pageTop: 0, pageLeft: 0, scale: 1 });
+  Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true });
+  window.keyboardIsUp = height => {
+    Object.assign(fake, { height: innerHeight - height });
+    fake.dispatchEvent(new Event('resize'));
+  };
+}"""
+"""A keyboard as the page hears of it: Playwright has none."""
+
+
+@pytest.mark.parametrize("device", ["360", "sideways", "iphone"], indirect=True)
+def test_a_field_stays_in_view_over_the_keyboard(
+    phone: Page, device: Device, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+    page.add_init_script(f"({KEYBOARD})()")
+    page.goto(f"{batch_page}/review/{batch.rows[WAITS].id}")
+    on_listing(page, batch.rows[WAITS].name)
+    stands_still(page)
+    lead = page.get_by_role("textbox", name=re.compile("description|lead", re.IGNORECASE))
+    lead.scroll_into_view_if_needed()
+    lead.tap()
+    taken = 200 if device.width > device.height else 336
+    expect(lead).to_be_focused()
+    page.evaluate("height => keyboardIsUp(height)", taken)
+    left = device.height - taken
+    page.wait_for_function(
+        "left => document.querySelector('main [data-main]').getBoundingClientRect().bottom <= left",
+        arg=left,
+    )
+    # A long lead may go on under the button.
+    assert _box(lead)["y"] + 40 <= _box(main_button(page))["y"]
+    assert _box(main_button(page))["y"] + _box(main_button(page))["height"] <= left
+    # A smaller one makes an iPhone zoom in on the field.
+    assert lead.evaluate("each => parseFloat(getComputedStyle(each).fontSize)") >= 16
+    page.evaluate("keyboardIsUp(0)")
+    assert _box(main_button(page))["y"] > left
+
+
+def test_a_thumb_that_taps_fast_approves_only_what_it_has_seen(
+    phone: Page, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+    _at(page, batch_page, batch, WAITS)
+    box = _box(main_button(page))
+    x, y = box["x"] + box["width"] * 0.7, box["y"] + box["height"] / 2
+    third = batch.rows[WAITS + 2]
+    for _ in range(400):
+        if page.url.endswith(third.id):
+            break
+        page.touchscreen.tap(x, y)
+        page.wait_for_timeout(60)
+    on_listing(page, third.name)
+    page.locator("main [aria-label^='Look at']").first.wait_for()
+    stands_still(page)
+    approved = decided(page, f"{batch_page}/review")
+    done = [row.id for row in batch.rows[WAITS:] if row.name in approved]
+    assert done, "none of the taps counted"
+    seen = page.evaluate("rows => rows.map(row => [...(window.wasSeen[row] ?? [])])", done)
+    tiles = page.locator("main [aria-label^='Look at']")
+    # But for the first one, which is on the listing's first screen.
+    names = {tile.get_attribute("aria-label") for tile in tiles.all()} - {FIRST_TILE}
+    assert all(names <= set(each) for each in seen), seen
+
+
+def test_a_phone_that_is_turned_keeps_what_is_open(
+    phone: Page, device: Device, batch: Batch, batch_page: str
+) -> None:
+    page = phone
+    here = _at(page, batch_page, batch, WAITS)
+    for opens, inside in (
+        (re.compile("of 10 approved"), re.compile("Lake Days")),
+        (re.compile(", larger$"), "Done"),
+    ):
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.get_by_role("button", name=opens).tap()
+        button = _sheet(page).get_by_role("button", name=inside)
+        button.wait_for()
+        page.set_viewport_size({"width": 844, "height": 390})
+        button.scroll_into_view_if_needed()
+        expect(button).to_be_in_viewport()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        _back_closes_it(page)
+        assert_fits(page, device.home_bar)
+    expect(page).to_have_url(here)
+
+
+def test_a_refused_approval_says_so_over_the_button(
+    phone: Page, device: Device, batch: Batch, batch_page: str
+) -> None:
+    page, row = phone, batch.rows[WAITS]
+    _at(page, batch_page, batch, WAITS)
+    see_every_image(page, device.home_bar)
+    page.route("**/reviewed", lambda route: route.fulfill(status=500))
+    main_button(page).tap()
+    on_listing(page, batch.rows[WAITS + 1].name)
+    expect(page.get_by_role("alert")).to_contain_text(named(row.name))
+    assert_fits(page, device.home_bar)
+    assert row.name not in decided(page, f"{batch_page}/review")
