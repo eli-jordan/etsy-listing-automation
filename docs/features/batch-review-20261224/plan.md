@@ -1,7 +1,7 @@
 # Reviewing a batch implementation plan
 
 Written 2026-12-24 from the [spec](spec.md), the [interactions document](interactions.md) and the
-[technical design](technical-design.md). Status: PRs 0–10b are built as a stack and not merged, and
+[technical design](technical-design.md). Status: PRs 0–10e are built as a stack and not merged, and
 wait for the seller to try the review. PR 11 waits for a yes to C7. This plan owns the delivery sequence:
 
 - **spec.md** owns what the feature does, the acceptance criteria A1–A22, the speed limits R1–R8 and
@@ -66,6 +66,9 @@ The PRs stack in this order.
 | 9e | A phone's way back from the editor, and its review tested by touch | standard |
 | 10 | The last speed check, and the guides | standard |
 | 10b | A listing without a title is reviewed in its turn | standard |
+| 10c | A video every listing shares plays in the review | mechanical |
+| 10d | Small colours and large photos | standard |
+| 10e | What each part of the setup is, and the way to change it | standard |
 | 11 | One word: approved | mechanical |
 
 Size: under about 1,000 changed lines per PR, not counting regenerated OpenAPI and client files,
@@ -459,6 +462,25 @@ Exit when:
   written, flagged or the last one; written and approved at once; and all of it on a phone.
 - G1, G2 and G3 pass, and every R row is inside its limit.
 
+### PRs 10c to 10e — What the seller's own batches showed
+
+Not in the plan when the stack began. The seller tried the review on three of their own batches.
+
+- **10c.** The video every listing shares was drawn as a picture, and long names of shared images pushed
+  *Zoom all prints* out of its row.
+- **10d.** Colours were as large as photos, and larger in a low window. Spec: *Images*. Interactions:
+  *Sizes*.
+- **10e.** The setup line was cut off and didn't say which file a part comes from. Spec: *Setup*.
+  Interactions: *The header*.
+
+Exit when:
+
+- 10c: the video plays at the left, in the large view and on a phone.
+- 10d: a unit test has a colour under half a photo at the five window sizes, and every listing still fits
+  the window.
+- 10e: no part is cut on the seller's batches from 1280 px, and each opens the editor where it is chosen.
+- G1, G2 and G3 pass.
+
 ### PR 11 — One word: approved
 
 Spec: C7. Only with the seller's yes (P1). Nothing stands on it, so it can be left out.
@@ -479,7 +501,7 @@ Exit when:
 - No behaviour changes: the only edits to tests are words.
 - G1, G2, G3 and G4 pass.
 
-If PR 11 is left out, G4 runs on PR 10b, or on PR 10 without it.
+If PR 11 is left out, G4 runs on the last PR before it.
 
 ## Shared gates
 

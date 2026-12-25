@@ -40,12 +40,15 @@ const PICTURE_LEAST = 400;
 const PICTURE_MOST = 1000;
 /** Smaller than this it would be no first image: the words under it scroll instead. */
 const PICTURE_FLOOR = 300;
-/** The wall's column when no listing has a second image: room for what stands in the foot. */
+/** The wall's column has room for what stands in the foot, and with images for a question there. */
 const FOOT_LEAST = 480;
+const WALL_LEAST = 560;
+/** Two under each photo. A colour is the first image on another shirt, so it is only glanced at. */
+const COLOURS_PER_PHOTO = 2;
 /** Around the words, down to the edge of the window. */
 const ROUND = 58;
-/** A print can't be judged on a tile much smaller than this. */
-const TILE_LEAST = 104;
+/** A print can't be told apart on a tile much smaller than this. */
+const TILE_LEAST = 72;
 /** Words longer than this are set a step smaller, so they don't take their room from every
  * listing's first image. */
 const TITLE_LONG = 115;
@@ -129,62 +132,69 @@ const range = (from: number, to: number) =>
 
 const gaps = (rows: number) => GAP * Math.max(0, rows - 1);
 
-const WAYS = range(3, 8).flatMap((photosAcross) =>
-  range(4, 10).map((coloursAcross) => ({ photosAcross, coloursAcross })),
-);
+/** The widths a wall may have, up to the widest that fits. */
+const widths = (most: number) =>
+  most <= WALL_LEAST
+    ? [most]
+    : range(WALL_LEAST / 4, Math.floor(most / 4)).map((quarter) => quarter * 4);
 
 /** One set of sizes for the whole batch, from its fullest listing and its longest words, so
  * nothing moves from one listing to the next and everything shows without scrolling. Photos and
- * colours each fill the wall's width, the first image takes the width and the height they leave,
- * and what is over goes to the margins. */
+ * colours each fill the wall's width, with the colours small, the first image takes the width and
+ * the height they leave, and what is over goes to the margins. */
 export function wallSizes(listings: readonly Sized[], { width, height }: Size): Wall {
   const look = LOOKS.find((each) => height <= each.upTo) ?? TALLEST;
   const room = { width: width - 2 * EDGE - BETWEEN, height: height - look.head - look.foot };
   const photos = Math.max(0, ...listings.map((each) => count(each, "photo", "video")));
   const colours = Math.max(0, ...listings.map((each) => count(each, "colour")));
 
-  const under = new Map<number, number>();
-  /** The widest first image with the words under it still in the window. */
+  /** The widths of a first image with the words under it still in the window. */
+  const inWindow = new Set(
+    range(PICTURE_FLOOR / 2, PICTURE_MOST / 2)
+      .map((half) => half * 2)
+      .filter((wide) => wide + wordsHeight(listings, look, wide) + ROUND <= height - look.head),
+  );
   function pictureIn(space: number): number {
-    const known = under.get(space);
-    if (known !== undefined) return known;
-    let picture = Math.min(space, PICTURE_MOST);
-    while (
-      picture > PICTURE_FLOOR &&
-      picture + wordsHeight(listings, look, picture) + ROUND > height - look.head
-    )
-      picture -= 2;
-    under.set(space, picture);
+    let picture = Math.min(PICTURE_MOST, 2 * Math.floor(space / 2));
+    while (picture > PICTURE_FLOOR && !inWindow.has(picture)) picture -= 2;
     return picture;
   }
 
-  /** The widest wall whose rows still fit the height. */
-  function wallOf(photoRows: number, photosAcross: number, colourRows: number, across: number) {
-    if (photoRows + colourRows === 0) return FOOT_LEAST;
-    const fixed = HEADING + NAME * colourRows + gaps(photoRows) + gaps(colourRows);
-    const inTiles =
-      (photoRows * gaps(photosAcross)) / photosAcross + (colourRows * gaps(across)) / across;
-    const high = (room.height - fixed + inTiles) / (photoRows / photosAcross + colourRows / across);
-    return Math.max(0, Math.floor(Math.min(high, room.width - PICTURE_LEAST)));
-  }
-
-  const ways = WAYS.map(({ photosAcross, coloursAcross }) => {
+  const waysOf = (photosAcross: number) => {
+    const coloursAcross = photos > 0 ? photosAcross * COLOURS_PER_PHOTO : photosAcross;
     const photoRows = Math.ceil(photos / photosAcross);
     const colourRows = Math.ceil(colours / coloursAcross);
-    const wall = wallOf(photoRows, photosAcross, colourRows, coloursAcross);
-    const photo = (wall - gaps(photosAcross)) / photosAcross;
-    const colour = (wall - gaps(coloursAcross)) / coloursAcross;
-    const picture = pictureIn(room.width - wall);
-    const over = room.width - wall - picture;
-    const holes =
-      (photoRows * photosAcross - photos) * photo + (colourRows * coloursAcross - colours) * colour;
-    const small = Math.max(0, TILE_LEAST - Math.min(photo, colour));
-    // The mockup's weights: a larger first image, photo or colour is worth more, and empty
-    // margins, empty places at a row's end and tiles too small to judge cost.
-    const score = picture * 1.8 + photo * 1.6 + colour * 2 - over * 0.4 - holes * 0.45 - small * 8;
-    return { photosAcross, coloursAcross, wall, photo, colour, picture, over, score };
-  });
-  const best = ways.reduce((a, b) => (b.score > a.score ? b : a));
+    const fixed = HEADING + NAME * colourRows + gaps(photoRows) + gaps(colourRows);
+    const inTiles =
+      (photoRows * gaps(photosAcross)) / photosAcross +
+      (colourRows * gaps(coloursAcross)) / coloursAcross;
+    const high =
+      (room.height - fixed + inTiles) / (photoRows / photosAcross + colourRows / coloursAcross);
+    /** The widest wall whose rows still fit the height. */
+    const most = Math.max(0, Math.floor(Math.min(high, room.width - PICTURE_LEAST)));
+    return widths(photos + colours === 0 ? FOOT_LEAST : most).map((wall) => {
+      const photo = (wall - gaps(photosAcross)) / photosAcross;
+      const colour = (wall - gaps(coloursAcross)) / coloursAcross;
+      const picture = pictureIn(room.width - wall);
+      const over = room.width - wall - picture;
+      const holes =
+        photos > 0 ? photoRows - photos / photosAcross : colourRows - colours / coloursAcross;
+      const small = colours > 0 ? Math.max(0, 1 - colour / TILE_LEAST) : 0;
+      // A tenth more counts the same on a small image as on a large one, so neither the first image
+      // nor the photos take the whole width. Empty margins, empty places at a row's end and colours
+      // too small to tell apart cost.
+      const score =
+        0.42 * Math.log(picture) +
+        0.58 * Math.log(photos > 0 ? photo : colour) -
+        0.4 * (over / room.width) -
+        0.05 * holes -
+        small;
+      return { photosAcross, coloursAcross, wall, photo, colour, picture, over, score };
+    });
+  };
+  const best = range(3, 8)
+    .flatMap(waysOf)
+    .reduce((a, b) => (b.score > a.score ? b : a));
   const wider = Math.min(16, Math.floor(best.over / 4));
   return {
     picture: best.picture,

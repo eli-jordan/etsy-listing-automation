@@ -42,7 +42,7 @@ export function PhoneWall({
         image={image}
         isFirst={image === first}
         now={false}
-        side={image.kind === "colour" ? sideOf(4, 13) : sideOf(3, 6)}
+        side={image.kind === "colour" ? sideOf(5, 8) : sideOf(3, 6)}
         near={nearOf(image, zoomed)}
         sharpen={sharpen}
         onLook={onLarge}
@@ -78,7 +78,7 @@ export function PhoneWall({
           </button>
         )}
       </div>
-      <div className="grid grid-cols-4 items-start gap-x-[13px] gap-y-[9px]">
+      <div className="grid grid-cols-5 items-start gap-x-[8px] gap-y-[9px]">
         {colours.map((image) => (
           <figure key={image.id} className="m-0 min-w-0">
             {tile(image)}

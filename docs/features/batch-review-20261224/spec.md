@@ -72,6 +72,8 @@ drafted* while there are any, and they join at the end when they're ready.
 
 - The first image is large, at the left. Every other image is on a wall at the right: photos and
   video first, then one image per colour with the colour's name.
+- The colours are small, under half as wide as a photo. A colour is the first image on another shirt,
+  so the only thing left to see is whether the print stands out.
 - Everything shows without scrolling in the window sizes in the interactions document. Images
   keep the same place and size from one listing to the next, so the seller learns where to look.
 - Pressing an image shows it large at the left. ← and → go through all of them.
