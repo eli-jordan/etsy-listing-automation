@@ -1,50 +1,30 @@
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { useState } from "react";
-import { client, dataOf } from "../../api/client";
 import type { OrderList } from "../../api/orders";
 import "./orders.css";
-import { errorMessage } from "../../errors";
+import { SYNC_TITLE, useSync } from "./useSync";
 import { Alert } from "../../components/ui/Alert";
-import { PIN_BUTTON } from "../../components/ui/HeadMore";
 
-const PINNED = `${PIN_BUTTON} [&>svg]:size-[20px]`;
-
-/** **Sync orders**: takes in new receipts and cancellations from Etsy now. `pinned`, the
- * phone's round glass icon at the top right, which spins while it syncs. */
+/** **Sync orders**, with why it failed beside it. */
 export function SyncButton({
   onSynced,
   label = "Sync orders",
-  pinned = false,
 }: {
   onSynced: (list: OrderList) => void;
   label?: string;
-  pinned?: boolean;
 }) {
-  const [syncing, setSyncing] = useState(false);
-  const [error, setError] = useState("");
-
-  function sync() {
-    setSyncing(true);
-    setError("");
-    dataOf(client.POST("/api/orders/sync"))
-      .then(onSynced) // the shared list, so the nav's count of orders that need the seller too
-      .catch((failure: unknown) => setError(errorMessage(failure)))
-      .finally(() => setSyncing(false));
-  }
-
+  const { syncing, sync, error } = useSync(onSynced);
   return (
     <>
       <button
         type="button"
-        className={pinned ? PINNED : "btn btn-ghost"}
-        title="Fetch new orders and replies from Etsy now (it also runs every hour)"
+        className="btn btn-ghost"
+        title={SYNC_TITLE}
         disabled={syncing}
         aria-busy={syncing}
-        aria-label={pinned ? syncName(syncing) : undefined}
         onClick={sync}
       >
-        <ArrowsClockwiseIcon aria-hidden="true" weight={pinned ? "bold" : "regular"} />
-        {!pinned && (syncing ? "Syncing…" : label)}
+        <ArrowsClockwiseIcon aria-hidden="true" />
+        {syncing ? "Syncing…" : label}
       </button>
       {error && (
         <p className="app__status m-0" role="alert">
@@ -54,8 +34,6 @@ export function SyncButton({
     </>
   );
 }
-
-const syncName = (syncing: boolean) => (syncing ? "Syncing orders" : "Sync orders");
 
 /** The banner while the last few order syncs with Etsy all failed; the next sync that works
  * clears it. */

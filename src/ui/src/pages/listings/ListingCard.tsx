@@ -3,7 +3,6 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowC
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
@@ -15,13 +14,14 @@ import { Lightbox } from "../../components/Lightbox";
 import { etsyListingUrl, printifyProductUrl } from "../../components/openOn";
 import { StatusTag } from "../../components/StatusTag";
 import { galleryPicture, mediaKind, mediaLabel } from "../../media";
-import { ListCard, type SwipeAction } from "../../phone/ListCard";
+import { CARD_PICTURE, type CardGround, PictureCard } from "../../phone/PictureCard";
+import type { SwipeAction } from "../../phone/SwipeReveal";
 import { plural } from "../../plural";
 import { useData } from "../../shell/query";
 import type { ListingDetail, ListingSummary, MediaEntry } from "../../types";
 import { deleteLabel, GESTURE_LABELS, type Gesture } from "../listingLifecycle";
 import { OrdersLink } from "./customListings";
-import type { OrderCount } from "./listingKinds";
+import { KIND_LABELS, type OrderCount } from "./listingKinds";
 
 /** A listing's detail, read once for every card part that needs it. */
 function useListingDetail(name: string, enabled: boolean, version: string) {
@@ -75,15 +75,16 @@ export function DesignPicture({
   src: string | null;
   backdrop: ListingSummary["design_backdrop"];
   name: string | null;
-  /** A batch card's 104px picture instead of a list card's 52px one. */
+  /** A batch card's 104px picture instead of a list card's. */
   large?: boolean;
   /** Above-the-fold cards decode synchronously from cache to avoid a blank first frame. */
   eager?: boolean;
 }) {
   const [showing, setShowing] = useState(false);
+  const size = large ? "size-[104px] rounded-[18px] p-[6px]" : `${CARD_PICTURE} p-[4px]`;
   const face = (
     <span
-      className={`grid flex-none place-items-center overflow-hidden ${large ? "size-[104px] rounded-[18px] p-[6px]" : "size-[52px] rounded-[10px] p-[3px]"} ${backdrop === "light" ? "bg-[#f1ede6] [box-shadow:inset_0_0_0_1px_var(--color-divider)]" : "bg-[#2a2a2c]"}`}
+      className={`grid flex-none place-items-center overflow-hidden ${size} ${backdrop === "light" ? "bg-[#f1ede6] [box-shadow:inset_0_0_0_1px_var(--color-divider)]" : "bg-[#2a2a2c]"}`}
     >
       {src !== null && (
         <img
@@ -102,7 +103,7 @@ export function DesignPicture({
     <>
       <button
         type="button"
-        className="flex-none cursor-zoom-in self-start rounded-[10px] p-0 [border:0] [background:transparent] active:[transform:scale(0.97)]"
+        className="flex-none cursor-zoom-in self-start rounded-[12px] p-0 [border:0] [background:transparent] active:[transform:scale(0.97)]"
         aria-label={`View images of ${name}`}
         onClick={() => setShowing(true)}
       >
@@ -237,29 +238,19 @@ function listingActions(
   return actions;
 }
 
-/** Custom or stock, as the order card's corner badge icons. */
-function KindChip({ custom }: { custom: boolean }) {
-  const label = custom ? "Custom" : "Stock";
-  return (
-    <span
-      className={`grid size-[28px] flex-none place-items-center rounded-[50%] text-[15px] ${custom ? "bg-[color-mix(in_srgb,var(--color-accent-2)_25%,var(--color-bg))] text-accent-2-800" : "bg-surface text-text [box-shadow:inset_0_0_0_1px_var(--color-divider)]"}`}
-      title={label}
-      role="img"
-      aria-label={label}
-    >
-      {custom ? <PaintBrushIcon weight="bold" /> : <TShirtIcon weight="bold" />}
-    </span>
-  );
-}
-
 /** The text column beside a card's picture. */
 export const CARD_TEXT = "flex min-w-0 flex-1 flex-col [align-items:start] gap-[6px] pt-[2px]";
 
 export const CARD_NAME =
   "line-clamp-2 text-base leading-[1.3] font-semibold [overflow-wrap:anywhere]";
 
-/** A listing on a phone: its name and custom-or-stock, then its design (a tap opens its
- * images) beside its status, garment, problems and a custom listing's open orders. */
+function groundOf({ issue_counts, status }: ListingSummary): CardGround {
+  if (issue_counts.block > 0) return "warn";
+  return status === "inactive" ? "done" : "plain";
+}
+
+/** A listing on a phone, in the order card's shape: its design (a tap opens its images), its name
+ * and status, its garment and a custom listing's open orders, then its problems across the foot. */
 export function ListingCard({
   row,
   count,
@@ -271,28 +262,33 @@ export function ListingCard({
   onGesture: (row: ListingSummary, gesture: Gesture) => void;
   eager?: boolean;
 }) {
+  const { block, warn } = row.issue_counts;
+  const custom = row.kind === "custom";
   return (
-    <ListCard
-      title={<span className={CARD_NAME}>{row.name}</span>}
-      aside={<KindChip custom={row.kind === "custom"} />}
-      tint={row.issue_counts.block > 0 ? "warn" : "quiet"}
-      open={`/listings/${encodeURIComponent(row.name)}`}
+    <PictureCard
+      to={`/listings/${encodeURIComponent(row.name)}`}
+      title={row.name}
+      titleClassName="line-clamp-2 [overflow-wrap:anywhere]"
+      aside={<StatusTag status={row.status} />}
+      ground={groundOf(row)}
+      picture={
+        <DesignPicture
+          src={
+            row.design === null ? null : listingDesignThumbnailUrl(row.design, row.design_version)
+          }
+          backdrop={row.design_backdrop}
+          name={row.name}
+          eager={eager}
+        />
+      }
+      kind={{ custom, label: custom ? KIND_LABELS.custom : KIND_LABELS.stock }}
       actions={listingActions(row, onGesture)}
+      foot={block + warn > 0 && <ListingIssues listing={row} />}
     >
-      <DesignPicture
-        src={row.design === null ? null : listingDesignThumbnailUrl(row.design, row.design_version)}
-        backdrop={row.design_backdrop}
-        name={row.name}
-        eager={eager}
-      />
-      <div className={CARD_TEXT}>
-        <StatusTag status={row.status} />
-        <span className="text-md">{row.garment_profile}</span>
-        <ListingIssues listing={row} />
-        {count !== undefined && count.open > 0 && (
-          <OrdersLink listing={row.name} count={count} className="min-h-[36px] px-0" />
-        )}
-      </div>
-    </ListCard>
+      <span className="text-sm leading-[1.3] text-ink-muted">{row.garment_profile}</span>
+      {count !== undefined && count.open > 0 && (
+        <OrdersLink listing={row.name} count={count} className="min-h-[36px] self-start px-0" />
+      )}
+    </PictureCard>
   );
 }

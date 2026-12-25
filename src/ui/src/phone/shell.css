@@ -26,7 +26,7 @@
     /* What a page must leave clear at the bottom for the tab bar. Anything
        fixed to the bottom of a page (an action bar, a toast) sits on it. */
     --phone-tabbar-h: calc(80px + env(safe-area-inset-bottom, 0px));
-    /* Where Back, ⋯ and Orders' sync sit over the page. */
+    /* Where Back and ⋯ sit over the page. */
     --phone-pin-top: calc(12px + env(safe-area-inset-top, 0px));
     --phone-pin-left: 12px;
     --phone-pin-right: 12px;
@@ -261,7 +261,7 @@
       calc(var(--space-3) + env(safe-area-inset-left, 0px));
   }
 
-  /* A list page's pinned ⋯ or sync sits at the end of its title line. */
+  /* A list page's pinned ⋯ sits at the end of its title line. */
   .page-head:has(.phone-pin) {
     padding-right: 64px;
   }

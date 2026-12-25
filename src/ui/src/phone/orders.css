@@ -1,6 +1,39 @@
-/* — Phone: the order page's Design editor and Mockup sheets. The rest of the order pages style themselves with utilities. — */
+/* — Phone: the list's two views as titles, and the order page's Design editor and Mockup sheets. The rest of the order pages style themselves with utilities. — */
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .orders-head .line-tabs {
+    flex: 1;
+    align-items: baseline;
+    gap: 15px;
+    min-width: 0;
+    margin: 0;
+    border: 0;
+  }
+  .orders-head .line-tab {
+    position: relative;
+    margin: 0;
+    padding: 5px 0 6px;
+    border: 0;
+    font-family: var(--font-heading);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+    color: var(--ink-faint);
+  }
+  .orders-head .line-tab[aria-selected="true"] {
+    font-size: 25px;
+    color: var(--color-text);
+    box-shadow: inset 0 -3px 0 var(--color-accent);
+  }
+  /* A finger's height. */
+  .orders-head .line-tab::after {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
+  }
+
   /* The sheets lay the shared phone screen and mockup picker out in one column. */
   .ox-sheet .phone-screen__body {
     display: block;
@@ -12,13 +45,18 @@
     gap: var(--space-3);
   }
 
-  /* The arrows beside ⋯ go while a sheet is open, and take the simulator's place. */
+  /* The arrows beside ⋯ go while a sheet is open. They take the simulator's place, as the
+     list's tools do. */
   body:has([role="dialog"]) .ox-pill {
     visibility: hidden;
   }
-  body:has(.ox-pill) .sim-bubble {
+  body:has(.ox-pill, .orders-head) .sim-bubble {
     top: calc(var(--phone-pin-top) + 48px);
     right: var(--phone-pin-right);
+  }
+  /* A page head's search button sits beside its ⋯, so the bubble goes past both. */
+  body:has(.page-head .head-find) .sim-bubble {
+    right: calc(var(--phone-pin-right) + 100px);
   }
 }
 
@@ -26,5 +64,24 @@
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .ox-sheet .mockup-picker {
     grid-template-columns: 290px minmax(0, 1fr);
+  }
+
+  /* The page's actions are on the title's line too, so the bubble goes under them. */
+  body:has(.page-head .head-find) .sim-bubble {
+    top: calc(var(--phone-pin-top) + 48px);
+    right: var(--phone-pin-right);
+  }
+}
+
+/* The narrowest phones, where the titles and both tools share 334px. */
+@media (max-width: 374px) {
+  .orders-head .line-tabs {
+    gap: 12px;
+  }
+  .orders-head .line-tab[aria-selected="true"] {
+    font-size: 23px;
+  }
+  .orders-head .line-tab {
+    font-size: 18px;
   }
 }

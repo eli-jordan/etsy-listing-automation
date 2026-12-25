@@ -1,9 +1,10 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 
-/** A list's filter choices for one group, opening them from the search's filter button. */
+/** A list's filter choices for one group, opening them from the search's filter button, or the
+ * phone's one button for both. */
 export function filterChoices(group: string) {
   if (screen.queryByRole("radiogroup", { name: group }) === null)
-    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^(Filters|Search and filter)/ }));
   return within(screen.getByRole("radiogroup", { name: group }));
 }
 

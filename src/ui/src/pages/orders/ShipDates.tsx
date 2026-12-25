@@ -9,21 +9,19 @@ import { BrandIcon } from "./BrandIcon";
 import { EXTEND } from "./extension";
 import { dayHeading, daysAfter, monthDay, relativeDay } from "./orderText";
 
-const DATES = "flex text-sm [font-variant-numeric:tabular-nums]";
-const ACROSS = "flex-wrap gap-x-[14px] gap-y-[2px]";
-const STACKED = "flex-col gap-[4px]";
+const DATES = "flex flex-col gap-[4px] text-sm [font-variant-numeric:tabular-nums]";
 const LINE = "flex items-center gap-[6px] whitespace-nowrap [&>svg]:size-[16px] [&>svg]:flex-none";
 
 /** The Ship by column: both dates while the order waits to ship, then when it shipped. */
-export function ShipDates({ row, across = false }: { row: OrderRow; across?: boolean }) {
-  if (row.shipped_at) return <Shipped at={row.shipped_at} due={row.ship_by} across={across} />;
-  return row.ship_by ? <Expected row={row} due={row.ship_by} across={across} /> : null;
+export function ShipDates({ row }: { row: OrderRow }) {
+  if (row.shipped_at) return <Shipped at={row.shipped_at} due={row.ship_by} />;
+  return row.ship_by ? <Expected row={row} due={row.ship_by} /> : null;
 }
 
 /** The day an order shipped and how that compares with Etsy's ship-by date, when it's known. */
-function Shipped({ at, due, across }: { at: string; due: string | null; across: boolean }) {
+function Shipped({ at, due }: { at: string; due: string | null }) {
   return (
-    <span className={`${DATES} ${across ? ACROSS : STACKED}`}>
+    <span className={DATES}>
       <span className={LINE} title={`Shipped: ${dayHeading(at)}`}>
         <TruckIcon className="text-ink-muted" aria-hidden="true" />
         <span className="text-ink-muted">Shipped</span>{" "}
@@ -45,16 +43,16 @@ function Shipped({ at, due, across }: { at: string; due: string | null; across: 
 /** When Etsy expects the order to ship and when Printify says it will, each by its site's
  * favicon, as days from today with the date itself on hover. Printify's turns red when it is the
  * later, with by how much, which opens the order with its ship-by date ready to move; when it is
- * the sooner, how early is in green. `across` sets them side by side, for the phone's card. */
-function Expected({ row, due, across }: { row: OrderRow; due: string; across: boolean }) {
+ * the sooner, how early is in green. */
+function Expected({ row, due }: { row: OrderRow; due: string }) {
   const now = useNow();
   const late = row.printify_ships_at ? daysAfter(row.printify_ships_at, due) : 0;
   const risk = row.ship_by_risk;
   return (
-    <span className={`${DATES} ${across ? ACROSS : STACKED}`}>
+    <span className={DATES}>
       <span className={LINE} title={`Etsy's ship-by date: ${dayHeading(due)}`}>
         <BrandIcon brand="etsy" />
-        <Who across={across}>Etsy</Who>
+        <Who>Etsy</Who>
         <b className="font-semibold">{relativeDay(due, now)}</b>
       </span>
       {(row.printify_ships_at || risk) && (
@@ -67,7 +65,7 @@ function Expected({ row, due, across }: { row: OrderRow; due: string; across: bo
           }
         >
           <BrandIcon brand="printify" />
-          <Who across={across}>Printify</Who>
+          <Who>Printify</Who>
           {row.printify_ships_at ? (
             <b className="font-semibold">{relativeDay(row.printify_ships_at, now)}</b>
           ) : (
@@ -91,9 +89,9 @@ function Expected({ row, due, across }: { row: OrderRow; due: string; across: bo
   );
 }
 
-/** Stacked, the names share a width so the dates line up. */
-function Who({ across, children }: { across: boolean; children: ReactNode }) {
-  return <span className={`text-ink-muted ${across ? "" : "w-[48px]"}`}>{children}</span>;
+/** The names share a width so the dates line up. */
+function Who({ children }: { children: ReactNode }) {
+  return <span className="w-[48px] text-ink-muted">{children}</span>;
 }
 
 const days = (count: number) => (count === 1 ? "1 day" : `${count} days`);
