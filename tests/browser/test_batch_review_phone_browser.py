@@ -532,6 +532,34 @@ def test_a_tag_that_cannot_be_added_is_told_before_the_tags_close(
     expect(sheet).to_have_count(0)
 
 
+def test_a_listing_without_a_title_shows_its_images_once_it_has_one(
+    phone: Page, device: Device, batch: Batch, batch_page: str, workspace_root: Path
+) -> None:
+    page = phone
+    waiting = [batch.rows[WAITS], batch.rows[WAITS + 1]]
+    for row in waiting:
+        etsy = read_workspace_yaml(listing_file(workspace_root, row.name))["etsy"]
+        edit_listing(workspace_root, row.name, etsy={**etsy, "title": ""})
+    page.goto(f"{batch_page}/review")
+    on_listing(page, waiting[0].name)
+    stands_still(page)
+    main_button(page).filter(has_text="Write a title first").tap()
+    title = page.get_by_role("textbox", name="Title")
+    expect(title).to_be_focused()
+    page.keyboard.type("Written here")
+    main_button(page).tap()
+    expect(title).not_to_be_focused()
+    assert see_every_image(page, device.home_bar) > 0
+    assert page.evaluate(NEVER_SEEN) == []
+    main_button(page).filter(has_text="Approve and next").tap()
+    on_listing(page, waiting[1].name)
+    stands_still(page)
+    expect(main_button(page)).to_have_text("Write a title first")
+    page.get_by_role("button", name="Skip for now").tap()
+    on_listing(page, batch.rows[WAITS + 2].name)
+    assert waiting[0].name in decided(page, f"{batch_page}/review")
+
+
 @pytest.mark.parametrize("device", ["390", "iphone"], indirect=True)
 def test_back_closes_what_is_open_and_then_leaves_the_review(
     phone: Page, batch: Batch, batch_page: str

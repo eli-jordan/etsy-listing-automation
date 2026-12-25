@@ -8,13 +8,15 @@ import {
   buttonOf,
   cardOf,
   caseOf,
-  firstWaiting,
+  firstWaiting as firstWaitingBut,
   headingOf,
   markOf,
   needsOf,
-  nextWaiting,
+  nextWaiting as nextWaitingBut,
   type Pictures,
   sendOf,
+  type Skipped,
+  skip,
   withWords,
 } from "./reviewRules";
 
@@ -34,6 +36,11 @@ const NO_TITLE = { title: "", blocked: [blocked("title")] };
 const NO_LEAD = { lead: "", blocked: [blocked("lead")] };
 const LONG_TITLE = { title: "x".repeat(141), blocked: [blocked("title")] };
 const BLOCKED = { blocked: [blocked("other", "Listing Images")] };
+
+const NOTHING: Skipped = {};
+const firstWaiting = (listings: ReviewListing[]) => firstWaitingBut(listings, NOTHING);
+const nextWaiting = (listings: ReviewListing[], at: number) =>
+  nextWaitingBut(listings, at, NOTHING);
 
 const of = (over: Partial<ReviewListing>, pictures: Pictures = "loaded") =>
   caseOf(reviewListing("moth", over), pictures);
@@ -212,6 +219,11 @@ describe("the first listing that waits", () => {
     ["is approved", APPROVED],
     ["has a flagged image", FLAGGED],
     ["can't go to Etsy", BLOCKED],
+    ["has no title and a flagged image", { ...NO_TITLE, ...FLAGGED }],
+    [
+      "has no title and something the review can't mend",
+      { title: "", blocked: [blocked("title"), blocked("other")] },
+    ],
   ])("isn't one that %s", (_, over) => {
     expect(firstWaiting([reviewListing("other", over), waits])).toBe(waits);
   });
@@ -224,6 +236,17 @@ describe("the first listing that waits", () => {
   it("can be one with a setup question, which the review asks", () => {
     const asks = reviewListing("asks", ASKS);
     expect(firstWaiting([asks, waits])).toBe(asks);
+  });
+
+  it.each([
+    ["no title", NO_TITLE],
+    ["no lead", NO_LEAD],
+    ["neither", { title: "", lead: "", blocked: [blocked("title"), blocked("lead")] }],
+    ["a title over 140 characters", LONG_TITLE],
+    ["no title and another price", { ...NO_TITLE, ...ASKS }],
+  ])("can be one with %s, which is written here", (_, over) => {
+    const lacks = reviewListing("lacks", over);
+    expect(firstWaiting([lacks, waits])).toBe(lacks);
   });
 
   it("is none once every listing is approved or set aside", () => {
@@ -252,6 +275,39 @@ describe("the listing Next goes to", () => {
 
   it("is never the one on screen, so there is none when only that waits", () => {
     expect(nextWaiting([done, a, aside], 1)).toBeUndefined();
+  });
+});
+
+describe("a listing without a title that is skipped", () => {
+  const good = reviewListing("good");
+  const lacks = reviewListing("lacks", NO_TITLE);
+  const both = { title: "", lead: "", blocked: [blocked("title"), blocked("lead")] };
+  const skipped = skip(NOTHING, lacks);
+  const waits = (now: Partial<ReviewListing>) =>
+    firstWaitingBut([{ ...lacks, ...now }], skipped) !== undefined;
+
+  it("doesn't come again on this visit, so a batch without titles has an end", () => {
+    const other = reviewListing("other", NO_TITLE);
+    expect(nextWaitingBut([lacks, good, other], 1, skipped)).toBe(other);
+    expect(nextWaitingBut([lacks, other], 1, skipped)).toBeUndefined();
+    expect(firstWaitingBut([lacks, other], skip(skipped, other))).toBeUndefined();
+  });
+
+  it("waits again once its title is written", () => {
+    expect(waits({})).toBe(false);
+    expect(waits({ title: "Written", blocked: [] })).toBe(true);
+  });
+
+  it("asks for a lead that is missing too, once its title is written", () => {
+    const now = reviewListing("lacks", both);
+    const without = skip(NOTHING, now);
+    const titled = withWords(now, { title: "Written" });
+    expect(firstWaitingBut([titled], without)).toBe(titled);
+  });
+
+  it("is set aside by a flag like any other, and stays skipped without it", () => {
+    expect(waits(FLAGGED)).toBe(false);
+    expect(waits({})).toBe(false);
   });
 });
 
@@ -540,6 +596,7 @@ describe("Send", () => {
     [[], { moth: NEW }],
     [["Plant Person stays here until it's fixed."], { moth: NEW, "plant-person": FLAGGED }],
     [["Rain stays here until approved."], { moth: NEW, rain: {} }],
+    [["Rain stays here until it's fixed."], { moth: NEW, rain: NO_TITLE }],
     [["Rain and Lake stay here until they're fixed."], { moth: NEW, rain: FLAGGED, lake: BLOCKED }],
     [["Rain and Lake stay here until they're ready."], { moth: NEW, rain: FLAGGED, lake: ASKS }],
     [["3 listings stay here until approved."], { moth: NEW, a: {}, b: {}, c: ASKS }],

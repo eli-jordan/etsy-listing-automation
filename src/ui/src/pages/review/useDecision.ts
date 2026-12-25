@@ -34,7 +34,7 @@ export function useDecision({
   onGo: (row: string, act?: () => void) => void;
 }) {
   const navigate = useNavigate();
-  const next = nextWaiting(reviewing.review.listings, at);
+  const next = nextWaiting(reviewing.review.listings, at, reviewing.skipped);
   const goOn = (act?: () => void) => onGo(next?.row ?? "end", act);
   const main = useMainButton({
     listing: wording.listing ?? listing,
@@ -62,6 +62,7 @@ export function useDecision({
         } else reviewing.settle(listing, line, does);
       });
     },
-    goOn,
+    /** Goes on from a listing whose words have to be written first. */
+    skip: () => main.once(() => goOn(() => reviewing.skip(listing))),
   };
 }

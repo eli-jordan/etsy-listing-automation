@@ -67,7 +67,7 @@ export function PhoneReview({
   const images = arranged(listing);
   const { first, photos, colours, shared, shown } = images;
   const editor = useEditorLinks(listing, first?.id ?? null);
-  const sharpen = useAhead(listing, listings, at, true);
+  const sharpen = useAhead(listing, reviewing, at, true);
   const { zoomed, toggle } = useZoom(listing.row);
   const flag = (id: string) => reviewing.flag(listing, id, !hasFlag(listing, id));
 

@@ -8,6 +8,7 @@ import { clipsOf, useHeldStills } from "./heldStills";
 import { arranged } from "./images";
 import { nextWaiting } from "./reviewRules";
 import { addressNow, sceneCheckQuery } from "./sceneCheck";
+import type { Reviewing } from "./useReview";
 
 /** Up to three walls: a tile is about 0.5 MB decoded, so with four large pictures about 35 MB. */
 const MOST_WALL = 44;
@@ -31,9 +32,13 @@ const wallOf = (listing: ReviewListing) =>
 
 /** Where the seller can go in one press from the listing at `at`, the likeliest first: the next one
  * that waits, and the ones beside it, round the ends. `isFew`: only the next one that waits. */
-function near(listings: readonly ReviewListing[], at: number, isFew: boolean) {
+function near(
+  { review: { listings }, skipped }: Pick<Reviewing, "review" | "skipped">,
+  at: number,
+  isFew: boolean,
+) {
   const from = (by: number) => listings.at((at + by) % listings.length);
-  const next = nextWaiting(listings, at);
+  const next = nextWaiting(listings, at, skipped);
   const presses = new Set(isFew ? [next] : [next, from(1), from(-1)]);
   const beside = new Set(isFew ? [next] : [next, from(1), from(2), from(-1)]);
   const others = (some: Set<ReviewListing | undefined>) =>
@@ -47,13 +52,13 @@ function near(listings: readonly ReviewListing[], at: number, isFew: boolean) {
  * so larger pictures of `listing` may be asked for. */
 export function useAhead(
   listing: ReviewListing,
-  listings: readonly ReviewListing[],
+  reviewing: Pick<Reviewing, "review" | "skipped">,
   at: number,
   /** For a phone, whose memory and connection are smaller: the next one that waits, and none of
    * `listing`'s own. */
   isFew = false,
 ): boolean {
-  const { presses, beside } = near(listings, at, isFew);
+  const { presses, beside } = near(reviewing, at, isFew);
   const loaded = useAllLoaded(listing.row);
   const firsts = beside.flatMap((each) => largeOf(each, [arranged(each).first]));
   const checks = useQueries(

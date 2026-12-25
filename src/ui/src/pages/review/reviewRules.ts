@@ -24,7 +24,7 @@ export type Case =
   /** Its garment, description or price isn't the batch's, and the seller hasn't said it may be. */
   | { is: "asks"; line: ReviewSetupLine }
   | { is: "flagged" }
-  | { is: "words"; wrong: "no title" | "no lead" | "long title" }
+  | { is: "words"; wrong: Wrong }
   /** Something else keeps it from Etsy; `where` in the editor that is. */
   | { is: "blocked"; where: string }
   | { is: "unloaded" }
@@ -49,8 +49,10 @@ const openLines = (listing: ReviewListing) => listing.setup.filter(({ state }) =
 const isAsked = (listing: ReviewListing) => openLines(listing).length > 0;
 const isBlocked = ({ blocked }: ReviewListing) => blocked.length > 0;
 
+type Wrong = "no title" | "no lead" | "long title";
+
 /** The words Etsy wouldn't take, which the server lists among what blocks the listing. */
-function wrongWords({ title, blocked }: ReviewListing) {
+function wrongWords({ title, blocked }: ReviewListing): Wrong | null {
   if (isTooLong(title)) return "long title";
   if (blocked.some(({ part }) => part === "title")) return "no title";
   return blocked.some(({ part }) => part === "lead") ? "no lead" : null;
@@ -131,8 +133,7 @@ export interface Button {
 }
 
 /** The field that is written in when its words are wrong. */
-export const fieldOf = (wrong: Extract<Case, { is: "words" }>["wrong"]): Field =>
-  wrong === "no lead" ? "lead" : "title";
+export const fieldOf = (wrong: Wrong): Field => (wrong === "no lead" ? "lead" : "title");
 
 const WRITE = {
   "no title": "Write a title first",
@@ -175,19 +176,37 @@ export function besideOf(applies: Case): string | null {
   }
 }
 
-/** The seller put it aside, or something keeps it from Etsy: the review doesn't come back to it by
- * itself. A flag on an image that has changed since holds nothing back. */
-const isSetAside = (listing: ReviewListing) => isFlagged(listing) || isBlocked(listing);
+/** The seller flagged it, or something the review can't mend keeps it from Etsy: the review doesn't
+ * come to it by itself. A flag on an image that has changed since holds nothing back, and words that
+ * are missing are written when it is looked at. */
+const isSetAside = (listing: ReviewListing) =>
+  isFlagged(listing) || listing.blocked.some(({ part }) => part === "other");
 
-/** Still to be looked at. An open setup question is asked while it is. */
-const isWaiting = (listing: ReviewListing) => !listing.reviewed && !isSetAside(listing);
+/** The listings skipped on this visit, by row, with what was wrong with their words then: once that
+ * is written, they wait again. */
+export type Skipped = Readonly<Record<string, Wrong>>;
 
-export const firstWaiting = (listings: readonly ReviewListing[]) => listings.find(isWaiting);
+/** With a listing whose words the seller doesn't write now. */
+export function skip(skipped: Skipped, listing: ReviewListing): Skipped {
+  const wrong = wrongWords(listing);
+  return wrong ? { ...skipped, [listing.row]: wrong } : skipped;
+}
+
+function isSkipped(listing: ReviewListing, skipped: Skipped) {
+  const wrong = wrongWords(listing);
+  return wrong !== null && skipped[listing.row] === wrong;
+}
+
+/** The first that is still to be looked at. An open setup question is asked while it is. */
+export const firstWaiting = (listings: readonly ReviewListing[], skipped: Skipped) =>
+  listings.find(
+    (listing) => !listing.reviewed && !isSetAside(listing) && !isSkipped(listing, skipped),
+  );
 
 /** The listing *Next* goes to from the one at `at`: the nearest after it that waits, going round to
  * ones passed over earlier. None is left when only that one waits. */
-export const nextWaiting = (listings: readonly ReviewListing[], at: number) =>
-  firstWaiting([...listings.slice(at + 1), ...listings.slice(0, at)]);
+export const nextWaiting = (listings: readonly ReviewListing[], at: number, skipped: Skipped) =>
+  firstWaiting([...listings.slice(at + 1), ...listings.slice(0, at)], skipped);
 
 /** What a part of the setup is called in a sentence. */
 export const PART = { garment: "garment", description: "description", pricing: "price" } as const;
@@ -419,7 +438,7 @@ const several = (listings: readonly ReviewListing[]) =>
 
 function staysSays(left: readonly ReviewListing[]): string[] {
   if (left.length === 0) return [];
-  const wrong = left.filter(isSetAside).length;
+  const wrong = left.filter((each) => isFlagged(each) || isBlocked(each)).length;
   const isOne = left.length === 1;
   const fixed = isOne ? "until it's fixed" : "until they're fixed";
   const mixed = wrong < left.length ? "until they're ready" : fixed;
