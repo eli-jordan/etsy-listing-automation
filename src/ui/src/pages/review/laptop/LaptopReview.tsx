@@ -3,7 +3,7 @@ import { type CSSProperties, useCallback, useEffect, useRef, useState } from "re
 import { Link, useSearchParams } from "react-router-dom";
 import type { ReviewListing } from "../../../api/batches";
 import { words } from "../../../words";
-import { editorUrl } from "../../batches/rowKinds";
+import { useEditorLinks } from "../editorUrls";
 import { type Arranged, arranged } from "../images";
 import { Board, newBoard } from "../pictureBoard";
 import { LargeView } from "../parts/LargeView";
@@ -159,6 +159,7 @@ export function LaptopReview({
   const look = useLook(listing.row, images);
   const write = useSearchParams()[0].get("write");
   const { now, lookAt, step } = look;
+  const editor = useEditorLinks(listing, now?.id ?? null);
 
   /** Round the ends, and from where the seller is going already. */
   const go = (by: 1 | -1) => {
@@ -272,7 +273,8 @@ export function LaptopReview({
                 onChange={(tags) => reviewing.tag(listing, tags)}
               />
               <Link
-                to={editorUrl(review.id, listing)}
+                to={editor.full}
+                onClick={editor.remember}
                 title="Open this listing in the full editor"
                 className="btn-quiet m-0 text-md leading-[1.3]"
               >
@@ -282,6 +284,7 @@ export function LaptopReview({
                 at={at}
                 listing={listing}
                 reviewing={reviewing}
+                editor={editor}
                 wording={wording}
                 covered={open !== null}
                 pointed={pointed}

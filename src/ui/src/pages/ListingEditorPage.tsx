@@ -576,11 +576,14 @@ function useAddressedTab(
   if (isTab(section) && tabs.includes(section)) setTab(section);
 }
 
-/** The image a desktop's Images tab opens on when its address names one. */
-function useAddressedImage(section: SectionId | null) {
+/** For an editor that a review opened from an image: the way back there, and at the images'
+ * address what a desktop's tab opens on. */
+function useReviewedImage(section: SectionId | null) {
   const { search, key: visit } = useLocation();
-  const image = section === "images" ? new URLSearchParams(search).get("image") : null;
-  return image === null ? null : { image, visit };
+  const image = new URLSearchParams(search).get("image");
+  const place = reviewPlace(search);
+  if (image === null || place === null) return {};
+  return { reviewUrl: place.to, opensOn: section === "images" ? { image, visit } : null };
 }
 
 export function ListingEditorShell(props: ShellProps) {
@@ -607,7 +610,7 @@ export function ListingEditorShell(props: ShellProps) {
     flush,
   });
   useAddressedTab(isPhone, address.section, tabs, setTab);
-  const opensOn = useAddressedImage(address.section);
+  const reviewed = useReviewedImage(address.section);
   const section = shownSection(address, isPhone, detail.kind);
   const tab = shownTab(isPhone, section, desktopTab);
   // A section keeps no scroll of its own (it opens at its top), so the sections list's place
@@ -718,7 +721,7 @@ export function ListingEditorShell(props: ShellProps) {
             onFlush={flush}
             samples={perOrder.samples}
             gallery={gallery}
-            opensOn={opensOn}
+            {...reviewed}
             {...imageEditor.edit}
             {...(artwork === undefined ? {} : { artwork })}
             {...(owner === undefined ? {} : { owner })}

@@ -369,6 +369,11 @@ editor's open, switch and close in `useImageEditorRoute.tsx`, the image pages in
 `phone/phoneAddress.ts`, a rename in `ListingEditorPage.tsx`, and the way through the graphic
 component editor and back (`ImageEditorDialog.tsx`, `ComponentEditorDialog.tsx`).
 
+In the same moment the page scrolls to the preview (`arriveAt`), whose stage has its size before the
+picture comes, so nothing moves afterwards. It writes that place where `useViewScroll` looks for the
+one to return to, which keeps the two from scrolling against each other. `PreviewPane`'s `wayBack` is
+the second *Back to review*, there when the address has both `?review=` and `?image=`.
+
 Every way to the review saves first and stays when that fails, the browser's Back too
 (`ReviewLeaving.tsx`). *Back to batch* saves in its press only, as before. A router asks one blocker, so
 while the image editor or a phone's Layers card holds the ways out, it asks for the page as well

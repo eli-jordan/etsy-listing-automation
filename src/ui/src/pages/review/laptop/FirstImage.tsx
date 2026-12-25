@@ -4,11 +4,12 @@ import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { called, describe } from "../images";
-import { ImageTools, PILL } from "../parts/ImageTools";
+import { Changed } from "../parts/Changed";
+import { ImageTools, PILL, PLAIN } from "../parts/ImageTools";
 import { Key } from "../parts/Key";
 import { LookedAt } from "../parts/LookedAt";
+import { hasChanged } from "../reviewRules";
 
-const PLAIN = "bg-[rgb(255_254_251/94%)] text-text";
 const NAME = `${PILL} ${PLAIN} min-w-0`;
 const ROUND = `${PLAIN} grid size-[34px] cursor-pointer place-items-center rounded-[50%] border-0 p-0 text-[14px] [box-shadow:0_1px_3px_rgb(32_30_29/14%)] hover:text-accent-600`;
 
@@ -95,6 +96,11 @@ export function FirstImage({
         )}
         <ImageTools listing={listing} image={image} onFlag={onFlag} />
       </div>
+      {hasChanged(listing, image.id) && (
+        <Changed
+          className={`${PILL} ${PLAIN} pointer-events-none absolute top-[48px] left-[12px]`}
+        />
+      )}
       {onStep && (
         <div className="absolute bottom-[10px] left-[10px] flex gap-[6px]">
           <button

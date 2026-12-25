@@ -33,6 +33,10 @@ export type Case =
 export const hasFlag = (listing: ReviewListing, image: string) =>
   listing.flags.some((flag) => flag.image === image && !flag.changed);
 
+/** Whether an image was flagged and is another picture since. */
+export const hasChanged = (listing: ReviewListing, image: string) =>
+  listing.flags.some((flag) => flag.image === image && flag.changed);
+
 /** One every listing has isn't what is wrong with this one. */
 export const canFlag = ({ kind }: ReviewImage) => kind !== "shared";
 

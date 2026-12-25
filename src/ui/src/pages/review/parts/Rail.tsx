@@ -1,13 +1,17 @@
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { FlagIcon } from "@phosphor-icons/react/dist/csr/Flag";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { galleryPicture } from "../../../media";
 import { type Arranged, describe } from "../images";
-import { hasFlag } from "../reviewRules";
+import { hasChanged, hasFlag } from "../reviewRules";
 import { ClipStill } from "./ClipStill";
 import { usePicture } from "./usePicture";
 
 const NOW = "[outline:3px_solid_var(--color-accent)] [outline-offset:1px]";
+
+const MARK =
+  "absolute top-[4px] right-[4px] grid size-[20px] place-items-center rounded-[50%] text-[11px] [box-shadow:0_0_0_2px_var(--color-neutral-100)]";
 
 function Thumb({ listing, image }: { listing: ReviewListing; image: ReviewImage }) {
   const picture = usePicture(galleryPicture(listing, image.entry, { size: "tile" }));
@@ -50,7 +54,12 @@ export function Rail({
   onLook: (id: string) => void;
 }) {
   const nameOf = (image: ReviewImage) =>
-    [describe(image), image.kind === "video" && "video", hasFlag(listing, image.id) && "flagged"]
+    [
+      describe(image),
+      image.kind === "video" && "video",
+      hasFlag(listing, image.id) && "flagged",
+      hasChanged(listing, image.id) && "changed",
+    ]
       .filter(Boolean)
       .join(", ");
   return (
@@ -74,8 +83,13 @@ export function Rail({
             <Thumb listing={listing} image={image} />
           </span>
           {hasFlag(listing, image.id) && (
-            <span className="absolute top-[4px] right-[4px] grid size-[20px] place-items-center rounded-[50%] text-[11px] text-warning-ink [background:var(--color-warning)] [box-shadow:0_0_0_2px_var(--color-neutral-100)]">
+            <span className={`${MARK} text-warning-ink [background:var(--color-warning)]`}>
               <FlagIcon weight="fill" aria-hidden="true" />
+            </span>
+          )}
+          {hasChanged(listing, image.id) && (
+            <span className={`${MARK} text-accent-2-700 [background:var(--color-neutral-100)]`}>
+              <CheckIcon weight="bold" aria-hidden="true" />
             </span>
           )}
         </button>

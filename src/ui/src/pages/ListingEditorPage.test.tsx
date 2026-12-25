@@ -402,9 +402,10 @@ describe("ListingEditorPage", () => {
       );
       await editTitle();
       await act(async () => void leave(router));
+      // In the head, and where the seller has scrolled to.
       expect(
-        await screen.findByText("Not saved — media position 1 must be an image"),
-      ).toBeInTheDocument();
+        await screen.findAllByText("Not saved — media position 1 must be an image"),
+      ).toHaveLength(2);
       expect(router.state.location.pathname).toBe("/listings/take-a-hike");
       expect(screen.queryByText(LISTING)).toBeNull();
     });
@@ -422,7 +423,7 @@ describe("ListingEditorPage", () => {
 
         fireEvent.click(await page.findByRole("radio", { name: "moss" }));
         fireEvent.click(page.getByRole("button", { name: "Back to review" }));
-        expect(await screen.findByText("the disk is full")).toBeInTheDocument();
+        expect(await screen.findByText("Not saved — the disk is full")).toBeInTheDocument();
 
         patch.mockResolvedValue(detail({ media: [tee("moss")] }));
         fireEvent.click(page.getByRole("button", { name: "Back to review" }));
@@ -441,6 +442,7 @@ describe("ListingEditorPage", () => {
       const shown = () => document.querySelector(".preview-foot");
       beforeEach(() => {
         sessionStorage.clear();
+        vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
         fakeCalibrator().listTemplates.mockResolvedValue([TEE]);
       });
 

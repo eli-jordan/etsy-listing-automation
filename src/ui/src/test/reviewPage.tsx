@@ -13,7 +13,7 @@ export async function openReview(listings: ReviewListing[], at = listings[0]?.na
   const { router } = renderAt(`/batches/spring/review/row-${at}`, {
     "/batches/:id": <p>the batch page</p>,
     "/batches/:id/review/:row?": <ReviewPage />,
-    "/listings/:name": <p>the editor</p>,
+    "/listings/:name/:section?": <p>the editor</p>,
   });
   await screen.findByRole("heading", { name: "Cottage & trail, spring" });
   await lookedAt();

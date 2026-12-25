@@ -1,5 +1,6 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { templatePhotoUrl } from "../../api/calibrator";
 import { listingSceneArtworkUrl } from "../../api/listings";
 import { client, dataOf } from "../../api/client";
@@ -19,6 +20,7 @@ import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
 import { useIsPhone } from "../../phone/usePhone";
 import { useData } from "../../shell/query";
 import {
+  arriveAt,
   isBoolean,
   isNullableNumber,
   isNullableString,
@@ -63,6 +65,8 @@ interface Props {
   gallery?: Gallery;
   /** The image the address opened the tab on. */
   opensOn?: Opening | null;
+  /** The address of the review that opened the editor on an image: a way back beside it. */
+  reviewUrl?: string | null;
 }
 
 /** An image to point at, by entry id, and the visit that asked for it: a reload is the same
@@ -111,6 +115,7 @@ function Images({
   pageEdits,
   gallery,
   opensOn = null,
+  reviewUrl = null,
 }: Props & { gallery: Gallery }) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
@@ -142,10 +147,20 @@ function Images({
   );
   const [actualSize, setActualSize] = useViewState(scope, "actual-size", false, isBoolean);
 
-  useOpening(scope, opensOn, (image) => {
+  const isArriving = useOpening(scope, opensOn, (image) => {
     const entry = detail.media.find((each) => typeof each === "object" && each.id === image);
     if (entry !== undefined) setRemembered(entryFocus(entry));
+    return entry !== undefined;
   });
+  // The stage keeps its size from the first, so its place is known before its picture is.
+  const right = useRef<HTMLDivElement>(null);
+  const hasArrived = useRef(false);
+  useLayoutEffect(() => {
+    if (!isArriving || hasArrived.current || right.current === null) return;
+    // A rename changes the scope.
+    hasArrived.current = true;
+    arriveAt(scope, right.current);
+  }, [isArriving, scope]);
 
   function pointAt(next: Focus) {
     setPointed(next);
@@ -264,7 +279,7 @@ function Images({
     <div className="images-tab">
       {locatorFor()}
 
-      <div className="images-right">
+      <div className="images-right" ref={right}>
         <PreviewPane
           view={view}
           placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
@@ -279,6 +294,13 @@ function Images({
                 <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
                 <ToggleButton view={view} onToggle={toggleFocused} />
               </>
+            )
+          }
+          wayBack={
+            reviewUrl !== null && (
+              <Link className="btn btn-primary btn-sm ml-auto" to={reviewUrl}>
+                Back to review
+              </Link>
             )
           }
         />
@@ -318,15 +340,17 @@ function Images({
   );
 }
 
-/** Calls `show` as the tab first renders, unless this visit has had it. */
-function useOpening(scope: ViewScope, opensOn: Opening | null, show: (image: string) => void) {
+/** Calls `show` as the tab first renders, unless this visit has had it. Whether it was called,
+ * and there was something to show. */
+function useOpening(scope: ViewScope, opensOn: Opening | null, show: (image: string) => boolean) {
   const [visit, setVisit] = useViewState(scope, "opened", null, isNullableString);
-  const [isOpen, setIsOpen] = useState(false);
-  if (isOpen) return;
-  setIsOpen(true);
-  if (opensOn === null || opensOn.visit === visit) return;
-  setVisit(opensOn.visit);
-  show(opensOn.image);
+  const [shown, setShown] = useState<boolean | null>(null);
+  if (shown !== null) return shown;
+  const isNew = opensOn !== null && opensOn.visit !== visit;
+  if (isNew) setVisit(opensOn.visit);
+  const next = isNew && show(opensOn.image);
+  setShown(next);
+  return next;
 }
 
 /** The tile preview already in the reel's cache, shown behind the stage while the full image loads. */
