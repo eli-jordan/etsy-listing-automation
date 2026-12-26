@@ -152,7 +152,7 @@ describe("BatchSummaryPage", () => {
     renderPage();
 
     const headers = (await screen.findAllByRole("columnheader")).map((th) => th.textContent);
-    expect(headers).toEqual(["Listing", "Status", "Shop section", "Reviewed", " "]);
+    expect(headers).toEqual(["Listing", "Status", "Shop section", "Approved", " "]);
     const live = within(await findRow("night-hike-club"));
     expect(await live.findByText("Outdoors")).toBeInTheDocument();
     expect(live.getAllByText("Live").length).toBeGreaterThan(0);
@@ -346,7 +346,7 @@ describe("BatchSummaryPage", () => {
     await waitFor(() => expect(counts()).toContain("1 queued"));
   });
 
-  it("marks a row reviewed and back, and counts the reviewed listings", async () => {
+  it("approves a row and takes it back, and counts the approved listings", async () => {
     batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
     const reviewed = IN_REVIEW.map((r) =>
       r.name === "after-rain-trail-2" ? { ...r, reviewed: true } : r,
@@ -356,22 +356,20 @@ describe("BatchSummaryPage", () => {
       .mockResolvedValueOnce(batch(IN_REVIEW, { status: "in_review" }));
     renderPage();
 
-    await waitFor(() => expect(counts()).toContain("1 of 2 reviewed"));
-    fireEvent.click(
-      within(rowFor("after-rain-trail-2")).getByRole("button", { name: "Mark reviewed" }),
-    );
+    await waitFor(() => expect(counts()).toContain("1 of 2 approved"));
+    fireEvent.click(within(rowFor("after-rain-trail-2")).getByRole("button", { name: "Approve" }));
 
-    await waitFor(() => expect(counts()).toContain("2 of 2 reviewed"));
+    await waitFor(() => expect(counts()).toContain("2 of 2 approved"));
     expect(mark).toHaveBeenCalledWith("b1", "after-rain-trail-2", true);
-    const undo = within(rowFor("after-rain-trail-2")).getByRole("button", { name: /Reviewed/ });
-    expect(undo).toHaveAttribute("title", "Mark needs review");
+    const undo = within(rowFor("after-rain-trail-2")).getByRole("button", { name: /Approved/ });
+    expect(undo).toHaveAttribute("title", "Take approval back");
     fireEvent.click(undo);
 
-    await waitFor(() => expect(counts()).toContain("1 of 2 reviewed"));
+    await waitFor(() => expect(counts()).toContain("1 of 2 approved"));
     expect(mark).toHaveBeenLastCalledWith("b1", "after-rain-trail-2", false);
   });
 
-  it("says Flagged beside Mark reviewed on a listing a flag holds back", async () => {
+  it("says Flagged beside Approve on a listing a flag holds back", async () => {
     batches.getBatch.mockResolvedValue(
       batch([row("night-hike-club", { flagged: true }), row("lake-loop")]),
     );
@@ -380,11 +378,11 @@ describe("BatchSummaryPage", () => {
     await screen.findAllByText("night-hike-club");
     const flagged = within(rowFor("night-hike-club"));
     expect(flagged.getByText("Flagged")).toBeInTheDocument();
-    expect(flagged.getByRole("button", { name: "Mark reviewed" })).toBeInTheDocument();
+    expect(flagged.getByRole("button", { name: "Approve" })).toBeInTheDocument();
     expect(within(rowFor("lake-loop")).queryByText("Flagged")).toBeNull();
   });
 
-  it("offers Reviewed only on rows the seller can review (UI doc §7)", async () => {
+  it("offers Approve only on rows the seller can review (UI doc §7)", async () => {
     batches.getBatch.mockResolvedValue(batch(MID_RUN));
     renderPage();
 
@@ -393,7 +391,7 @@ describe("BatchSummaryPage", () => {
       expect(within(rowFor(name)).queryByRole("button", { name: /reviewed/i })).toBeNull();
     }
     expect(
-      within(rowFor("summit-coffee")).getByRole("button", { name: "Mark reviewed" }),
+      within(rowFor("summit-coffee")).getByRole("button", { name: "Approve" }),
     ).toBeInTheDocument();
   });
 
@@ -519,7 +517,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
     );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Deploy reviewed (1)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Deploy approved (1)" }));
 
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith({
@@ -541,7 +539,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
     );
     renderPage();
 
-    expect(await screen.findByRole("button", { name: "Deploy reviewed (0)" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Deploy approved (0)" })).toBeDisabled();
     fireEvent.click(await screen.findByRole("button", { name: /View batch progress/ }));
     expect(await screen.findByText("Deploy review page")).toBeInTheDocument();
   });
@@ -549,7 +547,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
 
 describe("BatchSummaryPage, the review", () => {
   const review = () => screen.queryByRole("link", { name: /^Review/ });
-  const deploy = () => screen.getByRole("button", { name: /^Deploy reviewed/ });
+  const deploy = () => screen.getByRole("button", { name: /^Deploy approved/ });
 
   async function withRows(...rows: BatchRow[]) {
     batches.getBatch.mockResolvedValue(batch(rows, { status: "in_review" }));
@@ -658,7 +656,7 @@ describe("BatchSummaryPage on a phone", () => {
   it("shows one card per listing with its review state, and no Created line", async () => {
     const list = await loadedOnPhone(IN_REVIEW);
 
-    expect(within(cardFor(list, "night-hike-club")).getByText("Reviewed")).toBeInTheDocument();
+    expect(within(cardFor(list, "night-hike-club")).getByText("Approved")).toBeInTheDocument();
     expect(
       within(cardFor(list, "after-rain-trail-2")).getByText("Needs review"),
     ).toBeInTheDocument();
@@ -678,13 +676,13 @@ describe("BatchSummaryPage on a phone", () => {
     const review = screen.getByRole("link", { name: "Review 2 listings" });
     expect(review).toHaveAttribute("href", "/batches/b1/review");
     expect(review).toHaveClass("btn-primary");
-    expect(screen.getByRole("button", { name: /^Deploy reviewed/ })).toHaveClass("btn-secondary");
+    expect(screen.getByRole("button", { name: /^Deploy approved/ })).toHaveClass("btn-secondary");
   });
 
   it("leaves the first place to Deploy once every listing is reviewed", async () => {
     await loadedOnPhone([row("night-hike-club", { reviewed: true, deployable: true })]);
     expect(screen.getByRole("link", { name: "Review" })).toHaveClass("btn-secondary");
-    expect(screen.getByRole("button", { name: /^Deploy reviewed/ })).toHaveClass("btn-primary");
+    expect(screen.getByRole("button", { name: /^Deploy approved/ })).toHaveClass("btn-primary");
   });
 
   it("offers no review while nothing can be reviewed", async () => {

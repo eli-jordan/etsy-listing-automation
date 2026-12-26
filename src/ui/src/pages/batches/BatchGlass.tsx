@@ -223,7 +223,7 @@ function ReviewPill({ batch, row }: { batch: string; row: BatchRow }) {
       </Link>
     );
   return row.reviewed ? (
-    <OrderStatusTag tone="ok" label="Reviewed" className="flex-none" />
+    <OrderStatusTag tone="ok" label="Approved" className="flex-none" />
   ) : (
     <OrderStatusTag tone="accent" label="Needs review" className="flex-none" />
   );
@@ -235,7 +235,7 @@ function nextLine(row: BatchRow): string {
   if (failed(row)) return "Retry to draft it again.";
   if (row.ai === "queued") return "Waiting its turn to draft.";
   if (!row.reviewable) return "Its brief is being written.";
-  if (row.reviewed) return row.deployable ? "Ready to deploy." : "Reviewed; nothing new to deploy.";
+  if (row.reviewed) return row.deployable ? "Ready to deploy." : "Approved; nothing new to deploy.";
   return "Review its title, tags and lead.";
 }
 
@@ -249,7 +249,7 @@ function rowActions(row: BatchRow, handlers: RowHandlers): SwipeAction[] {
   const actions: SwipeAction[] = [];
   if (row.reviewable && row.reviewed)
     actions.push({
-      label: "Unreview",
+      label: "Take back",
       icon: <ArrowCounterClockwiseIcon weight="bold" />,
       tone: "undo",
       onPress: () => handlers.onReview(row.id, false),
@@ -271,8 +271,8 @@ function rowActions(row: BatchRow, handlers: RowHandlers): SwipeAction[] {
   return actions;
 }
 
-/** One listing of the batch: its name and whether it's reviewed, then its design (a tap opens
- * its images) beside its status, what's next and its problems. Swiped, Approve (or Unreview)
+/** One listing of the batch: its name and whether it's approved, then its design (a tap opens
+ * its images) beside its status, what's next and its problems. Swiped, Approve (or Take back)
  * and Delete. */
 function BatchCard({
   batch,
@@ -429,7 +429,7 @@ export function BatchGlass(props: BatchGlassProps) {
             <strong>
               {listings.filter((row) => row.reviewed).length} of {listings.length}
             </strong>{" "}
-            reviewed
+            approved
           </Count>
         </div>
         {count("retry") > 0 && (

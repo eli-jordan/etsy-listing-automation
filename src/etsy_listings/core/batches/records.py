@@ -151,9 +151,9 @@ class BatchRow(BaseModel):
     ai_error: str | None = None
     ai_steps: list[AiStep] = Field(default_factory=list)
     reviewed: bool = False
-    """The seller's judgement: set and cleared by Mark reviewed / Mark needs review, and set by a
-    full apply (:meth:`BatchStore.mark_deployed`). No edit or proposal sets it, only Mark
-    needs review and a flag clear it, and ``plan`` and ``apply`` never read it."""
+    """The app's *Approved*, the seller's judgement: set by Approve and by a full apply
+    (:meth:`BatchStore.mark_deployed`). No edit or proposal sets it, only Take back and a flag
+    clear it, and ``plan`` and ``apply`` never read it."""
     flags: list[ImageFlag] = Field(default_factory=list)
     """Empty on a reviewed row: :class:`BatchStore` keeps the two apart."""
     setup: dict[SetupPart, SetupAnswer] = Field(default_factory=dict)

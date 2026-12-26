@@ -374,7 +374,7 @@ describe("BatchDeployPage", () => {
         publish: false,
       }),
     );
-    expect(await screen.findByText("Could not start the reviewed batch apply.")).toBeVisible();
+    expect(await screen.findByText("Could not start the batch apply.")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "← Back to batch" }));
     expect(await screen.findByText("batch page")).toBeInTheDocument();
   });

@@ -107,9 +107,7 @@ export function FooterAction({
       onClick={onApply}
       aria-label={`Apply ${runnableCount} listing${plural}`}
       title={
-        previewsReady
-          ? "Applying reviewed plans is the next step"
-          : "Preview images before applying"
+        previewsReady ? "Applying these plans is the next step" : "Preview images before applying"
       }
     >
       Apply {runnableCount} listing{plural}

@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-/** `danger` turns red only on hover; `done` is a settled state (Mark reviewed, once pressed). */
+/** `danger` turns red only on hover; `done` is a settled state (Approve, once pressed). */
 export function ActionLink({
   icon,
   children,

@@ -13,7 +13,7 @@ Deploy shows what applying a listing would change (renders, the Printify product
 
 - Choose `Deploy changes →` in a listing's editor head (`Deploy →` on a phone). `/listings/<name>/deploy` only redirects to `/listings/deploy/<runId>?listing=<name>`, the review page with that listing's drawer open.
 - Choose `Deploy changes: <n> to add` on the Listings page (`/listings/deploy/<runId>`, heading `Review all changes`).
-- Choose `Deploy reviewed (<n>)` on a batch summary (heading `Review batch changes`).
+- Choose `Deploy approved (<n>)` on a batch summary (heading `Review batch changes`).
 - Choose `Deploying… View progress →`, `Deployed ✓ View result →` or `Deploy failed — view` in the editor head while a run exists (`Deploying… →` / `Deployed ✓ →` on a phone).
 - Choose the Listings page's reattach button while a workspace run is running or unseen: `Deploying… · View batch progress →`, `Deployed ✓ · View batch result →` or `Review ready · View batch review →`.
 

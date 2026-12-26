@@ -448,7 +448,7 @@ def set_batch_section(request: Request, batch_id: str, body: BatchSectionRequest
     },
 )
 def set_reviewed(request: Request, batch_id: str, row: str, body: ReviewedRequest) -> BatchDetail:
-    """Mark reviewed / Mark needs review."""
+    """Approve, or take the approval back."""
     batch = batch_workflow.mark_reviewed(
         app_state.workspace(request),
         app_state.services(request).batch_store,

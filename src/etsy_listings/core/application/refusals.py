@@ -112,7 +112,7 @@ class BatchSetupNotOfferedError(ConflictError, ValueError):
 
 class NothingToDeployError(ConflictError, ValueError):
     def __init__(self, label: str) -> None:
-        super().__init__(f"{label} has no reviewed listings with changes to deploy")
+        super().__init__(f"{label} has no approved listings with changes to deploy")
         self.label = label
 
 

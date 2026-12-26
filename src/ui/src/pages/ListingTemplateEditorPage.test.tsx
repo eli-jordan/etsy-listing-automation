@@ -357,7 +357,7 @@ describe("ListingTemplateEditorPage on a phone", () => {
   beforeEach(() => onPhone());
   afterEach(() => vi.unstubAllGlobals());
 
-  it("lists the template's sections, with ⋯ but no Mark reviewed or Deploy", async () => {
+  it("lists the template's sections, with ⋯ but no Approve or Deploy", async () => {
     fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
     const { router } = renderAt("/listing-templates/heavyweight-tee");
 
@@ -368,7 +368,7 @@ describe("ListingTemplateEditorPage on a phone", () => {
         .map((row) => row.querySelector(".section-row__name")?.textContent),
     ).toEqual(["Design", "Variants", "Pricing", "Listing images", "Listing details"]);
     expect(screen.queryByRole("button", { name: /Deploy/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Mark reviewed/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     const sheet = within(screen.getByRole("dialog", { name: "heavyweight-tee" }));
     expect(sheet.getByRole("button", { name: "Clone" })).toBeInTheDocument();

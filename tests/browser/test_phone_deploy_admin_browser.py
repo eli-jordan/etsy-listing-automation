@@ -1,4 +1,4 @@
-"""Deploy (a review of one listing), Deploy reviewed and Admin on a phone, driven with a finger.
+"""Deploy (a review of one listing), Deploy approved and Admin on a phone, driven with a finger.
 
 The real app serves the fixture workspace with fake vendor clients (the way
 ``test_deploy_view.py`` does), so a plan runs with no credentials. The
@@ -108,7 +108,7 @@ def test_a_drifted_priced_plan_fits_and_labels_each_side(phone_page, expect) -> 
     assert_mobile_page_fits(page)
 
 
-# -- Deploy reviewed ----------------------------------------------------------
+# -- Deploy approved ----------------------------------------------------------
 
 
 def test_the_listing_drawer_is_a_bottom_sheet(phone_page, expect) -> None:

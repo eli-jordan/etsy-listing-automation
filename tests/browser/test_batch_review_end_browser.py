@@ -291,7 +291,7 @@ def test_the_batch_pages_buttons_stay_together_while_a_plan_waits(
     plan = _button(page, "Plan ready · View changes →")
     plan.wait_for()
     review = page.get_by_role("link", name="Review", exact=True)
-    deploy = _button(page, "Deploy reviewed (10)")
+    deploy = _button(page, "Deploy approved (10)")
     boxes = [_box(one) for one in (plan, review, deploy)]
     assert len({box["y"] for box in boxes}) == 1
     strip = _box(page.locator(".bc-counts"))

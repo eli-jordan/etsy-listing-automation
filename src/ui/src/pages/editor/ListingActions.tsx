@@ -41,7 +41,7 @@ const GESTURES: Record<Exclude<Gesture, "delete">, { label: string; icon: ReactN
 };
 
 function reviewTitle(member: ListingBatch): string | undefined {
-  if (member.reviewed) return "Mark needs review";
+  if (member.reviewed) return "Take approval back";
   return member.reviewable ? undefined : "Available once the batch has drafted this listing";
 }
 
@@ -124,7 +124,7 @@ export function ListingActions({
           disabled={!member.reviewable}
           onClick={() => review(!member.reviewed)}
         >
-          {member.reviewed ? "Reviewed" : "Mark reviewed"}
+          {member.reviewed ? "Approved" : "Approve"}
         </ActionLink>
       )}
       {detail.gestures.map((gesture) =>
@@ -186,7 +186,7 @@ function useReview(
   };
 }
 
-/** A phone's round pin beside Deploy (plan P5), filled once reviewed; a desktop's button. */
+/** A phone's round pin beside Deploy (plan P5), filled once approved; a desktop's button. */
 function reviewLooks(phone: boolean, reviewed: boolean): string {
   if (phone) return `review-btn ${ROUND_PIN} ${reviewed ? PIN_ACCENT : PIN_GLASS}`;
   const ink = reviewed ? "text-accent-2-700" : "";
@@ -202,7 +202,7 @@ export function ReviewButton({
 }) {
   const [error, setError] = useState("");
   const review = useReview(member, setMember, setError);
-  const label = member.reviewed ? "Reviewed" : "Mark reviewed";
+  const label = member.reviewed ? "Approved" : "Approve";
   const phone = useIsPhone();
   const looks = reviewLooks(phone, member.reviewed);
   return (

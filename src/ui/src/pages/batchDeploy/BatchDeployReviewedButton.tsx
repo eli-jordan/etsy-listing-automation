@@ -25,7 +25,7 @@ export function BatchRunStatus({
   );
 }
 
-/** **Deploy reviewed (N)**: plans a deploy of the batch's reviewed listings. `compact` reads
+/** **Deploy approved (N)**: plans a deploy of the batch's approved listings. `compact` reads
  * Deploy (N), the phone's round button beside the batch's name. */
 export function BatchDeployButton({
   batchId,
@@ -61,11 +61,11 @@ export function BatchDeployButton({
       type="button"
       className={`btn ${isNext ? "btn-primary" : "btn-secondary"} ${compact ? "min-h-[44px] rounded-pill whitespace-nowrap" : ""}`}
       disabled={deployable === 0 || starting}
-      title={deployable === 0 ? "No reviewed listings have changes to deploy" : undefined}
-      aria-label={`Deploy reviewed (${deployable})`}
+      title={deployable === 0 ? "No approved listings have changes to deploy" : undefined}
+      aria-label={`Deploy approved (${deployable})`}
       onClick={() => void start()}
     >
-      {compact ? `Deploy (${deployable})` : `Deploy reviewed (${deployable})`}
+      {compact ? `Deploy (${deployable})` : `Deploy approved (${deployable})`}
     </button>
   );
 }

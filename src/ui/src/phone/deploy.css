@@ -1,4 +1,4 @@
-/* — Phone: Deploy reviewed (a batch or one listing) —
+/* — Phone: Deploy approved (a batch or one listing) —
    All rules inside the phone query (phone/usePhone.ts). */
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {

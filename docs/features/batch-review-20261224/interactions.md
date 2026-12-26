@@ -318,10 +318,10 @@ button. The app's own search, Ctrl K, isn't in the review.
 
 ## The batch page
 
-- **Laptop.** *Review 7 listings* is the filled button. *Deploy reviewed* is outlined for as long as a
+- **Laptop.** *Review 7 listings* is the filled button. *Deploy approved* is outlined for as long as a
   listing isn't approved, and filled after. With none left, *Review* is the outlined one.
 - **Phone.** The same button is first in the sheet over the batch's picture, full width.
 - With no reviewable listing the button isn't there.
-- A flagged listing has a **Flagged** chip beside *Mark reviewed*, and on its phone card. Pressing the
+- A flagged listing has a **Flagged** chip beside *Approve*, and on its phone card. Pressing the
   chip opens the listing in the review with the flagged image on screen.
 - The table, the swipe on a phone's card and everything else on the page stay.
