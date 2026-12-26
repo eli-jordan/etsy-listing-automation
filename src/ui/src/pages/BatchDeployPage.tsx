@@ -532,7 +532,7 @@ export function BatchDeployPage() {
 
       {facts.applying && (
         <Alert tone="info">
-          <strong>Applying reviewed changes.</strong>
+          <strong>Applying changes.</strong>
           <p>Listings are updated one at a time and the run continues if one listing fails.</p>
         </Alert>
       )}

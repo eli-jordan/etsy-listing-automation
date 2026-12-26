@@ -73,7 +73,7 @@ describe("the footer's sentence", () => {
       { result: result({ blocked: 1 }) },
       "Resolve the blocked listings, then plan again.",
     ],
-    ["a review that cannot apply yet", {}, "Apply unlocks once the reviewed previews are ready."],
+    ["a review that cannot apply yet", {}, "Apply unlocks once the previews are ready."],
   ])("for %s", (_label, facts, sentence) => {
     expect(batchFooterMessage({ ...REVIEW, ...facts })).toBe(sentence);
   });

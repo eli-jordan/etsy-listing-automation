@@ -322,14 +322,14 @@ def test_a_batch_from_choosing_files_to_a_renamed_reviewed_summary(
     label.press("Enter")
     expect(page.get_by_role("heading", name="Trail runs")).to_be_visible()
 
-    # A swipe left on a card reveals Approve, which marks it reviewed.
+    # A swipe left on a card reveals Approve.
     card = summary.get_by_role("listitem").filter(has_text="lake-loop")
     card.scroll_into_view_if_needed()
     box = card.bounding_box()
     y = box["y"] + box["height"] / 2
     swipe(page, (box["x"] + box["width"] - 30, y), (box["x"] + 60, y))
     card.get_by_role("button", name="Approve").click()
-    expect(page.locator(".bc-counts")).to_contain_text("1 of 2 reviewed")
+    expect(page.locator(".bc-counts")).to_contain_text("1 of 2 approved")
 
     # The Batches page is a list whose rows open the batch.
     page.goto(f"{_origin(page).split('/batches', 1)[0]}/batches")

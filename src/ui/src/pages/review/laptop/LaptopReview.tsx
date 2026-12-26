@@ -29,8 +29,8 @@ import { TagsButton } from "./TagsButton";
 /** The image being looked at, over the title and the lead. */
 function Left({
   listing,
-  images: { first, shown },
-  look: { now, lookAt, step },
+  images: { first },
+  look: { now, lookAt },
   wording,
   zoomed,
   side,
@@ -65,7 +65,6 @@ function Left({
           covered={covered}
           onLarge={onLarge}
           onFirst={() => lookAt(null)}
-          onStep={shown.length > 1 ? step : null}
           onFlag={onFlag}
         />
       ) : (

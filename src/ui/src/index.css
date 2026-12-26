@@ -352,7 +352,7 @@ button:disabled {
   color: var(--color-danger-700);
   background: color-mix(in srgb, var(--color-danger-700) 9%, transparent);
 }
-/* A settled state: Mark reviewed, once pressed. */
+/* A settled state: Approve, once pressed. */
 .btn-quiet--done,
 .btn-quiet--done:hover:not(:disabled) {
   color: var(--color-accent-2-700);

@@ -43,4 +43,4 @@ Preconditions:
 - Deploy flushes autosave first and stays on the editor if the save failed.
 - `group "Actions"` exists only on desktop; phones put the same actions in the `More actions` sheet ([phone](./phone.md)).
 - `Open in Etsy` and `Open in Printify` show only with remote ids: after a real run's deploy ([deploy](./deploy.md)), never in a `--fake` run.
-- `Mark reviewed` shows only on batch members; see [batches](./batches.md).
+- `Approve` shows only on batch members; see [batches](./batches.md).

@@ -164,7 +164,7 @@ describe("BatchListingDrawer", () => {
 
     expect(screen.getByRole("heading", { name: "removed-shirt", level: 2 })).toBeInTheDocument();
     expect(
-      screen.getByText("The reviewed plan is no longer available for this listing."),
+      screen.getByText("The plan is no longer available for this listing."),
     ).toBeInTheDocument();
   });
 });

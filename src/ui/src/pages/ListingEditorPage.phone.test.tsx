@@ -188,7 +188,7 @@ describe("the phone listing page", () => {
     );
   });
 
-  it("pins Mark reviewed, Deploy and ⋯, with the editor's actions behind ⋯", async () => {
+  it("pins Approve, Deploy and ⋯, with the editor's actions behind ⋯", async () => {
     batches.getListingBatch.mockResolvedValue({
       batch_id: "b1",
       label: "heavyweight-tee · 27 Sep 11:42",
@@ -202,8 +202,8 @@ describe("the phone listing page", () => {
     await openListing();
 
     const pins = screen.getByRole("group", { name: "Listing actions" });
-    fireEvent.click(await within(pins).findByRole("button", { name: "Mark reviewed" }));
-    expect(await within(pins).findByRole("button", { name: "Reviewed" })).toHaveAttribute(
+    fireEvent.click(await within(pins).findByRole("button", { name: "Approve" }));
+    expect(await within(pins).findByRole("button", { name: "Approved" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -213,7 +213,7 @@ describe("the phone listing page", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     const sheet = within(screen.getByRole("dialog", { name: "take-a-hike" }));
     expect(sheet.getByRole("button", { name: "Create listing template" })).toBeInTheDocument();
-    expect(sheet.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+    expect(sheet.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
   it("makes a listing template from ⋯, opening the new template as the desktop does", async () => {

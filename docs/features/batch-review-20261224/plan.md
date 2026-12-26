@@ -1,8 +1,8 @@
 # Reviewing a batch implementation plan
 
 Written 2026-12-24 from the [spec](spec.md), the [interactions document](interactions.md) and the
-[technical design](technical-design.md). Status: PRs 0–10e are built. The seller tried
-the review on three real batches and said to land the stack on 2026-12-26. PR 11 waits for a yes to C7.
+[technical design](technical-design.md). Status: built. The seller tried the
+review on three real batches and had PRs 0–10e landed on 2026-12-26, then said yes to C7, which is PR 11.
 This plan owns the delivery sequence:
 
 - **spec.md** owns what the feature does, the acceptance criteria A1–A22, the speed limits R1–R8 and
@@ -22,7 +22,7 @@ The UI mockup is the marver scene
 | Id | Decision |
 |---|---|
 | P0 | Every delegate, builder and finisher, runs on `claudeAgent` `claude-opus-5-6` with `effort: high`, whatever the PR's difficulty. This replaces the implement-stack skill's model table. There is no fallback: when Claude has no headroom, hold the launch, tell the seller when it resets, and wait. It is carried over from the last stack. The seller was asked about it and started the stack without changing it. |
-| P1 | The seller was asked about C1–C7 and started the stack without changing any, so it is built as the spec is written. PR 11 still needs a yes to C7. |
+| P1 | The seller was asked about C1–C7 and started the stack without changing any, so it is built as the spec is written. PR 11 waited for a yes to C7, which came on 2026-12-26. |
 | P2 | The server comes first (PRs 1a, 1b, 2a and 2b), then the laptop, then the phone. The review can be reached by its address from PR 3b. The batch page's button comes when that layout is complete: PR 8 for the laptop, PR 9 for the phone. |
 | P3 | Until PR 8, *Finish* and *Approve and finish* go to the batch page. |
 | P4 | Speed is an exit condition, not a follow-up. A PR that misses a limit it owns isn't finished. If a limit can't be met, the delegate reports the measurement and the reason, and the seller decides. Nobody raises a limit. |
@@ -493,13 +493,16 @@ Scope:
   back*. They are on the batch page, its phone page, the Batches list, the editor, and the deploy
   page when it shows a batch.
 - The stored `reviewed`, the address `…/reviewed` and the code's own names stay.
-- *Review* as the name of a deploy's own check (*Review batch changes*) stays.
+- *Review* as the name of a deploy's own check (*Review batch changes*) stays. Its messages no longer
+  say *reviewed*.
+- The seller also asked for the first image's two arrow buttons to go. They covered the colour name
+  that some photos print at their bottom left.
 - The guides, the verify skill's feature files and the tests that name the old words.
 
 Exit when:
 
 - No old word is on a page, by a search of the words above in `src/ui/src` outside names in code.
-- No behaviour changes: the only edits to tests are words.
+- No behaviour changes but the arrow buttons: every other edit to a test is a word.
 - G1, G2, G3 and G4 pass.
 
 If PR 11 is left out, G4 runs on the last PR before it.

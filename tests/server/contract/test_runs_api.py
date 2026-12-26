@@ -311,7 +311,7 @@ def test_a_batch_plan_with_nothing_to_deploy_is_409_and_an_unknown_batch_404(
     unknown = client.post("/api/runs", json={"kind": "plan", "scope": "batch", "batch_id": "b9"})
 
     assert nothing.status_code == 409
-    assert "no reviewed listings with changes to deploy" in nothing.text
+    assert "no approved listings with changes to deploy" in nothing.text
     assert unknown.status_code == 404
 
 

@@ -16,7 +16,7 @@ const FOLLOW: Parameters<typeof useBatchRun>[1] = {
   refetchInterval: ({ state }) => state.data?.finished === false && DEPLOYING_POLL_MS,
 };
 
-/** The way on to Etsy from the last screen: it plans the deploy *Deploy reviewed* does and opens its
+/** The way on to Etsy from the last screen: it plans the deploy *Deploy approved* does and opens its
  * page. No Enter reaches it, since Enter has approved one listing after another until now. */
 export function useSend({ reviewing, isSettled }: End) {
   const { id = "" } = useParams();

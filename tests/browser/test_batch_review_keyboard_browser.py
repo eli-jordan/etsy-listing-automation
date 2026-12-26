@@ -165,7 +165,6 @@ def test_the_focus_on_a_photo_has_its_own_ground(
         _picture(page).get_by_role("button", name="larger"),
         _picture(page).get_by_role("link", name="Edit"),
         _picture(page).get_by_role("button", name="Flag"),
-        _picture(page).get_by_role("button", name="Next image"),
         page.get_by_role("button", name=re.compile("^Flag Man by blue tiles")),
     ]
     for button in on_photos:
