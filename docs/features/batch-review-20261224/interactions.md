@@ -104,8 +104,9 @@ Three things in the mockup are wrong on purpose or out of date, and the document
 
 - The name of the image is a pill at its top left: *First image, Ivory*. On another image the pill has
   a back arrow, and pointing at it shows *Back to the first image*. Pressing it, or Esc, goes back.
-- *Edit* and *Flag* are at its top right, *Larger* at the bottom right when pointed at, and the two
-  arrows at the bottom left. Nothing covers the middle, where the print is.
+- *Edit* and *Flag* are at its top right, and *Larger* at the bottom right when pointed at. Nothing
+  covers the middle, where the print is, or the bottom left, where some photos name the colour. It has
+  no arrow buttons: ← and → are keys, and a press on the wall shows any image.
 - The image that is large at the left has a ring on the wall. The first image has the word *First* on
   the wall, or after its colour's name.
 - Each image on the wall has a small flag in its corner when pointed at or focused. Pressing it flags
@@ -307,7 +308,7 @@ button. The app's own search, Ctrl K, isn't in the review.
 | An image that fails | Its place says *Didn't load* with *Retry*. The listing can't be approved until it loads |
 | Layers that can't be drawn | The plain mockup with the message the Images tab gives, and it counts as not loaded |
 | A listing with no images | *No images yet* at the left, and the blocking problem beside the button |
-| A listing with one image | No wall and no arrows. On a phone the button goes straight to *Approve and next*, after *Read the rest* where the words don't fit |
+| A listing with one image | No wall. On a phone the button goes straight to *Approve and next*, after *Read the rest* where the words don't fit |
 | A batch with no colour images | The wall has no second part, for every listing alike |
 | Every row still drafting | *Nothing to review yet. 10 are being drafted.* and the way back |
 | Some rows still drafting | *2 still being drafted* under the last screen's heading. The page updates by itself |
