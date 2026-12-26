@@ -19,7 +19,7 @@ def app_options(workspace_root: Path, tmp_path: Path) -> dict[str, Any]:
 
 
 def _slot_pins(page, url: str) -> list[str | None]:
-    week = page.request.get(f"{url}/api/pinterest/weeks/current").json()
+    [week] = page.request.get(f"{url}/api/pinterest/weeks").json()
     return [None if slot["pin"] is None else slot["pin"]["id"] for slot in week["slots"]]
 
 

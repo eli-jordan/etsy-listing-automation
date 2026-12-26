@@ -1,4 +1,4 @@
-// The week on a phone (interactions, *The week on a phone*), lifted from the prototype's
+// The weeks on a phone (interactions, *The week on a phone*), lifted from the prototype's
 // PhoneWeek.tsx and built like the listing editor's phone images list: a fixed slot per day
 // whose card's ⋮⋮ handle drags it to another day (`useReorder`), a swipe left that shows Remove
 // (`SwipeReveal`), and a tap that opens the pin's full-screen page (`PinnedScreen`), whose
@@ -21,7 +21,7 @@ import { SwipeReveal } from "../../phone/SwipeReveal";
 import { usePager } from "../../phone/usePager";
 import { useReorder } from "../../phone/useReorder";
 import { PinnedScreen } from "../editor/phone/PinnedScreen";
-import { FillPanel, WeekAlerts } from "./DesktopWeek";
+import { FillPanel } from "./DesktopWeek";
 import { PinDetails } from "./PinDetails";
 import { PinImage } from "./PinImage";
 import {
@@ -35,7 +35,8 @@ import {
 } from "./pieces";
 import type { Pin, PinWeek, WeekSlot } from "./week";
 import { canApprove, clockTime, longWeekday, monthDay, weekday } from "./weekPage";
-import { useWeek, type WeekActions, WeekContext } from "./weekActions";
+import { type ShownWeek, useWeek, WeekContext } from "./weekActions";
+import { WeekSection } from "./WeekSection";
 
 const LIST = "/pinterest";
 /** How long a decided pin stays on screen before the next one to review slides in. */
@@ -95,13 +96,13 @@ function PinCard({
   cardRef: (element: HTMLElement | null) => (() => void) | undefined;
   handle: Handle;
 }) {
-  const { actions } = useWeek();
+  const { week, actions } = useWeek();
   const navigate = useNavigate();
   const { pin } = slot;
   const open = () =>
     pin
       ? navigate(`${LIST}/pin/${pin.id}`, { state: { from: "list" } })
-      : navigate(`${LIST}/fill/${slot.slot}`, { state: { from: "list" } });
+      : navigate(`${LIST}/fill/${week.id}/${slot.slot}`, { state: { from: "list" } });
   const remove =
     pin && !pin.locked
       ? [
@@ -150,11 +151,13 @@ function PinCard({
 /** The week as a list of fixed slots, as on the desktop: each day and time stays put and only
  * the cards move. A drop that would move a pin gone to Pinterest slides back; any other takes
  * the pins' slots in their new order (`actions.reorder`). */
-function PhoneWeekList({ week, actions }: { week: PinWeek; actions: WeekActions }) {
-  const { slots } = week;
+function PhoneWeekList({ slots }: { slots: readonly WeekSlot[] }) {
+  const { week, view, actions } = useWeek();
+  // The list may leave out folded days, so its rows are counted among the week's slots.
+  const at = (row: number) => week.slots.findIndex((s) => s.slot === slots[row]?.slot);
   const reorder = useReorder({
     count: slots.length,
-    onCommit: (from, to) => void actions.reorder(from, to),
+    onCommit: (from, to) => void actions.reorder(at(from), at(to)),
     arrange: (from, to) => {
       const order = slots.map((_, i) => i);
       order.splice(from, 1);
@@ -164,7 +167,7 @@ function PhoneWeekList({ week, actions }: { week: PinWeek; actions: WeekActions 
     },
   });
   return (
-    <ol className="pl-list" aria-label="The week's pins">
+    <ol className="pl-list" aria-label={`${view.name}'s pins`}>
       {slots.map((slot, i) => (
         <li key={slot.slot} className="pl-slot">
           <span className="pl-slot__when">{when(slot.at)}</span>
@@ -361,7 +364,7 @@ function PhonePinPage({ id }: { id: string }) {
   );
 }
 
-/** Fill an empty day on its own page (`/pinterest/fill/<slot>`), the desktop's Fill panel
+/** Fill an empty day on its own page (`/pinterest/fill/<week>/<slot>`), the desktop's Fill panel
  * inside. A slot that has a pin by now goes back to the list. */
 function PhoneFillPage({ slot }: { slot: number }) {
   const { week } = useWeek();
@@ -382,29 +385,57 @@ function PhoneFillPage({ slot }: { slot: number }) {
   );
 }
 
-/** The phone's week: its warnings and the list, and over them the open pin's
- * page or a day's Fill (interactions, *Where it sits*: `/pinterest/pin/<id>`,
- * `/pinterest/fill/<slot>`). */
-export function PhoneWeek({
-  week,
-  actions,
+/** The page open over the lists, in the week it belongs to; the list when no week on show has
+ * it (a push about a pin whose week is over). */
+function OpenPage({
+  shown,
   pin,
   fill,
 }: {
-  week: PinWeek;
-  actions: WeekActions;
+  shown: readonly ShownWeek[];
   pin: string | undefined;
-  fill: string | undefined;
+  fill: PhoneFill | undefined;
 }) {
-  const context = useMemo(() => ({ week, actions }), [week, actions]);
+  const held = shown.find(({ week }) =>
+    pin === undefined ? week.id === fill?.week : week.slots.some((s) => s.pin?.id === pin),
+  );
+  if (!held) return <Navigate to={LIST} replace />;
   return (
-    <WeekContext.Provider value={context}>
-      <div className="pl-week">
-        <WeekAlerts week={week} actions={actions} />
-        <PhoneWeekList week={week} actions={actions} />
-      </div>
+    <WeekContext.Provider value={held}>
       {pin !== undefined && <PhonePinPage id={pin} />}
-      {fill !== undefined && <PhoneFillPage slot={Number(fill)} />}
+      {fill !== undefined && <PhoneFillPage slot={fill.slot} />}
     </WeekContext.Provider>
+  );
+}
+
+export interface PhoneFill {
+  week: string;
+  slot: number;
+}
+
+/** The phone's weeks, one list under the other, and over them the open pin's page or a day's
+ * Fill (interactions, *Where it sits*: `/pinterest/pin/<id>`, `/pinterest/fill/<week>/<slot>`). */
+export function PhoneWeeks({
+  shown,
+  pin,
+  fill,
+}: {
+  shown: readonly ShownWeek[];
+  pin: string | undefined;
+  fill: PhoneFill | undefined;
+}) {
+  return (
+    <>
+      <div className="pp-weeks">
+        {shown.map((one) => (
+          <WeekSection key={one.week.id} shown={one}>
+            {(slots) => <PhoneWeekList slots={slots} />}
+          </WeekSection>
+        ))}
+      </div>
+      {(pin !== undefined || fill !== undefined) && (
+        <OpenPage shown={shown} pin={pin} fill={fill} />
+      )}
+    </>
   );
 }

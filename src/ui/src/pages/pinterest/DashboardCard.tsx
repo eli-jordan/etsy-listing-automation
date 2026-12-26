@@ -5,12 +5,12 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { Link } from "react-router-dom";
 import { useData } from "../../shell/query";
 import { PinImage } from "./PinImage";
-import { toReview, weekQuery } from "./week";
+import { toReview, weeksQuery } from "./week";
 import "./pinterest.css";
 
 export function PinterestDashboardCard() {
-  const week = useData(weekQuery).data;
-  const waiting = week?.status === "ready" ? toReview(week) : 0;
+  const week = useData(weeksQuery).data?.find((w) => w.status === "ready");
+  const waiting = week ? toReview(week) : 0;
   if (!week || waiting === 0) return null;
   const pins = week.slots.flatMap((s) => (s.pin ? [s.pin] : []));
   return (

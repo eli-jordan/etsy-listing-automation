@@ -145,10 +145,11 @@ def _view_week(request: Request, week: PinWeek) -> PinWeekView:
     )
 
 
-@router.get("/weeks/current", responses=refusals({404: "No pin week yet"}))
-def current_week(request: Request) -> PinWeekView:
-    """The week ready for review, else the one building, else the one posting."""
-    return _view_week(request, review.current_week(app_state.workspace(request)))
+@router.get("/weeks")
+def active_weeks(request: Request) -> list[PinWeekView]:
+    """Every week building, ready for review or posting, the earliest first."""
+    weeks = review.active_weeks(app_state.workspace(request))
+    return [_view_week(request, week) for week in weeks]
 
 
 @router.get("/weeks/{week}", responses=refusals({404: "No such pin week"}))
@@ -208,10 +209,10 @@ def fill(request: Request, week: date, body: Fill) -> ReviewPin:
     return _view_pin(made, _titles(request))
 
 
-@router.get("/listings")
-def fill_listings(request: Request, q: str = "") -> list[FillListing]:
-    """The listings Fill may use, the week's shortlist first."""
-    return review.fill_listings(app_state.workspace(request), q, now=datetime.now(UTC))
+@router.get("/weeks/{week}/listings", responses=refusals({404: "No such pin week"}))
+def fill_listings(request: Request, week: date, q: str = "") -> list[FillListing]:
+    """The listings Fill may use in the week, its shortlist first."""
+    return review.fill_listings(app_state.workspace(request), week, q, now=datetime.now(UTC))
 
 
 @router.get("/options/{pin}", responses=refusals({404: "No such pin"}))

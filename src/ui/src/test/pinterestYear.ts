@@ -1,5 +1,4 @@
 import type { components } from "../api/schema";
-import { refusal } from "./api";
 import { fakeApi } from "./api";
 
 type Row = components["schemas"]["OccasionRow"];
@@ -114,7 +113,7 @@ export function settings(over: Partial<Settings> = {}): Settings {
 /** The fake server with no pin week yet, This Year's `rows` and the Pinterest settings. */
 export function serveYear(rows: Row[] = yearRows()) {
   return fakeApi()
-    .on("GET", "/api/pinterest/weeks/current", () => refusal(404, "No pin week yet"))
+    .on("GET", "/api/pinterest/weeks", () => [])
     .on("GET", "/api/pinterest/occasions", () => ({
       revision: "r1",
       occasions: rows,

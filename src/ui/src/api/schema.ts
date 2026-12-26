@@ -3039,26 +3039,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/pinterest/listings": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Fill Listings
-     * @description The listings Fill may use, the week's shortlist first.
-     */
-    get: operations["fill_listings_api_pinterest_listings_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/pinterest/listings/{listing}/mockup": {
     parameters: {
       query?: never;
@@ -3427,7 +3407,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/pinterest/weeks/current": {
+  "/api/pinterest/weeks": {
     parameters: {
       query?: never;
       header?: never;
@@ -3435,10 +3415,10 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Current Week
-     * @description The week ready for review, else the one building, else the one posting.
+     * Active Weeks
+     * @description Every week building, ready for review or posting, the earliest first.
      */
-    get: operations["current_week_api_pinterest_weeks_current_get"];
+    get: operations["active_weeks_api_pinterest_weeks_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3478,6 +3458,26 @@ export interface paths {
      * @description An app-made pin for an empty slot, from any eligible listing.
      */
     post: operations["fill_api_pinterest_weeks__week__fill_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pinterest/weeks/{week}/listings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Fill Listings
+     * @description The listings Fill may use in the week, its shortlist first.
+     */
+    get: operations["fill_listings_api_pinterest_weeks__week__listings_get"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -21733,37 +21733,6 @@ export interface operations {
       };
     };
   };
-  fill_listings_api_pinterest_listings_get: {
-    parameters: {
-      query?: {
-        q?: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["FillListing"][];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   listing_mockup_api_pinterest_listings__listing__mockup_get: {
     parameters: {
       query: {
@@ -22654,7 +22623,7 @@ export interface operations {
       };
     };
   };
-  current_week_api_pinterest_weeks_current_get: {
+  active_weeks_api_pinterest_weeks_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -22669,16 +22638,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PinWeekView"];
-        };
-      };
-      /** @description No pin week yet */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
+          "application/json": components["schemas"]["PinWeekView"][];
         };
       };
     };
@@ -22763,6 +22723,48 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  fill_listings_api_pinterest_weeks__week__listings_get: {
+    parameters: {
+      query?: {
+        q?: string;
+      };
+      header?: never;
+      path: {
+        week: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FillListing"][];
+        };
+      };
+      /** @description No such pin week */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

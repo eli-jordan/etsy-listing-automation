@@ -80,6 +80,7 @@ message names both `SKILL.md` files in the checkout that runs the server, and ho
 2. The agent adds one pin per slot and ends the build. You get "Next week's 7 pins are
    ready".
 3. On the Pinterest page, approve, skip, change images, words or boards, and fill empty days.
+   Until Sunday's pin posts, this week's last pins stay on show above next week's.
 4. About 10 minutes after your last approval, the agent copies the images to the Pages repo
    and uploads the CSV. It then checks the pins are scheduled on Pinterest: within a minute or
    so, then with longer waits while any is still missing. Pins show Uploading until it finds them.

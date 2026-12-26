@@ -1,9 +1,9 @@
-// The pin week the Pinterest page reviews (technical design, *Review*): one query for the
-// current week, and what the dashboard's card says of it. Every page loads this file for that
+// The pin weeks the Pinterest page shows (technical design, *Review*): one query for the weeks
+// under way, and what the dashboard's card says of the one to review. Every page loads this file for that
 // card, so what only the Pinterest page needs is in `weekPage.ts` and `weekActions.ts`. Code says
 // "pin week", never "batch" (plan, P8).
 import { queryOptions } from "@tanstack/react-query";
-import { client, dataOrNull } from "../../api/client";
+import { client, dataOf } from "../../api/client";
 import type { components } from "../../api/schema";
 
 export type PinWeek = components["schemas"]["PinWeekView"];
@@ -22,20 +22,20 @@ const BUSY_POLL_MS = 1500;
  * often. */
 const REMAKE_POLL_MS = 5000;
 
-const busy = (week: PinWeek | null | undefined) =>
-  week != null &&
-  (week.status === "building" || week.slots.some((s) => s.pin?.media.render === "pending"));
+const busy = (week: PinWeek) =>
+  week.status === "building" || week.slots.some((s) => s.pin?.media.render === "pending");
 
-const remaking = (week: PinWeek | null | undefined) =>
-  week != null && week.slots.some((s) => s.pin?.remaking != null);
+const remaking = (week: PinWeek) => week.slots.some((s) => s.pin?.remaking != null);
 
-/** The current week, or `null` before the first one is built. */
-export const weekQuery = queryOptions({
-  queryKey: ["pinterest", "week"],
-  queryFn: () => dataOrNull(client.GET("/api/pinterest/weeks/current")),
+/** The weeks building, ready for review or posting, the earliest first; two from next week's
+ * build until this week's last pin posts, none before the first build. */
+export const weeksQuery = queryOptions({
+  queryKey: ["pinterest", "weeks"],
+  queryFn: () => dataOf(client.GET("/api/pinterest/weeks")),
   refetchInterval: (query) => {
-    if (busy(query.state.data)) return BUSY_POLL_MS;
-    return remaking(query.state.data) ? REMAKE_POLL_MS : false;
+    const weeks = query.state.data ?? [];
+    if (weeks.some(busy)) return BUSY_POLL_MS;
+    return weeks.some(remaking) ? REMAKE_POLL_MS : false;
   },
   meta: { refresh: "page" },
 });

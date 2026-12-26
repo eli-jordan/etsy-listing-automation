@@ -22,7 +22,7 @@ def app_options(workspace_root: Path, tmp_path: Path) -> dict[str, Any]:
 
 
 def _slot_pins(page, url: str) -> list[str | None]:
-    week = page.request.get(f"{url}/api/pinterest/weeks/current").json()
+    [week] = page.request.get(f"{url}/api/pinterest/weeks").json()
     return [None if slot["pin"] is None else slot["pin"]["id"] for slot in week["slots"]]
 
 
@@ -40,7 +40,7 @@ def _until(done, page, timeout_ms: int = 5000) -> None:
 
 
 def _rows(page):
-    return page.get_by_role("list", name="The week's pins").get_by_role("listitem")
+    return page.get_by_role("list", name="Next week's pins").get_by_role("listitem")
 
 
 def test_the_phone_week_reorders_by_handle_and_pages_through_a_pin_s_page(

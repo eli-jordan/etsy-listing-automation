@@ -359,14 +359,14 @@ so the page doesn't refetch.
 
 | Route | Does |
 |---|---|
-| `GET /api/pinterest/weeks/current` | The week under review if one is `ready`, else the running week, with its pins, slots and empty slots |
+| `GET /api/pinterest/weeks` | Every week `building`, `ready` or `running`, the earliest first, each with its pins, slots and empty slots; empty before the first build |
 | `GET /api/pinterest/weeks/{id}` | A given week (Pin stats links to past weeks) |
 | `PATCH /api/pinterest/pins/{id}` | `status` (approve, skip, undo, remove), `title`, `description`, `variant_id`, `board`, `new_board` |
 | `POST /api/pinterest/pins/{id}/move` | `{slot}`: to an empty slot, or swap with the slot's pin; posted and uploading pins don't move |
 | `POST /api/pinterest/pins/{id}/image` | App-made change: `{pattern: mockup, mockup}` or `{pattern: artwork, colour}`; re-renders |
 | `POST /api/pinterest/pins/{id}/remake` | AI change: `{pattern: model or flatlay, prompt?}`; sends a `remake` turn; the pin shows "Remaking" |
 | `POST /api/pinterest/weeks/{id}/fill` | `{slot, listing}`: an app-made plain-mockup pin, wording from the listing's next unused variant or its Etsy title, board matched by the same rules the skill uses (section and keyword overlap with board names), else `new_board` with the section's name |
-| `GET /api/pinterest/listings?q=` | Eligible listings for Fill, shortlist first |
+| `GET /api/pinterest/weeks/{id}/listings?q=` | Eligible listings for a Fill in that week, its shortlist first |
 | `GET /api/pinterest/options/{pin}` | The listing's mockups, colours and variants for Change image and the wording list |
 | `GET/PATCH /api/pinterest/settings`, `GET /api/pinterest/occasions` (This Year's rows: next occurrence, active, match count, the shop's sections), `GET/PUT/DELETE /api/pinterest/occasions/{id}` | `pinterest.yaml` |
 | `GET /api/pinterest/occasions/{id}/listings` | The occasion's matches, with Always and Never |

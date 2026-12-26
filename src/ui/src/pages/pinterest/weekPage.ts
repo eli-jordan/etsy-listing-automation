@@ -10,10 +10,15 @@ export const optionsQuery = (pin: string) =>
       dataOf(client.GET("/api/pinterest/options/{pin}", { params: { path: { pin } } })),
   });
 
-export const fillListingsQuery = (q: string) =>
+export const fillListingsQuery = (week: string, q: string) =>
   queryOptions({
-    queryKey: ["pinterest", "listings", q],
-    queryFn: () => dataOf(client.GET("/api/pinterest/listings", { params: { query: { q } } })),
+    queryKey: ["pinterest", "listings", week, q],
+    queryFn: () =>
+      dataOf(
+        client.GET("/api/pinterest/weeks/{week}/listings", {
+          params: { path: { week }, query: { q } },
+        }),
+      ),
   });
 
 /* ——— Words ——— */
@@ -53,13 +58,17 @@ function usualTime(slots: readonly WeekSlot[]): string {
 
 const DECIDED: readonly PinStatus[] = ["approved", "uploading", "scheduled", "posted"];
 
-/** "Dec 28 – Jan 3 · Every day, 8 pm ET · 0 of 7 approved" (interactions, *Page head*). */
-export function weekMeta(week: PinWeek): string {
+function weekDates(week: PinWeek): string {
   const monday = `${week.id}T12:00:00-05:00`;
   const sunday = new Date(Date.parse(monday) + 6 * 86_400_000).toISOString();
+  return `${monthDay(monday)} – ${monthDay(sunday)}`;
+}
+
+/** "Dec 28 – Jan 3 · Every day, 8 pm ET · 0 of 7 approved". */
+function weekMeta(week: PinWeek): string {
   const approved = week.slots.filter((s) => s.pin && DECIDED.includes(s.pin.status)).length;
   const when = `${postingDays(week.slots)}, ${usualTime(week.slots)} ET`;
-  return `${monthDay(monday)} – ${monthDay(sunday)} · ${when} · ${approved} of ${week.slots.length} approved`;
+  return `${weekDates(week)} · ${when} · ${approved} of ${week.slots.length} approved`;
 }
 
 /** An approved pin the check after its upload didn't find on Pinterest: "Didn't post". */
@@ -90,10 +99,42 @@ export function parsePrompt(text: string): Required<ScenePrompt> {
   return fields;
 }
 
-/** The first tab's name: the week waiting for review is next week's; a running one is this
- * week's (interactions, *Next week or This week*). */
-export const weekTabLabel = (week: PinWeek | null | undefined) =>
-  week && (week.status === "running" || week.status === "done") ? "This week" : "Next week";
+/* ——— The weeks on the page ——— */
+
+/** One week as the page heads and folds it. */
+export interface WeekView {
+  /** "This week". */
+  name: string;
+  meta: string;
+  /** The slots folded behind "5 earlier pins". */
+  earlier: readonly WeekSlot[];
+}
+
+/** A running week with a later one also running still waits for its last check. */
+function weekName(week: PinWeek, next: PinWeek | undefined): string {
+  if (week.status !== "running") return "Next week";
+  return next?.status === "running" ? "Last week" : "This week";
+}
+
+/** Its time has passed, with nothing left to do: not a pin whose upload is still being
+ * checked. */
+const settled = (slot: WeekSlot, now: number) =>
+  Date.parse(slot.at) <= now && slot.pin?.status !== "uploading" && slot.pin?.status !== "approved";
+
+const TO_POST: readonly PinStatus[] = ["pending", "approved", "uploading", "scheduled"];
+
+/** A week's heading and folded slots. A week with a later one (`next`) under it folds the days
+ * it is done with, so the pins still to post lead straight on to the next week's (interactions,
+ * *The weeks on the page*). */
+export function weekView(week: PinWeek, next: PinWeek | undefined, now: number): WeekView {
+  const name = weekName(week, next);
+  if (!next) return { name, meta: weekMeta(week), earlier: [] };
+  const earlier = week.slots.filter((s) => settled(s, now));
+  const left = week.slots.filter(
+    (s) => !earlier.includes(s) && s.pin && TO_POST.includes(s.pin.status),
+  ).length;
+  return { name, meta: `${weekDates(week)} · ${left} still to post`, earlier };
+}
 
 export type Reason = "seasonal" | "best" | "new";
 

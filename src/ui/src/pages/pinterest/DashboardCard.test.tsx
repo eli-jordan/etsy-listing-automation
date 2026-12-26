@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderAt } from "../../test/router";
-import { pinWeek, serveWeek, sevenPins } from "../../test/pinterest";
+import { pinWeek, runningWeek, serveWeek, sevenPins } from "../../test/pinterest";
 import { PinterestDashboardCard } from "./DashboardCard";
 
 function renderCard() {
@@ -23,10 +23,17 @@ describe("PinterestDashboardCard", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/pinterest"));
   });
 
+  it("counts next week's pins while this week's still post", async () => {
+    serveWeek([runningWeek(), pinWeek(sevenPins())]);
+    renderCard();
+
+    expect(await screen.findByRole("link", { name: /7 to review/ })).toBeInTheDocument();
+  });
+
   it("shows nothing while the week is running, building or missing", async () => {
     const server = serveWeek(pinWeek(sevenPins(), { status: "running" }));
     renderCard();
-    await waitFor(() => expect(server.sent("GET", "/api/pinterest/weeks/current")).toHaveLength(1));
+    await waitFor(() => expect(server.sent("GET", "/api/pinterest/weeks")).toHaveLength(1));
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
@@ -34,7 +41,7 @@ describe("PinterestDashboardCard", () => {
     const pins = sevenPins().map((p) => ({ ...p, status: "approved" as const }));
     const server = serveWeek(pinWeek(pins));
     renderCard();
-    await waitFor(() => expect(server.sent("GET", "/api/pinterest/weeks/current")).toHaveLength(1));
+    await waitFor(() => expect(server.sent("GET", "/api/pinterest/weeks")).toHaveLength(1));
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
