@@ -24,7 +24,17 @@ import { CARD_NAME, CARD_TEXT, DesignPicture, ListingIssues } from "../listings/
 import { OrderStatusTag } from "../orders/OrderStatusTag";
 import { addDesignsPath } from "./batchIndex";
 import { KindCounts, ProgressBar } from "./BatchProgress";
-import { counter, editorUrl, isOpen, isRetryable, type Kind, rowThumbnail } from "./rowKinds";
+import { ReviewLink } from "./ReviewLink";
+import {
+  counter,
+  editorUrl,
+  flaggedUrl,
+  isOpen,
+  isRetryable,
+  type Kind,
+  rowThumbnail,
+  waitsForReview,
+} from "./rowKinds";
 import { Count } from "./ui";
 
 type Control = "cancel" | "resume" | "retry";
@@ -197,11 +207,21 @@ function tintOf(row: BatchRow, listing: ListingSummary | undefined): CardTint {
   return row.reviewable && !row.reviewed ? "needs" : "quiet";
 }
 
-function ReviewPill({ row }: { row: BatchRow }) {
+function ReviewPill({ batch, row }: { batch: string; row: BatchRow }) {
   if (row.deleted || !row.reviewable)
     return failed(row) && !row.deleted ? (
       <OrderStatusTag tone="warn" label="Retry" className="flex-none" />
     ) : null;
+  if (row.flagged)
+    // Over the card's own link, and as high as a finger needs.
+    return (
+      <Link
+        to={flaggedUrl(batch, row)}
+        className="relative z-[2] flex-none no-underline after:absolute after:-inset-x-[8px] after:-inset-y-[12px] after:content-['']"
+      >
+        <OrderStatusTag tone="warn" label="Flagged" />
+      </Link>
+    );
   return row.reviewed ? (
     <OrderStatusTag tone="ok" label="Reviewed" className="flex-none" />
   ) : (
@@ -275,7 +295,7 @@ function BatchCard({
       title={
         <span className={`${CARD_NAME} ${row.deleted ? "line-through" : ""}`}>{row.name}</span>
       }
-      aside={<ReviewPill row={row} />}
+      aside={<ReviewPill batch={batch} row={row} />}
       tint={tintOf(row, listing)}
       muted={!open}
       {...(open ? { open: editorUrl(batch, row) } : {})}
@@ -390,9 +410,11 @@ export function BatchGlass(props: BatchGlassProps) {
             deployable={batch.rows.filter((row) => row.deployable).length}
             onError={props.onError}
             compact
+            isNext={!batch.rows.some(waitsForReview)}
           />
         </div>
       </div>
+      <ReviewLink batch={batch.id} rows={batch.rows} />
       {props.error && (
         <p className="app__status m-0" role="alert">
           {props.error}

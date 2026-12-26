@@ -1,6 +1,7 @@
 import {
   type ComponentProps,
   type ReactNode,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -8,13 +9,14 @@ import {
   useCallback,
 } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getListing, getListingDraft } from "../api/listings";
 import type { Sample } from "../api/samples";
 import { useAssetVersion } from "../layers/editor/assetVersion";
 import { queryClient, useEditorDoc } from "../shell/query";
 import { EditableName } from "../components/EditableName";
 import { StatusTag } from "../components/StatusTag";
+import { type LeavingPage, LeavingPageContext } from "../hooks/leavingPage";
 import { type UseAutosave, useAutosave } from "../hooks/useAutosave";
 import { useIsPhone } from "../phone/usePhone";
 import type { Settled } from "../hooks/writeLoop";
@@ -42,13 +44,21 @@ import { HeadAlertSlot } from "./editor/headAlertSlot";
 import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
 import { GalleryConflict } from "./editor/GalleryConflict";
-import { imageEditor, phoneLayers } from "./editor/lazyEditors";
+import { imageEditor, phoneLayers, ReviewLeaving } from "./editor/lazyEditors";
 import { useImageEditorRoute } from "./editor/useImageEditorRoute";
 import { SaveMeta } from "./editor/saveMeta";
 import { listingBatchQuery, useListingBatch } from "./editor/useListingBatch";
 import { designLibraryQuery, garmentProfilesQuery, templatesQuery } from "../api/queries";
 import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
+import {
+  FIELD,
+  isOverReview,
+  keptSearch,
+  reviewPlace,
+  type ReviewPlace,
+  reviewUrl,
+} from "./editor/wayBack";
 import {
   isNullableString,
   useViewScroll,
@@ -125,6 +135,7 @@ export function ListingEditorPage() {
     section?: string;
   }>();
   const navigate = useNavigate();
+  const { search } = useLocation();
   const routeName = name ?? null;
   // `?kind=custom` opens the draft with `kind: custom`; the design switch does the same.
   const draftKind = useSearchParams()[0].get("kind") === "custom" ? "custom" : "stock";
@@ -158,7 +169,9 @@ export function ListingEditorPage() {
       onNamed={(next, fresh) => {
         queryClient.setQueryData(listingKey(next, draftKind), fresh);
         const at = section === undefined ? "" : `/${section}`;
-        navigate(`/listings/${encodeURIComponent(next)}${at}`, { replace: true });
+        navigate(`/listings/${encodeURIComponent(next)}${at}${keptSearch(search)}`, {
+          replace: true,
+        });
       }}
     />
   );
@@ -178,7 +191,10 @@ function ListingEditorPageContent({
   const autosave = useAutosave(name, initial, { onNamed });
   const { detail, update, adopt, flush, commitName, save } = autosave;
   const navigate = useNavigate();
+  const { search, state } = useLocation();
   const fromBatch = useSearchParams()[0].get("batch");
+  const fromReview = reviewPlace(search);
+  const [leaving, setLeaving] = useState<LeavingPage | null>(null);
   const [member, setMember] = useListingBatch(detail.name);
   const [nameFromDesign, setNameFromDesign] = useState("");
   const [uncommittedName, setUncommittedName] = useState("");
@@ -206,67 +222,91 @@ function ListingEditorPageContent({
   }
 
   return (
-    <ListingEditorShell
-      detail={detail}
-      update={update}
-      flush={flush}
-      autosave={autosave}
-      onDesignChange={changeDesign}
-      aiSeo={aiSeo}
-      head={
-        <EditorHead
-          detail={detail}
-          onBack={onBack}
-          flush={flush}
-          back={
-            fromBatch === null
-              ? null
-              : backToBatch(fromBatch, member, (batch) =>
-                  navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`),
-                )
-          }
-          actions={
-            detail.name !== "" && (
-              <ListingActions
-                detail={detail}
-                member={member}
-                setMember={setMember}
-                update={update}
-                adopt={adopt}
-                flush={flush}
-                onCreateTemplate={() => navigateOnceWritten(newTemplateFromListingUrl(detail.name))}
-                onDeleted={() => navigate(afterDelete(fromBatch), { replace: true })}
+    <LeavingPageContext value={leaving}>
+      <ListingEditorShell
+        detail={detail}
+        update={update}
+        flush={flush}
+        autosave={autosave}
+        onDesignChange={changeDesign}
+        aiSeo={aiSeo}
+        head={
+          <EditorHead
+            detail={detail}
+            onBack={onBack}
+            flush={flush}
+            back={
+              phone && isOverReview(state)
+                ? { ...TO_REVIEW, onClick: () => navigate(-1) }
+                : wayBack(fromReview, fromBatch, member, (batch) =>
+                    navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`),
+                  )
+            }
+            actions={
+              detail.name !== "" && (
+                <ListingActions
+                  detail={detail}
+                  member={member}
+                  setMember={setMember}
+                  update={update}
+                  adopt={adopt}
+                  flush={flush}
+                  onCreateTemplate={() =>
+                    navigateOnceWritten(newTemplateFromListingUrl(detail.name))
+                  }
+                  onDeleted={() => navigate(afterDelete(fromReview, fromBatch), { replace: true })}
+                />
+              )
+            }
+            phoneReview={
+              phone &&
+              member !== null &&
+              detail.name !== "" && <ReviewButton member={member} setMember={setMember} />
+            }
+            activity={<AiWorkflowIndicator steps={aiSeo.run.steps} running={aiSeo.run.busy} />}
+            title={
+              <EditableName
+                value={name ?? nameFromDesign}
+                onCommit={commitName}
+                onDraftChange={setUncommittedName}
+                error={
+                  save.kind === "name-taken"
+                    ? { name: save.name, message: "that name is already taken" }
+                    : null
+                }
+                busy={save.kind === "saving"}
               />
-            )
-          }
-          phoneReview={
-            phone &&
-            member !== null &&
-            detail.name !== "" && <ReviewButton member={member} setMember={setMember} />
-          }
-          activity={<AiWorkflowIndicator steps={aiSeo.run.steps} running={aiSeo.run.busy} />}
-          title={
-            <EditableName
-              value={name ?? nameFromDesign}
-              onCommit={commitName}
-              onDraftChange={setUncommittedName}
-              error={
-                save.kind === "name-taken"
-                  ? { name: save.name, message: "that name is already taken" }
-                  : null
-              }
-              busy={save.kind === "saving"}
-            />
-          }
-          meta={<SaveMeta save={save} name={name} phone={phone} />}
-        />
-      }
-    />
+            }
+            meta={<SaveMeta save={save} name={name} phone={phone} />}
+          />
+        }
+      />
+      {fromReview && (
+        <Suspense>
+          <ReviewLeaving place={fromReview} autosave={autosave} onPage={setLeaving} />
+        </Suspense>
+      )}
+    </LeavingPageContext>
   );
 }
 
-function afterDelete(fromBatch: string | null): string {
+const TO_REVIEW = { label: "Back to review", title: "Back to review" };
+
+function afterDelete(fromReview: ReviewPlace | null, fromBatch: string | null): string {
+  if (fromReview !== null) return reviewUrl(fromReview.batch);
   return fromBatch === null ? "/listings" : `/batches/${encodeURIComponent(fromBatch)}`;
+}
+
+/** The editor's way back to where it was opened from; `null` for the list of listings. */
+function wayBack(
+  fromReview: ReviewPlace | null,
+  fromBatch: string | null,
+  member: ListingBatch | null,
+  onBatch: (batch: string) => void,
+): Crumb | null {
+  // `ReviewLeaving` has it save first.
+  if (fromReview !== null) return { ...TO_REVIEW, to: fromReview.to };
+  return fromBatch === null ? null : backToBatch(fromBatch, member, onBatch);
 }
 
 /** The editor's way back when it was opened from a batch: to that batch, saving first. */
@@ -546,8 +586,19 @@ function useAddressedTab(
   if (isTab(section) && tabs.includes(section)) setTab(section);
 }
 
+/** For an editor that a review opened from an image: the way back there, and at the images'
+ * address what a desktop's tab opens on. */
+function useReviewedImage(section: SectionId | null) {
+  const { search, key: visit } = useLocation();
+  const image = new URLSearchParams(search).get("image");
+  const place = reviewPlace(search);
+  if (image === null || place === null) return {};
+  return { reviewUrl: place.to, opensOn: section === "images" ? { image, visit } : null };
+}
+
 export function ListingEditorShell(props: ShellProps) {
   const { detail, update, flush, head } = props;
+  const { hash } = useLocation();
   const template = props.kind === "listing-template";
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const scope = viewScope(template ? "listing-template" : "listing", detail.name);
@@ -570,6 +621,7 @@ export function ListingEditorShell(props: ShellProps) {
     flush,
   });
   useAddressedTab(isPhone, address.section, tabs, setTab);
+  const reviewed = useReviewedImage(address.section);
   const section = shownSection(address, isPhone, detail.kind);
   const tab = shownTab(isPhone, section, desktopTab);
   // A section keeps no scroll of its own (it opens at its top), so the sections list's place
@@ -680,6 +732,7 @@ export function ListingEditorShell(props: ShellProps) {
             onFlush={flush}
             samples={perOrder.samples}
             gallery={gallery}
+            {...reviewed}
             {...imageEditor.edit}
             {...(artwork === undefined ? {} : { artwork })}
             {...(owner === undefined ? {} : { owner })}
@@ -689,7 +742,13 @@ export function ListingEditorShell(props: ShellProps) {
           (aiSeo === null ? (
             <DetailsTab kind="listing-template" detail={detail} onUpdate={update} onFlush={flush} />
           ) : (
-            <DetailsTab detail={detail} onUpdate={update} onFlush={flush} aiSeo={aiSeo} />
+            <DetailsTab
+              detail={detail}
+              onUpdate={update}
+              onFlush={flush}
+              aiSeo={aiSeo}
+              atBody={hash === `#${FIELD.description}`}
+            />
           ))}
         {id === "customisation" && (
           <CustomisationTab

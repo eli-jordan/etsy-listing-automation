@@ -1,0 +1,69 @@
+import type { ReviewListing } from "../../../api/batches";
+import { ErrorText } from "../../../components/ui/ErrorText";
+import { type NoteProps, noteOf } from "../noteOf";
+import { refusalSays } from "../refusalSays";
+import type { Refusal } from "../useReview";
+import { Says, Undo } from "./Undo";
+
+/** A press that failed: on this listing, or on one the seller has gone on from, with the way back
+ * to it unless it has left the batch. */
+export function Failed({
+  refusals: [first, ...others],
+  at,
+  listings,
+  onGo,
+}: {
+  refusals: readonly Refusal[];
+  /** The listing on screen, if there is one. */
+  at?: ReviewListing;
+  listings: readonly ReviewListing[];
+  onGo: (row: string) => void;
+}) {
+  if (!first) return null;
+  const { row } = first;
+  const isHere = row === at?.row;
+  const more = others.length > 0 ? ` ${others.length} more failed too.` : "";
+  const says = `${refusalSays(first, isHere)}${more}`;
+  return (
+    <ErrorText className="flex min-w-0 items-center gap-[8px] leading-[1.3]">
+      <span title={says} className="line-clamp-3 whitespace-normal">
+        {says}
+      </span>
+      {!isHere && listings.some((listing) => listing.row === row) && (
+        <button type="button" className="btn-link" onClick={() => onGo(row)}>
+          Go back
+        </button>
+      )}
+    </ErrorText>
+  );
+}
+
+const OVER =
+  "absolute right-0 bottom-full z-1 mb-[6px] max-w-full rounded-[10px] px-[14px] py-[7px] [background:var(--color-neutral-100)] [box-shadow:var(--shadow-md)]";
+
+/** What stands beside the main button: a press that failed, else what holds the listing back, else
+ * the last answer or approval with the way to take it back. A question leaves no room beside it, so
+ * then it is over that. */
+export function Note({ applies, listing, reviewing, isWriting, once, onGo, onSkip }: NoteProps) {
+  const { refusals, review } = reviewing;
+  const here = refusals.filter(({ row }) => row === listing.row);
+  const failed = here.length > 0 ? here : refusals;
+  const { says, onUndo } = noteOf(applies, listing, reviewing, once, onGo);
+  if (isWriting) return null;
+  const isEmpty = failed.length === 0 && says === null;
+  const over = applies.is === "asks" && !isEmpty ? OVER : "contents";
+  return (
+    <div className={over}>
+      <Failed refusals={failed} at={listing} listings={review.listings} onGo={onGo} />
+      <p role="status" className="m-0 flex min-w-0 items-center gap-[8px] text-ink-muted">
+        {failed.length === 0 &&
+          (onUndo ? <Undo says={says} onUndo={onUndo} /> : <Says>{says}</Says>)}
+      </p>
+      {applies.is === "words" && (
+        <button type="button" className="btn-link" onClick={onSkip}>
+          Skip for now
+        </button>
+      )}
+    </div>
+  );
+}

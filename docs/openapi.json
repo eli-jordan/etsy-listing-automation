@@ -2184,6 +2184,49 @@
         "title": "BatchPlanRequest",
         "type": "object"
       },
+      "BatchReview": {
+        "description": "Every listing of a batch the seller can check, in the batch's order.",
+        "properties": {
+          "drafting": {
+            "description": "Rows not in ``listings`` yet: queued or drafting, or their listing still being made.",
+            "title": "Drafting",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "listing_template": {
+            "title": "Listing Template",
+            "type": "string"
+          },
+          "listings": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewListing"
+            },
+            "title": "Listings",
+            "type": "array"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/ReviewSetup",
+            "description": "What the listing template chose when the batch was made, whatever it says now."
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "listing_template",
+          "drafting",
+          "setup",
+          "listings"
+        ],
+        "title": "BatchReview",
+        "type": "object"
+      },
       "BatchRowDetail": {
         "description": "A batch row as the Batches page shows it: the stored row less its bookkeeping, and\nwhat the queue and the listing say about it now.",
         "properties": {
@@ -2290,6 +2333,12 @@
             ],
             "title": "Error"
           },
+          "flagged": {
+            "default": false,
+            "description": "The seller flagged one of its images, and that image hasn't changed since.",
+            "title": "Flagged",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2388,6 +2437,7 @@
           "stale_reasons",
           "reviewable",
           "deployable",
+          "flagged",
           "lead_picture",
           "design_backdrop",
           "design_version"
@@ -7378,6 +7428,25 @@
           "day"
         ],
         "title": "FixedRule",
+        "type": "object"
+      },
+      "FlagRequest": {
+        "properties": {
+          "flagged": {
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "image": {
+            "description": "A gallery image's ``id``.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "flagged"
+        ],
+        "title": "FlagRequest",
         "type": "object"
       },
       "FollowUpItem": {
@@ -16115,6 +16184,32 @@
         "title": "PrintFileSaved",
         "type": "object"
       },
+      "PrintSpot": {
+        "description": "Where the artwork is on a mockup's photo, in per cent of the photo.",
+        "properties": {
+          "width": {
+            "title": "Width",
+            "type": "number"
+          },
+          "x": {
+            "description": "The centre, from the left.",
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "description": "The centre, from the top.",
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width"
+        ],
+        "title": "PrintSpot",
+        "type": "object"
+      },
       "PrintifyLookups": {
         "properties": {
           "available": {
@@ -17656,6 +17751,229 @@
         "title": "ReturnPolicyChoice",
         "type": "object"
       },
+      "ReviewBlocker": {
+        "description": "Something that keeps the listing from Etsy.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "part": {
+            "description": "``title`` and ``lead`` are mended where the review shows them.",
+            "enum": [
+              "title",
+              "lead",
+              "other"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "where",
+          "message"
+        ],
+        "title": "ReviewBlocker",
+        "type": "object"
+      },
+      "ReviewFlag": {
+        "properties": {
+          "changed": {
+            "description": "The image was changed after it was flagged, so its flag holds nothing back.",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "image": {
+            "description": "The flagged image's ``id``.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "changed"
+        ],
+        "title": "ReviewFlag",
+        "type": "object"
+      },
+      "ReviewImage": {
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "editable": {
+            "description": "A mockup or a canvas, which the editor's image page opens.",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateMediaEntry"
+              },
+              {
+                "$ref": "#/components/schemas/CanvasMediaEntry"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Entry"
+          },
+          "id": {
+            "description": "The gallery entry's id, or a file's ref.",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "``shared``: a file every listing of the batch got. ``colour``: one of the pictures that\nshow the listing's colours.",
+            "enum": [
+              "photo",
+              "video",
+              "colour",
+              "shared"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "print": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintSpot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``None`` for a file, a canvas, a mockup that prints in several places, and a photo that\ncan't be read."
+          }
+        },
+        "required": [
+          "id",
+          "entry",
+          "kind",
+          "label",
+          "colour",
+          "editable",
+          "print"
+        ],
+        "title": "ReviewImage",
+        "type": "object"
+      },
+      "ReviewListing": {
+        "properties": {
+          "blocked": {
+            "description": "For a listing whose file can't be read, the reason; it then has no setup and no images.",
+            "items": {
+              "$ref": "#/components/schemas/ReviewBlocker"
+            },
+            "title": "Blocked",
+            "type": "array"
+          },
+          "deployable": {
+            "description": "As on a batch row: approved, with changes its last apply did not deploy.",
+            "title": "Deployable",
+            "type": "boolean"
+          },
+          "flags": {
+            "description": "In the order they were put on.",
+            "items": {
+              "$ref": "#/components/schemas/ReviewFlag"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "images": {
+            "description": "The whole gallery in its order: the first that isn't a video is what buyers see first.",
+            "items": {
+              "$ref": "#/components/schemas/ReviewImage"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "lead": {
+            "title": "Lead",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_etsy": {
+            "description": "An apply has made its Etsy listing.",
+            "title": "On Etsy",
+            "type": "boolean"
+          },
+          "picture_versions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PictureVersions"
+            },
+            "title": "Picture Versions",
+            "type": "object"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "row": {
+            "description": "The batch row's id.",
+            "title": "Row",
+            "type": "string"
+          },
+          "setup": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewSetupLine"
+            },
+            "title": "Setup",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "name",
+          "title",
+          "lead",
+          "tags",
+          "reviewed",
+          "deployable",
+          "on_etsy",
+          "blocked",
+          "setup",
+          "flags",
+          "images",
+          "picture_versions"
+        ],
+        "title": "ReviewListing",
+        "type": "object"
+      },
       "ReviewPin": {
         "additionalProperties": false,
         "properties": {
@@ -17910,6 +18228,101 @@
           "listing_title"
         ],
         "title": "ReviewPin",
+        "type": "object"
+      },
+      "ReviewSetup": {
+        "properties": {
+          "description": {
+            "$ref": "#/components/schemas/SetupChoice"
+          },
+          "garment": {
+            "$ref": "#/components/schemas/SetupChoice"
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/SetupChoice"
+          }
+        },
+        "required": [
+          "garment",
+          "description",
+          "pricing"
+        ],
+        "title": "ReviewSetup",
+        "type": "object"
+      },
+      "ReviewSetupLine": {
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one fact worth checking about it: for prices, the lowest and the highest.",
+            "title": "About"
+          },
+          "facts": {
+            "description": "What is in it, to tell it from another: a price for each size, say.",
+            "items": {
+              "$ref": "#/components/schemas/SetupFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its path in the workspace, ``null`` for what a listing has of its own.",
+            "title": "File"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offer_batch": {
+            "description": "Whether the batch's choice can be put on the listing: never a garment, nor prices while\nthe garment is another.",
+            "title": "Offer Batch",
+            "type": "boolean"
+          },
+          "part": {
+            "enum": [
+              "garment",
+              "description",
+              "pricing"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "state": {
+            "description": "``open`` while the listing has something else than its batch, ``kept`` once the seller\nsaid to keep that. A kept part that changes later is ``open`` again.",
+            "enum": [
+              "same",
+              "open",
+              "kept"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "about",
+          "file",
+          "facts",
+          "part",
+          "state",
+          "offer_batch"
+        ],
+        "title": "ReviewSetupLine",
         "type": "object"
       },
       "ReviewedRequest": {
@@ -19902,6 +20315,101 @@
           "message"
         ],
         "title": "SeoWarningEntry",
+        "type": "object"
+      },
+      "SetupChoice": {
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one fact worth checking about it: for prices, the lowest and the highest.",
+            "title": "About"
+          },
+          "facts": {
+            "description": "What is in it, to tell it from another: a price for each size, say.",
+            "items": {
+              "$ref": "#/components/schemas/SetupFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its path in the workspace, ``null`` for what a listing has of its own.",
+            "title": "File"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "about",
+          "file",
+          "facts"
+        ],
+        "title": "SetupChoice",
+        "type": "object"
+      },
+      "SetupFact": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "SetupFact",
+        "type": "object"
+      },
+      "SetupRequest": {
+        "properties": {
+          "choice": {
+            "description": "``batch`` writes the batch's into the listing, ``listing`` keeps the listing's own, and\n``ask`` takes either back: after ``batch``, the listing's own is written again.",
+            "enum": [
+              "batch",
+              "listing",
+              "ask"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "part": {
+            "enum": [
+              "garment",
+              "description",
+              "pricing"
+            ],
+            "title": "Part",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "choice"
+        ],
+        "title": "SetupRequest",
         "type": "object"
       },
       "ShadeConfig": {
@@ -22445,6 +22953,49 @@
         "title": "WeekSlot",
         "type": "object"
       },
+      "WordsRequest": {
+        "description": "Only what is given is written.",
+        "properties": {
+          "lead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "WordsRequest",
+        "type": "object"
+      },
       "Work": {
         "properties": {
           "listings": {
@@ -24244,6 +24795,131 @@
         ]
       }
     },
+    "/api/batches/{batch_id}/review": {
+      "get": {
+        "description": "The whole batch, for going from listing to listing without another read. Etsy is never\nasked: a state nobody has read yet counts as not published.",
+        "operationId": "review_batch_api_batches__batch_id__review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Batch",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/rows/{row}/flags": {
+      "put": {
+        "description": "Mark an image as wrong, or take the mark off. A flag takes the listing's approval away, and\napproving it takes its flags off.",
+        "operationId": "flag_image_api_batches__batch_id__rows__row__flags_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row",
+            "required": true,
+            "schema": {
+              "title": "Row",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewListing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such batch, row or image"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The row has no listing to review, or this can't be done to it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "The listing can't be read, or not be so written"
+          }
+        },
+        "summary": "Flag Image",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
     "/api/batches/{batch_id}/rows/{row}/retry": {
       "post": {
         "description": "Retry one row (UI doc \u00a77): its creation, if that failed -- which\nqueues it once it exists -- else its AI, keeping the saved brief.",
@@ -24359,6 +25035,170 @@
           }
         },
         "summary": "Set Reviewed",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/rows/{row}/setup": {
+      "put": {
+        "description": "Settle a part of the setup that isn't the batch's. ``batch`` is refused for a garment, and\nfor prices while the garment is another.",
+        "operationId": "answer_setup_api_batches__batch_id__rows__row__setup_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row",
+            "required": true,
+            "schema": {
+              "title": "Row",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewListing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such batch, row or image"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The row has no listing to review, or this can't be done to it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "The listing can't be read, or not be so written"
+          }
+        },
+        "summary": "Answer Setup",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/rows/{row}/words": {
+      "put": {
+        "description": "The title, the description's lead and the tags. The rest of the description stays, and so\ndoes an approval. Words Etsy wouldn't take are a 422 with the editor's ``field_errors``.",
+        "operationId": "write_words_api_batches__batch_id__rows__row__words_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "row",
+            "required": true,
+            "schema": {
+              "title": "Row",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewListing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such batch, row or image"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The row has no listing to review, or this can't be done to it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveRefusal"
+                }
+              }
+            },
+            "description": "The listing can't be read, or not be so written"
+          }
+        },
+        "summary": "Write Words",
         "tags": [
           "batches"
         ]

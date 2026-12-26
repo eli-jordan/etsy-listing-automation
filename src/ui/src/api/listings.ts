@@ -122,7 +122,7 @@ export function listingCanvasPreviewUrl(
 }
 
 /** Whether the scene behind `url` was drawn from stale remembered pixel digests. */
-export async function scenePreviewChanged(url: string): Promise<boolean> {
+export async function scenePreviewChanged(url: string, how: ReadHow = {}): Promise<boolean> {
   const match = /^\/api\/listings\/([^/?]+)\/scene-preview\?(.*)$/.exec(url);
   const [, name, query] = match ?? [];
   if (name === undefined || query === undefined) return false;
@@ -132,6 +132,7 @@ export async function scenePreviewChanged(url: string): Promise<boolean> {
   const colour = params.get("colour");
   const entry = params.get("entry");
   const check = client.GET("/api/listings/{name}/scene-preview/check", {
+    ...readHow(how),
     params: {
       path: { name: decodeURIComponent(name) },
       query: {

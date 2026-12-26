@@ -1,5 +1,6 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { templatePhotoUrl } from "../../api/calibrator";
 import { listingSceneArtworkUrl } from "../../api/listings";
 import { client, dataOf } from "../../api/client";
@@ -18,7 +19,15 @@ import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
 import { useIsPhone } from "../../phone/usePhone";
 import { useData } from "../../shell/query";
-import { isBoolean, isNullableNumber, useViewState, viewScope } from "./editorView";
+import {
+  arriveAt,
+  isBoolean,
+  isNullableNumber,
+  isNullableString,
+  useViewState,
+  type ViewScope,
+  viewScope,
+} from "./editorView";
 import {
   type Focus,
   type FocusRef,
@@ -54,6 +63,17 @@ interface Props {
   pageEdits?: ImagePageEdits;
   /** The listing's gallery as the editor's shell built it; the tab builds its own without. */
   gallery?: Gallery;
+  /** The image the address opened the tab on. */
+  opensOn?: Opening | null;
+  /** The address of the review that opened the editor on an image: a way back beside it. */
+  reviewUrl?: string | null;
+}
+
+/** An image to point at, by entry id, and the visit that asked for it: a reload is the same
+ * visit, and leaves what was pointed at since alone. */
+interface Opening {
+  image: string;
+  visit: string;
 }
 
 /** A draft and an unsaved listing template (one with `copies`) have no
@@ -94,6 +114,8 @@ function Images({
   onEdit,
   pageEdits,
   gallery,
+  opensOn = null,
+  reviewUrl = null,
 }: Props & { gallery: Gallery }) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
@@ -125,9 +147,31 @@ function Images({
   );
   const [actualSize, setActualSize] = useViewState(scope, "actual-size", false, isBoolean);
 
+  const isArriving = useOpening(scope, opensOn, (image) => {
+    const entry = detail.media.find((each) => typeof each === "object" && each.id === image);
+    if (entry !== undefined) setRemembered(entryFocus(entry));
+    return entry !== undefined;
+  });
+  // The stage keeps its size from the first, so its place is known before its picture is.
+  const right = useRef<HTMLDivElement>(null);
+  const hasArrived = useRef(false);
+  useLayoutEffect(() => {
+    if (!isArriving || hasArrived.current || right.current === null) return;
+    // A rename changes the scope.
+    hasArrived.current = true;
+    arriveAt(scope, right.current);
+  }, [isArriving, scope]);
+
   function pointAt(next: Focus) {
     setPointed(next);
     setRemembered(focusRef(next));
+  }
+  // Whoever was sent to an image crosses the templates on the way to its tools, so they take the
+  // stage only once the pointer has been over there, or something was pressed.
+  const [isKept, setIsKept] = useState(isArriving);
+  const release = () => setIsKept(false);
+  function hoverOver(next: Focus) {
+    if (!isKept) pointAt(next);
   }
 
   const localRead = useData({
@@ -194,7 +238,7 @@ function Images({
     phone && selectedIndex !== null ? positioning : null,
     source,
   );
-  const templateActions = actionsOf(edits, pointAt);
+  const templateActions = actionsOf(edits, hoverOver);
   const locatorFor = (onPickTemplate?: (template: string) => void) => (
     <MediaLocator
       detail={detail}
@@ -205,7 +249,7 @@ function Images({
       {...templateActions}
       onToggleFile={edits.toggleFile}
       {...canvasAdder(detail, onEdit, edits.addCanvas)}
-      onFocus={pointAt}
+      onFocus={hoverOver}
       scope={scope}
       {...(onPickTemplate === undefined ? {} : { onPickTemplate })}
     />
@@ -239,10 +283,10 @@ function Images({
   }
 
   return (
-    <div className="images-tab">
+    <div className="images-tab" onClickCapture={release}>
       {locatorFor()}
 
-      <div className="images-right">
+      <div className="images-right" ref={right} onPointerOver={release}>
         <PreviewPane
           view={view}
           placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
@@ -257,6 +301,13 @@ function Images({
                 <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
                 <ToggleButton view={view} onToggle={toggleFocused} />
               </>
+            )
+          }
+          wayBack={
+            reviewUrl !== null && (
+              <Link className="btn btn-primary btn-sm ml-auto" to={reviewUrl}>
+                Back to review
+              </Link>
             )
           }
         />
@@ -294,6 +345,19 @@ function Images({
       )}
     </div>
   );
+}
+
+/** Calls `show` as the tab first renders, unless this visit has had it. Whether it was called,
+ * and there was something to show. */
+function useOpening(scope: ViewScope, opensOn: Opening | null, show: (image: string) => boolean) {
+  const [visit, setVisit] = useViewState(scope, "opened", null, isNullableString);
+  const [shown, setShown] = useState<boolean | null>(null);
+  if (shown !== null) return shown;
+  const isNew = opensOn !== null && opensOn.visit !== visit;
+  if (isNew) setVisit(opensOn.visit);
+  const next = isNew && show(opensOn.image);
+  setShown(next);
+  return next;
 }
 
 /** The tile preview already in the reel's cache, shown behind the stage while the full image loads. */

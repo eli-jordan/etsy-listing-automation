@@ -12,5 +12,6 @@ export const DEFERRED_PAGES = {
     void queryClient.prefetchQuery(graphicComponentsQuery);
     return import("../pages/GraphicComponentsPage");
   },
+  "/batches/:id/review": () => import("../pages/review/ReviewPage"),
   "/listings/deploy": () => import("../pages/BatchDeployPage"),
 };

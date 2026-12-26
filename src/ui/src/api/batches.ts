@@ -20,6 +20,15 @@ export type AiReadinessBlock = components["schemas"]["AiReadinessBlock"];
 export type BatchIndexEntry = components["schemas"]["BatchIndexEntry"];
 export type BatchStatus = BatchIndexEntry["status"];
 export type ListingBatch = components["schemas"]["ListingBatch"];
+export type BatchReview = components["schemas"]["BatchReview"];
+export type ReviewListing = components["schemas"]["ReviewListing"];
+export type ReviewImage = components["schemas"]["ReviewImage"];
+export type ReviewSetupLine = components["schemas"]["ReviewSetupLine"];
+/** The garment, the description or the price of a listing. */
+export type SetupPart = ReviewSetupLine["part"];
+/** What the seller says to a part that isn't the batch's: put the batch's on the listing, keep the
+ * listing's own, or `ask` again, which puts back what the listing had. */
+export type SetupChoice = components["schemas"]["SetupRequest"]["choice"];
 
 /** An upload refused before staging answers a 422 `ApiError` whose `remedy` says what to do. */
 export function stageDesigns(listingTemplate: string, files: File[]): Promise<StagingDetail> {

@@ -33,19 +33,9 @@ import {
   PinStatusTag,
   PostingNote,
 } from "./pieces";
-import {
-  canApprove,
-  clockTime,
-  longWeekday,
-  monthDay,
-  type Pin,
-  type PinWeek,
-  useWeek,
-  type WeekActions,
-  WeekContext,
-  weekday,
-  type WeekSlot,
-} from "./week";
+import type { Pin, PinWeek, WeekSlot } from "./week";
+import { canApprove, clockTime, longWeekday, monthDay, weekday } from "./weekPage";
+import { useWeek, type WeekActions, WeekContext } from "./weekActions";
 
 const LIST = "/pinterest";
 /** How long a decided pin stays on screen before the next one to review slides in. */

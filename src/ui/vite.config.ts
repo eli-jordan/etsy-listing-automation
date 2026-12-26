@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { everyPageFiles } from "./everyPageFiles.ts";
 import { iconWeights } from "./iconWeights.ts";
 import { preloadLayers } from "./preloadLayers.ts";
 
@@ -25,6 +26,12 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("index.html", import.meta.url)),
         simulator: fileURLToPath(new URL("simulator.html", import.meta.url)),
+      },
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [{ name: everyPageFiles() }],
+        },
       },
     },
   },

@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Component } from "../../layers/core/types";
 import { fakeApi, refusal } from "../../test/api";
@@ -18,6 +19,13 @@ const BADGE: Component = {
 };
 
 beforeEach(() => localStorage.clear());
+
+const ImageProbe = () => (
+  <>
+    <p>Image opened</p>
+    <p>Image opened with {useLocation().search}</p>
+  </>
+);
 
 function openEditor(at = "/graphic-components/badge") {
   const disk = { component: BADGE, version: 1, refuse: null as Response | null };
@@ -48,7 +56,7 @@ function openEditor(at = "/graphic-components/badge") {
   renderAt(at, {
     "/graphic-components": <p>Library</p>,
     "/graphic-components/:id": <ComponentEditorDialog id="badge" />,
-    "/listings/:name/images/:entry": <p>Image opened</p>,
+    "/listings/:name/images/:entry": <ImageProbe />,
   });
   return { disk, api };
 }
@@ -72,6 +80,13 @@ it("previews on the image it was opened from, and on another without changing th
   expect(await screen.findByText("Image opened")).toBeVisible();
   expect(api.taken.filter(({ method }) => method === "PUT")).toEqual([]);
   expect(disk.component).toBe(BADGE);
+});
+
+it("goes back to that image with what its address said of where its editor was opened from", async () => {
+  const kept = "review=b1%2Fr1&image=one";
+  openEditor(`/graphic-components/badge?from=dog%2Ftwo&selected=copy&${kept}`);
+  fireEvent.click((await editor()).getByRole("button", { name: "Close" }));
+  expect(await screen.findByText(`Image opened with ?${kept}&selected=copy`)).toBeVisible();
 });
 
 it("previews on the image last worked on, when it was opened from none", async () => {

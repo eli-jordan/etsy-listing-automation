@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "name": "batch-review",
+  "auto": false,
+  "order": 4,
+  "title": "Batch review",
+  "description": "Reviewing a batch of listings: images, title and lead first, setup checked in one line. Final after 15 rounds and the seller's first look, with four reviewers' own proposals underneath.",
+  "layout": {
+    "rows": [
+      [
+        "batch-review"
+      ],
+      {
+        "space": 3
+      },
+      [
+        "batch-review-counter"
+      ]
+    ],
+    "scenes": {
+      "batch-review": {
+        "rows": [
+          [
+            "listing",
+            {
+              "space": 2
+            },
+            "flagged",
+            "price-differs",
+            "finished",
+            "long-batch",
+            "long-words",
+            {
+              "space": 2
+            },
+            "phone",
+            "phone-image",
+            "phone-price",
+            "phone-finished"
+          ]
+        ]
+      },
+      "batch-review-counter": {
+        "rows": [
+          [
+            "codex",
+            "fable",
+            "gemini",
+            "sonnet"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "batch-review/listing"
+    },
+    {
+      "frame": "batch-review/flagged"
+    },
+    {
+      "frame": "batch-review/price-differs"
+    },
+    {
+      "frame": "batch-review/finished"
+    },
+    {
+      "frame": "batch-review/long-batch"
+    },
+    {
+      "frame": "batch-review/long-words"
+    },
+    {
+      "frame": "batch-review/phone"
+    },
+    {
+      "frame": "batch-review/phone-image"
+    },
+    {
+      "frame": "batch-review/phone-price"
+    },
+    {
+      "frame": "batch-review/phone-finished"
+    },
+    {
+      "frame": "batch-review-counter/codex"
+    },
+    {
+      "frame": "batch-review-counter/fable"
+    },
+    {
+      "frame": "batch-review-counter/gemini"
+    },
+    {
+      "frame": "batch-review-counter/sonnet"
+    }
+  ]
+}

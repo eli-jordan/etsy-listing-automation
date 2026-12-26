@@ -1,0 +1,525 @@
+// The pieces every review screen shares. State is local to the frame; nothing is saved.
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { FlagIcon } from "@phosphor-icons/react/dist/csr/Flag";
+import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
+import { SpeakerSlashIcon } from "@phosphor-icons/react/dist/csr/SpeakerSlash";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  BATCH_SETUP,
+  FIXED,
+  LISTINGS,
+  type Listing,
+  type Media,
+  type Setup,
+} from "./_fixtures";
+import "../../../src/tailwind.css";
+import "./_review.css";
+
+export const SETUP: { key: keyof Setup; label: string; what: string }[] = [
+  { key: "garment", label: "Garment profile", what: "garment" },
+  { key: "pricing", label: "Pricing plan", what: "price" },
+  { key: "description", label: "Description template", what: "description" },
+];
+
+const flagId = (l: Listing, m: Media) => `${l.id}/${m.id}`;
+export const describe = (m: Media) => (m.colour ? `${m.name}, ${m.colour}` : m.name);
+/** What a picture is called where it is shown big. */
+export const called = (l: Listing, m: Media) =>
+  m === l.media[0] ? `First image, ${m.colour}` : describe(m);
+/** On the picture itself the colour is enough; the photo says the rest. */
+export const short = (m: Media) => m.colour ?? m.name;
+
+export type Start = {
+  at: number;
+  approved: string[];
+  listings?: Listing[];
+  flags?: string[];
+  /** What is wrong with a flagged picture, by `listing/picture`. */
+  notes?: Record<string, string[]>;
+  /** The picture being looked at, by its id. */
+  look?: string;
+  large?: boolean;
+  finished?: boolean;
+  zoomed?: boolean;
+};
+
+/** The batch as the seller works through it: what is approved, what is flagged, where they are. */
+export function useReview(start: Start) {
+  const [listings, setListings] = useState(start.listings ?? LISTINGS);
+  const [approved, setApproved] = useState(() => new Set(start.approved));
+  const [flags, setFlags] = useState(() => new Set(start.flags ?? []));
+  const [notes, setNotes] = useState<Record<string, string[]>>(start.notes ?? {});
+  const [edited, setEdited] = useState(() => new Set<string>());
+  /** Each part of a setup the seller has decided on, and what the listing had before. */
+  const [picked, setPicked] = useState<Record<string, Partial<Setup>>>({});
+  const [at, setAt] = useState(start.at);
+  const [look, setLook] = useState<string | null>(start.look ?? null);
+  const [large, setLarge] = useState(start.large ?? false);
+  const [finished, setFinished] = useState(start.finished ?? false);
+  const [last, setLast] = useState<string | null>(null);
+  const [nudge, setNudge] = useState(0);
+  const [zoomed, setZoomed] = useState(start.zoomed ?? false);
+  const listing = listings[at];
+
+  const flagged = (l: Listing) => l.media.filter((m) => flags.has(flagId(l, m)));
+  const unlike = (l: Listing) => SETUP.filter(({ key }) => l.setup[key] !== BATCH_SETUP[key]);
+  /** What still needs a decision. */
+  const differs = (l: Listing) =>
+    approved.has(l.id) ? [] : unlike(l).filter(({ key }) => picked[l.id]?.[key] === undefined);
+  const patch = (id: string, change: Partial<Listing>) =>
+    setListings((all) => all.map((l) => (l.id === id ? { ...l, ...change } : l)));
+  /** The button changes under the pointer when the listing does: a second press straight after the
+   * first must not decide about something that has only just come up. */
+  const since = useRef(0);
+  const settle = () => {
+    since.current = Date.now();
+  };
+  const go = (to: number) => {
+    settle();
+    setFinished(false);
+    setLook(null);
+    setLarge(false);
+    // Up close a print that sits too low looks fine, so every listing starts with whole shirts.
+    setZoomed(false);
+    setAt((to + listings.length) % listings.length);
+  };
+  const waiting = listings.filter(
+    (l) => l.id !== listing.id && !approved.has(l.id) && flagged(l).length === 0,
+  );
+  /** The next listing with nothing decided, going round to the ones passed over earlier. */
+  const onward = () => {
+    const after = waiting.find((l) => listings.indexOf(l) > at) ?? waiting[0];
+    if (after) go(listings.indexOf(after));
+    else setFinished(true);
+  };
+  const setApproval = (id: string, on: boolean) =>
+    setApproved((was) => {
+      const now = new Set(was);
+      if (on) now.add(id);
+      else now.delete(id);
+      return now;
+    });
+  return {
+    listings,
+    listing,
+    at,
+    go,
+    onward,
+    waiting,
+    look,
+    setLook,
+    large,
+    setLarge,
+    approved,
+    settle,
+    settled: () => Date.now() - since.current > 450,
+    approve: () => {
+      if (Date.now() - since.current <= 450) return;
+      setApproval(listing.id, true);
+      setLast(listing.id);
+      onward();
+    },
+    approveFixed: (l: Listing) => {
+      if (Date.now() - since.current > 450) setApproval(l.id, true);
+    },
+    unapprove: (id: string) => {
+      setApproval(id, false);
+      setLast(null);
+      go(listings.findIndex((l) => l.id === id));
+    },
+    last,
+    clearLast: () => setLast(null),
+    flagged,
+    flag: (l: Listing, m: Media) => {
+      const now = new Set(flags);
+      if (!now.delete(flagId(l, m))) {
+        now.add(flagId(l, m));
+        // Its reasons are asked for under the big picture, so it becomes the big picture.
+        setLook(m.id);
+      }
+      setFlags(now);
+      setApproval(l.id, false);
+    },
+    reasons: (l: Listing, m: Media) => notes[flagId(l, m)] ?? [],
+    setReasons: (l: Listing, m: Media, said: string[]) => setNotes({ ...notes, [flagId(l, m)]: said }),
+    /** Back from the image editor with the picture changed: the flag has done its job. */
+    edit: (l: Listing, m: Media) => {
+      settle();
+      const id = flagId(l, m);
+      const media = l.media.map((each) => (each === m ? { ...m, src: FIXED[id] ?? m.src } : each));
+      patch(l.id, { media });
+      const now = new Set(flags);
+      now.delete(id);
+      setFlags(now);
+      setEdited(new Set(edited).add(id));
+      setApproval(l.id, false);
+    },
+    wasEdited: (l: Listing) => l.media.filter((m) => edited.has(flagId(l, m))),
+    unlike,
+    differs,
+    picked,
+    /** Settles one part of a listing's setup: the batch's, or the one it has. */
+    pick: (l: Listing, key: keyof Setup, value: string) => {
+      settle();
+      setPicked({ ...picked, [l.id]: { ...picked[l.id], [key]: l.setup[key] } });
+      patch(l.id, { setup: { ...l.setup, [key]: value } });
+    },
+    /** Asks again about a setup that was settled. */
+    unpick: (l: Listing) => {
+      settle();
+      const { [l.id]: was, ...rest } = picked;
+      setPicked(rest);
+      patch(l.id, { setup: { ...l.setup, ...was } });
+      setApproval(l.id, false);
+    },
+    /** One picture large, from wherever it is shown. */
+    see: (l: Listing, m: Media) => {
+      setAt(listings.indexOf(l));
+      setLook(m.id);
+      setLarge(true);
+    },
+    zoomed,
+    setZoomed,
+    nudge,
+    nudgeSetup: () => setNudge(nudge + 1),
+    patch,
+    finished,
+    setFinished,
+  };
+}
+export type ReviewState = ReturnType<typeof useReview>;
+
+/** A listing's pictures by what there is to check in them, and in the order they are shown. */
+export function groups(l: Listing) {
+  const [cover] = l.media;
+  const photos = l.media.filter((m) => m.kind === "photo" || m.kind === "video");
+  const colours = l.media.filter((m) => m.kind === "colour");
+  const cards = l.media.filter((m) => m.kind === "card");
+  // One order everywhere: the wall's, row by row.
+  return { cover, photos, colours, cards, shown: [...photos, ...colours, ...cards] };
+}
+
+/** What usually goes wrong with a print, one tap each. */
+export const REASONS = ["Too low", "Too big", "Hard to read"];
+
+const GAP = 8;
+const BETWEEN = 28;
+const HEAD = 38;
+const NAME = 24;
+const COLUMN_LEAST = 400;
+const PICTURE_MOST = 780;
+/** The picture's name and tools: a row under it that holds the reasons too, or a column beside it. */
+const UNDER = 42;
+const ROW_LEAST = 596;
+const BESIDE = 158;
+/** Space round the words, with room between them for the count while one is edited. */
+const ROUND = 42;
+
+const cells = (n: number, wall: number) => (wall - GAP * (n - 1)) / n;
+/** Lines a text takes in a column, from how wide its letters run on average. */
+const lines = (text: string, letter: number, column: number) =>
+  Math.ceil((text.length * letter) / ((column - 34) * 0.94));
+
+/** Sizes for the whole batch, from its fullest listing and its longest words, so nothing moves
+ * from one listing to the next: photos and colours each fill the wall's width, and the big
+ * picture takes what is left. Everything shows at once. */
+export function useWall(listings: Listing[]) {
+  const ref = useRef<HTMLElement>(null);
+  const [room, setRoom] = useState({ w: 1392, h: 754, below: 78 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const s = getComputedStyle(el);
+      const w = el.clientWidth - Number.parseFloat(s.paddingLeft) - Number.parseFloat(s.paddingRight);
+      const below = Number.parseFloat(s.getPropertyValue("--foot"));
+      const h = el.clientHeight - below;
+      setRoom((was) => (was.w === w && was.h === h ? was : { w, h, below }));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const all = listings.map(groups);
+  const photos = Math.max(...all.map((g) => g.photos.length));
+  const colours = Math.max(...all.map((g) => g.colours.length));
+  let best = { photo: 0, photosAcross: 4, colour: 0, coloursAcross: 5, wall: 0, picture: 0, words: 0, beside: false, score: -Infinity };
+  for (let p = 3; p <= 8; p++)
+    for (let c = 4; c <= 10; c++) {
+      const [high, low] = [Math.ceil(photos / p), Math.ceil(colours / c)];
+      const fixed = HEAD + NAME * low + GAP * (high + low - 2);
+      // Both blocks are as wide as the wall, so its width follows from the height there is.
+      const tall =
+        (room.h - fixed + (high * GAP * (p - 1)) / p + (low * GAP * (c - 1)) / c) / (high / p + low / c);
+      const wall = Math.floor(Math.min(tall, room.w - BETWEEN - COLUMN_LEAST));
+      const column = room.w - BETWEEN - wall;
+      const words = (width: number) =>
+        Math.max(...listings.map((l) => lines(l.title, 9.7, width) * 27 + lines(l.lead, 7.1, width) * 25));
+      const [photo, colour] = [Math.floor(cells(p, wall)), Math.floor(cells(c, wall))];
+      const holes = (high * p - photos) * photo + (low * c - colours) * colour;
+      // Under about 104 px a print can't be judged, however much room that leaves the rest.
+      const small = Math.max(0, 104 - Math.min(photo, colour));
+      for (const beside of [false, true]) {
+        const wide = beside ? column - BESIDE : column;
+        const least = beside ? 0 : UNDER;
+        const most = Math.floor(Math.min(wide, PICTURE_MOST));
+        const fits = (width?: number) => {
+          let size = most;
+          while (size > 200 && size + least + words(width ?? size) + ROUND > room.h + room.below) size -= 2;
+          return size;
+        };
+        // Title and lead are as wide as the picture, unless running on under its tools makes it bigger.
+        const under = fits();
+        const across = fits(column);
+        const picture = across > under + 8 ? across : under;
+        const tight = beside ? 0 : Math.max(0, ROW_LEAST - picture);
+        const score =
+          picture + photo * 1.6 + colour * 2 - (wide - picture) * 1.2 - holes * 0.2 - small * 8 - tight * 4;
+        if (score > best.score)
+          best = {
+            photo,
+            photosAcross: p,
+            colour,
+            coloursAcross: c,
+            wall,
+            picture,
+            words: picture === under ? under : column,
+            beside,
+            score,
+          };
+      }
+    }
+  return { ref, ...best };
+}
+
+/** Brings the print to the middle of the tile and fills most of it. */
+const onThePrint = ({ print }: Media): React.CSSProperties | undefined => {
+  if (!print) return undefined;
+  const [x, y, width] = print;
+  const scale = Math.min(2.4, 56 / width);
+  /** To the middle, but never so far that the photo's edge comes into the tile. */
+  const to = (c: number) => Math.min(c * (scale - 1), Math.max((c - 100) * (scale - 1), 50 - c));
+  return {
+    transformOrigin: `${x}% ${y}%`,
+    transform: `translate(${to(x)}%, ${to(y)}%) scale(${scale})`,
+  };
+};
+
+export function Picture({ media, zoomed = false }: { media: Media; zoomed?: boolean }) {
+  return (
+    <>
+      <img
+        src={media.src}
+        alt={describe(media)}
+        draggable={false}
+        style={zoomed ? onThePrint(media) : undefined}
+      />
+      {media.kind === "video" && (
+        <span className="br-play">
+          <PlayIcon weight="fill" /> Video
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The video plays, muted, wherever it is the big picture. The fixture is a still with a slow drift. */
+export function Playing({ media }: { media: Media }) {
+  if (media.kind !== "video") return <img src={media.src} alt={describe(media)} draggable={false} />;
+  return (
+    <span className="br-video">
+      <img src={media.src} alt="Video, playing" draggable={false} />
+      <span className="br-video__bar">
+        <PauseIcon weight="fill" /> <i /> <SpeakerSlashIcon weight="fill" />
+      </span>
+    </span>
+  );
+}
+
+/** The sign on a flagged picture where there is no room for its reasons. */
+export const Mark = () => (
+  <span className="br-mark">
+    <FlagIcon weight="fill" />
+  </span>
+);
+
+/** A gallery picture: click to see it big, flag it from its corner. Once flagged the corner says why,
+ * and a click there is a click on the picture: the flag comes off beside its reasons. */
+export function Tile({
+  media,
+  flagged,
+  reasons,
+  now,
+  chip,
+  zoomed,
+  onLook,
+  onFlag,
+}: {
+  media: Media;
+  flagged: boolean;
+  reasons: string[];
+  now?: boolean;
+  chip?: string;
+  zoomed?: boolean;
+  onLook: () => void;
+  onFlag: () => void;
+}) {
+  return (
+    <span className={`br-tile ${flagged ? "is-flagged" : ""} ${now ? "is-now" : ""}`}>
+      <button type="button" className="br-pic" aria-label={`Look at ${describe(media)}`} onClick={onLook}>
+        <Picture media={media} zoomed={zoomed} />
+        {media.kind === "photo" && !now && <span className="br-chip is-quiet">{short(media)}</span>}
+        {chip && <span className="br-chip">{chip}</span>}
+      </button>
+      {flagged ? (
+        <span className="br-flag is-on">
+          <FlagIcon weight="fill" />
+          {reasons.length > 0 && <span>{listed(reasons)}</span>}
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="br-flag"
+          aria-label={`Flag ${describe(media)}`}
+          title="Something is wrong with this one"
+          onClick={onFlag}
+        >
+          <FlagIcon weight="bold" />
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** "Too low, too big" */
+export const listed = (reasons: string[]) =>
+  reasons.map((r, i) => (i === 0 ? r : r.charAt(0).toLowerCase() + r.slice(1))).join(", ");
+
+export const TITLE_MOST = 140;
+
+/** "T-Shirt" stays on one line. What is saved keeps the plain hyphen. */
+const joined = (text: string) => text.replaceAll("T-Shirt", "T\u2011Shirt");
+const plain = (text: string) => text.replaceAll("\u2011", "-").replace(/\n/g, " ");
+
+/** Reads as text, edits in place: a click puts the cursor in it, Enter keeps it, Escape undoes it. */
+export function Words({
+  label,
+  value,
+  onChange,
+  max,
+  className = "",
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  max?: number;
+  className?: string;
+}) {
+  const [first] = useState(value);
+  const before = useRef(value);
+  const over = max !== undefined && value.length > max;
+  return (
+    <label className={`br-words ${over ? "is-over" : ""} ${className}`}>
+      <textarea
+        rows={1}
+        lang="en-US"
+        aria-label={label}
+        value={joined(value)}
+        onFocus={() => {
+          before.current = value;
+        }}
+        onChange={(e) => onChange(plain(e.target.value))}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key !== "Escape" && e.key !== "Enter") return;
+          e.preventDefault();
+          if (e.key === "Escape") onChange(before.current);
+          e.currentTarget.blur();
+        }}
+      />
+      <span className="br-words__sign" title={value === first ? `Edit the ${label.toLowerCase()}` : "Saved"}>
+        {value === first ? <PencilSimpleIcon /> : <CheckIcon weight="bold" className="is-saved" />}
+      </span>
+      <span className="br-words__keys">
+        {max !== undefined && (
+          <b>
+            {value.length} of {max}
+          </b>
+        )}
+        Enter saves, Esc undoes
+      </span>
+    </label>
+  );
+}
+
+const TAGS_MOST = 13;
+
+/** A listing's tags, taken out or added in place. */
+export function TagList({ review }: { review: ReviewState }) {
+  const { listing, patch } = review;
+  return (
+    <div className="br-tags">
+      {listing.tags.map((t) => (
+        <span key={t} className="tag tag-neutral">
+          {t}
+          <button
+            type="button"
+            aria-label={`Remove ${t}`}
+            onClick={() => patch(listing.id, { tags: listing.tags.filter((each) => each !== t) })}
+          >
+            <XIcon weight="bold" />
+          </button>
+        </span>
+      ))}
+      {listing.tags.length >= TAGS_MOST ? (
+        <span className="br-tags__full">
+          {TAGS_MOST} of {TAGS_MOST}. Take one out to add another.
+        </span>
+      ) : (
+        <input
+          placeholder="Add a tag"
+          aria-label="Add a tag"
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            const tag = e.currentTarget.value.trim();
+            if (e.key !== "Enter" || !tag) return;
+            patch(listing.id, { tags: [...listing.tags, tag] });
+            e.currentTarget.value = "";
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Keys that work wherever the cursor isn't in a field. */
+export function useKeys(keys: Record<string, () => void>) {
+  const latest = useRef(keys);
+  latest.current = keys;
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      // Held down, a key must not run through listings nobody has looked at.
+      if (e.repeat && e.key === "Enter") return e.preventDefault();
+      if (e.metaKey || e.ctrlKey || e.altKey || el.closest?.("textarea, input, select")) return;
+      if ((e.key === "Enter" || e.key === " ") && el.closest?.("button, a")) return;
+      const run = latest.current[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (!run) return;
+      e.preventDefault();
+      run();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, []);
+}
+
+/** A click with the mouse leaves no button focused, so Enter always means the main button. */
+export const keepEnterFree = (e: React.MouseEvent) => {
+  if (!(e.target as HTMLElement).closest("button")) return;
+  e.preventDefault();
+  (document.activeElement as HTMLElement | null)?.blur?.();
+};

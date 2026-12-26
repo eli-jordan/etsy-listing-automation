@@ -23,8 +23,10 @@ from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.file_version import file_version
 from etsy_listings.core.workspace.sqlite import cache_db
 
-SCENE_CACHE_BYTES = 2 * 1024**3
-"""About 400 full-size scenes. Past it the least recently read go first."""
+SCENE_CACHE_BYTES = 3 * 1024**3
+"""About 600 full-size scenes, so a full batch fits: 25 listings of 20 images are up to 500, and
+with less room its last listings push out the first, which the seller reviews first. Past it the
+least recently read go first."""
 
 RESCAN_BYTES = 32 * 1024**2
 """Bytes stored since the last scan after which a store scans again, so files another process

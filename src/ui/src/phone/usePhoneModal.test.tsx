@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onPhone } from "../test/touch";
+import { onPageEntry } from "./sheetHistory";
+import { PhoneLayout } from "./usePhone";
 import { usePhoneModal } from "./usePhoneModal";
 
 function Sheet({ onClose }: { onClose: (() => void) | null }) {
@@ -112,6 +114,59 @@ describe("usePhoneModal on a phone", () => {
   });
 });
 
+describe("onPageEntry", () => {
+  beforeEach(() => onPhone());
+
+  const tokenNow = () => window.history.state?.phoneSheet as unknown;
+
+  it("acts at once while no sheet is open", () => {
+    const act = vi.fn();
+    onPageEntry(act);
+    expect(act).toHaveBeenCalledOnce();
+  });
+
+  it("acts once a sheet that is closing has given its entry back", async () => {
+    render(<Page />);
+    openSheet();
+    const seen: unknown[] = [];
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    onPageEntry(() => seen.push(tokenNow()));
+    expect(seen).toEqual([]);
+    await waitFor(() => expect(seen).toEqual([undefined]));
+  });
+
+  it("waits while the browser is on its way back", async () => {
+    render(<Page />);
+    openSheet();
+    const back = vi.spyOn(window.history, "back");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(back).toHaveBeenCalled(), { interval: 1 });
+    const seen: unknown[] = [];
+    onPageEntry(() => seen.push(tokenNow()));
+    expect(seen).toEqual([]);
+    await waitFor(() => expect(seen).toEqual([undefined]));
+    back.mockRestore();
+  });
+
+  it("waits for the sheet that closes in the same press", async () => {
+    render(<Page />);
+    openSheet();
+    const seen: unknown[] = [];
+    onPageEntry(() => seen.push(tokenNow()));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(seen).toEqual([]);
+    await waitFor(() => expect(seen).toEqual([undefined]));
+  });
+
+  it("doesn't wait for a sheet from before the page was loaded again", () => {
+    window.history.replaceState({ phoneSheet: "from-before" }, "");
+    const act = vi.fn();
+    onPageEntry(act);
+    expect(act).toHaveBeenCalledOnce();
+    window.history.replaceState(null, "");
+  });
+});
+
 describe("usePhoneModal off the phone", () => {
   beforeEach(() => onPhone({ phone: false }));
 
@@ -122,5 +177,16 @@ describe("usePhoneModal off the phone", () => {
     expect(document.activeElement).toBe(opener);
     expect(window.history.state?.phoneSheet).toBeUndefined();
     expect(screen.getByTestId("sheet").hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("is a phone's in a page that has the phone's layout there", () => {
+    render(
+      <PhoneLayout value={true}>
+        <Page />
+      </PhoneLayout>,
+    );
+    openSheet();
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(window.history.state?.phoneSheet).toBeDefined();
   });
 });

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -108,6 +108,28 @@ class AiStep(BaseModel):
     detail: str | None = None
 
 
+class ImageFlag(BaseModel):
+    """The seller's mark on a gallery image that something is wrong with."""
+
+    image: str
+    """The gallery entry's id, or a file's ref: never its position, so a new order of images
+    leaves the flag where it was."""
+    version: str | None
+    """The picture's when it was flagged. Another one now means the image was changed since."""
+
+
+SetupPart = Literal["garment", "description", "pricing"]
+
+
+class SetupAnswer(BaseModel):
+    """What the seller chose for a part of a listing's setup that isn't its batch's."""
+
+    choice: Literal["batch", "listing"]
+    had: dict[str, Any]
+    """The part's fields as ``listing.yaml`` had them then: what Undo puts back after ``batch``,
+    and what ``listing`` was said about."""
+
+
 class BatchRow(BaseModel):
     id: str
     sha256: str
@@ -131,7 +153,10 @@ class BatchRow(BaseModel):
     reviewed: bool = False
     """The seller's judgement: set and cleared by Mark reviewed / Mark needs review, and set by a
     full apply (:meth:`BatchStore.mark_deployed`). No edit or proposal sets it, only Mark
-    needs review clears it, and ``plan`` and ``apply`` never read it."""
+    needs review and a flag clear it, and ``plan`` and ``apply`` never read it."""
+    flags: list[ImageFlag] = Field(default_factory=list)
+    """Empty on a reviewed row: :class:`BatchStore` keeps the two apart."""
+    setup: dict[SetupPart, SetupAnswer] = Field(default_factory=dict)
     deleted: bool = False
     """The listing was deleted. The row stays, struck through, so the
     batch still says what it made; nothing follows or queues it again."""
@@ -148,6 +173,13 @@ def has_listing(row: BatchRow) -> bool:
 
 def reviewable(row: BatchRow) -> bool:
     return has_listing(row) and row.ai not in DRAFTING
+
+
+def drafting(row: BatchRow) -> bool:
+    """Its listing isn't made yet, or its words aren't. A failed creation waits for the seller."""
+    if row.deleted or row.creation == "failed":
+        return False
+    return row.creation == "pending" or row.ai in DRAFTING
 
 
 def batch_status(rows: Sequence[BatchRow]) -> BatchStatus:
@@ -318,6 +350,10 @@ def _rename_rows_in_db(conn: sqlite3.Connection, old: str, new: str) -> None:
         )
 
 
+def _flags_without(row: BatchRow, images: Collection[str]) -> list[ImageFlag]:
+    return [flag for flag in row.flags if flag.image not in images]
+
+
 class BatchStore(_Store[Batch]):
     """Persists confirmed batches and their rows in ``state.db`` while keeping frozen templates
     and failed uploads under ``.state/batches/<id>/`` (ADR-0078, P5)."""
@@ -382,6 +418,35 @@ class BatchStore(_Store[Batch]):
             remove_tree(directory)
 
     def review(self, batch_id: str, row_id: str, *, reviewed: bool) -> Batch:
+        cleared: dict[str, object] = {"flags": []} if reviewed else {}
+        return self._change_row(batch_id, row_id, lambda _: {"reviewed": reviewed, **cleared})
+
+    def flag(self, batch_id: str, row_id: str, image: str, version: str | None) -> Batch:
+        flag = ImageFlag(image=image, version=version)
+        return self._change_row(
+            batch_id,
+            row_id,
+            lambda row: {"reviewed": False, "flags": [*_flags_without(row, {image}), flag]},
+        )
+
+    def unflag(self, batch_id: str, row_id: str, image: str) -> Batch:
+        return self._change_row(
+            batch_id, row_id, lambda row: {"flags": _flags_without(row, {image})}
+        )
+
+    def answer(
+        self, batch_id: str, row_id: str, part: SetupPart, answer: SetupAnswer | None
+    ) -> Batch:
+        given = {} if answer is None else {part: answer}
+        return self._change_row(
+            batch_id,
+            row_id,
+            lambda row: {"setup": {k: v for k, v in row.setup.items() if k != part} | given},
+        )
+
+    def _change_row(
+        self, batch_id: str, row_id: str, change: Callable[[BatchRow], dict[str, object]]
+    ) -> Batch:
         with self.lock(batch_id):
             batch = self.load(batch_id)
             rows = batch.rows if batch is not None else []
@@ -390,7 +455,7 @@ class BatchStore(_Store[Batch]):
                 raise KeyError(row_id)
             if not reviewable(rows[index]):
                 raise NotReviewableError(rows[index].name)
-            rows[index] = rows[index].model_copy(update={"reviewed": reviewed})
+            rows[index] = rows[index].model_copy(update=change(rows[index]))
             self.save(batch)
             return batch
 
@@ -419,7 +484,15 @@ class BatchStore(_Store[Batch]):
         self._each_row_for_listing(
             listing,
             lambda row: row.name == listing and reviewable(row) and not row.reviewed,
-            lambda _: {"reviewed": True},
+            lambda _: {"reviewed": True, "flags": []},
+        )
+
+    def drop_flags(self, listing: str, images: Collection[str]) -> None:
+        """``images`` left the listing's gallery."""
+        self._each_row_for_listing(
+            listing,
+            lambda row: row.name == listing and any(flag.image in images for flag in row.flags),
+            lambda row: {"flags": _flags_without(row, images)},
         )
 
     def mark_deleted(self, listing: str) -> None:

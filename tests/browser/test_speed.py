@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import partial
@@ -23,11 +24,15 @@ import pytest
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.orders.runs import save_run
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api.app import create_app
 
+from tests.conftest import FIXTURE_WORKSPACE
 from tests.support import orders
+from tests.support.batch_review import PHOTOS, seed_full_batch, seed_review_batch
 from tests.support.builders import FIXTURE_LISTING, copy_listing, sell_many_colours
 from tests.support.clients import FakeClients
 from tests.support.marigold import wait_until
+from tests.support.mobile import PHONE_CONTEXT
 from tests.support.page_timer import (
     FRAMES_AT_ONCE,
     LOCAL,
@@ -38,6 +43,7 @@ from tests.support.page_timer import (
     timed_page,
     timed_runs,
 )
+from tests.support.server import serve
 from tests.support.speed import Limit, Row, SpeedReport
 from tests.support.t3 import key_design
 
@@ -107,6 +113,9 @@ SMOOTH = Limit(slowest=50)
 
 CODE_KB = 1279.1
 """The JavaScript every page loaded in the feature's speed record."""
+
+CODE_BEFORE_REVIEW_KB = 1078.5
+"""The same before a batch had a review, whose own code only its page loads."""
 
 HIGHLIGHTED_FOR_MS = 300
 
@@ -387,7 +396,8 @@ def listing_shown(name: str) -> str:
 
 
 def _open_jump(timed: TimedPage) -> float:
-    took = timed.press(lambda: timed.page.keyboard.press("Control+k"), ready=JUMP_READY)["ready"]
+    shortcut = partial(timed.page.keyboard.press, "ControlOrMeta+k")
+    took = timed.press(shortcut, ready=JUMP_READY)["ready"]
     timed.quiet()
     return took
 
@@ -499,6 +509,286 @@ def test_scrolling_the_colour_list(
     )
 
 
+def test_reading_a_full_batch_to_review(browser_type, tmp_path: Path, report: SpeedReport) -> None:
+    """25 listings of 20 images and a video, while the app draws their pictures: each read asks
+    for them ahead."""
+    root = tmp_path / "full-batch"
+    shutil.copytree(FIXTURE_WORKSPACE, root)
+    address = f"/api/batches/{seed_full_batch(root).id}/review"
+    app = create_app(Workspace.discover(root_override=root), clients=FakeClients().factories())
+    with (
+        serve(app, name="full batch server") as url,
+        timed_page(browser_type, url) as timed,
+    ):
+        timed.page.goto(f"{url}{SMALL_FILE}")
+        first, *again = [timed.request(address) for _ in range(RUNS + 1)]
+    what = "A batch of 25 listings with 20 images each"
+    report.record(
+        Row("R5", f"{what}: the first read after a start", [first]),
+        Row("R5", f"{what}: later reads", again, limit=Limit(median=200)),
+    )
+
+
+@pytest.fixture
+def photo_review(browser_type, tmp_path: Path) -> Iterator[tuple[str, list[str]]]:
+    """The review's address and its rows, for ten listings of photos that the app has drawn."""
+    root = tmp_path / "photo-batch"
+    shutil.copytree(FIXTURE_WORKSPACE, root)
+    batch = seed_review_batch(root, pictures=PHOTOS)
+    rows = [row.id for row in batch.rows]
+    app = create_app(Workspace.discover(root_override=root), clients=FakeClients().factories())
+    with serve(app, name="photo batch server") as url:
+        review = f"{url}/batches/{batch.id}/review"
+        with timed_page(browser_type, url) as visitor:
+            for at, row in enumerate(rows):
+                visitor.open(f"/batches/{batch.id}/review/{row}", f"{review_words(at)}")
+        yield review, rows
+
+
+def review_words(at: int) -> str:
+    """The listing in that place of the batch, with its first image, title and lead."""
+    left = "document.querySelector('[role=group][aria-label=\"The image\"] img')"
+    return (
+        f"document.querySelector('main [role=status]')?.textContent.endsWith(', {at + 1} of 10')"
+        f" && {left}?.complete && {left}.naturalWidth > 0"
+        " && document.querySelector('main section h2').textContent"
+        f" && {left}.decode().then(() => true)"
+    )
+
+
+def review_wall(at: int) -> str:
+    """The same, with every image of its wall."""
+    return (
+        f"{review_words(at)} && [...document.querySelectorAll('main img')]"
+        ".every((image) => image.complete && image.naturalWidth > 0)"
+        " && [...document.querySelectorAll('main button[aria-label^=\"Look at\"]')]"
+        ".every((tile) => tile.querySelector('img, canvas'))"
+        " && Promise.all([...document.querySelectorAll('main img')].map((i) => i.decode()))"
+    )
+
+
+FIRST_WAITING, ASKS = 3, 9
+"""The first three listings are approved, and the last one asks about its price."""
+
+
+def undecided(review: str, rows: list[str]) -> None:
+    """Takes back what the run before approved."""
+    row = review.replace("/batches/", "/api/batches/").removesuffix("/review") + "/rows"
+    for each in rows[FIRST_WAITING:ASKS]:
+        httpx.put(f"{row}/{each}/reviewed", json={"reviewed": False}).raise_for_status()
+
+
+@pytest.mark.parametrize("key", ["J", "Enter"])
+def test_going_to_the_next_listing_of_a_review(
+    browser_type, photo_review: tuple[str, list[str]], link: Link, key: str, report: SpeedReport
+) -> None:
+    """Each listing is new to its browser, and is gone to once the one before has been open for
+    three seconds. Enter approves the one it leaves."""
+    review, rows = photo_review
+    server, _, path = review.partition("/batches/")
+    start = 0 if key == "J" else FIRST_WAITING
+
+    def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
+        undecided(review, rows)
+        timed.open(f"/batches/{path}/{rows[start]}", review_words(start))
+        for at in range(start + 1, len(rows)):
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            before = timed.page.evaluate("timer.now()")
+            press = partial(timed.page.keyboard.press, key)
+            times = timed.press(press, words=review_words(at), wall=review_wall(at))
+            timed.quiet()
+            busy = timed.page.evaluate("from => timer.longestTask(from)", before)
+            yield times | {"shift": timed.layout_shift(), "busy": busy}
+
+    steps: list[dict[str, float]] = []
+    while len(steps) < RUNS:
+        steps += timed_runs(browser_type, server, link, measure)
+
+    def took(mark: str) -> list[float]:
+        return [step[mark] for step in steps]
+
+    words = Limit(median=50, slowest=100) if link is LOCAL else Limit(median=100, slowest=200)
+    came = f"Next listing, by {key}"
+    first, task = "first image, title and lead", "longest task, 0 when under 50 ms"
+    report.record(
+        Row("R1", f"{came}: {first}", took("words"), link.name, limit=words),
+        Row("R2", f"{came}: its wall", took("wall"), link.name, limit=Limit(150, 300)),
+        Row("R6", f"{came}: layout shift", took("shift"), link.name, unit="shift", limit=STEADY),
+        Row("R7", f"{came}: {task}", took("busy"), link.name, limit=SMOOTH),
+    )
+
+
+def decided(at: int, sign: str, count: str, button: str) -> str:
+    """The listing in that place has the sign on the strip, and the count and the main button say
+    so."""
+    strip = "document.querySelectorAll('nav[aria-label=\"Listings in this batch\"] button')"
+    return (
+        f"{strip}[{at}].getAttribute('aria-label').endsWith(', {sign}')"
+        f" && document.querySelector('main button[aria-expanded]').textContent.includes('{count}')"
+        f" && document.querySelector('main footer .btn').textContent.startsWith('{button}')"
+    )
+
+
+def test_deciding_on_a_listing_of_a_review(
+    browser_type, photo_review: tuple[str, list[str]], link: Link, report: SpeedReport
+) -> None:
+    """The flag comes off again before the listing is approved."""
+    review, rows = photo_review
+    server, _, path = review.partition("/batches/")
+
+    def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
+        undecided(review, rows)
+        timed.open(f"/batches/{path}/{rows[FIRST_WAITING]}", review_words(FIRST_WAITING))
+        keys = timed.page.keyboard
+        # The one that asks has no main button to go by.
+        for at in range(FIRST_WAITING, ASKS - 1):
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            flag = timed.press(
+                partial(keys.press, "f"), flag=decided(at, "flagged", "1 flagged", "Next")
+            )
+            keys.press("f")
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            ticked = decided(at, "approved", f"{at + 1} of 10", "Approve")
+            yield flag | timed.press(partial(keys.press, "Enter"), approve=ticked)
+
+    steps: list[dict[str, float]] = []
+    while len(steps) < RUNS:
+        steps += timed_runs(browser_type, server, link, measure)
+
+    shown = "the button, the mark and the count"
+    report.record(
+        *(
+            Row(
+                "R3",
+                f"{name}: {shown}",
+                [step[mark] for step in steps],
+                link.name,
+                limit=Limit(median=50, slowest=100),
+            )
+            for name, mark in (("Approve", "approve"), ("Flag", "flag"))
+        )
+    )
+
+
+def phone_words(at: int) -> str:
+    """:func:`review_words` on a phone, where the title is over the images."""
+    return review_words(at).replace("main section h2", "main [data-words] h2")
+
+
+def phone_says(count: str, button: str) -> str:
+    """The header's count, and the button at the foot."""
+    return (
+        f"document.querySelector('main header button').textContent.includes('{count}')"
+        f" && /^({button})/.test(document.querySelector('main [data-main]').textContent)"
+    )
+
+
+def see_every_image(timed: TimedPage) -> None:
+    """By the button at a phone's foot, and then back up to the first one."""
+    button = timed.page.locator("main [data-main]")
+    while not button.inner_text().startswith("Approve"):
+        timed.page.wait_for_timeout(600)
+        button.tap()
+        timed.page.wait_for_timeout(600)
+    timed.page.evaluate("document.querySelector('main [data-page]').scrollTo({ top: 0 })")
+    timed.page.wait_for_timeout(600)
+
+
+def test_deciding_and_going_on_with_a_thumb(
+    browser_type, photo_review: tuple[str, list[str]], link: Link, report: SpeedReport
+) -> None:
+    """On a phone. Each listing is new to its browser, and its images are looked at while it is
+    open. The flag comes off again before the listing is approved."""
+    review, rows = photo_review
+    server, _, path = review.partition("/batches/")
+
+    def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
+        undecided(review, rows)
+        timed.open(f"/batches/{path}/{rows[FIRST_WAITING]}", phone_words(FIRST_WAITING))
+        flag = timed.page.get_by_role("group", name="The image").get_by_role("button", name="Flag")
+        for at in range(FIRST_WAITING, ASKS):
+            see_every_image(timed)
+            flagged = timed.press(flag.tap, flag=phone_says("1 flagged", "Next"))
+            # Sooner it is the second half of a double tap, which flags once.
+            timed.page.wait_for_timeout(600)
+            flag.tap()
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            went = timed.press(
+                timed.page.locator("main [data-main]").tap,
+                words=phone_words(at + 1),
+                approve=phone_says(f"{at + 1} of 10", "See all|Read the"),
+            )
+            timed.quiet()
+            yield flagged | went
+
+    steps: list[dict[str, float]] = []
+    while len(steps) < RUNS:
+        steps += timed_runs(browser_type, server, link, measure, device=PHONE_CONTEXT)
+
+    def took(mark: str) -> list[float]:
+        return [step[mark] for step in steps]
+
+    prompt = Limit(median=50, slowest=100)
+    words = prompt if link is LOCAL else Limit(median=100, slowest=200)
+    first = "Next listing on a phone, by Approve: first image, title and lead"
+    shown = "the button and the count"
+    report.record(
+        Row("R1", first, took("words"), link.name, limit=words),
+        Row("R3", f"Approve on a phone: {shown}", took("approve"), link.name, limit=prompt),
+        Row("R3", f"Flag on a phone: {shown}", took("flag"), link.name, limit=prompt),
+    )
+
+
+TILES = "main button[aria-label^='Look at']:not(:has(canvas)):not([aria-current])"
+"""The wall's pictures, but for its clip and the one at the left."""
+
+
+def at_the_left(name: str, *, large: bool) -> str:
+    """The image of that name at the left, in any size or in the one that place asks for."""
+    left = "document.querySelector('[role=group][aria-label=\"The image\"]')"
+    picture = "img" if large else "img:last-of-type"
+    return (
+        f"{left}.querySelector('img').alt === {name!r}"
+        f" && {left}.querySelector('{picture}').complete"
+        f" && {left}.querySelector('{picture}').decode().then(() => true)"
+    )
+
+
+def test_pressing_an_image_on_the_wall(
+    browser_type, photo_review: tuple[str, list[str]], link: Link, report: SpeedReport
+) -> None:
+    """One on each listing, a different one each time, once the listing has been open for three
+    seconds. Until its large picture has come the one on the wall stands in for it."""
+    review, rows = photo_review
+    server, _, path = review.partition("/batches/")
+
+    def measure(timed: TimedPage) -> Iterator[dict[str, float]]:
+        timed.open(f"/batches/{path}/{rows[0]}", review_words(0))
+        for at in range(len(rows)):
+            timed.page.wait_for_function(review_wall(at))
+            timed.page.wait_for_timeout(OPEN_FOR_MS)
+            tile = timed.page.locator(TILES).nth(at)
+            name = (tile.get_attribute("aria-label") or "").removeprefix("Look at ")
+            yield timed.press(
+                tile.click, any=at_the_left(name, large=False), large=at_the_left(name, large=True)
+            )
+            timed.page.keyboard.press("j")
+
+    presses = timed_runs(browser_type, server, link, measure)
+    shows = Limit(median=50) if link is LOCAL else Limit(median=100)
+    pressed = "An image on the wall pressed"
+    report.record(
+        Row("R4", f"{pressed}: it shows", [p["any"] for p in presses], link.name, limit=shows),
+        Row(
+            "R4",
+            f"{pressed}: its large picture",
+            [p["large"] for p in presses],
+            link.name,
+            limit=shows,
+        ),
+    )
+
+
 def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) -> None:
     page = httpx.get(calibrator_server).text
     for kind, suffix in (("JavaScript", "js"), ("CSS", "css")):
@@ -508,3 +798,8 @@ def test_the_code_every_page_loads(calibrator_server: str, report: SpeedReport) 
         report.record(
             Row("S9", f"{kind} every page loads", [decoded / 1000], unit="KB", limit=limit)
         )
+        if suffix == "js":
+            review = Limit(median=CODE_BEFORE_REVIEW_KB + 3)
+            report.record(
+                Row("R8", f"{kind} every page loads", [decoded / 1000], unit="KB", limit=review)
+            )

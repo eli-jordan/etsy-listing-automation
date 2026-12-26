@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 
-from etsy_listings.core.batches import ConfirmRefusedError
+from etsy_listings.core.batches import ConfirmRefusedError, SetupPart
 from etsy_listings.core.config.listing_validation import DELETED_ON_PUBLISHED
 from etsy_listings.core.errors import (
     ConflictError,
@@ -92,6 +92,22 @@ class BatchRowNotReviewableError(ConflictError, ValueError):
     def __init__(self, name: str) -> None:
         super().__init__(f"{name} has no listing to review yet")
         self.name = name
+
+
+class SharedImageFlagError(ConflictError, ValueError):
+    def __init__(self) -> None:
+        super().__init__(
+            "Every listing in the batch has this image, so it can't be flagged on one of them"
+        )
+
+
+class BatchSetupNotOfferedError(ConflictError, ValueError):
+    def __init__(self, part: SetupPart) -> None:
+        super().__init__(
+            "The garment is changed in the full editor"
+            if part == "garment"
+            else "The batch's prices are for another garment than this listing's"
+        )
 
 
 class NothingToDeployError(ConflictError, ValueError):

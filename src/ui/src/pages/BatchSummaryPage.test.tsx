@@ -35,6 +35,7 @@ function row(name: string, over: Partial<BatchRow> = {}): BatchRow {
     reviewable: true,
     deleted: false,
     deployable: false,
+    flagged: false,
     lead_picture: null,
     design_backdrop: null,
     design_version: null,
@@ -370,6 +371,19 @@ describe("BatchSummaryPage", () => {
     expect(mark).toHaveBeenLastCalledWith("b1", "after-rain-trail-2", false);
   });
 
+  it("says Flagged beside Mark reviewed on a listing a flag holds back", async () => {
+    batches.getBatch.mockResolvedValue(
+      batch([row("night-hike-club", { flagged: true }), row("lake-loop")]),
+    );
+    renderPage();
+
+    await screen.findAllByText("night-hike-club");
+    const flagged = within(rowFor("night-hike-club"));
+    expect(flagged.getByText("Flagged")).toBeInTheDocument();
+    expect(flagged.getByRole("button", { name: "Mark reviewed" })).toBeInTheDocument();
+    expect(within(rowFor("lake-loop")).queryByText("Flagged")).toBeNull();
+  });
+
   it("offers Reviewed only on rows the seller can review (UI doc §7)", async () => {
     batches.getBatch.mockResolvedValue(batch(MID_RUN));
     renderPage();
@@ -533,6 +547,56 @@ describe("BatchSummaryPage, a created listing's name", () => {
   });
 });
 
+describe("BatchSummaryPage, the review", () => {
+  const review = () => screen.queryByRole("link", { name: /^Review/ });
+  const deploy = () => screen.getByRole("button", { name: /^Deploy reviewed/ });
+
+  async function withRows(...rows: BatchRow[]) {
+    batches.getBatch.mockResolvedValue(batch(rows, { status: "in_review" }));
+    renderPage();
+    await screen.findByRole("table");
+  }
+
+  it("opens from the page's first button, which says how many listings are left", async () => {
+    await withRows(
+      row("night-hike-club", { reviewed: true, deployable: true }),
+      row("lake-loop"),
+      row("after-rain-trail-2", { flagged: true }),
+      row("pine-ridge-run", { ai: "queued", reviewable: false }),
+    );
+    expect(review()).toHaveTextContent("Review 2 listings");
+    expect(review()).toHaveAttribute("href", "/batches/b1/review");
+    expect(review()).toHaveClass("btn-primary");
+    expect(deploy()).toHaveClass("btn-secondary");
+  });
+
+  it("counts one listing as one", async () => {
+    await withRows(row("lake-loop"));
+    expect(review()).toHaveTextContent("Review 1 listing");
+  });
+
+  it("steps back for the deploy once none is left", async () => {
+    await withRows(row("night-hike-club", { reviewed: true, deployable: true }));
+    expect(review()).toHaveTextContent(/^Review$/);
+    expect(review()).toHaveClass("btn-secondary");
+    expect(deploy()).toHaveClass("btn-primary");
+  });
+
+  it("isn't offered while there is nothing to review", async () => {
+    await withRows(row("pine-ridge-run", { ai: "queued", reviewable: false }));
+    expect(review()).toBeNull();
+    expect(deploy()).toHaveClass("btn-primary");
+  });
+
+  it("opens at the flagged image from a listing's chip", async () => {
+    await withRows(row("night-hike-club", { flagged: true }));
+    expect(screen.getByRole("link", { name: "Flagged" })).toHaveAttribute(
+      "href",
+      "/batches/b1/review/night-hike-club?flagged=1",
+    );
+  });
+});
+
 describe("BatchSummaryPage, adding designs", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -600,6 +664,38 @@ describe("BatchSummaryPage on a phone", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/^Created /)).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("says Flagged on the card of a listing a flag holds back", async () => {
+    const list = await loadedOnPhone([row("night-hike-club", { flagged: true }), row("lake-loop")]);
+
+    expect(within(cardFor(list, "night-hike-club")).getByText("Flagged")).toBeInTheDocument();
+    expect(within(cardFor(list, "lake-loop")).queryByText("Flagged")).toBeNull();
+  });
+
+  it("opens the review from the first button under its name, which leaves Deploy the second", async () => {
+    await loadedOnPhone([row("night-hike-club", { flagged: true }), row("lake-loop")]);
+    const review = screen.getByRole("link", { name: "Review 2 listings" });
+    expect(review).toHaveAttribute("href", "/batches/b1/review");
+    expect(review).toHaveClass("btn-primary");
+    expect(screen.getByRole("button", { name: /^Deploy reviewed/ })).toHaveClass("btn-secondary");
+  });
+
+  it("leaves the first place to Deploy once every listing is reviewed", async () => {
+    await loadedOnPhone([row("night-hike-club", { reviewed: true, deployable: true })]);
+    expect(screen.getByRole("link", { name: "Review" })).toHaveClass("btn-secondary");
+    expect(screen.getByRole("button", { name: /^Deploy reviewed/ })).toHaveClass("btn-primary");
+  });
+
+  it("offers no review while nothing can be reviewed", async () => {
+    await loadedOnPhone([row("pine-ridge-run", { ai: "queued", reviewable: false })]);
+    expect(screen.queryByRole("link", { name: /^Review/ })).toBeNull();
+  });
+
+  it("opens the review at the flagged image from a card's chip", async () => {
+    const list = await loadedOnPhone([row("night-hike-club", { flagged: true })]);
+    const chip = within(cardFor(list, "night-hike-club")).getByRole("link", { name: "Flagged" });
+    expect(chip).toHaveAttribute("href", "/batches/b1/review/night-hike-club?flagged=1");
   });
 
   it("fans out each listing's first image from lead_picture without fetching listing detail, plain when layers can't be drawn", async () => {

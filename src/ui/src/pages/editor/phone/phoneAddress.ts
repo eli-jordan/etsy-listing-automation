@@ -3,6 +3,7 @@ import { type To, useLocation, useMatch, useNavigate, useParams } from "react-ro
 import type { LightboxItem } from "../../../components/Lightbox";
 import { useIsPhone } from "../../../phone/usePhone";
 import type { ListingDetail, MediaEntry } from "../../../types";
+import { isOverReview, keptSearch, type OVER_REVIEW, reviewPlace } from "../wayBack";
 import { isSection, type SectionId, sectionsFor } from "./sections";
 
 /**
@@ -19,6 +20,9 @@ import { isSection, type SectionId, sectionsFor } from "./sections";
  *   behind the same interface (`useImagePage`).
  * - The slideshow is a history entry of its own on the listing's address (plan P8), so a phone's
  *   Back closes it, and its Edit pushes the image's page over it.
+ *
+ * What an address says of where the editor was opened from (`wayBack.ts`) stays in all of them. A
+ * page the batch's review opened goes back there.
  *
  * The editor's shell reads the router once (`usePhoneEditorAddress`) and hands the result down
  * (`PhoneAddressProvider`); the desktop's image dialog keeps its own route (useImageEditorRoute).
@@ -58,11 +62,12 @@ export function imageIndex(media: readonly MediaEntry[], key: string | undefined
 
 /**
  * Set on a history entry: where it was opened from, which is where its Back returns. A section
- * the list opened, an image page the images list opened, or one the slideshow's Edit opened.
+ * the list opened, an image page the images list opened, or one the slideshow's Edit or a
+ * batch's review opened.
  * `slideshow` marks the entry the hero's tap pushed: the slideshow is open on it.
  */
 interface Marker {
-  from?: "list" | "images" | "slideshow";
+  from?: "list" | "images" | "slideshow" | (typeof OVER_REVIEW)["from"];
   slideshow?: boolean;
 }
 
@@ -71,7 +76,7 @@ const IMAGE_PAGE = "/listings/:name/images/:key";
 /** An image page's adapter: the key shown, where it was opened from, and the two moves. */
 interface Pages {
   key: string | undefined;
-  from: "images" | "slideshow" | null;
+  from: "images" | "slideshow" | "review" | null;
   /** `replace` for a step or a move that keeps the history as it is. */
   open: (key: string, replace: boolean) => void;
   close: () => void;
@@ -128,8 +133,9 @@ function useLanding(items: readonly LightboxItem[], shown: number | null): Landi
   return landing;
 }
 
-function originOf(marker: Marker | null): Pages["from"] {
-  return marker?.from === "images" || marker?.from === "slideshow" ? marker.from : null;
+function originOf(marker: Marker | null, search: string): Pages["from"] {
+  if (marker?.from === "images" || marker?.from === "slideshow") return marker.from;
+  return reviewPlace(search) === null ? null : "review";
 }
 
 /**
@@ -163,10 +169,11 @@ export function usePhoneEditorAddress({
     state: { from: "list" } satisfies Marker,
   });
   const fromList = marker?.from === "list";
-  const from = originOf(marker);
+  const from = originOf(marker, search);
   const landing = useLanding(items, images && from === "slideshow" ? imageIndex(media, key) : null);
 
-  const pagePath = (pageKey: string) => `${base}/images/${pageKey}`;
+  const kept = keptSearch(search);
+  const pagePath = (pageKey: string) => `${base}/images/${pageKey}${kept}`;
   return {
     section,
     sectionLink,
@@ -199,10 +206,12 @@ export function usePhoneEditorAddress({
           // A step keeps the marker, so the page's back still goes where it went.
           open: (pageKey, replace) =>
             navigate(pagePath(pageKey), { replace, state: replace ? marker : { from: "images" } }),
-          // Back to the list or the slideshow it came from, or, for an address opened
-          // directly, to the Listing images section.
+          // Back to the review, the list or the slideshow it came from, or, for an address
+          // opened directly, to the Listing images section.
           close: () => {
-            if (from === null) navigate(`${base}/images`, { replace: true });
+            const review = from === "review" ? reviewPlace(search) : null;
+            if (review !== null && !isOverReview(state)) navigate(review.to);
+            else if (from === null) navigate(`${base}/images${kept}`, { replace: true });
             else navigate(-1);
           },
         }
@@ -255,8 +264,8 @@ export interface ImagePageAddress {
   index: number | null;
   /** The template the add screen adds from. */
   adding: string | null;
-  /** What the page's back control returns to (plan P8). */
-  back: "Images" | "Slideshow";
+  /** What the page's back control returns to (plan P8), as "Back to" names it. */
+  back: "Images" | "Slideshow" | "review";
   /** Has an address of its own, so Back is the router's (`PhoneScreen`). */
   routed: boolean;
   /** The images list's tap. */
@@ -285,19 +294,25 @@ export function useImagePage(media: readonly MediaEntry[]): ImagePageAddress {
   };
   const index = imageIndex(media, pages.key);
   const adding = addedTemplate(pages.key);
-  const close = useCloseOnce(pages, pages.key !== undefined && index === null && adding === null);
+  const closeOnce = useCloseOnce(
+    pages,
+    pages.key !== undefined && index === null && adding === null,
+  );
   return {
     key: pages.key,
     index,
     adding,
-    back: pages.from === "slideshow" ? "Slideshow" : "Images",
+    back: BACK[pages.from ?? "images"],
     routed: routed !== null,
     open: (at) => pages.open(imageKey(media, at), false),
     step: (at) => pages.open(imageKey(media, at), true),
     openAdd: (template) => pages.open(addKey(template), false),
-    close,
+    // Going to the review waits for the edits to save, so it may have to be asked for again.
+    close: pages.from === "review" ? pages.close : closeOnce,
   };
 }
+
+const BACK = { images: "Images", slideshow: "Slideshow", review: "review" } as const;
 
 /**
  * Closes the page once, however it closes: Images, Remove, or (when `gone`) its image leaving the

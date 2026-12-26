@@ -140,6 +140,7 @@ def cmd_create(args: argparse.Namespace) -> None:
         return
     batch = call(f"{args.url}/api/staging/{staged['id']}/confirm", "POST")
     say("batch", batch["id"])
+    say("review", f"{args.url}/batches/{batch['id']}/review")
     for row in batch["rows"]:
         say(row["creation"], row["name"], row.get("error") or "")
 

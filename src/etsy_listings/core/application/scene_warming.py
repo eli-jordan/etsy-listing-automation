@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from collections import OrderedDict
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
 from functools import partial
 
 from etsy_listings.core.application.job_gate import JobGate, Ticket
@@ -109,6 +110,16 @@ def orders_waiting(workspace: Workspace) -> list[int]:
     return [found.receipt for found in waiting if found.order and found.order.versions]
 
 
+@dataclass
+class _Drawn:
+    """How far a listing's scenes are drawn, for one state of its pictures. A scene that failed
+    isn't in ``scenes``, so the next request for that state tries it again."""
+
+    state: str | None
+    scenes: set[tuple[object, ...]] = field(default_factory=set)
+    finished: bool = False
+
+
 class SceneWarmer(Worker):
     def __init__(  # noqa: PLR0913 -- every argument after the workspace is a test seam with a default
         self,
@@ -129,7 +140,11 @@ class SceneWarmer(Worker):
         self._warm_version = warm_version
         self._waiting = waiting
         self._prune = prune
-        self._queued: OrderedDict[Subject, None] = OrderedDict()
+        self._queued: OrderedDict[Subject, str | None] = OrderedDict()
+        """With the state of its pictures, where the request named one."""
+        self._drawing: tuple[Subject, str | None] | None = None
+        self._drawn: dict[Subject, _Drawn] = {}
+        """Only for requests that named a state."""
         self._unwatch: Callable[[], None] = lambda: None
 
     def start(self) -> None:
@@ -146,6 +161,27 @@ class SceneWarmer(Worker):
 
     def request(self, name: str) -> None:
         self._enqueue(name)
+
+    def request_ahead(self, states: dict[str, str]) -> None:
+        """Listings a page is about to show, in that order and before any other, each with a token
+        for the state of its pictures. A page asks again and again, so each scene is drawn once
+        for one state, and a listing being drawn starts over only if its pictures changed."""
+        with self._condition:
+            if self._stopping:
+                return
+            for name, state in reversed(states.items()):
+                if self._needs_drawing_locked(name, state):
+                    self._queued[name] = state
+                    self._queued.move_to_end(name, last=False)
+            if self._queued:
+                self._idle.clear()
+                self._condition.notify_all()
+
+    def _needs_drawing_locked(self, name: str, state: str) -> bool:
+        if self._drawing is not None and self._drawing[0] == name:
+            return self._drawing[1] not in (None, state)
+        drawn = self._drawn.get(name)
+        return drawn is None or drawn.state != state or not drawn.finished
 
     def request_order(self, receipt: int) -> None:
         """Every version of the order on its mockup, ahead of any listing. Asked by whatever
@@ -172,12 +208,14 @@ class SceneWarmer(Worker):
                 with self._condition:
                     self._idle.set()
                 return
-            subject, ticket = next_job
+            subject, state, ticket = next_job
             with ticket:
                 try:
-                    self._draw(subject)
+                    self._draw(subject, state)
                 except Exception:
                     logger.exception("warming %s failed", _named(subject))
+                with self._condition:
+                    self._drawing = None
                 self._settle()
 
     def _request_waiting_orders(self) -> None:
@@ -188,7 +226,7 @@ class SceneWarmer(Worker):
         except Exception:
             logger.exception("finding the orders waiting to be drawn failed")
 
-    def _take(self) -> tuple[Subject, Ticket] | None:
+    def _take(self) -> tuple[Subject, str | None, Ticket] | None:
         while True:
             with self._condition:
                 self._condition.wait_for(lambda: bool(self._queued) or self._stopping)
@@ -201,8 +239,9 @@ class SceneWarmer(Worker):
             with self._condition:
                 # An order may have come in ahead of the listing this ticket names.
                 if self._queued and not self._stopping and self._first_locked() == subject:
-                    del self._queued[subject]
-                    return subject, ticket
+                    state = self._queued.pop(subject)
+                    self._drawing = subject, state
+                    return subject, state, ticket
             ticket.release()
 
     def _first_locked(self) -> Subject:
@@ -221,20 +260,36 @@ class SceneWarmer(Worker):
             if not self._queued:
                 self._idle.set()
 
-    def _draw(self, subject: Subject) -> None:
+    def _draw(self, subject: Subject, state: str | None) -> None:
         try:
             pictures = self._pictures(subject)
         except SKIPPED as exc:
             logger.debug("not warming %s: %s", _named(subject), exc)
             return
+        drawn = self._so_far(subject, state)
         for draw in pictures:
             with self._condition:
                 if self._stopping or subject in self._queued:
                     return
+            scene = draw.args[2:]
+            if scene in drawn.scenes:
+                continue
             try:
                 draw()
+                drawn.scenes.add(scene)
             except SKIPPED as exc:
-                logger.debug("not warming %s of %s: %s", draw.args[2:], _named(subject), exc)
+                logger.debug("not warming %s of %s: %s", scene, _named(subject), exc)
+        with self._condition:
+            drawn.finished = len(drawn.scenes) == len(pictures)
+
+    def _so_far(self, subject: Subject, state: str | None) -> _Drawn:
+        if state is None:
+            return _Drawn(state)
+        with self._condition:
+            drawn = self._drawn.get(subject)
+            if drawn is None or drawn.state != state:
+                drawn = self._drawn[subject] = _Drawn(state)
+            return drawn
 
     def _pictures(self, subject: Subject) -> list[partial[object]]:
         """Each picture of ``subject``, drawn when called."""

@@ -104,8 +104,8 @@ async function openEditor(context: object = {}) {
     "/listings/:name": page,
     "/listings/:name/images/:entryId": page,
   });
-  const show = async () => {
-    await act(() => router.navigate(AT));
+  const show = async (at = AT) => {
+    await act(() => router.navigate(at));
     await screen.findByRole("textbox", { name: "Canvas text" });
   };
   return { componentReads, disk, router, show };
@@ -143,6 +143,19 @@ it.each(WAYS_OUT)("%s saves first, then goes", async (_way, leave, lands) => {
 
   await waitFor(() => expect(router.state.location.pathname).toBe(lands));
   expect(disk.files.one).toEqual(words("Mine"));
+});
+
+const FROM_REVIEW = "?review=b1%2Fr1&image=one";
+
+it("keeps the way back to the review through another image and Close", async () => {
+  const { router, show } = await openEditor();
+  await show(`${AT}${FROM_REVIEW}&selected=words`);
+  const at = () => router.state.location.pathname + router.state.location.search;
+
+  fireEvent.click(dialog().getByRole("button", { name: "flat-lay-01 · moss" }));
+  await waitFor(() => expect(at()).toBe(`${PAGE}/images/two${FROM_REVIEW}`));
+  fireEvent.click(dialog().getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(at()).toBe(PAGE + FROM_REVIEW));
 });
 
 it.each(WAYS_OUT)(

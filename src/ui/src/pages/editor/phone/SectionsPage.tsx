@@ -7,7 +7,7 @@ import { PaletteIcon } from "@phosphor-icons/react/dist/csr/Palette";
 import { TextAaIcon } from "@phosphor-icons/react/dist/csr/TextAa";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import { type ComponentType, type ReactNode, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { preferredProof, proofUrl, type Sample } from "../../../api/samples";
 import type { LightboxItem } from "../../../components/Lightbox";
 import { CARD, GlassDetail } from "../../../phone/GlassDetail";
@@ -222,10 +222,12 @@ export function SectionsPage({
  * way back to the list, over the section's desktop component. */
 export function SectionScreen({ head, children }: { head: ReactNode; children: ReactNode }) {
   const { section } = usePhoneAddress();
-  // A section opens at its top, wherever the list was scrolled to.
+  const { hash } = useLocation();
+  // A section opens at its top, wherever the list was scrolled to, or at the field its address names.
   useEffect(() => {
     document.documentElement.scrollTop = 0;
-  }, [section]);
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
+  }, [section, hash]);
   return (
     <>
       <HeadRow>{head}</HeadRow>

@@ -3,12 +3,12 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 from typing import Any, Protocol
 from weakref import WeakKeyDictionary
@@ -171,7 +171,14 @@ def kind_lock(workspace: Workspace, name: str, kind: ListingKind) -> str | None:
     return _kind_lock_from(Lockfile.read(workspace.lock_file(name)), kind)
 
 
-def read_listing(workspace: Workspace, name: str, *, etsy_states: EtsyStates) -> ListingView:
+def read_listing(
+    workspace: Workspace,
+    name: str,
+    *,
+    etsy_states: EtsyStates,
+    facts: WorkspaceFacts | None = None,
+) -> ListingView:
+    """``facts``: already gathered, for a caller that reads many listings."""
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
     listing = workspace.load_listing(name)
@@ -181,7 +188,7 @@ def read_listing(workspace: Workspace, name: str, *, etsy_states: EtsyStates) ->
     published = is_live_etsy_state(etsy_state)
     view = _describe(
         workspace,
-        WorkspaceFacts.gather(workspace),
+        facts if facts is not None else WorkspaceFacts.gather(workspace),
         listing,
         _ListingContext(
             name=name,
@@ -251,15 +258,17 @@ def _artwork(
     tones = profile.tones if profile is not None else {}
     listing_dir = workspace.listing_dir(name)
 
-    def artwork(colour: str | None) -> Path | None:
-        resolution = resolve(listing.design, colour, tones)
-        if not isinstance(resolution, Resolved):
-            return None
+    @cache
+    def file(ref: str) -> Path | None:
         try:
-            path = workspace.resolve_ref(resolution.ref, listing_dir=listing_dir)
+            path = workspace.resolve_ref(ref, listing_dir=listing_dir)
         except InvalidRefError:
             return None
         return path if path.is_file() else None
+
+    def artwork(colour: str | None) -> Path | None:
+        resolution = resolve(listing.design, colour, tones)
+        return file(resolution.ref) if isinstance(resolution, Resolved) else None
 
     return artwork
 
@@ -658,7 +667,7 @@ def list_listings(
 
 
 def design_file_version(path: Path) -> str | None:
-    """Short file-stat token for a design file, used to make thumbnail URLs immutable."""
+    """Short file-stat token for a design or gallery file, as its thumbnail's URL carries it."""
     try:
         stamp = file_version(path)
     except OSError:
@@ -1086,11 +1095,35 @@ def _pictures(  # noqa: PLR0913 -- optional entry slice avoids computing unused 
         else list(entries)
     )
     return picture_versions(
-        workspace,
         selected,
-        PictureInputs(facts.templates, printed, partial(layer_boxes, listing.template_positions)),
+        PictureInputs(facts, printed, partial(layer_boxes, listing.template_positions)),
         layers,
     )
+
+
+def image_versions(
+    workspace: Workspace,
+    facts: WorkspaceFacts,
+    listing: Listing,
+    name: str,
+    images: Container[str],
+) -> dict[str, str | None]:
+    """What each of ``images`` that is in the gallery shows now, by entry id or file ref. It is
+    ``None`` for a file that is gone."""
+    drawn = [e for e in listing.media if not isinstance(e, str) and e.id in images]
+    layers = LayeredImages(workspace, name, listing)
+    pictures = _pictures(workspace, facts, listing, name, layers, entries=drawn)
+    versions = {image: shown.layered or shown.scene for image, shown in pictures.items()}
+    files = [e for e in listing.media if isinstance(e, str) and e in images]
+    return versions | {ref: _file_ref_version(workspace, name, ref) for ref in files}
+
+
+def _file_ref_version(workspace: Workspace, name: str, ref: str) -> str | None:
+    try:
+        path = workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(name))
+    except InvalidRefError:
+        return None
+    return design_file_version(path)
 
 
 def _check_inputs(

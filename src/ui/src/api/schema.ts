@@ -572,6 +572,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/batches/{batch_id}/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Review Batch
+     * @description The whole batch, for going from listing to listing without another read. Etsy is never
+     *     asked: a state nobody has read yet counts as not published.
+     */
+    get: operations["review_batch_api_batches__batch_id__review_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/batches/{batch_id}/rows/{row}/flags": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Flag Image
+     * @description Mark an image as wrong, or take the mark off. A flag takes the listing's approval away, and
+     *     approving it takes its flags off.
+     */
+    put: operations["flag_image_api_batches__batch_id__rows__row__flags_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/batches/{batch_id}/rows/{row}/retry": {
     parameters: {
       query?: never;
@@ -606,6 +648,48 @@ export interface paths {
      * @description Mark reviewed / Mark needs review.
      */
     put: operations["set_reviewed_api_batches__batch_id__rows__row__reviewed_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/batches/{batch_id}/rows/{row}/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Answer Setup
+     * @description Settle a part of the setup that isn't the batch's. ``batch`` is refused for a garment, and
+     *     for prices while the garment is another.
+     */
+    put: operations["answer_setup_api_batches__batch_id__rows__row__setup_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/batches/{batch_id}/rows/{row}/words": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Write Words
+     * @description The title, the description's lead and the tags. The rest of the description stays, and so
+     *     does an approval. Words Etsy wouldn't take are a 422 with the editor's ``field_errors``.
+     */
+    put: operations["write_words_api_batches__batch_id__rows__row__words_put"];
     post?: never;
     delete?: never;
     options?: never;
@@ -5667,6 +5751,27 @@ export interface components {
       scope: "batch";
     };
     /**
+     * BatchReview
+     * @description Every listing of a batch the seller can check, in the batch's order.
+     */
+    BatchReview: {
+      /**
+       * Drafting
+       * @description Rows not in ``listings`` yet: queued or drafting, or their listing still being made.
+       */
+      drafting: number;
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Listing Template */
+      listing_template: string;
+      /** Listings */
+      listings: components["schemas"]["ReviewListing"][];
+      /** @description What the listing template chose when the batch was made, whatever it says now. */
+      setup: components["schemas"]["ReviewSetup"];
+    };
+    /**
      * BatchRowDetail
      * @description A batch row as the Batches page shows it: the stored row less its bookkeeping, and
      *     what the queue and the listing say about it now.
@@ -5725,6 +5830,12 @@ export interface components {
       design_version: string | null;
       /** Error */
       error: string | null;
+      /**
+       * Flagged
+       * @description The seller flagged one of its images, and that image hasn't changed since.
+       * @default false
+       */
+      flagged: boolean;
       /** Id */
       id: string;
       /** @description The listing's first gallery image when open, or ``None`` if it has none. */
@@ -7972,6 +8083,16 @@ export interface components {
       kind: "fixed";
       /** Month */
       month: number;
+    };
+    /** FlagRequest */
+    FlagRequest: {
+      /** Flagged */
+      flagged: boolean;
+      /**
+       * Image
+       * @description A gallery image's ``id``.
+       */
+      image: string;
     };
     /** FollowUpItem */
     FollowUpItem: {
@@ -11666,6 +11787,24 @@ export interface components {
       /** Problems */
       problems: string[];
     };
+    /**
+     * PrintSpot
+     * @description Where the artwork is on a mockup's photo, in per cent of the photo.
+     */
+    PrintSpot: {
+      /** Width */
+      width: number;
+      /**
+       * X
+       * @description The centre, from the left.
+       */
+      x: number;
+      /**
+       * Y
+       * @description The centre, from the top.
+       */
+      y: number;
+    };
     /** PrintifyLookups */
     PrintifyLookups: {
       /** Available */
@@ -12374,6 +12513,118 @@ export interface components {
       /** @description What ``etsy.listing_defaults.return_policy`` stores. */
       terms: components["schemas"]["EtsyReturnPolicyDefaults-Output"];
     };
+    /**
+     * ReviewBlocker
+     * @description Something that keeps the listing from Etsy.
+     */
+    ReviewBlocker: {
+      /** Message */
+      message: string;
+      /**
+       * Part
+       * @description ``title`` and ``lead`` are mended where the review shows them.
+       * @enum {string}
+       */
+      part: "title" | "lead" | "other";
+      /** Where */
+      where: string;
+    };
+    /** ReviewFlag */
+    ReviewFlag: {
+      /**
+       * Changed
+       * @description The image was changed after it was flagged, so its flag holds nothing back.
+       */
+      changed: boolean;
+      /**
+       * Image
+       * @description The flagged image's ``id``.
+       */
+      image: string;
+    };
+    /** ReviewImage */
+    ReviewImage: {
+      /** Colour */
+      colour: string | null;
+      /**
+       * Editable
+       * @description A mockup or a canvas, which the editor's image page opens.
+       */
+      editable: boolean;
+      /** Entry */
+      entry:
+        | components["schemas"]["TemplateMediaEntry"]
+        | components["schemas"]["CanvasMediaEntry"]
+        | string;
+      /**
+       * Id
+       * @description The gallery entry's id, or a file's ref.
+       */
+      id: string;
+      /**
+       * Kind
+       * @description ``shared``: a file every listing of the batch got. ``colour``: one of the pictures that
+       *     show the listing's colours.
+       * @enum {string}
+       */
+      kind: "photo" | "video" | "colour" | "shared";
+      /** Label */
+      label: string;
+      /**
+       * @description ``None`` for a file, a canvas, a mockup that prints in several places, and a photo that
+       *     can't be read.
+       */
+      print: components["schemas"]["PrintSpot"] | null;
+    };
+    /** ReviewListing */
+    ReviewListing: {
+      /**
+       * Blocked
+       * @description For a listing whose file can't be read, the reason; it then has no setup and no images.
+       */
+      blocked: components["schemas"]["ReviewBlocker"][];
+      /**
+       * Deployable
+       * @description As on a batch row: approved, with changes its last apply did not deploy.
+       */
+      deployable: boolean;
+      /**
+       * Flags
+       * @description In the order they were put on.
+       */
+      flags: components["schemas"]["ReviewFlag"][];
+      /**
+       * Images
+       * @description The whole gallery in its order: the first that isn't a video is what buyers see first.
+       */
+      images: components["schemas"]["ReviewImage"][];
+      /** Lead */
+      lead: string;
+      /** Name */
+      name: string;
+      /**
+       * On Etsy
+       * @description An apply has made its Etsy listing.
+       */
+      on_etsy: boolean;
+      /** Picture Versions */
+      picture_versions: {
+        [key: string]: components["schemas"]["PictureVersions"];
+      };
+      /** Reviewed */
+      reviewed: boolean;
+      /**
+       * Row
+       * @description The batch row's id.
+       */
+      row: string;
+      /** Setup */
+      setup: components["schemas"]["ReviewSetupLine"][];
+      /** Tags */
+      tags: string[];
+      /** Title */
+      title: string;
+    };
     /** ReviewPin */
     ReviewPin: {
       /** Approved At */
@@ -12471,6 +12722,50 @@ export interface components {
        * Format: date
        */
       week_id: string;
+    };
+    /** ReviewSetup */
+    ReviewSetup: {
+      description: components["schemas"]["SetupChoice"];
+      garment: components["schemas"]["SetupChoice"];
+      pricing: components["schemas"]["SetupChoice"];
+    };
+    /** ReviewSetupLine */
+    ReviewSetupLine: {
+      /**
+       * About
+       * @description The one fact worth checking about it: for prices, the lowest and the highest.
+       */
+      about: string | null;
+      /**
+       * Facts
+       * @description What is in it, to tell it from another: a price for each size, say.
+       */
+      facts: components["schemas"]["SetupFact"][];
+      /**
+       * File
+       * @description Its path in the workspace, ``null`` for what a listing has of its own.
+       */
+      file: string | null;
+      /** Name */
+      name: string;
+      /**
+       * Offer Batch
+       * @description Whether the batch's choice can be put on the listing: never a garment, nor prices while
+       *     the garment is another.
+       */
+      offer_batch: boolean;
+      /**
+       * Part
+       * @enum {string}
+       */
+      part: "garment" | "description" | "pricing";
+      /**
+       * State
+       * @description ``open`` while the listing has something else than its batch, ``kept`` once the seller
+       *     said to keep that. A kept part that changes later is ``open`` again.
+       * @enum {string}
+       */
+      state: "same" | "open" | "kept";
     };
     /** ReviewedRequest */
     ReviewedRequest: {
@@ -13392,6 +13687,48 @@ export interface components {
       kind: "general" | "trademark";
       /** Message */
       message: string;
+    };
+    /** SetupChoice */
+    SetupChoice: {
+      /**
+       * About
+       * @description The one fact worth checking about it: for prices, the lowest and the highest.
+       */
+      about: string | null;
+      /**
+       * Facts
+       * @description What is in it, to tell it from another: a price for each size, say.
+       */
+      facts: components["schemas"]["SetupFact"][];
+      /**
+       * File
+       * @description Its path in the workspace, ``null`` for what a listing has of its own.
+       */
+      file: string | null;
+      /** Name */
+      name: string;
+    };
+    /** SetupFact */
+    SetupFact: {
+      /** Label */
+      label: string;
+      /** Value */
+      value: string;
+    };
+    /** SetupRequest */
+    SetupRequest: {
+      /**
+       * Choice
+       * @description ``batch`` writes the batch's into the listing, ``listing`` keeps the listing's own, and
+       *     ``ask`` takes either back: after ``batch``, the listing's own is written again.
+       * @enum {string}
+       */
+      choice: "batch" | "listing" | "ask";
+      /**
+       * Part
+       * @enum {string}
+       */
+      part: "garment" | "description" | "pricing";
     };
     /**
      * ShadeConfig
@@ -14445,6 +14782,18 @@ export interface components {
        * @description 1 for the week's first.
        */
       slot: number;
+    };
+    /**
+     * WordsRequest
+     * @description Only what is given is written.
+     */
+    WordsRequest: {
+      /** Lead */
+      lead?: string | null;
+      /** Tags */
+      tags?: string[] | null;
+      /** Title */
+      title?: string | null;
     };
     /** Work */
     Work: {
@@ -15730,6 +16079,91 @@ export interface operations {
       };
     };
   };
+  review_batch_api_batches__batch_id__review_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchReview"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  flag_image_api_batches__batch_id__rows__row__flags_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        row: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FlagRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewListing"];
+        };
+      };
+      /** @description No such batch, row or image */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The row has no listing to review, or this can't be done to it */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing can't be read, or not be so written */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+    };
+  };
   retry_batch_row_api_batches__batch_id__rows__row__retry_post: {
     parameters: {
       query?: never;
@@ -15808,6 +16242,114 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  answer_setup_api_batches__batch_id__rows__row__setup_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        row: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetupRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewListing"];
+        };
+      };
+      /** @description No such batch, row or image */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The row has no listing to review, or this can't be done to it */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing can't be read, or not be so written */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
+        };
+      };
+    };
+  };
+  write_words_api_batches__batch_id__rows__row__words_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+        row: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WordsRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewListing"];
+        };
+      };
+      /** @description No such batch, row or image */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The row has no listing to review, or this can't be done to it */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing can't be read, or not be so written */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };

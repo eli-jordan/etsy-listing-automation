@@ -187,6 +187,21 @@
   }
 }
 
+/* A ring that stands round something for a moment and fades (pages/review/parts/Question.tsx).
+   Without motion it goes at once. */
+@keyframes point-at {
+  to {
+    opacity: 0;
+  }
+}
+
+@utility animate-point-at {
+  animation: point-at 0.18s ease-out 0.32s both;
+  @media (prefers-reduced-motion: reduce) {
+    animation-timing-function: step-end;
+  }
+}
+
 @utility glass-clear {
   -webkit-backdrop-filter: blur(8px) saturate(1.7);
   backdrop-filter: blur(8px) saturate(1.7);

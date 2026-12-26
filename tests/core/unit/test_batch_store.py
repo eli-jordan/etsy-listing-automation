@@ -18,7 +18,14 @@ from typing import Any
 
 import pytest
 
-from etsy_listings.core.batches import Batch, BatchRow, BatchStore, NotReviewableError
+from etsy_listings.core.batches import (
+    Batch,
+    BatchRow,
+    BatchStore,
+    ImageFlag,
+    NotReviewableError,
+    SetupAnswer,
+)
 from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -182,6 +189,142 @@ def test_review_of_an_unknown_batch_or_row_is_a_key_error(store: BatchStore) -> 
         store.review("b1", "row-nope", reviewed=True)
     with pytest.raises(KeyError):
         store.review("nope", "row-cedar", reviewed=True)
+
+
+# ---------------------------------------------------------------- flags and setup answers
+
+
+def _flags(store: BatchStore, batch_id: str) -> list[list[tuple[str, str | None]]]:
+    return [[(f.image, f.version) for f in row.flags] for row in _rows(store, batch_id)]
+
+
+KEPT = SetupAnswer(choice="listing", had={"pricing_plan": "pricing-plans/sale.yaml"})
+USED = SetupAnswer(choice="batch", had={"text": "Its own words"})
+
+
+def test_a_flag_takes_the_approval_away_and_approving_takes_the_flags_off(
+    store: BatchStore,
+) -> None:
+    _save(store, "b1", _row("cedar", reviewed=True), _row("lake", reviewed=True))
+
+    store.flag("b1", "row-cedar", "cafe", "v1")
+    store.flag("b1", "row-cedar", "./clip.mp4", None)
+    assert _flags(store, "b1") == [[("cafe", "v1"), ("./clip.mp4", None)], []]
+    assert [r.reviewed for r in _rows(store, "b1")] == [False, True]
+
+    store.review("b1", "row-cedar", reviewed=False)
+    assert len(_flags(store, "b1")[0]) == 2
+
+    store.review("b1", "row-cedar", reviewed=True)
+    assert _flags(store, "b1") == [[], []]
+    assert _rows(store, "b1")[0].reviewed
+
+
+def test_flagging_an_image_again_flags_the_picture_it_has_now(store: BatchStore) -> None:
+    _save(store, "b1", _row("cedar"))
+
+    store.flag("b1", "row-cedar", "cafe", "v1")
+    store.flag("b1", "row-cedar", "cafe", "v2")
+
+    assert _flags(store, "b1") == [[("cafe", "v2")]]
+
+
+def test_taking_a_flag_off_leaves_the_others_and_the_approval(store: BatchStore) -> None:
+    _save(store, "b1", _row("cedar"))
+    store.flag("b1", "row-cedar", "cafe", "v1")
+    store.flag("b1", "row-cedar", "fence", "v1")
+
+    store.unflag("b1", "row-cedar", "cafe")
+    store.unflag("b1", "row-cedar", "never-flagged")
+
+    assert _flags(store, "b1") == [[("fence", "v1")]]
+    assert not _rows(store, "b1")[0].reviewed
+
+
+def test_a_deploy_takes_the_flags_off_the_listing_it_approves(store: BatchStore) -> None:
+    _save(store, "b1", _row("cedar"), _row("lake"))
+    for name in ("cedar", "lake"):
+        store.flag("b1", f"row-{name}", "cafe", "v1")
+
+    store.mark_deployed("cedar")
+
+    assert _flags(store, "b1") == [[], [("cafe", "v1")]]
+    assert [r.reviewed for r in _rows(store, "b1")] == [True, False]
+
+
+def test_an_answer_is_kept_for_its_part_until_it_is_dropped(store: BatchStore) -> None:
+    _save(store, "b1", _row("cedar", reviewed=True))
+
+    store.answer("b1", "row-cedar", "pricing", KEPT)
+    store.answer("b1", "row-cedar", "description", USED)
+    assert _rows(store, "b1")[0].setup == {"pricing": KEPT, "description": USED}
+
+    store.answer("b1", "row-cedar", "pricing", None)
+    store.answer("b1", "row-cedar", "garment", None)
+    assert _rows(store, "b1")[0].setup == {"description": USED}
+    assert _rows(store, "b1")[0].reviewed
+
+
+def test_a_row_nobody_can_review_takes_no_flag_and_no_answer(store: BatchStore) -> None:
+    _save(store, "b1", _row("queued", ai="queued"))
+
+    with pytest.raises(NotReviewableError):
+        store.flag("b1", "row-queued", "cafe", "v1")
+    with pytest.raises(NotReviewableError):
+        store.unflag("b1", "row-queued", "cafe")
+    with pytest.raises(NotReviewableError):
+        store.answer("b1", "row-queued", "pricing", KEPT)
+    with pytest.raises(KeyError):
+        store.flag("b1", "row-nope", "cafe", "v1")
+    assert (_rows(store, "b1")[0].flags, _rows(store, "b1")[0].setup) == ([], {})
+
+
+def test_a_flag_and_an_answer_follow_a_renamed_listing(store: BatchStore) -> None:
+    _save(store, "b1", _row("cedar"))
+    store.flag("b1", "row-cedar", "cafe", "v1")
+    store.answer("b1", "row-cedar", "pricing", KEPT)
+
+    store.rename_listing("cedar", "ridge")
+
+    (row,) = _rows(store, "b1")
+    assert row.name == "ridge"
+    assert (row.flags, row.setup) == ([ImageFlag(image="cafe", version="v1")], {"pricing": KEPT})
+
+
+def test_images_that_left_the_gallery_take_their_flags_with_them(store: BatchStore) -> None:
+    _save(store, "b1", _row("cedar"), _row("lake"))
+    for name in ("cedar", "lake"):
+        store.flag("b1", f"row-{name}", "cafe", "v1")
+    store.flag("b1", "row-cedar", "fence", "v1")
+
+    store.drop_flags("cedar", {"cafe", "never-flagged"})
+
+    assert _flags(store, "b1") == [[("fence", "v1")], [("cafe", "v1")]]
+
+
+def test_a_row_saved_before_flags_existed_loads_without_any(
+    store: BatchStore, workspace_root: Path
+) -> None:
+    _save(store, "b1", _row("cedar", reviewed=True))
+    with state_db(Workspace.discover(root_override=workspace_root)).write() as conn:
+        conn.execute(
+            "UPDATE batch_rows SET payload_json = json_remove(payload_json, '$.flags', '$.setup')"
+        )
+
+    (row,) = _rows(store, "b1")
+    assert (row.name, row.reviewed, row.flags, row.setup) == ("cedar", True, [], {})
+
+
+def test_flags_put_on_one_row_and_on_two_at_the_same_time_all_land(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    _save(BatchStore(workspace), "b1", _row("cedar"), _row("lake"))
+    writes = [(row, f"image-{n}") for n in range(8) for row in ("row-cedar", "row-lake")]
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda w: BatchStore(workspace).flag("b1", *w, "v1"), writes))
+
+    images = [{image for image, _ in flags} for flags in _flags(BatchStore(workspace), "b1")]
+    assert images == [{f"image-{n}" for n in range(8)}] * 2
 
 
 # ---------------------------------------------------------------- remove
