@@ -65,17 +65,17 @@ def test_a_short_desktop_window_keeps_the_desktop_layout(browser_type, calibrato
         context.close()
 
 
-def test_listings_put_new_listing_behind_more_and_filters_beside_the_search(
+def test_listings_put_new_listing_behind_more_and_the_search_beside_it(
     phone_landscape_page,
 ) -> None:
     page = phone_landscape_page
     page.goto(f"{_origin(page)}/listings")
     page.get_by_role("heading", name="Listings").wait_for(state="visible")
 
-    search = page.get_by_role("searchbox", name="Search listings").bounding_box()
-    filters = page.get_by_role("button", name="Filters").bounding_box()
-    assert abs(_middle(search) - _middle(filters)) < 4
-    assert search["x"] + search["width"] <= filters["x"]
+    find = page.get_by_role("button", name="Search and filter listings").bounding_box()
+    more = page.get_by_role("button", name="More actions").bounding_box()
+    assert abs(_middle(find) - _middle(more)) < 4
+    assert find["x"] + find["width"] <= more["x"]
 
     page.get_by_role("button", name="More actions").tap()
     page.get_by_role("dialog", name="Listings").get_by_text("New listing").tap()
@@ -87,8 +87,8 @@ def test_a_sheet_rises_in_the_middle_and_a_swipe_down_dismisses_it(
 ) -> None:
     page = phone_landscape_page
     page.goto(f"{_origin(page)}/listings")
-    page.get_by_role("button", name="Filters").tap()
-    sheet = page.get_by_role("dialog", name="Filter listings", exact=True)
+    page.get_by_role("button", name="Search and filter listings").tap()
+    sheet = page.get_by_role("dialog", name="Find listings", exact=True)
     sheet.wait_for(state="visible")
     page.wait_for_function("() => document.getAnimations().length === 0")
 

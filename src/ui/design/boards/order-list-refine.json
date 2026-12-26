@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "order-list-refine",
+  "title": "Order list refined",
+  "description": "The phone Orders page reworked over eleven independent review rounds. Today's page, then the pick (L) and its clickable prototype, then the earlier rounds A to K in order.",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "order-list-refine"
+      ]
+    ],
+    "scenes": {
+      "order-list-refine": {
+        "rows": [
+          [
+            "today",
+            "l-settled",
+            "l-prototype",
+            "a-headline",
+            "b-portrait",
+            "c-banner",
+            "d-wash",
+            "e-corner",
+            "f-ledger",
+            "g-quiet",
+            "h-level",
+            "i-phrase",
+            "j-verdict",
+            "k-fold"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "order-list-refine/today"
+    },
+    {
+      "frame": "order-list-refine/a-headline"
+    },
+    {
+      "frame": "order-list-refine/b-portrait"
+    },
+    {
+      "frame": "order-list-refine/c-banner"
+    },
+    {
+      "frame": "order-list-refine/d-wash"
+    },
+    {
+      "frame": "order-list-refine/e-corner"
+    },
+    {
+      "frame": "order-list-refine/f-ledger"
+    },
+    {
+      "frame": "order-list-refine/g-quiet"
+    },
+    {
+      "frame": "order-list-refine/h-level"
+    },
+    {
+      "frame": "order-list-refine/i-phrase"
+    },
+    {
+      "frame": "order-list-refine/j-verdict"
+    },
+    {
+      "frame": "order-list-refine/k-fold"
+    },
+    {
+      "frame": "order-list-refine/l-settled"
+    },
+    {
+      "frame": "order-list-refine/l-prototype"
+    }
+  ]
+}

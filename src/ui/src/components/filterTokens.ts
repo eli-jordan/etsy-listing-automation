@@ -13,7 +13,7 @@ export type FilterGroup = {
 export const tokenValue = (value: string) => value.replaceAll("_", "-");
 
 /** Whether a typed token's value names `value`, ignoring case. */
-export const namesValue = (typed: string, value: string) =>
+const namesValue = (typed: string, value: string) =>
   tokenValue(value).toLowerCase() === typed.toLowerCase();
 
 /** A finished `key:value ` at the end of the text, with the text before it. */
@@ -25,6 +25,17 @@ export function finishedToken(text: string): { rest: string; key: string; value:
     key: (match[1] ?? "").toLowerCase(),
     value: tokenValue(match[2] ?? ""),
   };
+}
+
+/** What is typed in a list's search: a finished token some filter knows (`status:draft `) sets
+ * that filter, keeping the words before it; anything else is the search. */
+export function typeQuery(text: string, groups: FilterGroup[], onQuery: (query: string) => void) {
+  const token = finishedToken(text);
+  const group = groups.find((g) => g.key === token?.key);
+  const option = group?.options.find((o) => token !== null && namesValue(token.value, o.value));
+  if (token === null || group === undefined || option === undefined) return onQuery(text);
+  group.onChange(option.value);
+  onQuery(token.rest);
 }
 
 /** One choice per value `labels` names that some item has (or that is `chosen`), with how many

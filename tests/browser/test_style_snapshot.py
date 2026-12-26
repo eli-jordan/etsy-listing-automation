@@ -244,6 +244,12 @@ def _phone_or(phone: Action, desktop: Action) -> Action:
 _OPEN_IMAGE = _press("button[aria-label^='Open ']")
 
 
+# A phone's Listings and Orders keep their search and filters behind one button.
+_FIND_OR_FILTER = _phone_or(
+    _click("button", "Search and filter", exact=False), _click("button", "Filters", exact=False)
+)
+
+
 def _phone_design_section(page: Page) -> None:
     """A phone keeps the design in its Design section; the desktop shows it over the tabs."""
     if is_phone(page):
@@ -321,7 +327,7 @@ def _screens() -> list[Screen]:
             {
                 "hover-row": _hover("table.listings tbody tr"),
                 "hover-button": _hover(".btn-primary"),
-                "filters": _click("button", "Filters"),
+                "filters": _FIND_OR_FILTER,
                 "more": _click("button", "More actions"),
                 "hover-card": _hover(".listing-hover"),
                 "hover-status": _hover(".status-tag:visible"),
@@ -450,17 +456,17 @@ def _screens() -> list[Screen]:
             "orders",
             "/orders",
             {
-                "messages": _click("tab", "Messages", exact=False),
+                "messages": _click("tab", "Follow-up", exact=False),
                 "messages-edit": _then(
-                    _click("tab", "Messages", exact=False), _click("radio", "Edit")
+                    _click("tab", "Follow-up", exact=False), _click("radio", "Edit")
                 ),
                 "messages-check-in": _then(
-                    _click("tab", "Messages", exact=False),
+                    _click("tab", "Follow-up", exact=False),
                     _click("button", "Delivered check-in", exact=False),
                 ),
                 "hover-row": _hover(".co-row"),
                 "stage-tip": _hover(".stage-chain__node"),
-                "filters": _click("button", "Filters", exact=False),
+                "filters": _FIND_OR_FILTER,
             },
         ),
         Screen("order-pick", f"/orders/{orders.PICK}"),

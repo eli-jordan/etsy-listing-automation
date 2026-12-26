@@ -110,6 +110,13 @@ function renderPage(path = "/orders") {
   });
 }
 
+/** The phone's section headings with their counts. */
+const headings = () =>
+  screen
+    .getAllByRole("heading", { level: 2 })
+    .filter((heading) => heading.closest("[role=dialog]") === null)
+    .map((heading) => heading.textContent);
+
 let server: FakeApi;
 
 const listLoads = () => server.sent("GET", "/api/orders").length;
@@ -582,9 +589,11 @@ describe("Orders on a phone", () => {
     expect(rows).toHaveLength(3);
     const row = must(rows.find((r) => within(r).queryByText("Hannah") !== null));
     expect(within(row).getAllByText("Pick a proof")).toHaveLength(1);
-    expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
-    expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
-    expect(within(row).getByText("In 7 days")).toBeInTheDocument();
+    expect(within(row).getByText("Western Pet Portrait Tee")).toBeInTheDocument();
+    expect(within(row).getByText("· Ivory · L")).toBeInTheDocument();
+    expect(within(row).getByTitle(/^Etsy's ship-by date/)).toHaveTextContent("Due in 7 days");
+    const blocked = must(rows.find((r) => within(r).queryByText("Noor") !== null));
+    expect(within(blocked).getByText("Start T3 Code")).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: /Send/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -611,7 +620,7 @@ describe("Orders on a phone", () => {
     });
     renderPage();
 
-    const list = await screen.findByRole("list", { name: "All orders" });
+    const list = await screen.findByRole("list", { name: "Waiting orders" });
     const card = must(within(list).getAllByRole("listitem")[0]);
     expect(within(card).getAllByText("Waiting to ship")).toHaveLength(1);
     expect(within(card).queryByText("Shipped")).not.toBeInTheDocument();
@@ -692,7 +701,7 @@ describe("Orders on a phone", () => {
     serveOrders({ ...LIST, orders: LIST.orders.filter((row) => row.group === "done") });
     renderPage();
 
-    const list = await screen.findByRole("list", { name: "All orders" });
+    const list = await screen.findByRole("list", { name: "Done orders" });
     swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
     expect(within(list).queryAllByRole("button", { name: /Open|Retry|Send/ })).toHaveLength(0);
   });
@@ -705,9 +714,8 @@ describe("Orders on a phone", () => {
     expect(chips.getByRole("radio", { name: /^Needs you/ })).toBeChecked();
     expect(chips.getByRole("radio", { name: /^Needs you/ })).toHaveTextContent("Needs you3");
     pickFilter("Status", "Any");
-    expect(
-      within(screen.getByRole("list", { name: "All orders" })).getAllByRole("listitem"),
-    ).toHaveLength(5);
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 5 of 5 orders");
+    expect(headings()).toEqual(["Needs you 3", "Waiting 1", "Done 1"]);
     pickFilter("Status", "Waiting");
     expect(screen.getAllByText("Lena")[0]).toBeInTheDocument();
     expect(screen.queryByText("Hannah")).not.toBeInTheDocument();
@@ -717,7 +725,68 @@ describe("Orders on a phone", () => {
     serveOrders({ ...LIST, orders: LIST.orders.filter((row) => row.group !== "needs_you") });
     renderPage();
 
-    expect(await screen.findByRole("list", { name: "All orders" })).toBeInTheDocument();
+    await screen.findByRole("list", { name: "Waiting orders" });
+    expect(headings()).toEqual(["Waiting 1", "Done 1"]);
+    expect(screen.getByRole("button", { name: "Search and filter orders" })).toBeInTheDocument();
+  });
+
+  it("searches every status from the button's sheet, and clears it from the list", async () => {
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Search and filter orders (on)" }),
+    );
+
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search orders" }), "lena{Enter}");
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(headings()).toEqual(["Waiting 1"]);
+    await userEvent.click(screen.getByRole("button", { name: "Clear the search" }));
+    expect(headings()).toEqual(["Needs you 3"]);
+  });
+
+  it("keeps a search to the status the seller picked, and clears both when nothing matches", async () => {
+    renderPage("/orders?status=done");
+    await screen.findByRole("list", { name: "Done orders" });
+    await userEvent.click(screen.getByRole("button", { name: /^Search and filter/ }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search orders" }), "lena{Enter}");
+
+    expect(screen.getByText("No orders match.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+
+    expect(headings()).toEqual(["Needs you 3"]);
+  });
+
+  it("puts late orders first, then the ones that need a look", async () => {
+    const people = (name: string) => ({ buyer: name, recipient: name });
+    serveOrders({
+      ...LIST,
+      orders: [
+        orderRow({ receipt: 1, people: people("Plain") }),
+        orderRow({ receipt: 2, people: people("Stuck"), tone: "error", label: "Blocked" }),
+        orderRow({
+          receipt: 3,
+          people: people("Late"),
+          ship_by_risk: "It's still on hold in Printify",
+        }),
+      ],
+    });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    const cards = within(list).getAllByRole("listitem");
+    expect(cards.map((card) => within(card).getByText(/^(Plain|Stuck|Late)$/).textContent)).toEqual(
+      ["Late", "Stuck", "Plain"],
+    );
+  });
+
+  it("switches to the follow-up messages from its title, without the orders' search", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: /^Search and filter/ });
+
+    await userEvent.click(screen.getByRole("tab", { name: "Follow-ups" }));
+
+    expect(screen.queryByRole("button", { name: /^Search and filter/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sync orders" })).toBeInTheDocument();
   });
 
   it("opens an order from its card", async () => {
@@ -728,13 +797,23 @@ describe("Orders on a phone", () => {
     expect(screen.getByText("order page")).toBeInTheDocument();
   });
 
-  it("syncs orders from the pinned round button", async () => {
+  it("syncs orders from the round button, which says how long ago it last did", async () => {
     server.on("POST", "/api/orders/sync", () => LIST);
+    renderPage();
+
+    expect(await screen.findByText("14m ago")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sync orders" }));
+
+    await waitFor(() => expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1));
+  });
+
+  it("says under the head why a sync failed", async () => {
+    server.on("POST", "/api/orders/sync", () => refusal(502, "Etsy didn't answer."));
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Sync orders" }));
 
-    await waitFor(() => expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Etsy didn't answer.");
   });
 
   it("shows the listing the Listings page opened it on, which can be cleared", async () => {
@@ -743,8 +822,8 @@ describe("Orders on a phone", () => {
     const list = await screen.findByRole("list", { name: "Needs you orders" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getAllByText("Noor")[0]).toBeInTheDocument();
-    removeFilter("listing:Metal Pet Tee");
-    expect(screen.getAllByText("Hannah")[0]).toBeInTheDocument();
+    removeFilter("Metal Pet Tee");
+    expect(screen.getAllByText("Hannah Webb")[0]).toBeInTheDocument();
   });
 });
 
@@ -908,7 +987,22 @@ describe("ship-by dates and recipients in the list", () => {
     renderPage();
     expect(await screen.findByText("Etsy buyer")).toBeInTheDocument();
     expect(screen.getByText("Recipient")).toBeInTheDocument();
-    expect(screen.getByText("5 days late")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /: Extend ship-by date$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "5 days late" })).toHaveAttribute(
+      "href",
+      `/orders/${LATE.receipt}?extend`,
+    );
+  });
+
+  it("names one person once on a phone's card", async () => {
+    onPhone();
+    serveOrders({
+      ...LIST,
+      orders: [{ ...LATE, people: { buyer: "Sarah Miller", recipient: "Sarah Miller" } }],
+    });
+    renderPage();
+    expect(await screen.findAllByText("Sarah Miller")).toHaveLength(1);
+    expect(screen.queryByText("Recipient")).toBeNull();
   });
 
   it("shows both dates and how early it is when Printify ships in time", async () => {
@@ -977,8 +1071,10 @@ describe("ship-by dates and recipients in the list", () => {
       orders: [{ ...LATE, shipped_at, ship_by_risk: null, next: "Shipped 20 Dec with UPS" }],
     });
     renderPage();
-    expect(await screen.findByText("With UPS")).toBeInTheDocument();
-    expect(screen.queryByText(/^Shipped 20 Dec with/)).toBeNull();
+    expect(await screen.findByTitle("Shipped: Sun 20 Dec")).toHaveTextContent(
+      "Shipped 20 Dec, UPS",
+    );
+    expect(screen.queryByText(/with UPS/i)).toBeNull();
   });
 
   it("shows only when an order shipped if its ship-by date isn't known", async () => {

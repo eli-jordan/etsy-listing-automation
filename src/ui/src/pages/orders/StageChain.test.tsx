@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Stage } from "../../api/orders";
-import { CompactStageChain, StageChain } from "./StageChain";
+import { StageChain, WideStageChain } from "./StageChain";
 import { currentStage } from "./stages";
 
 const SHIPPED: Stage[] = [
@@ -47,7 +47,7 @@ describe("StageChain", () => {
   });
 
   it("keeps the phone list's chain a picture, with no cards or focus stops", () => {
-    const { container } = render(<CompactStageChain stages={SHIPPED} waiting={false} />);
+    const { container } = render(<WideStageChain stages={SHIPPED} waiting={false} />);
 
     expect(container.firstChild).toHaveAttribute("aria-hidden", "true");
     expect(container.querySelector("[tabindex]")).toBeNull();

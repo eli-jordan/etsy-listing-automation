@@ -544,7 +544,7 @@ the shipped message turned off:
   reply_action: null
 the review request turned off:
   standing: happy
-  label: Happy
+  label: Buyer happy
   next: Sam is happy
   due: null
   due_since: null

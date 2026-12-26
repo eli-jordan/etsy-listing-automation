@@ -1,5 +1,5 @@
 """The lists and batch pages on a phone, driven with a finger: the Listings
-cards, their swipe actions and the filter sheet, the Dashboard's counts as
+cards, their swipe actions and the Find listings sheet, the Dashboard's counts as
 shortcuts, and a batch from New batch through staging to the summary, renamed
 with a tap.
 
@@ -61,6 +61,18 @@ def _hit(page, x: float, y: float) -> str:
     )
 
 
+def _find(page):
+    return page.get_by_role("button", name=re.compile("^Search and filter listings"))
+
+
+def _open_find(page):
+    """The sheet with the list's search and its filters."""
+    _find(page).tap()
+    sheet = page.get_by_role("dialog", name="Find listings", exact=True)
+    sheet.wait_for(state="visible")
+    return sheet
+
+
 def _search(page):
     return page.get_by_role("searchbox", name="Search listings")
 
@@ -75,15 +87,26 @@ def test_listings_are_a_tappable_list(phone_page) -> None:
     rows = page.get_by_role("list", name="Listings").get_by_role("listitem")
     expect(rows).to_have_count(1)
     assert_mobile_page_fits(page)
-    assert page.get_by_role("button", name="Filters").bounding_box()["height"] >= 44
+    assert _find(page).bounding_box()["height"] >= 44
 
     # Search narrows the list; the card opens the listing.
+    sheet = _open_find(page)
     _search(page).fill("nothing-like-this")
     expect(rows).to_have_count(0)
     _search(page).fill("hike")
+    sheet.get_by_role("button", name="Done", exact=True).tap()
+    sheet.wait_for(state="detached")
     rows.first.get_by_role("link", name=re.compile("take-a-hike")).tap()
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     assert page.url.endswith("/listings/take-a-hike")
+
+
+def test_a_card_s_picture_shows_its_images_and_not_the_listing(phone_page) -> None:
+    page = phone_page
+    page.goto(f"{_origin(page)}/listings")
+    page.get_by_role("button", name="View images of take-a-hike").tap()
+    page.get_by_role("dialog").wait_for()
+    assert page.url.endswith("/listings")
 
 
 def test_a_swipe_left_reveals_delete_behind_the_usual_confirm(phone_page) -> None:
@@ -112,21 +135,21 @@ def _tall_page(page) -> None:
 def test_a_sheet_is_modal_and_keeps_the_page_still(phone_page) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings")
-    filters = page.get_by_role("button", name="Filters")
+    filters = _find(page)
     filters.wait_for(state="visible")
     _tall_page(page)
-    # Not so far that Filters slides under the pinned "⋯".
-    page.evaluate("window.scrollTo(0, 60)")
-    page.wait_for_function("() => window.scrollY === 60")
+    # Not so far that its button, in the head, leaves the screen.
+    page.evaluate("window.scrollTo(0, 10)")
+    page.wait_for_function("() => window.scrollY === 10")
     filters.click()
-    sheet = page.get_by_role("dialog", name="Filter listings", exact=True)
+    sheet = page.get_by_role("dialog", name="Find listings", exact=True)
     sheet.wait_for(state="visible")
     page.wait_for_function("() => document.getAnimations().length === 0")
 
     # A drag on the dimmed page behind it does not scroll that page.
     swipe(page, (195, 60), (195, 20), steps=6)
     page.wait_for_timeout(300)
-    assert page.evaluate("window.scrollY") == 60
+    assert page.evaluate("window.scrollY") == 10
 
     # Focus is in the sheet, and Tab keeps it there.
     inside = "() => document.querySelector('[role=dialog]').contains(document.activeElement)"
@@ -135,18 +158,18 @@ def test_a_sheet_is_modal_and_keeps_the_page_still(phone_page) -> None:
         page.keyboard.press("Tab")
         assert page.evaluate(inside)
 
-    # Escape closes it, hands focus back to Filters and leaves the page where it was.
+    # Escape closes it, hands focus back to its button and leaves the page where it was.
     page.keyboard.press("Escape")
     sheet.wait_for(state="detached")
     expect(filters).to_be_focused()
-    assert page.evaluate("window.scrollY") == 60
+    assert page.evaluate("window.scrollY") == 10
 
 
 def test_a_sheet_drags_away_by_its_title(phone_page) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings")
-    page.get_by_role("button", name="Filters").tap()
-    sheet = page.get_by_role("dialog", name="Filter listings", exact=True)
+    _find(page).tap()
+    sheet = page.get_by_role("dialog", name="Find listings", exact=True)
     sheet.wait_for(state="visible")
     page.wait_for_function("() => document.getAnimations().length === 0")
     title = sheet.locator(".phone-sheet__title").bounding_box()
@@ -159,8 +182,8 @@ def test_back_closes_a_sheet_and_not_the_page(phone_page) -> None:
     page = phone_page
     page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
     page.wait_for_url("**/listings")
-    filters = page.get_by_role("button", name="Filters")
-    sheet = page.get_by_role("dialog", name="Filter listings", exact=True)
+    filters = _find(page)
+    sheet = page.get_by_role("dialog", name="Find listings", exact=True)
 
     filters.tap()
     sheet.wait_for(state="visible")
@@ -215,16 +238,19 @@ def test_back_from_a_listing_keeps_the_filter_and_the_search(phone_page) -> None
     page.locator("a.stat-card", has_text="Draft").tap()
     page.wait_for_url(re.compile(r"/listings\?status=draft$"))
     rows = page.get_by_role("list", name="Listings").get_by_role("listitem")
-    token = page.get_by_role("button", name="Remove status:draft")
+    token = page.get_by_role("button", name="Remove Draft")
     expect(token).to_be_visible()
 
+    sheet = _open_find(page)
     _search(page).fill("hike")
     page.wait_for_url(re.compile(r"/listings\?status=draft&q=hike$"))
+    sheet.get_by_role("button", name="Done", exact=True).tap()
+    sheet.wait_for(state="detached")
     rows.first.get_by_role("link", name=re.compile("take-a-hike")).tap()
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     page.go_back()
     expect(token).to_be_visible()
-    expect(_search(page)).to_have_value("hike")
+    expect(page.get_by_text("“hike”")).to_be_visible()
 
     # The Listings tab drops the filter.
     page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
@@ -237,7 +263,7 @@ def test_a_dashboard_count_opens_the_listings_it_counts(phone_page) -> None:
     card = page.locator("a.stat-card", has_text="Draft")
     card.tap()
     page.wait_for_url(re.compile(r"/listings\?status=draft$"))
-    token = page.get_by_role("button", name="Remove status:draft")
+    token = page.get_by_role("button", name="Remove Draft")
     expect(token).to_be_visible()
     # The Listings tab drops the filter again.
     page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
