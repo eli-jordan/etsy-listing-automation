@@ -90,11 +90,36 @@ export function sevenPins(): ReviewPin[] {
   );
 }
 
-/** The fake server holding `week`: the current week, and each pin's options with
+/** The week before the fixture's, running: r1..r5 posted, Saturday Dec 26's r6 and Sunday's r7
+ * scheduled, each as `over` changes it. */
+export function runningWeek(
+  over: Record<string, Partial<ReviewPin>> = {},
+  week: Partial<PinWeekView> = {},
+): PinWeekView {
+  const slots = Array.from({ length: 7 }, (_, i) => {
+    const id = `r${i + 1}`;
+    const at = slotAt(i - 6);
+    const pin = reviewPin({
+      id,
+      week_id: "2026-12-21",
+      slot_at: at,
+      listing_name: `running-${i + 1}`,
+      title: `Running pin ${i + 1}`,
+      status: i < 5 ? "posted" : "scheduled",
+      locked: true,
+      ...over[id],
+    });
+    return { slot: i + 1, at, pin: pin.slot_at === null ? null : pin };
+  });
+  const empty = slots.filter((s) => s.pin === null).length;
+  return { ...pinWeek([]), id: "2026-12-21", status: "running", slots, empty, ...week };
+}
+
+/** The fake server holding `week`, or several, the earliest first, and each pin's options with
  * `scenesLeft` of the month's AI scenes. */
-export function serveWeek(week: PinWeekView, scenesLeft = 11) {
+export function serveWeek(week: PinWeekView | PinWeekView[], scenesLeft = 11) {
   return fakeApi()
-    .on("GET", "/api/pinterest/weeks/current", () => week)
+    .on("GET", "/api/pinterest/weeks", () => [week].flat())
     .on("GET", "/api/pinterest/options/{pin}", ({ params }) => ({
       mockups: [
         { path: "listings/a/mockups/1.jpg", url: `/thumb/${params.pin}/1` },

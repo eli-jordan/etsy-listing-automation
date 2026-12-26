@@ -2123,3 +2123,51 @@ ul.ps-tiles {
 .py-phone__row svg {
   color: var(--ink-faint, var(--ink-muted));
 }
+
+/* ——— The weeks on the page: this week's last pins over next week's ——— */
+
+.pp-weeks {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.pp-week {
+  min-width: 0;
+}
+
+.pp-week__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  align-items: baseline;
+  margin-bottom: var(--space-2);
+}
+
+.pp-week__name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-feature-settings: var(--font-heading-figures);
+  font-size: var(--text-lg);
+}
+
+.pp-week__meta {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.pp-week__earlier {
+  margin-bottom: var(--space-2);
+}
+
+.pp-week__earlier svg {
+  transition: transform 0.12s;
+}
+
+.pp-week__earlier[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.pp-week .pad-list {
+  margin-top: 0;
+}

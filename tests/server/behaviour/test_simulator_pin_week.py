@@ -75,7 +75,7 @@ def test_the_simulator_starts_with_a_seeded_ready_week_rendered_for_real(
     workspace: Workspace, tmp_path: Path
 ) -> None:
     with _simulator(workspace, tmp_path) as client:
-        week = client.get("/api/pinterest/weeks/current").json()
+        week = client.get("/api/pinterest/weeks").json()[0]
 
         assert week["status"] == "ready"
         pins = [slot["pin"] for slot in week["slots"]]
@@ -103,7 +103,7 @@ def test_each_seeded_pin_takes_one_of_its_listing_s_seeded_seo_variants(
 ) -> None:
     """So the Details tab's versions list has several to pick from (plan, PR 12)."""
     with _simulator(workspace, tmp_path) as client:
-        week = client.get("/api/pinterest/weeks/current").json()
+        week = client.get("/api/pinterest/weeks").json()[0]
         pin = week["slots"][0]["pin"]
         options = client.get(f"/api/pinterest/options/{pin['id']}").json()
 
@@ -121,7 +121,7 @@ def test_a_listing_with_4_gallery_images_seeds_a_slideshow_with_its_cover(
         )
 
     with _simulator(workspace, tmp_path) as client:
-        week = client.get("/api/pinterest/weeks/current").json()
+        week = client.get("/api/pinterest/weeks").json()[0]
 
         [video] = [s["pin"] for s in week["slots"] if s["pin"]["pattern"] == "video"]
         assert video["media"]["render"] == "done", video["media"]["render_error"]
@@ -135,7 +135,7 @@ def test_four_posted_weeks_before_it_have_read_back_stats_and_auto_adjust_s_valu
     """So Pin stats, Pin details' On Pinterest and Settings' automatic values can be clicked
     through and screenshotted (plan, PR 13)."""
     with _simulator(workspace, tmp_path) as client:
-        week = date.fromisoformat(client.get("/api/pinterest/weeks/current").json()["id"])
+        week = date.fromisoformat(client.get("/api/pinterest/weeks").json()[0]["id"])
         # Read back each Monday up to this one, the Monday before the seeded week: last
         # Sunday ends the latest snapshot, as on the live app.
         start, end = week - timedelta(weeks=5), week - timedelta(days=8)
@@ -162,7 +162,7 @@ def test_the_seeded_read_back_is_done_so_monday_sends_none(
     """The seeded stats end last Sunday, as the Monday read-back before the seeded week leaves
     them: that read-back is recorded as done, so the turns job doesn't send another."""
     with _simulator(workspace, tmp_path) as client:
-        week = date.fromisoformat(client.get("/api/pinterest/weeks/current").json()["id"])
+        week = date.fromisoformat(client.get("/api/pinterest/weeks").json()[0]["id"])
     state = SimulatorState(workspace.root)
     monday = datetime.combine(week - timedelta(weeks=1), time(10)).astimezone()
     clients = FakeClients(cli_host=ScriptedCliHost(installed={})).factories()
@@ -176,12 +176,12 @@ def test_the_seeded_read_back_is_done_so_monday_sends_none(
 
 def test_a_restart_keeps_the_seeded_week_as_it_is(workspace: Workspace, tmp_path: Path) -> None:
     with _simulator(workspace, tmp_path) as client:
-        first = client.get("/api/pinterest/weeks/current").json()
+        first = client.get("/api/pinterest/weeks").json()[0]
         pin = first["slots"][0]["pin"]["id"]
         client.patch(f"/api/pinterest/pins/{pin}", json={"status": "skipped"})
 
     with _simulator(workspace, tmp_path) as client:
-        again = client.get("/api/pinterest/weeks/current").json()
+        again = client.get("/api/pinterest/weeks").json()[0]
 
     assert again["id"] == first["id"]
     assert again["slots"][0]["pin"]["status"] == "skipped"
@@ -219,7 +219,7 @@ def test_the_seeded_week_s_approved_pins_get_a_recorded_post_turn(
     workspace: Workspace, tmp_path: Path
 ) -> None:
     with _simulator(workspace, tmp_path) as client:
-        week = client.get("/api/pinterest/weeks/current").json()
+        week = client.get("/api/pinterest/weeks").json()[0]
         for slot in week["slots"]:
             pin = slot["pin"]
             ready = pin and pin["media"]["render"] == "done" and pin["remaking"] is None

@@ -24,7 +24,7 @@ function renderPhone(path = "/pinterest") {
   return renderAt(path, {
     "/pinterest": <PinterestPage />,
     "/pinterest/pin/:id": <PinterestPage />,
-    "/pinterest/fill/:slot": <PinterestPage />,
+    "/pinterest/fill/:week/:slot": <PinterestPage />,
   });
 }
 
@@ -39,7 +39,7 @@ function answerEdits(server: ReturnType<typeof serveWeek>, pins: ReviewPin[]) {
   });
 }
 
-const list = () => screen.getByRole("list", { name: "The week's pins" });
+const list = () => screen.getByRole("list", { name: "Next week's pins" });
 const rows = () => within(list()).getAllByRole("listitem");
 const row = (index: number) => must(rows()[index]);
 const page = () => screen.getByRole("dialog", { name: /^\w{3} \w{3} \d+ · \d+ of \d+$/ });
@@ -80,7 +80,7 @@ describe("the week's list on a phone", () => {
     serveWeek(pinWeek(sevenPins().filter((p) => p.id !== "p3")));
     renderPhone();
 
-    await screen.findByRole("list", { name: "The week's pins" });
+    await screen.findByRole("list", { name: "Next week's pins" });
     expect(rows()).toHaveLength(7);
     expect(dates()).toEqual([
       "Mon Dec 28 · 8 pm",
@@ -122,7 +122,7 @@ describe("the week's list on a phone", () => {
     });
     serveWeek(pinWeek(pins));
     renderPhone();
-    await screen.findByRole("list", { name: "The week's pins" });
+    await screen.findByRole("list", { name: "Next week's pins" });
 
     const chips = (index: number) =>
       [...card(index).querySelectorAll(".pad-chips > *")].map((chip) => chip.textContent);
@@ -149,7 +149,7 @@ describe("the week's list on a phone", () => {
       return pinWeek(pins.map((p) => ({ ...p, slot_at: at.get(p.id) ?? null })));
     });
     renderPhone();
-    await screen.findByRole("list", { name: "The week's pins" });
+    await screen.findByRole("list", { name: "Next week's pins" });
     vi.useFakeTimers();
     layRowsOut();
 
@@ -196,7 +196,7 @@ describe("the week's list on a phone", () => {
     );
     const server = serveWeek(pinWeek(pins));
     renderPhone();
-    await screen.findByRole("list", { name: "The week's pins" });
+    await screen.findByRole("list", { name: "Next week's pins" });
     expect(within(row(1)).queryByTitle("Drag to another day")).toBeNull();
     expect(within(row(1)).getByTitle("Gone to Pinterest: it keeps its day")).toBeInTheDocument();
     expect(within(row(1)).queryByRole("button", { name: /^Remove/ })).toBeNull();
@@ -214,9 +214,9 @@ describe("the week's list on a phone", () => {
     const pins = sevenPins();
     const server = serveWeek(pinWeek(pins));
     answerEdits(server, pins);
-    server.on("GET", "/api/pinterest/listings", () => []);
+    server.on("GET", "/api/pinterest/weeks/{week}/listings", () => []);
     renderPhone();
-    await screen.findByRole("list", { name: "The week's pins" });
+    await screen.findByRole("list", { name: "Next week's pins" });
 
     swipeCardOpen(row(1));
     fireEvent.click(
@@ -239,7 +239,7 @@ describe("the week's list on a phone", () => {
     serveWeek(pinWeek(sevenPins()));
     renderPhone();
 
-    await screen.findByRole("list", { name: "The week's pins" });
+    await screen.findByRole("list", { name: "Next week's pins" });
     expect(screen.queryByRole("button", { name: /Approve all/ })).toBeNull();
   });
 });
@@ -318,7 +318,7 @@ describe("a pin's page on a phone", () => {
     expect(server.sent("PATCH", "/api/pinterest/pins/p1")[0]?.body).toEqual({
       status: "skipped",
     });
-    expect(screen.getByRole("list", { name: "The week's pins" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Next week's pins" })).toBeInTheDocument();
   });
 
   it("can't approve a pin whose picture failed to render", async () => {
@@ -468,7 +468,7 @@ describe("Fill on a phone", () => {
   it("fills an empty day from its own page and goes back to the list", async () => {
     const pins = sevenPins().filter((p) => p.id !== "p2");
     const server = serveWeek(pinWeek(pins));
-    server.on("GET", "/api/pinterest/listings", () => [
+    server.on("GET", "/api/pinterest/weeks/{week}/listings", () => [
       {
         name: "park-tee",
         title: "National Park Tee",

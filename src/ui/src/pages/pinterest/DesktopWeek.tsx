@@ -1,20 +1,20 @@
-// The week on a desktop (interactions, *The week on a desktop*), lifted from the prototype's
-// DesktopWeek.tsx: one fixed row per slot whose pin card drags to another slot, and the
-// selected slot in the panel with its Pin and Details tabs, or Fill for an empty slot.
+// The weeks on a desktop (interactions, *The week on a desktop*), lifted from the prototype's
+// DesktopWeek.tsx: one fixed row per slot whose pin card drags to another slot of its week, and
+// the selected slot in the panel with its Pin and Details tabs, or Fill for an empty slot.
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { type MouseEvent, useMemo, useState } from "react";
-import { Alert } from "../../components/ui/Alert";
+import { type MouseEvent, useState } from "react";
 import { LoadingLine } from "../../components/ui/EmptyState";
 import { Tabs } from "../../components/ui/Tabs";
 import { useData } from "../../shell/query";
 import { PinDetails } from "./PinDetails";
 import { PinImage } from "./PinImage";
 import { PatternLabel, PinChips, PinStatusTag, PostingNote } from "./pieces";
-import type { Pin, PinWeek, WeekSlot } from "./week";
+import type { Pin, WeekSlot } from "./week";
 import { canApprove, fillListingsQuery, longWeekday, monthDay, weekday } from "./weekPage";
-import { useWeek, type WeekActions, WeekContext } from "./weekActions";
+import { type ShownWeek, useWeek, WeekContext } from "./weekActions";
+import { WeekSection } from "./WeekSection";
 
 const stop = (fn: () => void) => (event: MouseEvent) => {
   event.stopPropagation();
@@ -240,9 +240,9 @@ export function FillPanel({
   /** False on a phone's Fill page, whose bar already names the day. */
   titled?: boolean;
 }) {
-  const { actions } = useWeek();
+  const { week, actions } = useWeek();
   const [q, setQ] = useState("");
-  const read = useData(fillListingsQuery(q.trim()));
+  const read = useData(fillListingsQuery(week.id, q.trim()));
   const day = `${longWeekday(slot.at)}, ${monthDay(slot.at)}`;
   return (
     <aside className="pp-panel" aria-label={`Fill ${day}`}>
@@ -263,7 +263,7 @@ export function FillPanel({
               <b className="block text-md">{listing.title}</b>
               <span className="pp-note">
                 {listing.shortlisted
-                  ? "On this week's shortlist"
+                  ? "On the week's shortlist"
                   : (listing.section ?? listing.name)}
               </span>
             </span>
@@ -372,92 +372,89 @@ function PinPanel({ pin }: { pin: Pin }) {
   );
 }
 
-/** The warnings above the list (interactions, *States and failures*). */
-export function WeekAlerts({ week, actions }: { week: PinWeek; actions: WeekActions }) {
-  const { failure } = actions;
-  const days = week.empty === 1 ? "1 day has" : `${week.empty} days have`;
+/** The slot first shown: the first pin to review, else the first slot not folded away. */
+function firstSlot(shown: readonly ShownWeek[]): WeekSlot | undefined {
+  const slots = shown.flatMap(({ week }) => week.slots);
+  const earlier = shown.flatMap(({ view }) => view.earlier);
   return (
-    <>
-      {week.status === "building" && (
-        <Alert tone="info" className="mb-4">
-          Preparing next week's pins…
-        </Alert>
-      )}
-      {week.timed_out && week.empty > 0 && (
-        <Alert tone="warn" className="mb-4">
-          {days} no pin. Fill them or leave them empty.
-        </Alert>
-      )}
-      {week.needs_you && (
-        <Alert tone="danger" className="mb-4">
-          <div className="pp-needs-you">
-            <p>
-              <strong>Pinterest posting needs you</strong>
-              <br />
-              {week.needs_you}
-            </p>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => void actions.retryWeek()}
-            >
-              Try again
-            </button>
-          </div>
-        </Alert>
-      )}
-      {failure && (
-        <Alert tone="danger" className="mb-4">
-          {failure}
-        </Alert>
-      )}
-    </>
+    slots.find((s) => s.pin?.status === "pending") ??
+    slots.find((s) => !earlier.includes(s)) ??
+    slots[0]
   );
 }
 
-/** The slot first shown: the first pin to review, else the first slot. */
-function firstSlot(week: PinWeek): number {
-  return (week.slots.find((s) => s.pin?.status === "pending") ?? week.slots[0])?.slot ?? 1;
-}
-
-export function DesktopWeek({ week, actions }: { week: PinWeek; actions: WeekActions }) {
-  // The selection follows its pin when the pin moves, and stays on its slot once it's gone.
-  const [sel, setSel] = useState(() => ({ slot: firstSlot(week), pin: null as string | null }));
-  const [filling, setFilling] = useState<number | null>(null);
-  const drag = useDrag(actions.move);
-  const context = useMemo(() => ({ week, actions }), [week, actions]);
-  const selected =
-    week.slots.find((s) => sel.pin !== null && s.pin?.id === sel.pin) ??
-    week.slots.find((s) => s.slot === sel.slot) ??
-    week.slots[0];
-  const select = (slot: WeekSlot) => setSel({ slot: slot.slot, pin: slot.pin?.id ?? null });
-  if (!selected) return null;
-  let panel;
-  if (selected.pin) panel = <PinPanel key={selected.pin.id} pin={selected.pin} />;
-  else if (filling === selected.slot)
-    panel = <FillPanel slot={selected} onDone={() => setFilling(null)} />;
-  else panel = <EmptyPanel slot={selected} onFill={() => setFilling(selected.slot)} />;
+/** One week's list. Its drag is its own: a pin moves within its week. */
+function DesktopWeek({
+  shown,
+  selected,
+  onSelect,
+  onFill,
+}: {
+  shown: ShownWeek;
+  selected: WeekSlot;
+  onSelect: (slot: WeekSlot) => void;
+  onFill: (slot: WeekSlot) => void;
+}) {
+  const drag = useDrag(shown.actions.move);
   return (
-    <WeekContext.Provider value={context}>
-      <WeekAlerts week={week} actions={actions} />
-      <div className="pp-split">
-        <ul className="pad-list" aria-label="The week's pins">
-          {week.slots.map((slot) => (
+    <WeekSection shown={shown}>
+      {(slots) => (
+        <ul className="pad-list" aria-label={`${shown.view.name}'s pins`}>
+          {slots.map((slot) => (
             <Slot
               key={slot.slot}
               slot={slot}
               drag={drag}
-              selected={slot.slot === selected.slot}
-              onSelect={() => select(slot)}
-              onFill={() => {
-                select(slot);
-                setFilling(slot.slot);
-              }}
+              selected={slot.at === selected.at}
+              onSelect={() => onSelect(slot)}
+              onFill={() => onFill(slot)}
             />
           ))}
         </ul>
-        {panel}
+      )}
+    </WeekSection>
+  );
+}
+
+/** The weeks' lists one under the other, and the selected slot of any of them in the panel. */
+export function DesktopWeeks({ shown }: { shown: readonly ShownWeek[] }) {
+  // The selection follows its pin when the pin moves, and stays on its slot once it's gone. A
+  // slot's time tells it from every other week's.
+  const [sel, setSel] = useState(() => ({
+    at: firstSlot(shown)?.at,
+    pin: null as string | null,
+  }));
+  const [filling, setFilling] = useState<string | null>(null);
+  const slots = shown.flatMap(({ week }) => week.slots);
+  const selected =
+    slots.find((s) => sel.pin !== null && s.pin?.id === sel.pin) ??
+    slots.find((s) => s.at === sel.at) ??
+    firstSlot(shown);
+  const select = (slot: WeekSlot) => setSel({ at: slot.at, pin: slot.pin?.id ?? null });
+  const held = shown.find(({ week }) => week.slots.some((s) => s === selected));
+  if (!selected || !held) return null;
+  let panel;
+  if (selected.pin) panel = <PinPanel key={selected.pin.id} pin={selected.pin} />;
+  else if (filling === selected.at)
+    panel = <FillPanel key={selected.at} slot={selected} onDone={() => setFilling(null)} />;
+  else panel = <EmptyPanel slot={selected} onFill={() => setFilling(selected.at)} />;
+  return (
+    <div className="pp-split">
+      <div className="pp-weeks">
+        {shown.map((one) => (
+          <DesktopWeek
+            key={one.week.id}
+            shown={one}
+            selected={selected}
+            onSelect={select}
+            onFill={(slot) => {
+              select(slot);
+              setFilling(slot.at);
+            }}
+          />
+        ))}
       </div>
-    </WeekContext.Provider>
+      <WeekContext.Provider value={held}>{panel}</WeekContext.Provider>
+    </div>
   );
 }

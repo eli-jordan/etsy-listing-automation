@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../test/helpers";
 import { renderAt } from "../../test/router";
 import type { components } from "../../api/schema";
@@ -22,6 +22,8 @@ function renderWeek() {
   });
 }
 
+afterEach(() => vi.useRealTimers());
+
 describe("PinterestPage: the desktop week", () => {
   it("heads the week with its dates, schedule and how many are approved", async () => {
     const pins = sevenPins().map((p) =>
@@ -33,7 +35,8 @@ describe("PinterestPage: the desktop week", () => {
     expect(
       await screen.findByText("Dec 28 – Jan 3 · Every day, 8 pm ET · 1 of 7 approved"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Next week" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("heading", { name: "Next week" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Pins" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("names the posting days for three a week", async () => {
@@ -238,7 +241,7 @@ describe("PinterestPage: the desktop week", () => {
   it("re-renders a pin with another mockup, its image spinning until the new one is ready", async () => {
     let week = pinWeek(sevenPins());
     const server = serveWeek(week);
-    server.on("GET", "/api/pinterest/weeks/current", () => week);
+    server.on("GET", "/api/pinterest/weeks", () => [week]);
     server.on("POST", "/api/pinterest/pins/{pin}/image", ({ body }) => {
       const changed = reviewPin({
         id: "p1",
@@ -451,7 +454,7 @@ describe("PinterestPage: the desktop week", () => {
   it("fills an empty slot with a listing found by search, shortlisted ones first", async () => {
     const pins = sevenPins().filter((p) => p.id !== "p2");
     const server = serveWeek(pinWeek(pins));
-    server.on("GET", "/api/pinterest/listings", ({ query }) =>
+    server.on("GET", "/api/pinterest/weeks/{week}/listings", ({ query }) =>
       [
         fillListing("cheers-2027", "Cheers to 2027 Shirt", true),
         fillListing("park-tee", "National Park Tee", false),
@@ -470,7 +473,7 @@ describe("PinterestPage: the desktop week", () => {
     const tuesday = await card("Tuesday Dec 29");
     fireEvent.click(within(tuesday).getByRole("button", { name: "Fill" }));
     const fill = await screen.findByRole("complementary", { name: "Fill Tuesday, Dec 29" });
-    expect(await within(fill).findByText("On this week's shortlist")).toBeInTheDocument();
+    expect(await within(fill).findByText("On the week's shortlist")).toBeInTheDocument();
     fireEvent.change(within(fill).getByLabelText("Search listings"), { target: { value: "park" } });
     await waitFor(() =>
       expect(within(fill).queryByText("Cheers to 2027 Shirt")).not.toBeInTheDocument(),
@@ -501,7 +504,7 @@ describe("PinterestPage: the desktop week", () => {
     renderWeek();
 
     expect(await screen.findByText("Preparing next week's pins…")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Next week" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Next week" })).toBeInTheDocument();
     expect(await card("Monday Dec 28")).toHaveAccessibleName("Monday Dec 28: listing-1");
   });
 
@@ -565,17 +568,18 @@ describe("PinterestPage: the desktop week", () => {
     expect(await frame("Friday Jan 1")).toHaveClass("pp-img--square");
   });
 
-  it("labels a running week This week", async () => {
+  it("heads a running week This week, with every pin on show while it is alone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(slotAt(4)) });
     serveWeek(pinWeek(sevenPins(), { status: "running" }));
     renderWeek();
 
-    expect(await screen.findByRole("tab", { name: "This week" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "This week" })).toBeInTheDocument();
+    expect(await card("Monday Dec 28")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /earlier/ })).not.toBeInTheDocument();
   });
 
   it("says when there is no pin week yet", async () => {
-    serveWeek(pinWeek([])).on("GET", "/api/pinterest/weeks/current", () =>
-      Response.json({ detail: "No pin week yet" }, { status: 404 }),
-    );
+    serveWeek(pinWeek([])).on("GET", "/api/pinterest/weeks", () => []);
     renderWeek();
 
     expect(await screen.findByRole("heading", { name: "No pin week yet" })).toBeInTheDocument();

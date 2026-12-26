@@ -33153,54 +33153,6 @@
         ]
       }
     },
-    "/api/pinterest/listings": {
-      "get": {
-        "description": "The listings Fill may use, the week's shortlist first.",
-        "operationId": "fill_listings_api_pinterest_listings_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Q",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/FillListing"
-                  },
-                  "title": "Response Fill Listings Api Pinterest Listings Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Fill Listings",
-        "tags": [
-          "pinterest"
-        ]
-      }
-    },
     "/api/pinterest/listings/{listing}/mockup": {
       "get": {
         "description": "A thumbnail of one of the listing's gallery images.",
@@ -34412,33 +34364,27 @@
         ]
       }
     },
-    "/api/pinterest/weeks/current": {
+    "/api/pinterest/weeks": {
       "get": {
-        "description": "The week ready for review, else the one building, else the one posting.",
-        "operationId": "current_week_api_pinterest_weeks_current_get",
+        "description": "Every week building, ready for review or posting, the earliest first.",
+        "operationId": "active_weeks_api_pinterest_weeks_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PinWeekView"
+                  "items": {
+                    "$ref": "#/components/schemas/PinWeekView"
+                  },
+                  "title": "Response Active Weeks Api Pinterest Weeks Get",
+                  "type": "array"
                 }
               }
             },
             "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No pin week yet"
           }
         },
-        "summary": "Current Week",
+        "summary": "Active Weeks",
         "tags": [
           "pinterest"
         ]
@@ -34556,6 +34502,74 @@
           }
         },
         "summary": "Fill",
+        "tags": [
+          "pinterest"
+        ]
+      }
+    },
+    "/api/pinterest/weeks/{week}/listings": {
+      "get": {
+        "description": "The listings Fill may use in the week, its shortlist first.",
+        "operationId": "fill_listings_api_pinterest_weeks__week__listings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FillListing"
+                  },
+                  "title": "Response Fill Listings Api Pinterest Weeks  Week  Listings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such pin week"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fill Listings",
         "tags": [
           "pinterest"
         ]

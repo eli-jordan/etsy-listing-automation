@@ -107,9 +107,10 @@ def _ready(client: TestClient) -> None:
 
 
 def _week(client: TestClient) -> dict[str, Any]:
-    response = client.get("/api/pinterest/weeks/current")
+    """The last active week: the one the fixture built."""
+    response = client.get("/api/pinterest/weeks")
     assert response.status_code == 200, response.text
-    week: dict[str, Any] = response.json()
+    week: dict[str, Any] = response.json()[-1]
     return week
 
 
@@ -124,16 +125,21 @@ def _slot_pins(week: dict[str, Any]) -> list[str | None]:
 # The week
 
 
-def test_the_current_week_is_the_ready_one_over_a_running_one(
+def test_the_running_week_is_listed_before_next_week_s_and_a_done_one_isn_t(
     workspace: Workspace, client: TestClient
 ) -> None:
+    store = PinterestStore(workspace)
     running = PinWeek(id=date(2026, 12, 21), status="running", created_at=PREPARE)
-    PinterestStore(workspace).put_week(running)
+    store.put_week(running)
+    store.put_week(PinWeek(id=date(2026, 12, 14), status="done", created_at=PREPARE))
+    building = [(w["id"], w["status"]) for w in client.get("/api/pinterest/weeks").json()]
+    assert building == [("2026-12-21", "running"), (WEEK.isoformat(), "building")]
     pin = _add(client, 1)
     _ready(client)
 
-    week = _week(client)
+    first_week, week = client.get("/api/pinterest/weeks").json()
 
+    assert (first_week["id"], first_week["status"]) == ("2026-12-21", "running")
     assert (week["id"], week["status"]) == (WEEK.isoformat(), "ready")
     assert len(week["slots"]) == 7
     first = week["slots"][0]
@@ -182,10 +188,10 @@ def test_a_video_pin_serves_its_mp4_and_its_cover(workspace: Workspace, client: 
     assert client.get(f"/api/pinterest/pins/{second['id']}/cover").status_code == 404
 
 
-def test_no_week_yet_is_a_404(workspace: Workspace, client: TestClient) -> None:
+def test_no_week_yet_is_an_empty_list(workspace: Workspace, client: TestClient) -> None:
     PinterestStore(workspace).delete_week(WEEK)
 
-    assert client.get("/api/pinterest/weeks/current").status_code == 404
+    assert client.get("/api/pinterest/weeks").json() == []
 
 
 # Approve, skip, undo, remove
@@ -439,14 +445,28 @@ def test_fill_isn_t_kept_from_a_variant_by_another_listing_s_pin_with_the_same_i
 def test_the_eligible_listings_put_the_shortlist_first(
     workspace: Workspace, client: TestClient
 ) -> None:
-    listings = client.get("/api/pinterest/listings").json()
+    path = f"/api/pinterest/weeks/{WEEK.isoformat()}/listings"
+    listings = client.get(path).json()
 
     names = [listing["name"] for listing in listings]
     assert set(names) == {FIXTURE_LISTING, PARK_TEE}
     assert listings[0]["shortlisted"] is True
     assert listings[0]["reasons"]["seasonal"][0]["id"] == "new-years-eve"
-    found = client.get("/api/pinterest/listings", params={"q": "park"}).json()
+    found = client.get(path, params={"q": "park"}).json()
     assert [listing["name"] for listing in found] == [PARK_TEE]
+
+
+def test_each_week_s_eligible_listings_follow_its_own_shortlist(
+    workspace: Workspace, client: TestClient
+) -> None:
+    running = PinWeek(id=date(2026, 12, 21), status="running", created_at=PREPARE)
+    PinterestStore(workspace).put_week(running)
+
+    listings = client.get("/api/pinterest/weeks/2026-12-21/listings").json()
+
+    assert {listing["name"] for listing in listings} == {FIXTURE_LISTING, PARK_TEE}
+    assert not any(listing["shortlisted"] for listing in listings)
+    assert client.get("/api/pinterest/weeks/2026-12-14/listings").status_code == 404
 
 
 def test_shared_images_are_never_offered_as_mockups(

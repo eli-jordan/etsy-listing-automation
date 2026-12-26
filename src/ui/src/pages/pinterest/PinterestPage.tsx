@@ -1,7 +1,5 @@
-// The Pinterest page (interactions, *Page head and tabs*): the week under review, then This
-// Year and Settings (plan, PR 8), and Pin stats (plan, PR 13). A phone shows the week as
-// a list with each pin's page over it (plan, PR 7).
-import type { ReactNode } from "react";
+// The Pinterest page (interactions, *Page head and tabs*): the weeks under way, then This Year,
+// Pin stats and Settings. A phone shows the weeks as lists with each pin's page over them.
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
 import { ErrorText } from "../../components/ui/ErrorText";
@@ -9,14 +7,13 @@ import { PageHead } from "../../components/ui/PageHead";
 import { Tabs } from "../../components/ui/Tabs";
 import { useIsPhone } from "../../phone/usePhone";
 import { loadFailure, useData } from "../../shell/query";
-import { DesktopWeek } from "./DesktopWeek";
-import { PhoneWeek } from "./PhoneWeek";
+import { DesktopWeeks } from "./DesktopWeek";
+import { PhoneWeeks } from "./PhoneWeek";
 import { PinStatsTab } from "./PinStats";
 import { SettingsTab } from "./Settings";
 import { YearTab } from "./Year";
-import { type PinWeek, weekQuery } from "./week";
-import { weekMeta, weekTabLabel } from "./weekPage";
-import { useWeekActions } from "./weekActions";
+import { type PinWeek, weeksQuery } from "./week";
+import { useShownWeeks } from "./weekActions";
 import "./pinterest.css";
 
 export type PinterestTab = "week" | "year" | "stats" | "settings";
@@ -28,7 +25,7 @@ const ADDRESS: Record<PinterestTab, string> = {
   settings: "/pinterest/settings",
 };
 
-function PinterestTabs({ value, week }: { value: PinterestTab; week: PinWeek | null | undefined }) {
+function PinterestTabs({ value }: { value: PinterestTab }) {
   const navigate = useNavigate();
   return (
     <Tabs<PinterestTab>
@@ -37,7 +34,7 @@ function PinterestTabs({ value, week }: { value: PinterestTab; week: PinWeek | n
       value={value}
       onChange={(tab) => navigate(ADDRESS[tab], { replace: true })}
       tabs={[
-        { id: "week", label: weekTabLabel(week) },
+        { id: "week", label: "Pins" },
         { id: "year", label: "This Year" },
         { id: "stats", label: "Pin stats" },
         { id: "settings", label: "Settings" },
@@ -46,48 +43,20 @@ function PinterestTabs({ value, week }: { value: PinterestTab; week: PinWeek | n
   );
 }
 
-function WeekHead({
-  week,
-  tab,
-  actions,
-}: {
-  week: PinWeek | null | undefined;
-  tab: PinterestTab;
-  actions?: ReactNode;
-}) {
-  return (
-    <div className="pp-sticky-head">
-      <PageHead
-        title="Pinterest"
-        meta={week && tab === "week" ? weekMeta(week) : undefined}
-        actions={actions}
-      />
-      <PinterestTabs value={tab} week={week} />
-    </div>
-  );
-}
-
-/** The week's head and its list, phone or desktop; pins are approved one at a time. */
-function WeekView({ week }: { week: PinWeek }) {
-  const actions = useWeekActions(week);
+/** Every week under way, the earliest first: this week's last pins stay on show over next
+ * week's. Pins are approved one at a time. */
+function Weeks({ weeks }: { weeks: PinWeek[] }) {
+  const shown = useShownWeeks(weeks);
   const isPhone = useIsPhone();
-  const { id, slot } = useParams();
-  if (isPhone)
-    return (
-      <>
-        <WeekHead week={week} tab="week" />
-        <PhoneWeek week={week} actions={actions} pin={id} fill={slot} />
-      </>
-    );
-  return (
-    <>
-      <WeekHead week={week} tab="week" />
-      <DesktopWeek week={week} actions={actions} />
-    </>
-  );
+  const { id, week, slot } = useParams();
+  if (!isPhone) return <DesktopWeeks shown={shown} />;
+  const fill = week === undefined ? undefined : { week, slot: Number(slot) };
+  return <PhoneWeeks shown={shown} pin={id} fill={fill} />;
 }
 
-function WeekBody({ read }: { read: ReturnType<typeof useData<PinWeek | null>> }) {
+function PinsTab() {
+  const read = useData(weeksQuery);
+  if (read.data && read.data.length > 0) return <Weeks weeks={read.data} />;
   if (read.isPending) return <LoadingLine>Loading the pin week…</LoadingLine>;
   const failed = loadFailure(read);
   if (failed) return <ErrorText>{failed}</ErrorText>;
@@ -103,21 +72,17 @@ const TAB_AT = Object.fromEntries(
 );
 
 /** The tab is the address: `/pinterest`, `/pinterest/year`, `/pinterest/stats`,
- * `/pinterest/settings`; on a phone the week also has `/pinterest/pin/<id>` and
- * `/pinterest/fill/<slot>` (interactions, *Where it sits*). */
+ * `/pinterest/settings`; on a phone the weeks also have `/pinterest/pin/<id>` and
+ * `/pinterest/fill/<week>/<slot>` (interactions, *Where it sits*). */
 export function PinterestPage() {
   const tab = TAB_AT[useLocation().pathname.replace(/\/$/, "")] ?? "week";
-  const read = useData(weekQuery);
-  if (tab === "week" && read.data)
-    return (
-      <div className="pp-page">
-        <WeekView week={read.data} />
-      </div>
-    );
   return (
     <div className="pp-page">
-      <WeekHead week={read.data} tab={tab} />
-      {tab === "week" && <WeekBody read={read} />}
+      <div className="pp-sticky-head">
+        <PageHead title="Pinterest" />
+        <PinterestTabs value={tab} />
+      </div>
+      {tab === "week" && <PinsTab />}
       {tab === "year" && <YearTab />}
       {tab === "stats" && <PinStatsTab />}
       {tab === "settings" && <SettingsTab />}

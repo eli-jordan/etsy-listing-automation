@@ -33,6 +33,9 @@ build through the simulator with `--static`). Pins, listings and dates in it are
 **The prototype's README describes rounds 1–4.** Rounds 5 and 6 removed things it still
 mentions. Where they differ, this document wins:
 
+- No **Next week** / **This week** tab, which showed one week at a time: the tab is **Pins** and
+  shows every week under way (*The weeks on the page*, below; changed 2026-12-26). The
+  screenshots predate it.
 - No **Remake batch…** button or sheet (removed; may come back later, not in this feature).
 - No **AI scene style** or **Leave out** sections in Settings.
 - No **Boards and holidays** settings screen: boards are matched per pin (*Board*, below), and
@@ -74,22 +77,36 @@ mentions. Where they differ, this document wins:
   "Next week's pins are ready · 7 to review", opening `/pinterest` (`DashboardCard.tsx`).
 - **Routes:** `/pinterest` (the week), `/pinterest/year`, `/pinterest/stats`,
   `/pinterest/settings`; on a phone `/pinterest/pin/<id>` (a pin's page) and
-  `/pinterest/fill/<slot>`.
+  `/pinterest/fill/<week>/<slot>`.
 
 ## Page head and tabs
 
-The app's `PageHead` with the title **Pinterest** and a meta line for the week:
-"Dec 28 – Jan 3 · Every day, 8 pm ET · 0 of 7 approved" (the days part follows the schedule:
-"Mon, Wed, Fri" for 3 a week). There is no Approve all: Pinterest's developer guidelines say the
+The app's `PageHead` with the title **Pinterest**. There is no Approve all: Pinterest's developer guidelines say the
 seller must choose each pin to be published, so pins are approved one at a time.
 
-Tabs (the app's `Tabs`), on both layouts: **Next week** (or **This week**, below), **This
-Year**, **Pin stats**, **Settings**.
+Tabs (the app's `Tabs`), on both layouts: **Pins**, **This Year**, **Pin stats**, **Settings**.
 
-**Next week or This week.** The first tab shows the pin week that is `ready` (labelled **Next
-week**) when there is one; otherwise the running week (labelled **This week**), with each pin's
-status. While the agent is still building, the tab says **Next week** and shows "Preparing next
-week's pins…" with the pins added so far.
+## The weeks on the page
+
+**Pins** shows every pin week that is building, ready or running, the earliest first, each under
+its own heading. Next week's is built on Saturday while this week's last pins still post, so for
+the weekend there are two; the rest of the time there is one.
+
+- **The heading** is the week's name and a meta line: "Next week · Dec 28 – Jan 3 · Every day,
+  8 pm ET · 0 of 7 approved" (the days part follows the schedule: "Mon, Wed, Fri" for 3 a week).
+  A week building or ready is **Next week**, a running one **This week**. A running week whose
+  last upload is still being checked once the next one runs is **Last week**.
+- **A week with a later one under it** says how many pins are left instead ("Dec 21 – Dec 27 ·
+  2 still to post") and folds the days it is done with behind **5 earlier pins**, so today's and
+  tomorrow's pins lead straight on to the ones to review. A past pin whose upload is still being
+  checked isn't folded. The only week on the page folds nothing.
+- **Each week keeps its own** warnings, drags, day chips, pin count and paging: a pin moves only
+  within its week.
+- While the agent is still building, the week shows "Preparing next week's pins…" with the pins
+  added so far.
+
+One page beat a tab per week: a fifth tab doesn't fit a phone, and a pin that didn't post could
+wait unseen on the tab that isn't open.
 
 ## The week on a desktop
 
@@ -103,7 +120,7 @@ board is one the agent proposed. **Skip** and **Approve** on the right while it 
 afterwards the status. A slot with no pin shows "No pin" and **Fill**.
 
 **Selecting.** Clicking a card selects it (orange outline) and shows it in the panel. The first
-pin to review is selected on load.
+pin to review, in whichever week, is selected on load.
 
 **Drag to another day.** A card's ⋮⋮ handle drags it. While it is over another slot, that
 slot's card slides out to the right and fades (`is-leaving`) to show where it goes; leaving the
@@ -183,7 +200,7 @@ weekday and date, a thumbnail, the title and the desktop row's chips.
 - **Reorder:** drag a row by its ⋮⋮ handle to another position; the pins take the slots in
   order. Uploading, scheduled and posted pins are locked.
 - **Swipe left** on a row reveals **Remove**; tapping it empties the slot ("No pin · Tap to
-  fill"). Tapping an empty slot opens Fill (`/pinterest/fill/<slot>`).
+  fill"). Tapping an empty slot opens Fill (`/pinterest/fill/<week>/<slot>`).
 - **Tap a row** to open the pin's page.
 
 **The pin page** (`/pinterest/pin/<id>`), full screen (`PinnedScreen`):
@@ -261,7 +278,7 @@ Three sections, saved as they change:
 | Upload in progress | Status "Uploading"; the pin is locked |
 | Failed | Status "Didn't post", the reason under it, **Try again** (back to Approved) |
 | Dropped | Status "Missed", greyed: its time passed before it was approved or uploaded |
-| Posting needs you | A banner on the week: the agent's reason ("Chrome isn't signed in to Pinterest") and **Try again** |
+| Posting needs you | A banner on its week: the agent's reason ("Chrome isn't signed in to Pinterest") and **Try again** |
 
 ## Accessibility
 

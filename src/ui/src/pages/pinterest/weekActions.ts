@@ -1,6 +1,7 @@
-// The pin week's writes, which answer with the changed pin or the whole week, and the week on show.
+// A pin week's writes, which answer with the changed pin or the whole week, and the weeks on show.
 import { createContext, useContext, useState } from "react";
 import { client, dataOf } from "../../api/client";
+import { useNow } from "../../hooks/useNow";
 import { queryClient, showAnswer } from "../../shell/query";
 import {
   type ImageChange,
@@ -8,8 +9,9 @@ import {
   type PinChanges,
   type PinWeek,
   type RemakeRequest,
-  weekQuery,
+  weeksQuery,
 } from "./week";
+import { type WeekView, weekView } from "./weekPage";
 
 /** `week` with `pin` where its `slot_at` puts it now (nowhere once removed). */
 export function withPin(week: PinWeek, pin: Pin): PinWeek {
@@ -35,21 +37,23 @@ export function reordered(week: PinWeek, from: number, to: number): PinWeek {
   return { ...week, slots };
 }
 
-const showWeek = (week: PinWeek) => showAnswer(weekQuery.queryKey, week);
-const showPin = (pin: Pin) =>
-  showAnswer<PinWeek | null>(weekQuery.queryKey, (week) => (week ? withPin(week, pin) : null));
+const changeWeek = (id: string, change: (week: PinWeek) => PinWeek) =>
+  showAnswer<PinWeek[]>(weeksQuery.queryKey, (weeks) =>
+    (weeks ?? []).map((week) => (week.id === id ? change(week) : week)),
+  );
+const showWeek = (week: PinWeek) => changeWeek(week.id, () => week);
+const showPin = (pin: Pin) => changeWeek(pin.week_id, (week) => withPin(week, pin));
 
-/** The review's writes. Each shows the server's answer at once; a refusal shows as `failure`
- * and the week is read again. */
-export function useWeekActions(week: PinWeek) {
-  const [failure, setFailure] = useState("");
+/** One week's writes. Each shows the server's answer at once; a refusal shows as `failure` and
+ * the weeks are read again. */
+function weekActions(week: PinWeek, failure: string, setFailure: (failure: string) => void) {
   const run = async <T>(call: () => Promise<T>, show: (answer: T) => void) => {
     setFailure("");
     try {
       show(await call());
     } catch (error) {
       setFailure(error instanceof Error ? error.message : String(error));
-      void queryClient.invalidateQueries({ queryKey: weekQuery.queryKey });
+      void queryClient.invalidateQueries({ queryKey: weeksQuery.queryKey });
     }
   };
   const path = (pin: string) => ({ params: { path: { pin } } });
@@ -115,10 +119,30 @@ export function useWeekActions(week: PinWeek) {
   };
 }
 
-export type WeekActions = ReturnType<typeof useWeekActions>;
+export type WeekActions = ReturnType<typeof weekActions>;
 
-/** The week on show and its writes, for every piece under the page. */
-export const WeekContext = createContext<{ week: PinWeek; actions: WeekActions } | null>(null);
+/** A week on the page: how it is headed and folded, and its writes. */
+export interface ShownWeek {
+  week: PinWeek;
+  view: WeekView;
+  actions: WeekActions;
+}
+
+/** The page's weeks, the earliest first; a refusal shows on the week it was for. */
+export function useShownWeeks(weeks: readonly PinWeek[]): ShownWeek[] {
+  const now = useNow();
+  const [failed, setFailed] = useState({ week: "", failure: "" });
+  return weeks.map((week, i) => ({
+    week,
+    view: weekView(week, weeks[i + 1], now),
+    actions: weekActions(week, failed.week === week.id ? failed.failure : "", (failure) =>
+      setFailed({ week: week.id, failure }),
+    ),
+  }));
+}
+
+/** The week a piece belongs to and its writes, for every piece under the page. */
+export const WeekContext = createContext<ShownWeek | null>(null);
 
 export function useWeek() {
   const found = useContext(WeekContext);

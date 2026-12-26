@@ -25,7 +25,6 @@ from etsy_listings.core.application.pinterest.weeks import (
     PinMissingError,
     Renders,
     candidates,
-    coming_week,
     design_ref,
     existing_week,
     gallery,
@@ -57,10 +56,8 @@ from etsy_listings.core.workspace.workspace import Workspace
 EDITABLE: Final[frozenset[PinStatus]] = frozenset({"pending", "approved", "skipped"})
 """A pin the seller can still change: its wording, board, image and day. One uploading,
 scheduled or posted has gone to Pinterest; a missed or removed one has no time left."""
-_CURRENT: Final[tuple[WeekStatus, ...]] = ("ready", "building", "running")
-"""Which week the page opens on. The technical design says ready, else running; building
-comes before running so Saturday's "Preparing next week's pins…" shows while this week's
-pins post (interactions, *States and failures*)."""
+_ACTIVE: Final[frozenset[WeekStatus]] = frozenset({"building", "ready", "running"})
+"""The weeks the page shows: next week's is built while this week's last pins still post."""
 _PLAIN: Final = (("Black", "#000000"), ("White", "#ffffff"), ("Cream", "#f3ead8"))
 """Artwork alone's swatches after the listing's own shirt colours (interactions, *Pin
 details*)."""
@@ -131,23 +128,13 @@ class PinRefusedError(RefusedError):
     pass
 
 
-class NoPinWeekError(MissingError):
-    def __init__(self) -> None:
-        super().__init__("No pin week yet: the app builds one at its prepare time")
-
-
 # ---------------------------------------------------------------------------
 # Reading
 
 
-def current_week(workspace: Workspace) -> PinWeek:
-    """The newest week in the first status of :data:`_CURRENT` that has one."""
-    weeks = PinterestStore(workspace).weeks()
-    for status in _CURRENT:
-        found = next((week for week in weeks if week.status == status), None)
-        if found is not None:
-            return found
-    raise NoPinWeekError
+def active_weeks(workspace: Workspace) -> list[PinWeek]:
+    """Every week with pins to review or still to post, the earliest first."""
+    return [week for week in reversed(PinterestStore(workspace).weeks()) if week.status in _ACTIVE]
 
 
 def read_week(workspace: Workspace, week_id: date) -> PinWeek:
@@ -213,13 +200,13 @@ def _swatches(workspace: Workspace, listing: Listing) -> tuple[Swatch, ...]:
     return (*own, *plain)
 
 
-def fill_listings(workspace: Workspace, query: str, *, now: datetime) -> list[FillListing]:
-    """The listings a fill may use: every eligible one, the week's shortlist first in its
-    order, then the rest by title; ``query`` narrows them by name or title."""
-    week = _week_or_none(workspace)
-    week_id = coming_week(now) if week is None else week.id
+def fill_listings(
+    workspace: Workspace, week_id: date, query: str, *, now: datetime
+) -> list[FillListing]:
+    """The listings a fill of the week may use: every eligible one, the week's shortlist first
+    in its order, then the rest by title; ``query`` narrows them by name or title."""
+    week = existing_week(PinterestStore(workspace), week_id)
     found = {c.listing.name: c.listing for c in _eligible(workspace, week_id, now)}
-    entries = [] if week is None else week.shortlist.entries
     # Each shortlisted listing leaves `found`, so what remains is the rest.
     listed = [
         FillListing(
@@ -229,7 +216,7 @@ def fill_listings(workspace: Workspace, query: str, *, now: datetime) -> list[Fi
             shortlisted=True,
             reasons=e.reasons,
         )
-        for e in entries
+        for e in week.shortlist.entries
         if found.pop(e.listing_name, None) is not None
     ]
     listed += [
@@ -238,13 +225,6 @@ def fill_listings(workspace: Workspace, query: str, *, now: datetime) -> list[Fi
     ]
     words = query.strip().lower()
     return [x for x in listed if words in x.name.lower() or words in x.title.lower()]
-
-
-def _week_or_none(workspace: Workspace) -> PinWeek | None:
-    try:
-        return current_week(workspace)
-    except NoPinWeekError:
-        return None
 
 
 _NONE = ShortlistReasons()

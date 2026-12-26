@@ -214,8 +214,8 @@ On the existing iPhone push (Admin → Notifications gets a **Pinterest** switch
 - **Phone** (direction B): the week as a list like the listing editor's images list, and a
   full-screen pin page that swipes between pins. Swiping only moves between pins; Approve and
   Skip are buttons.
-- The page is **Pinterest** in the sidebar, and under **More** on a phone, with four tabs: the
-  week (**Next week** while a batch waits for review, **This week** once it is running), **This
+- The page is **Pinterest** in the sidebar, and under **More** on a phone, with four tabs: **Pins** (every
+  week under way: this week's pins still to post, over next week's once it is built), **This
   Year**, **Pin stats**, **Settings**.
 
 ## Out of scope
