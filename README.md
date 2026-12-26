@@ -229,6 +229,15 @@ The Python coverage job explicitly excludes browser and e2e tests. A separate br
 and manual runs, in parallel with the other gates. The [e2e workflow](.github/workflows/e2e.yml)
 uses real services and runs only on `main` or manually.
 
+### The public website
+
+[pages.yml](.github/workflows/pages.yml) publishes the product site on each push
+to `main` that changes `site/`. To preview it at <http://localhost:8080>:
+
+```bash
+uv run python site/build_site.py && uv run python -m http.server 8080 -d site/dist
+```
+
 ### Tests
 
 Branch coverage must stay at or above **85%**. It isn't on by default, so

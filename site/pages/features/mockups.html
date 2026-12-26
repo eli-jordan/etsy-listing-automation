@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="Mockups, Naturally Inked Workbench"
+      description="Naturally Inked Workbench prints designs onto the seller's mockup photos. It bends the artwork with the cloth, lets the shadows through and renders every shirt colour from the same setup."
+      path="features/mockups.html"
+      colour="#2f55f0"
+    }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main" style="--spot: #2f55f0; --spot-on: #ffffff">
+      <div class="f-hero ground" style="--ground: #2f55f0; --on: #ffffff">
+        {{feature-header}}
+        <div class="wrap main">
+          <div class="f-copy">
+            <p class="f-name">Mockups</p>
+            <h1 class="reg">Artwork that follows the folds.</h1>
+            <p class="lead">
+              Naturally Inked Workbench prints designs onto the seller's mockup photos. It bends the
+              artwork with the cloth, lets the shadows through and renders every shirt colour from
+              the same setup.
+            </p>
+          </div>
+          <div class="f-tee">
+            {{feature-tee feature="mockups" shirt="#2f55f0" design="waves" print="print"}}
+          </div>
+        </div>
+      </div>
+      {{edge id="e6" above="#2f55f0" below="#f6f5ff"}}
+      <div class="wrap demo" style="--shirt: #ffb3c7">
+        <div class="win">
+          <div class="split middle">
+            <div>
+              <svg class="tee" viewBox="0 0 400 440" aria-hidden="true">
+                {{tee-drawing design="sunset" print="print over"}}
+              </svg>
+            </div>
+            <div class="stack">
+              <b class="big">flat-lay-01</b>
+              <p>
+                Pick a shirt colour. The ink goes over the cloth, so the same file prints
+                differently on each one.
+              </p>
+              <div class="swatches">
+                <button
+                  type="button"
+                  aria-label="Ivory"
+                  aria-pressed="false"
+                  style="--c: #fff6e0"
+                ></button
+                ><button
+                  type="button"
+                  aria-label="Blossom"
+                  aria-pressed="true"
+                  style="--c: #ffb3c7"
+                ></button
+                ><button
+                  type="button"
+                  aria-label="Seafoam"
+                  aria-pressed="false"
+                  style="--c: #8fd9c0"
+                ></button
+                ><button
+                  type="button"
+                  aria-label="Mustard"
+                  aria-pressed="false"
+                  style="--c: #ffc93f"
+                ></button
+                ><button
+                  type="button"
+                  aria-label="Sky"
+                  aria-pressed="false"
+                  style="--c: #9ccbff"
+                ></button
+                ><button
+                  type="button"
+                  aria-label="Coral"
+                  aria-pressed="false"
+                  style="--c: #ff9d8f"
+                ></button>
+              </div>
+              <p>Showing <strong data-colour aria-live="polite">Blossom</strong></p>
+            </div>
+          </div>
+        </div>
+        <p class="fine">Drawn for this page. The names, numbers and designs are invented.</p>
+      </div>
+      <div class="wrap f-body">
+        <section class="use">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>Add the photos</h3>
+              <p>One photo, or the same shot in every shirt colour.</p>
+            </li>
+            <li>
+              <h3>Mark the print area</h3>
+              <p>
+                Drag four corners onto the shirt. The preview uses the same code that makes the
+                final picture.
+              </p>
+            </li>
+            <li>
+              <h3>Use it on any listing</h3>
+              <p>Pick the template and the colours, and the pictures appear in the gallery.</p>
+            </li>
+            <li>
+              <h3>Nudge it where needed</h3>
+              <p>
+                A single listing can move, scale or tilt its artwork, within limits the seller sets.
+              </p>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>Worth knowing</h2>
+          <div class="points">
+            <div>
+              <h3>Two ways to render</h3>
+              <p>
+                A quick warp suits flat shots. For draped cloth, a vision model studies the photo
+                once on the studio's own graphics card, and later renders reuse what it found.
+              </p>
+            </div>
+            <div>
+              <h3>Several shirts in one picture</h3>
+              <p>
+                A colour chart or a group shot can hold many shirts, each with its own print area.
+              </p>
+            </div>
+            <div>
+              <h3>Labels for finding things</h3>
+              <p>Tag templates by shot, model or mood, and search by them.</p>
+            </div>
+            <div>
+              <h3>Photos and video together</h3>
+              <p>
+                The gallery takes finished images and short video clips beside the rendered mockups,
+                in any order.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section class="why">
+          <h2>Why it helps</h2>
+          <div>
+            <p class="lead">
+              The photo is what a shopper sees first. A design pasted flat on a wrinkled shirt looks
+              fake even at thumbnail size.
+            </p>
+            <p>
+              Rendering happens on the studio's computer, so trying one more colour costs a moment
+              and no money.
+            </p>
+          </div>
+        </section>
+        <nav class="nexts" aria-label="More features">
+          <a href="review-and-deploy.html"
+            >{{tee shirt="#8fd9c0" design="arrow" print="print over"}}<span>Review and deploy</span></a
+          ><a href="image-editor.html"
+            ><span>Image editor</span
+            >{{tee shirt="#ffc929" design="layers" print="print over"}}</a>
+        </nav>
+      </div>
+    </main>
+    {{footer}}
+  </body>
+</html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="Review and deploy, Naturally Inked Workbench"
+      description="Naturally Inked Workbench compares what's on the computer with what's on Printify and Etsy, then shows the difference side by side. Pressing Deploy does what was on the screen and nothing else."
+      path="features/review-and-deploy.html"
+      colour="#8fd9c0"
+    }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main" style="--spot: #8fd9c0; --spot-on: #1b1856">
+      <div class="f-hero ground" style="--ground: #8fd9c0; --on: #1b1856">
+        {{feature-header}}
+        <div class="wrap main">
+          <div class="f-copy">
+            <p class="f-name">Review and deploy</p>
+            <h1 class="reg">See every change before it goes out.</h1>
+            <p class="lead">
+              Naturally Inked Workbench compares what's on the computer with what's on Printify and
+              Etsy, then shows the difference side by side. Pressing Deploy does what was on the
+              screen and nothing else.
+            </p>
+          </div>
+          <div class="f-tee">
+            {{feature-tee feature="review-and-deploy" shirt="#8fd9c0" design="arrow" print="print over"}}
+          </div>
+        </div>
+      </div>
+      {{edge id="e5" above="#8fd9c0" below="#f6f5ff"}}
+      <div class="wrap demo" style="">
+        <div class="win">
+          <div class="win-head">
+            <b>sunset-swim</b><span class="fine">3 changes to deploy</span>
+          </div>
+          <div class="split">
+            <div class="pane">
+              <h3>On the shop now</h3>
+              <div class="small-tee">
+                {{tee shirt="#fbfaff" design="sunset" print="print over"}}
+              </div>
+              <p>Sunset shirt</p>
+              <p class="fine">2 photos, $24.00</p>
+            </div>
+            <div class="pane after">
+              <h3>After deploy</h3>
+              <div class="small-tee">
+                {{tee shirt="#ffb3c7" design="sunset" print="print over"}}
+              </div>
+              <p>Retro sunset swim shirt</p>
+              <p class="fine">5 photos, $26.00</p>
+            </div>
+          </div>
+          <div class="win-head foot-row">
+            <span
+              ><span class="st">Printify: nothing to do</span>
+              <span class="st ok">Etsy: title, price, photos</span></span
+            ><button class="act" data-done="Deployed" type="button">Deploy changes</button>
+          </div>
+        </div>
+        <p class="fine">Drawn for this page. The names, numbers and designs are invented.</p>
+      </div>
+      <div class="wrap f-body">
+        <section class="use">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>Plan</h3>
+              <p>Workbench reads the live product and listing and works out what would change.</p>
+            </li>
+            <li>
+              <h3>Review</h3>
+              <p>Before and after, side by side, with the title, tags, prices and photos.</p>
+            </li>
+            <li>
+              <h3>Deploy</h3>
+              <p>
+                The steps run in order, with progress on screen. Close the page and they carry on.
+              </p>
+            </li>
+            <li>
+              <h3>Look at the draft</h3>
+              <p>A first deploy makes a draft on Etsy. Publishing it is a separate choice.</p>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>Worth knowing</h2>
+          <div class="points">
+            <div>
+              <h3>It runs what was reviewed</h3>
+              <p>
+                If something changed between the review and the button, Workbench stops and asks for
+                a new look.
+              </p>
+            </div>
+            <div>
+              <h3>It notices edits made elsewhere</h3>
+              <p>Change a title on Etsy by hand and the next plan points it out.</p>
+            </div>
+            <div>
+              <h3>It picks up where it stopped</h3>
+              <p>
+                If step three fails, steps one and two stay done. Planning again continues from
+                there.
+              </p>
+            </div>
+            <div>
+              <h3>It won't sell at a loss by accident</h3>
+              <p>A price below the production cost holds the deploy back.</p>
+            </div>
+          </div>
+        </section>
+        <section class="why">
+          <h2>Why it helps</h2>
+          <div>
+            <p class="lead">
+              Publishing by hand means two websites, a lot of tabs and a hope that both agree. Here
+              one screen says what's about to happen.
+            </p>
+            <p>
+              Deploy the same listing twice and the second run changes nothing, because nothing is
+              different.
+            </p>
+          </div>
+        </section>
+        <nav class="nexts" aria-label="More features">
+          <a href="listing-creation.html"
+            >{{tee shirt="#ffb3c7" design="picture" print="print over"}}<span>Listing creation</span></a
+          ><a href="mockups.html"
+            ><span>Mockups</span
+            >{{tee shirt="#2f55f0" design="waves" print="print"}}</a>
+        </nav>
+      </div>
+    </main>
+    {{footer}}
+  </body>
+</html>

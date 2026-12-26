@@ -1,7 +1,8 @@
 # Publishes the product website in site/ to GitHub Pages:
 # https://eli-jordan.github.io/naturally-inked-workbench/
 #
-# The site is plain HTML, CSS and JavaScript with no build step, so the folder is uploaded as it is.
+# site/build_site.py puts the pages together from site/pages/ and site/parts/, and copies
+# site/assets/ as it is.
 name: Pages
 
 on:
@@ -32,11 +33,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: build
+        run: python3 site/build_site.py
+
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: site/dist
 
       - name: deploy
         id: deployment

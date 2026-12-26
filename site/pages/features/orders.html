@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="Orders, Naturally Inked Workbench"
+      description="Every paid order sits in one list, made to order or not, grouped by who has to act. Each shows its stage, its next step and whether it will ship on time."
+      path="features/orders.html"
+      colour="#23573f"
+    }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main" style="--spot: #23573f; --spot-on: #ffffff">
+      <div class="f-hero ground" style="--ground: #23573f; --on: #ffffff">
+        {{feature-header}}
+        <div class="wrap main">
+          <div class="f-copy">
+            <p class="f-name">Orders</p>
+            <h1 class="reg">Every order, and what it needs next.</h1>
+            <p class="lead">
+              Every paid order sits in one list, made to order or not, grouped by who has to act.
+              Each shows its stage, its next step and whether it will ship on time.
+            </p>
+          </div>
+          <div class="f-tee">
+            {{feature-tee feature="orders" shirt="#23573f" design="parcel" print="print"}}
+          </div>
+        </div>
+      </div>
+      {{edge id="e12" above="#23573f" below="#f6f5ff"}}
+      <div class="wrap demo" style="">
+        <div class="win">
+          <div class="win-head">
+            <b>Biscuit tee, moss, L</b><span class="st">A gift from Sam to Alex</span>
+          </div>
+          <ol class="chain">
+            <li class="done" data-say="Check the buyer's photo.">Photo</li>
+            <li class="done" data-say="Pick a design for the proof.">Proof</li>
+            <li class="done" data-say="Nothing yet. Waiting for the buyer's reply.">Approval</li>
+            <li class="now" data-say="Approve the order in Printify.">Printing</li>
+            <li class="" data-say="Approve the shipped note with the tracking link.">Shipped</li>
+            <li class="" data-say="Check in with the buyer.">Delivered</li>
+            <li class="" data-say="Ask for a review.">Review</li>
+          </ol>
+          <div class="split gap">
+            <div class="pane stack-s">
+              <h3>Next</h3>
+              <p data-next aria-live="polite">Approve the order in Printify.</p>
+              <button type="button" class="act" data-walk>Move it along</button>
+            </div>
+            <div class="pane stack-s">
+              <h3>Ship by</h3>
+              <p>Etsy asks for Thursday. Printify expects Tuesday.</p>
+              <span class="st ok">2 days early</span>
+            </div>
+          </div>
+        </div>
+        <p class="fine">Drawn for this page. The names, numbers and designs are invented.</p>
+      </div>
+      <div class="wrap f-body">
+        <section class="use">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>Open Needs you</h3>
+              <p>
+                Orders waiting on the seller come first. Orders waiting on a buyer or the printer
+                sit below.
+              </p>
+            </li>
+            <li>
+              <h3>Do the next thing</h3>
+              <p>Each order names one next step and has the button for it.</p>
+            </li>
+            <li>
+              <h3>Watch the dates</h3>
+              <p>Etsy's ship-by date sits beside the date Printify expects to ship.</p>
+            </li>
+            <li>
+              <h3>Let tracking flow</h3>
+              <p>
+                When Printify ships a made-to-order shirt, Naturally Inked Workbench passes the
+                tracking number to Etsy.
+              </p>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>Worth knowing</h2>
+          <div class="points">
+            <div>
+              <h3>Late before it's late</h3>
+              <p>
+                From 36 hours before the ship-by date, an order that looks like missing it moves to
+                Needs you, with the reason.
+              </p>
+            </div>
+            <div>
+              <h3>A new date, with a note</h3>
+              <p>Pick a later date Etsy allows and Workbench drafts the note that goes with it.</p>
+            </div>
+            <div>
+              <h3>Gifts</h3>
+              <p>
+                Workbench names the buyer and the person receiving the shirt separately, so a
+                thank-you goes to the right one.
+              </p>
+            </div>
+            <div>
+              <h3>Cancellations</h3>
+              <p>
+                A cancelled order stops its design work, and Workbench cancels a print order that's
+                still on hold.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section class="why">
+          <h2>Why it helps</h2>
+          <div>
+            <p class="lead">
+              With five orders you can keep it all in your head. With thirty you can't, and the one
+              you forget is the birthday present.
+            </p>
+          </div>
+        </section>
+        <nav class="nexts" aria-label="More features">
+          <a href="buyer-messages.html"
+            >{{tee shirt="#9ccbff" design="chat" print="print over"}}<span>Buyer messages</span></a
+          ><a href="phone.html"
+            ><span>On the phone</span
+            >{{tee shirt="#c3a6ff" design="bell" print="print over"}}</a>
+        </nav>
+      </div>
+    </main>
+    {{footer}}
+  </body>
+</html>

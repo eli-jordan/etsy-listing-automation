@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="Buyer messages, Naturally Inked Workbench"
+      description="Naturally Inked Workbench drafts the message each order needs next. The seller reads it, changes what needs changing and approves it. No buyer gets a message the seller hasn't agreed to."
+      path="features/buyer-messages.html"
+      colour="#9ccbff"
+    }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main" style="--spot: #9ccbff; --spot-on: #1b1856">
+      <div class="f-hero ground" style="--ground: #9ccbff; --on: #1b1856">
+        {{feature-header}}
+        <div class="wrap main">
+          <div class="f-copy">
+            <p class="f-name">Buyer messages</p>
+            <h1 class="reg">Drafted for you. Approved by you.</h1>
+            <p class="lead">
+              Naturally Inked Workbench drafts the message each order needs next. The seller reads
+              it, changes what needs changing and approves it. No buyer gets a message the seller
+              hasn't agreed to.
+            </p>
+          </div>
+          <div class="f-tee">
+            {{feature-tee feature="buyer-messages" shirt="#9ccbff" design="chat" print="print over"}}
+          </div>
+        </div>
+      </div>
+      {{edge id="e11" above="#9ccbff" below="#f6f5ff"}}
+      <div class="wrap demo" style="">
+        <div class="win">
+          <div class="win-head"><b>Conversation with Sam</b></div>
+          <div class="talk">
+            <p class="bubble me">
+              Hi Sam, here is the first proof of Biscuit. Tell me if anything should change.
+            </p>
+            <p class="bubble">He looks perfect! Print it please</p>
+            <p class="fine">Read as an approval. The order moved on to printing.</p>
+            <p class="bubble me draft" data-draft>
+              Good news, Biscuit is on the way. Here is your tracking link.
+            </p>
+            <div class="win-head flush">
+              <span class="fine" data-state aria-live="polite"
+                >Draft. The seller hasn't approved it yet.</span
+              ><button class="act" data-approve type="button">Approve</button>
+            </div>
+          </div>
+        </div>
+        <p class="fine">Drawn for this page. The names, numbers and designs are invented.</p>
+      </div>
+      <div class="wrap f-body">
+        <section class="use">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>See the whole conversation</h3>
+              <p>The order's timeline holds every message, proof and event in order.</p>
+            </li>
+            <li>
+              <h3>Read the draft</h3>
+              <p>It's the last entry, with its pictures attached.</p>
+            </li>
+            <li>
+              <h3>Change it or approve it</h3>
+              <p>The seller can edit every word, on the computer or the phone.</p>
+            </li>
+            <li>
+              <h3>Open it on Etsy</h3>
+              <p>
+                The seller can copy the message, open the conversation on Etsy and send it there.
+              </p>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>Worth knowing</h2>
+          <div class="points">
+            <div>
+              <h3>Nothing goes by itself</h3>
+              <p>Each message needs the seller's agreement to those exact words.</p>
+            </div>
+            <div>
+              <h3>The right buyer</h3>
+              <p>Each draft belongs to one order and its buyer.</p>
+            </div>
+            <div>
+              <h3>Replies get read</h3>
+              <p>
+                A reply can be an approval, a change, a question or a note. An AI agent suggests
+                which, the order moves on from there, and the seller can correct it.
+              </p>
+            </div>
+            <div>
+              <h3>After it ships</h3>
+              <p>Workbench drafts a shipped note and a check-in after delivery.</p>
+            </div>
+          </div>
+        </section>
+        <section class="why">
+          <h2>Why it helps</h2>
+          <div>
+            <p class="lead">
+              Small shops win on how they write to people. Workbench keeps track of what to say and
+              when. The voice is still the seller's, because every template is theirs to rewrite.
+            </p>
+          </div>
+        </section>
+        <nav class="nexts" aria-label="More features">
+          <a href="custom-orders.html"
+            >{{tee shirt="#ff9d3b" design="dog" print="print over"}}<span>Custom orders</span></a
+          ><a href="orders.html"
+            ><span>Orders</span
+            >{{tee shirt="#23573f" design="parcel" print="print"}}</a>
+        </nav>
+      </div>
+    </main>
+    {{footer}}
+  </body>
+</html>

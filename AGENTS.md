@@ -45,6 +45,7 @@ src/ui/ React/npm project (see src/ui/AGENTS.md)
 tests/ core/ server/ cli/ by owner, then layer (unit, golden, behaviour, contract); shared browser/ e2e/ fixtures/,
   doubles in tests/support/; project-wide build/CI tests (packaging, CI selection, OpenAPI export, import contracts,
   protected test imports) directly in tests/
+site/ public product website: whole pages in pages/, shared parts in parts/, assets/ copied as is; build_site.py puts them together
 docs/ guides/, features/<topic>-YYYYMMDD/, adr/, reference/, research/, history/, architecture.md
 scripts/ agent_lint.py (lint hook) + agent_lint_gate.py and agent_lint_rules.txt (its gate), frontend_gate.py, setup_worktree.py (T3 worktree setup), install_server_service.ps1 (Servy service keeping the main checkout's server up; README) + restart_server.ps1 (no-admin restart, `-Update` pulls main first), generate_test_assets.py
 .githooks/ pre-commit (the lint backstop for every commit)
@@ -78,6 +79,7 @@ uv run pytest --update-goldens # regenerate render goldens
 uv run mypy src # strict type check
 uv run lint-imports # Import Linter contracts in pyproject.toml (ADR-0052)
 uv run ruff check . / ruff format . # lint / format
+uv run python site/build_site.py && uv run python -m http.server 8080 -d site/dist # preview the public website
 ```
 
 Frontend (`src/ui/`): `npm run dev|build|typecheck|lint|format|format:check|test|test:coverage|test:design|gen:api|check:api`. Vitest has three projects (`vitest.config.ts`): `node` for pure subjects, `dom` (jsdom + setup) for everything else under `src/`, `design` for prototype frames; `test:coverage` measures only node + dom, `test:design` is required separately. After changing a FastAPI endpoint's shape, regenerate the typed client (`ADR-0011`, never hand-written): `uv run python scripts/export_openapi.py`, then `npm run gen:api`. `tests/test_export_openapi.py` and `npm run check:api` fail when either generated file is stale.

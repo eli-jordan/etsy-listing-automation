@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="Naturally Inked Workbench, the tool behind one t-shirt shop"
+      description="Naturally Inked Workbench is the private tool Naturally Inked Studio built to run its shop: listings, mockups, custom orders and buyer messages for one Etsy seller."
+      path=""
+      colour="#1b1856"
+    }}
+    <script src="~/assets/press.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <div class="hero ground">
+      <header class="top">
+        <div class="wrap">
+          {{brand}}
+          <nav aria-label="Main">
+            <a href="~/index.html#features">Features</a><a href="~/privacy.html">Privacy</a
+            ><a href="~/about.html">Contact</a>
+          </nav>
+        </div>
+      </header>
+      <main id="main">
+        <div class="wrap">
+          <div class="hero-copy">
+            <h1 class="reg">Naturally Inked Workbench</h1>
+            <p class="lead">
+              The tool behind one t-shirt shop. It turns print designs into finished Etsy drafts,
+              takes custom orders from photo to parcel, and asks the seller before anything is
+              published, printed or said. Naturally Inked Studio built it for its own shop.
+            </p>
+            <div class="row">
+              <a class="btn" href="#features">See what it does</a
+              ><a class="btn quiet" href="~/about.html">Get in touch</a>
+            </div>
+          </div>
+          <div class="press" aria-hidden="true">
+            <svg class="tee" viewBox="0 0 400 440" aria-hidden="true">
+              {{cloth}}
+              <svg
+                x="108"
+                y="98"
+                width="184"
+                height="184"
+                viewBox="0 0 200 200"
+                class="print"
+              ></svg>
+            </svg>
+            <div class="bed"><canvas></canvas></div>
+            <svg viewBox="0 0 400 440">
+              <image href="~/assets/tee-shade.svg" width="400" height="440" />
+            </svg>
+            <i class="squeegee"></i><i class="squeegee"></i><i class="squeegee"></i>
+          </div>
+        </div>
+      </main>
+    </div>
+    {{edge id="e1" above="#1b1856" below="#c9d6ff"}}
+    <section class="run ground" data-step="2" style="--shirt: #fbfaff">
+      <div class="wrap run-head">
+        <h2>Follow one shirt through the shop.</h2>
+        <p class="lead">Six steps take it from an artwork file to the buyer's door.</p>
+      </div>
+      <div class="wrap run-grid">
+        <ol>
+          <li data-n="1" data-ground="#c9d6ff" data-shirt="#fbfaff">
+            <h3>It starts as a file</h3>
+            <p class="lead">
+              A design is a flat picture made of inks. The seller adds the finished artwork, and
+              Workbench takes it from there.
+            </p>
+          </li>
+          <li data-n="2" data-ground="#8fd9c0" data-shirt="#ffb3c7">
+            <h3>Workbench puts it on a shirt</h3>
+            <p class="lead">
+              It prints the design onto the shop's mockup photos in every colour the listing will
+              sell, folds and shadows included.
+            </p>
+          </li>
+          <li data-n="3" data-ground="#ffc929" data-shirt="#fbfaff">
+            <h3>It finds the words</h3>
+            <p class="lead">
+              Workbench looks at how comparable listings on Etsy are worded, then suggests a title,
+              tags and a description. The seller keeps the good ones.
+            </p>
+          </li>
+          <li data-n="4" data-ground="#ffb3c7" data-shirt="#8fd9c0">
+            <h3>The seller looks it over</h3>
+            <p class="lead">
+              One screen shows what will change on Printify and Etsy. Deploy does exactly that.
+            </p>
+          </li>
+          <li data-n="5" data-ground="#c3a6ff" data-shirt="#ffc929">
+            <h3>Someone buys it</h3>
+            <p class="lead">
+              The order appears with its next step and its ship-by date. Made-to-order shirts get a
+              proof first.
+            </p>
+          </li>
+          <li data-n="6" data-ground="#ff9d8f" data-shirt="#fbfaff">
+            <h3>It turns up at the door</h3>
+            <p class="lead">
+              Workbench drafts the shipped note and a check-in after delivery. The seller reads and
+              approves each one.
+            </p>
+          </li>
+        </ol>
+        <div class="stage" aria-hidden="true">
+          <div class="stage-in">
+            <svg class="tee" viewBox="0 0 400 440" aria-hidden="true">
+              {{tee-drawing design="sunset" print="print over"}}
+            </svg>
+            <div class="bit s2 dots" style="right: 0; bottom: 2%">
+              <i style="--c: #ffb3c7"></i><i style="--c: #9ccbff"></i><i style="--c: #ffc929"></i
+              ><i style="--c: #c3a6ff"></i>
+            </div>
+            <span class="bit s3 chip" style="left: -2%; top: 16%">sunset swim shirt</span
+            ><span class="bit s3 chip" style="right: -2%; top: 36%">wild swimming gift</span
+            ><span class="bit s3 chip" style="left: 2%; top: 68%">retro beach tee</span>
+            <div class="bit s4 card" style="right: -2%; bottom: 6%">
+              <strong>3 changes</strong><br />Title, price, photos<br /><span
+                class="chip"
+                style="background: var(--ink); color: #fff; margin-top: 10px"
+                >Deploy changes</span
+              >
+            </div>
+            <div class="bit s5 card" style="left: -2%; bottom: 8%">
+              <strong>Order for Sam</strong><br />Mustard, L<br />Ships by Thursday
+            </div>
+            <div class="bit s6 card" style="right: -2%; bottom: 10%; max-width: 250px">
+              Good news Sam, your shirt is on its way.<br /><strong style="color: #0b7a50"
+                >Approved by the seller</strong
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="rack" id="features">
+      <div class="wrap">
+        <div class="rack-head">
+          <h2>Eleven parts, one rack.</h2>
+          <p class="lead">Each one takes on a job in the shop. Pick a shirt to see how it works.</p>
+        </div>
+        <h3 class="rail-name">Making listings</h3>
+        <ul class="rail">
+          <li>
+            <a href="~/features/listing-creation.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="listing-creation" shirt="#ffb3c7" design="picture" print="print over"
+                }}</span
+              ><strong>Listing creation</strong
+              ><small>A folder of designs in, drafts to review out</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/review-and-deploy.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="review-and-deploy" shirt="#8fd9c0" design="arrow" print="print over"
+                }}</span
+              ><strong>Review and deploy</strong
+              ><small>See every change before it reaches the shop</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/mockups.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="mockups" shirt="#2f55f0" design="waves" print="print"
+                }}</span
+              ><strong>Mockups</strong><small>Artwork that follows the folds in the cloth</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/image-editor.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="image-editor" shirt="#ffc929" design="layers" print="print over"
+                }}</span
+              ><strong>Image editor</strong
+              ><small>Captions, badges and photo cards on a mockup</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/search-wording.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="search-wording" shirt="#ff7a66" design="magnifier" print="print over"
+                }}</span
+              ><strong>Search wording</strong><small>Titles and tags, with the reasons</small></a
+            >
+          </li>
+        </ul>
+        <h3 class="rail-name">Looking after orders and the shop</h3>
+        <ul class="rail">
+          <li>
+            <a href="~/features/custom-orders.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="custom-orders" shirt="#ff9d3b" design="dog" print="print over"
+                }}</span
+              ><strong>Custom orders</strong
+              ><small>A buyer's photo, two proofs, one shirt</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/buyer-messages.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="buyer-messages" shirt="#9ccbff" design="chat" print="print over"
+                }}</span
+              ><strong>Buyer messages</strong
+              ><small>Drafted by Workbench, approved by the seller</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/orders.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="orders" shirt="#23573f" design="parcel" print="print"
+                }}</span
+              ><strong>Orders</strong><small>Where each order stands and what it needs</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/phone.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="phone" shirt="#c3a6ff" design="bell" print="print over"
+                }}</span
+              ><strong>On the phone</strong><small>The shop from the Home Screen</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/backups.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="backups" shirt="#28476f" design="rings" print="print"
+                }}</span
+              ><strong>Backups</strong
+              ><small>Encrypted copies of the whole workspace</small></a
+            >
+          </li>
+          <li>
+            <a href="~/features/pinterest-pins.html"
+              ><span class="hang"
+                >{{hanger}}{{feature-tee
+                  feature="pinterest-pins" shirt="#d4ec52" design="flower" print="print over"
+                }}</span
+              ><strong>Pinterest pins</strong><small>A week of pins to go through and approve</small
+              ><span class="flag">Under development</span></a
+            >
+          </li>
+        </ul>
+      </div>
+    </section>
+    {{edge id="e2" above="#f6f5ff" below="#ffc929"}}
+    <section class="duty ground">
+      <div class="wrap">
+        <h2>The seller keeps the last word.</h2>
+        <div class="duty-grid">
+          <div>
+            <h3>Workbench does</h3>
+            <ul>
+              <li>Draft listings, titles, tags and descriptions</li>
+              <li>Render the mockup photos</li>
+              <li>Work out what would change on the shop</li>
+              <li>Draw proofs from a buyer's photo</li>
+              <li>Write the message an order needs next</li>
+              <li>Suggest a week of pins</li>
+            </ul>
+          </div>
+          <div>
+            <h3>The seller decides</h3>
+            <ul>
+              <li>Which suggestions to keep</li>
+              <li>What the gallery shows</li>
+              <li>When to deploy, and when to publish</li>
+              <li>Which proof the buyer sees</li>
+              <li>What buyers are told, word for word</li>
+              <li>Which pins can be scheduled</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+    {{edge id="e3" above="#ffc929" below="#1b1856"}}
+    <section class="where ground">
+      <div class="wrap where-grid">
+        <div>
+          <h2>It runs on one computer.</h2>
+          <p class="lead">
+            Workbench has no cloud of its own and no other users. Listings, orders and sign-ins are
+            kept on the studio's computer, and it talks to each outside service only for the job
+            that service does.
+          </p>
+          <p>The privacy policy says who receives data, and why.</p>
+          <div class="row"><a class="btn" href="~/privacy.html">Read the privacy policy</a></div>
+        </div>
+        <div>
+          <svg
+            viewBox="0 0 720 480"
+            role="img"
+            aria-label="Naturally Inked Workbench runs on the studio's computer. It connects to Etsy, Printify, AI and image services, Pinterest and the owner's phone, and keeps encrypted backups."
+          >
+            <g
+              fill="none"
+              stroke="#8d86ff"
+              stroke-width="3"
+              stroke-dasharray="1 9"
+              stroke-linecap="round"
+            >
+              <path d="M330 260C400 260 390 55 440 55" />
+              <path d="M330 260C400 260 390 145 440 145" />
+              <path d="M330 260C400 260 390 235 440 235" />
+              <path d="M330 260C400 260 390 325 440 325" />
+              <path d="M330 260C400 260 390 415 440 415" />
+              <path d="M165 170V95M165 350V425" />
+            </g>
+            <rect x="0" y="170" width="330" height="180" rx="18" fill="#ffc929" />
+            <g transform="translate(22 192) scale(.33)">
+              <svg width="400" height="440" viewBox="0 0 400 440" aria-hidden="true">
+                {{tee-drawing design="sunset" print="print over"}}
+              </svg>
+            </g>
+            <text font-family="Dela Gothic One" font-size="16" fill="#1b1856">
+              <tspan x="163" y="221">Naturally Inked</tspan>
+              <tspan x="163" y="243">Workbench</tspan>
+            </text>
+            <text x="163" y="272" font-size="16.5" fill="#1b1856">One computer</text>
+            <text x="163" y="294" font-size="16.5" fill="#1b1856">in the studio</text>
+            <g transform="translate(20 25)">
+              <rect width="290" height="70" rx="12" fill="#c3a6ff" />
+              <text x="18" y="30" font-size="19" font-weight="750" fill="#1b1856">
+                The owner's phone
+              </text>
+              <text x="18" y="53" font-size="15.5" fill="#1b1856">Over a private network</text>
+            </g>
+            <g transform="translate(20 410)">
+              <rect width="290" height="70" rx="12" fill="#8fd9c0" />
+              <text x="18" y="30" font-size="19" font-weight="750" fill="#1b1856">
+                Encrypted backups
+              </text>
+              <text x="18" y="53" font-size="15.5" fill="#1b1856">
+                On disk, and one copy elsewhere
+              </text>
+            </g>
+            <g transform="translate(440 20)">
+              <rect width="280" height="70" rx="12" fill="#ffb3c7" />
+              <text x="18" y="30" font-size="19" font-weight="750" fill="#1b1856">Etsy</text>
+              <text x="18" y="53" font-size="15.5" fill="#1b1856">Listings, orders, tracking</text>
+            </g>
+            <g transform="translate(440 110)">
+              <rect width="280" height="70" rx="12" fill="#ffb3c7" />
+              <text x="18" y="30" font-size="19" font-weight="750" fill="#1b1856">Printify</text>
+              <text x="18" y="53" font-size="15.5" fill="#1b1856">Products and printing</text>
+            </g>
+            <g transform="translate(440 200)">
+              <rect width="280" height="70" rx="12" fill="#9ccbff" />
+              <text x="18" y="30" font-size="19" font-weight="750" fill="#1b1856">
+                AI writing and reading
+              </text>
+              <text x="18" y="53" font-size="15.5" fill="#1b1856">Drafts, checks, replies</text>
+            </g>
+            <g transform="translate(440 290)">
+              <rect width="280" height="70" rx="12" fill="#9ccbff" />
+              <text x="18" y="30" font-size="19" font-weight="750" fill="#1b1856">
+                Image services
+              </text>
+              <text x="18" y="53" font-size="15.5" fill="#1b1856">Artwork and enlarging</text>
+            </g>
+            <g transform="translate(440 380)">
+              <rect width="280" height="70" rx="12" fill="#d4ec52" />
+              <text x="18" y="30" font-size="19" font-weight="750" fill="#1b1856">Pinterest</text>
+              <text x="18" y="53" font-size="15.5" fill="#1b1856">Under development</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+    {{footer}}
+  </body>
+</html>
