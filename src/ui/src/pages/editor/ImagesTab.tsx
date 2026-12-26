@@ -45,7 +45,12 @@ import { type GalleryEdits, galleryEdits } from "./mediaEdits";
 import { type Adjusting, PhoneImages } from "./phone/PhoneImages";
 import { useImagePage } from "./phone/phoneAddress";
 import type { LiveSource } from "./positions/useLiveScene";
-import { type Positioning, positionTarget, usePositioning } from "./positions/usePositioning";
+import {
+  paneOf,
+  type Positioning,
+  positionTarget,
+  usePositioning,
+} from "./positions/usePositioning";
 import type { ImagePageEdits } from "./useImageEditorRoute";
 
 interface Props {
@@ -170,6 +175,8 @@ function Images({
   // stage only once the pointer has been over there, or something was pressed.
   const [isKept, setIsKept] = useState(isArriving);
   const release = () => setIsKept(false);
+  // An image is opened from the review to move its print.
+  const [startsOn] = useState(() => (isArriving ? openedPane(detail.media, opensOn) : null));
   function hoverOver(next: Focus) {
     if (!isKept) pointAt(next);
   }
@@ -231,12 +238,14 @@ function Images({
     onPositions: (positions) => onUpdate({ template_positions: positions }),
     onFlush,
     phone,
+    startsOn,
   });
   const source = liveSource(detail, focus, selectedIndex);
   const adjusting = useAdjusting(
     page.key,
     phone && selectedIndex !== null ? positioning : null,
     source,
+    startsOn !== null,
   );
   const templateActions = actionsOf(edits, hoverOver);
   const locatorFor = (onPickTemplate?: (template: string) => void) => (
@@ -282,6 +291,7 @@ function Images({
     );
   }
 
+  const editImage = <EditImage media={detail.media} index={selectedIndex} onEdit={onEdit} />;
   return (
     <div className="images-tab" onClickCapture={release}>
       {locatorFor()}
@@ -298,16 +308,19 @@ function Images({
           actions={
             view === null ? null : (
               <>
-                <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
+                {reviewUrl === null && editImage}
                 <ToggleButton view={view} onToggle={toggleFocused} />
               </>
             )
           }
-          wayBack={
+          lasting={
             reviewUrl !== null && (
-              <Link className="btn btn-primary btn-sm ml-auto" to={reviewUrl}>
-                Back to review
-              </Link>
+              <>
+                {editImage}
+                <Link className="btn btn-primary btn-sm" to={reviewUrl}>
+                  Back to review
+                </Link>
+              </>
             )
           }
         />
@@ -387,14 +400,15 @@ function useCheckedView(view: FocusView | null): FocusView | null {
 /**
  * A phone's Adjust position, in place on the open image page: Position mode on from Adjust
  * position until Done, for that page alone, so another page opens with its picture's swipe and
- * tap.
+ * tap. `startsOn`: from the first, for the page the tab opens on.
  */
 function useAdjusting(
   pageKey: string | undefined,
   positioning: Positioning | null,
   source: LiveSource | null,
+  startsOn: boolean,
 ): Adjusting | null {
-  const [adjusted, setAdjusted] = useState<string | undefined>(undefined);
+  const [adjusted, setAdjusted] = useState(startsOn ? pageKey : undefined);
   if (positioning === null || source === null || pageKey === undefined) return null;
   return {
     positioning,
@@ -409,6 +423,14 @@ function useAdjusting(
       if (positioning.on) positioning.toggle();
     },
   };
+}
+
+/** Where Adjust position is on for the image the tab was opened on, a mockup's. */
+function openedPane(media: readonly MediaEntry[], opensOn: Opening | null): string | null {
+  const entry = media.find((each) => typeof each === "object" && each.id === opensOn?.image);
+  if (entry === undefined) return null;
+  const focus = entryFocus(entry);
+  return focus.kind === "template" ? paneOf(focus.template, focus.colour) : null;
 }
 
 /** What the desktop's preview points at: the last thing pointed at, or the first image. A phone

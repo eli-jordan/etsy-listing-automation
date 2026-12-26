@@ -104,7 +104,6 @@ def test_a_batch_goes_from_its_page_through_the_review_to_the_deploy_page(
     before = edited.get_by_role("img").get_attribute("src")
     page.wait_for_timeout(500)
     edited.get_by_role("link", name="Edit this image").click()
-    page.get_by_role("switch", name="Adjust position").click()
     print_box = _button(page, re.compile("^Design position"))
     print_box.wait_for(state="visible")
     drag(page, print_box, 14, 0, steps=8)

@@ -29,7 +29,7 @@ export function PreviewPane({
   emptyText,
   phone,
   actions,
-  wayBack = null,
+  lasting = null,
 }: {
   view: PaneView | null;
   /** Already-cached tile preview shown behind the full-res image until it finishes decoding. */
@@ -41,11 +41,12 @@ export function PreviewPane({
   phone: boolean;
   /** The foot's own buttons, hidden while adjusting. */
   actions: ReactNode;
-  /** The foot's last button, there while adjusting too. */
-  wayBack?: ReactNode;
+  /** The foot's last buttons, there while adjusting too. */
+  lasting?: ReactNode;
 }) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const adjusting = positioning?.on === true ? positioning : null;
+  const note = positioning?.note ? <PositionNote note={positioning.note} /> : null;
   const stageBackdrop =
     placeholder !== null &&
     placeholder.includes("/scene-preview?") &&
@@ -112,7 +113,7 @@ export function PreviewPane({
         {view !== null && (
           <>
             <span className="[.tp-foot_&]:flex-1 [.tp-foot_&]:min-w-0 flex-1 min-w-0 phone:flex-none">
-              <span className={wayBack ? "preview-meta__title truncate" : "preview-meta__title"}>
+              <span className={lasting ? "preview-meta__title truncate" : "preview-meta__title"}>
                 {view.title}
               </span>
               <span className="block text-2xs [font-family:ui-monospace,'Cascadia_Mono',Menlo,monospace] text-ink-soft phone:[overflow-wrap:anywhere] [.tp-foot_&]:overflow-hidden [.tp-foot_&]:text-ellipsis [.tp-foot_&]:whitespace-nowrap">
@@ -126,10 +127,12 @@ export function PreviewPane({
                   {note.message}
                 </span>
               ))}
-              <PositionNote note={positioning?.note ?? null} />
+              {!lasting && note}
             </span>
             <FootActions positioning={positioning}>{actions}</FootActions>
-            {wayBack}
+            {lasting}
+            {/* The buttons leave it no room beside them. */}
+            {lasting && note && <span className="basis-full">{note}</span>}
           </>
         )}
       </div>

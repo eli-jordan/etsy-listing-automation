@@ -221,6 +221,48 @@ describe("the Adjust position switch", () => {
     expect(await adjustSwitch()).toHaveAttribute("aria-checked", "false");
   });
 
+  describe("on the image the tab was opened on", () => {
+    const named = (template: string, colour: string | null) => ({ template, colour, id: "asked" });
+    const others = [{ template: "folded", colour: "black" }];
+
+    function open(entry: ReturnType<typeof named>) {
+      const media = [...others, entry];
+      render(
+        <ImagesTab
+          detail={detail({ media })}
+          onUpdate={vi.fn()}
+          opensOn={{ image: "asked", visit: "one" }}
+        />,
+      );
+    }
+
+    it("is on from the start, until it is pressed", async () => {
+      open(named("folded", "white"));
+      const control = await adjustSwitch();
+      expect(control).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(control);
+      expect(control).toHaveAttribute("aria-checked", "false");
+      await selectTile("folded · black");
+      await selectTile("folded · white");
+      expect(await adjustSwitch()).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("is off on every other image", async () => {
+      open(named("folded", "white"));
+      await adjustSwitch();
+      await selectTile("folded · black");
+      expect(await adjustSwitch()).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("waits for a template that is still being prepared", async () => {
+      fakeCalibrator().getPositionReadiness.mockResolvedValue({ ready: false, preparing: true });
+      open(named("glossy", null));
+      const control = await adjustSwitch();
+      await waitFor(() => expect(control).toHaveAttribute("aria-checked", "false"));
+      expect(control).toHaveAttribute("aria-disabled", "true");
+    });
+  });
+
   it("is absent for a file ref", async () => {
     fakeListings().listCommonMedia.mockResolvedValue([SIZE_CHART]);
     mount();

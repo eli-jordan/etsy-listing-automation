@@ -225,9 +225,14 @@ button. The app's own search, Ctrl K, isn't in the review.
 
 ## Edit, and coming back
 
-- *Edit* on a laptop opens the editor's Images tab with that image shown, where *Adjust position* and
-  *Edit image* both are. The page opens scrolled to that image, with its buttons under it, and
-  scrolls by itself only that once. On a phone it opens that image's page.
+- *Edit* on a laptop opens the editor's Images tab with that image shown and *Adjust position* on, so
+  the print can be moved at once. The page opens scrolled to that image, with its buttons under it, and
+  scrolls by itself only that once. On a phone it opens that image's page, adjusting too.
+- *Adjust position* starts on for that image alone, and only on that visit: another image, another tab
+  and a reload find it off. An image whose print can't be moved opens as on any visit, and so does one
+  whose template is still being prepared, until it is ready.
+- *Edit image* stays beside the switch while it is on, which it doesn't in the editor opened any other
+  way. *Applies to all 5 … colours* has its own line under the buttons, so they stay where they are.
 - The preview keeps that image while the pointer crosses the list of templates on its way to those
   buttons. A template under the pointer is shown, as on any other visit, once the pointer has been over
   the preview's side of the page or something was pressed.

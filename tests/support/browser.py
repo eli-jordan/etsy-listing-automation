@@ -145,7 +145,7 @@ def drag(
 
 def slide_to_adjust_position(page: Any, image: str, *, by_template: int | None = None) -> None:
     """In an editor opened on ``image``, takes the mouse from the press that opened it to *Adjust
-    position*, straight or by way of a template of the list, and presses that."""
+    position*, straight or by way of a template of the list. It is on, and off and on by a press."""
     adjust = page.locator(".preview-pane").get_by_role("switch", name="Adjust position")
     adjust.wait_for()
     templates = page.locator(".loc-tmpl__head")
@@ -158,8 +158,11 @@ def slide_to_adjust_position(page: Any, image: str, *, by_template: int | None =
     page.mouse.move(*centre(adjust), steps=20)
     page.wait_for_timeout(100)
     assert foot.count() == 1
+    box = page.get_by_role("button", name=re.compile("^Design position"))
     adjust.click()
-    page.get_by_role("button", name=re.compile("^Design position")).wait_for()
+    box.wait_for(state="hidden")
+    adjust.click()
+    box.wait_for()
 
 
 _INKS = """img => {
