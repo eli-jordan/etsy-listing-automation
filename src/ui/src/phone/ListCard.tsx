@@ -12,8 +12,8 @@ const TINTS: Record<CardTint, string> = {
   quiet: "bg-ink-4",
 };
 
-/** Covers the whole card, so a tap anywhere on it opens what it shows. */
-const STRETCHED =
+/** A card's link, covering the whole card, so a tap anywhere on it opens what it shows. */
+export const STRETCHED =
   "flex min-w-0 flex-1 cursor-pointer justify-start p-0 text-left text-text no-underline [border:0] [background:transparent] [font:inherit] after:absolute after:inset-0 after:z-[1] after:content-[''] [-webkit-user-drag:none]";
 
 function Heading({

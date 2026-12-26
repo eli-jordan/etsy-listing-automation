@@ -107,9 +107,9 @@ There is no action column. The whole row opens the order, and the order page's
 Next card carries the action. Search matches order, buyer and pet. **Listing**
 filters to one custom listing.
 
-**Phone.** One card per order (see the follow-ups spec's *Progress*). The All /
-Needs you / Waiting / Done chips filter the list, **Sync orders** sits under the
-title, and any card opens its order.
+**Phone.** One card per order, with search and filters behind one button (see the
+follow-ups spec's *Phone list*). **Orders** and **Follow-ups** are the page's
+title, and the round Sync button beside them says how long ago it last ran.
 
 ![Custom orders on a phone](screenshots/phone-custom-orders.png)
 
@@ -309,7 +309,7 @@ The design the buyer approved never changes.
 The existing Listings page gets four small changes:
 
 - A **Kind** filter beside Status: All kinds, Stock, Custom designs. On the
-  phone it is an All · Stock · Custom switch above the status chips.
+  phone both are in **Find listings**, the sheet with the search.
 - A **Custom** tag after a custom listing's name.
 - On custom listing rows, an orders link: "4 orders · 2 need you". It opens
   Custom orders. On the phone it is a line of its own under the row.

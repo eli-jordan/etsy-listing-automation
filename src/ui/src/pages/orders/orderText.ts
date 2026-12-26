@@ -56,6 +56,14 @@ export function since(iso: string, now: number): string {
   return days === 1 ? "Yesterday" : monthDay(iso);
 }
 
+/** `since` in a few letters, for a small button: "Just now", "14m ago", "3h ago". */
+export function shortAge(iso: string, now: number): string {
+  return since(iso, now)
+    .replace("a moment ago", "Just now")
+    .replace(/ minutes?/, "m")
+    .replace(/ hours?/, "h");
+}
+
 export function buyerName(first: string | null | undefined): string {
   return first ?? "The buyer";
 }

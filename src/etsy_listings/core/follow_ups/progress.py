@@ -282,7 +282,7 @@ def _outcome(f: FollowUp, reply: Reply | None, *, replied: bool) -> _Shown | Non
     if (asked := f.message("review-request").sent_at) is not None:
         return _Shown("review_requested", "Review requested", f"Review request sent {_day(asked)}")
     if reply is not None:
-        return _Shown("happy", "Happy", f"{name} is happy")
+        return _Shown("happy", "Buyer happy", f"{name} is happy")
     if f.handled_at is not None and replied:
         return _Shown("handled", "Handled", f"You answered {_possessive(name)} reply")
     return None

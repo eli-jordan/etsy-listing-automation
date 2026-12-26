@@ -50,7 +50,7 @@ const STATE_WORD: Record<Shown, string> = {
   skipped: "Skipped",
 };
 
-type Size = "row" | "page" | "compact";
+type Size = "row" | "page";
 
 const DASHES =
   "[background:repeating-linear-gradient(90deg,var(--color-divider)_0_2px,transparent_2px_4px)]";
@@ -60,20 +60,14 @@ const DONE_LINK = "[background:color-mix(in_srgb,var(--color-accent-2)_70%,trans
 
 const CHAIN: Record<Size, string> = {
   row: "items-center p-0",
-  compact: "items-center p-0",
   page: "items-start px-0 py-2",
 };
 const STEP: Record<Size, string> = {
   row: "items-center",
-  compact: "items-center",
   page: "relative min-w-0 flex-1 flex-col items-center gap-[6px]",
 };
 const LINK: Record<Size, [todo: string, done: string]> = {
   row: [`mx-[2px] my-0 h-[1px] w-[9px] ${DASHES}`, `mx-[2px] my-0 h-[1.5px] w-[9px] ${DONE_LINK}`],
-  compact: [
-    `mx-[1px] my-0 h-[1px] w-[5px] ${DASHES}`,
-    `mx-[1px] my-0 h-[1.5px] w-[5px] ${DONE_LINK}`,
-  ],
   page: [
     `absolute top-[15px] right-[50%] m-0 h-[1px] w-full phone:top-[12.5px] ${LONG_DASHES}`,
     `absolute top-[14.5px] right-[50%] m-0 h-[2px] w-full phone:top-[12px] ${DONE_LINK}`,
@@ -81,7 +75,6 @@ const LINK: Record<Size, [todo: string, done: string]> = {
 };
 const NODE: Record<Size, string> = {
   row: "h-[22px] w-[22px] [&>svg]:h-[12px] [&>svg]:w-[12px]",
-  compact: "h-[19px] w-[19px] [&>svg]:h-[10.5px] [&>svg]:w-[10.5px]",
   page: "z-[1] h-[31px] w-[31px] phone:h-[26px] phone:w-[26px] [&>svg]:h-[15px] [&>svg]:w-[15px]",
 };
 const NODE_STATE: Record<Shown, string> = {
@@ -110,7 +103,7 @@ const NAME: Record<Shown, string> = {
   skipped: "text-ink-soft",
 };
 const BADGE =
-  "absolute right-[-4px] bottom-[-3px] grid place-items-center rounded-[50%] [border:1.5px_solid_var(--color-bg)] text-2xs [font-weight:800] [&_svg]:h-[7px] [&_svg]:w-[7px]";
+  "absolute right-[-4px] grid place-items-center rounded-[50%] [border:1.5px_solid_var(--color-bg)] text-2xs [font-weight:800] [&_svg]:h-[7px] [&_svg]:w-[7px]";
 
 function shownState(stage: Stage, current: boolean, waiting: boolean): Shown {
   return current && stage.state === "now" && waiting ? "wait" : stage.state;
@@ -121,8 +114,14 @@ function detailOf(stage: Stage): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-function Badge({ state, size }: { state: Shown; size: Size }) {
-  const box = size === "page" ? "h-[13px] w-[13px]" : "h-[11px] w-[11px]";
+const BADGE_BOX: Record<Size | "wide", string> = {
+  row: "bottom-[-3px] h-[11px] w-[11px]",
+  page: "bottom-[-3px] h-[13px] w-[13px]",
+  wide: "top-[-4px] h-[13px] w-[13px]",
+};
+
+function Badge({ state, size }: { state: Shown; size: Size | "wide" }) {
+  const box = BADGE_BOX[size];
   if (state === "warn")
     return <span className={`${BADGE} ${box} bg-warning text-warning-ink`}>!</span>;
   if (state === "skipped")
@@ -239,24 +238,40 @@ export function StageChain({
   );
 }
 
-/** The phone list's chain: a picture only, since the whole row is one button that opens the
- * order, whose own chain has the cards. */
-export function CompactStageChain({ stages, waiting }: { stages: Stage[]; waiting: boolean }) {
+const WIDE_LINK = "mx-[2px] my-0 h-0 min-w-[3px] flex-1";
+const WIDE_NODE: Record<Shown, string> = {
+  done: "size-[24px] [&>svg]:size-[13px]",
+  now: "size-[28px] [&>svg]:size-[15px]",
+  wait: "size-[28px] [&>svg]:size-[13px]",
+  warn: "size-[28px] [&>svg]:size-[13px]",
+  todo: "size-[24px] [&>svg]:size-[13px]",
+  skipped: "size-[24px] [&>svg]:size-[13px]",
+};
+
+/** The phone list's chain, across the width it is given: a picture only, since the whole card is
+ * one link that opens the order, whose own chain has the cards. */
+export function WideStageChain({ stages, waiting }: { stages: Stage[]; waiting: boolean }) {
   const at = currentStage(stages);
   return (
-    <span
-      className={`m-0 flex list-none flex-wrap gap-y-[4px] ${CHAIN.compact}`}
-      aria-hidden="true"
-    >
+    <span className="flex h-[28px] items-center" aria-hidden="true">
       {stages.map((stage, index) => {
         const state = shownState(stage, index === at, waiting);
-        const link = linkClass(stages[index - 1], "compact");
+        const previous = stages[index - 1];
         return (
-          <span key={stage.name} className={`stage-chain__step--${state} flex ${STEP.compact}`}>
-            {link && <span className={link} />}
-            <span className={nodeClass(state, "compact")}>
+          <span
+            key={stage.name}
+            className={`stage-chain__step--${state} flex items-center ${previous ? "flex-1" : "flex-none"}`}
+          >
+            {previous && (
+              <span
+                className={`${WIDE_LINK} ${previous.state === "done" ? "[border-top:2px_solid_color-mix(in_srgb,var(--color-accent-2)_70%,transparent)]" : "[border-top:1.5px_dashed_var(--color-divider)]"}`}
+              />
+            )}
+            <span
+              className={`relative grid flex-none place-items-center rounded-[50%] ${WIDE_NODE[state]} ${NODE_STATE[state]}`}
+            >
               {ICON[stage.name] ?? <CircleIcon weight="bold" />}
-              <Badge state={state} size="compact" />
+              <Badge state={state} size="wide" />
             </span>
           </span>
         );

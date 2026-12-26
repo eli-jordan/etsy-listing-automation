@@ -327,6 +327,7 @@ def test_enter_held_down_or_pressed_twice_approves_one_listing(
     on_listing(page, second.name)
     has_decided(page, review, {first.name: "approved"})
 
+    looked_at(page)
     page.keyboard.press("Enter")
     page.wait_for_timeout(100)
     page.keyboard.press("Enter")

@@ -1,83 +1,34 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
-import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useCallback, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FilterSearch } from "../components/FilterSearch";
-import { errorMessage } from "../errors";
-import { useAddressFilters } from "../hooks/useAddressFilters";
-import { type CardTint, ListCard, ListCards } from "../phone/ListCard";
-import { orderImageUrl, type OrderRow } from "../api/orders";
+import type { OrderRow } from "../api/orders";
 import { useNow } from "../hooks/useNow";
+import { FindInList } from "../phone/FindInList";
 import { useIsPhone } from "../phone/usePhone";
 import { MessagesTab } from "./followUps/MessagesTab";
 import { NextCell, OrderKind } from "./orders/NextCell";
-import { reviewPath } from "./orders/review";
 import { type OpenOrderMenu, OrderMenu } from "./orders/OrderMenu";
+import { OrderPicture } from "./orders/OrderPicture";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
-import { CompactStageChain, StageChain } from "./orders/StageChain";
-import { buyerName, isPhotoAnswer, nextLine, since } from "./orders/orderText";
+import { type HeadProps, type OrdersView, PhoneHead } from "./orders/PhoneHead";
+import { PhoneOrders } from "./orders/PhoneOrders";
+import { StageChain } from "./orders/StageChain";
+import { since } from "./orders/orderText";
 import { TwoNames } from "./orders/people";
-import { ItemPicture } from "./orders/RegularOrder";
 import { ShipDates } from "./orders/ShipDates";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
-import { DONE, NAV_COUNT } from "./orders/ui";
+import { NAV_COUNT } from "./orders/ui";
+import { GROUPS, useOrderFilters } from "./orders/useOrderFilters";
 import { useOrderList } from "./orders/useOrderList";
-import { orderActions, type ListActs, type Run } from "./orders/orderSwipe";
 import "./orders/orders.css";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Tabs } from "../components/ui/Tabs";
 import { usePageUsable } from "../telemetry/usable";
 
-const GROUPS = [
-  { key: "needs_you", title: "Needs you", hint: "" },
-  { key: "waiting", title: "Waiting", hint: "On the buyer, Printify or the parcel" },
-  { key: "done", title: "Done", hint: "" },
-] as const;
-
 /** Done shows the latest few until the seller asks for the rest, or searches. */
 const DONE_SHOWN = 8;
-
-const names = (row: OrderRow) =>
-  [row.buyer_first_name, row.people.buyer, row.people.recipient].filter((name): name is string =>
-    Boolean(name),
-  );
-
-function matches(row: OrderRow, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return true;
-  const answers = Object.values(row.answers ?? {}).filter((answer) => !isPhotoAnswer(answer));
-  return [String(row.receipt), ...names(row), row.listing, ...answers].some((text) =>
-    text.toLowerCase().includes(needle),
-  );
-}
-
-const THUMB = "flex-none rounded-sm";
-const PHOTO = `${THUMB} bg-neutral-200 object-cover`;
-
-/** `size` is the picture's width and height. */
-function Thumb({ row, size }: { row: OrderRow; size: string }) {
-  if (row.photo)
-    return (
-      <img
-        className={`${PHOTO} ${size}`}
-        src={orderImageUrl(row.receipt, row.photo, "thumbnail")}
-        alt=""
-      />
-    );
-  if (!row.custom)
-    return (
-      <ItemPicture
-        listing={row.design}
-        variant={row.variant}
-        imageUrl={row.listing_image_url}
-        size="tile"
-        className={`${THUMB} bg-neutral-100 object-contain ${size}`}
-      />
-    );
-  return <span className={`${PHOTO} ${size}`} aria-hidden="true" />;
-}
 
 const CELL = "[overflow-wrap:anywhere]";
 const HEAD = "whitespace-nowrap";
@@ -116,7 +67,10 @@ function OrderRows({ rows, showMenu }: { rows: OrderRow[]; showMenu: ShowMenu })
           >
             <td className={CELL}>
               <span className="flex items-center gap-3">
-                <Thumb row={row} size="h-[44px] w-[44px] [@media(max-width:1100px)]:hidden" />
+                <OrderPicture
+                  row={row}
+                  className="h-[44px] w-[44px] flex-none rounded-sm [@media(max-width:1100px)]:hidden"
+                />
                 <span className="min-w-0">
                   <Link
                     className="font-semibold no-underline [color:inherit] [font-variant-numeric:tabular-nums]"
@@ -153,128 +107,6 @@ function OrderRows({ rows, showMenu }: { rows: OrderRow[]; showMenu: ShowMenu })
         ))}
       </tbody>
     </table>
-  );
-}
-
-type Group = OrderRow["group"];
-
-const GROUP_LABELS = Object.fromEntries(GROUPS.map(({ key, title }) => [key, title])) as Record<
-  Group,
-  string
->;
-
-const TYPE_LABELS: Record<string, string> = { custom: "Custom", regular: "Regular" };
-
-/** Custom or regular as a badge on the picture's corner. */
-function KindBadge({ custom }: { custom: boolean }) {
-  return (
-    <span
-      className={`absolute right-[-5px] bottom-[-5px] grid h-[20px] w-[20px] place-items-center rounded-[50%] [border:2px_solid_var(--color-surface)] [&>svg]:h-[11px] [&>svg]:w-[11px] ${custom ? "bg-[color-mix(in_srgb,var(--color-accent-2)_25%,var(--color-bg))] text-accent-2-800" : "bg-neutral-200 text-text"}`}
-      title={custom ? "Custom" : "Regular"}
-    >
-      {custom ? <PaintBrushIcon weight="bold" /> : <TShirtIcon weight="bold" />}
-    </span>
-  );
-}
-
-function cardTint(row: OrderRow): CardTint {
-  if (row.tone === "warn") return "warn";
-  return row.group === "needs_you" ? "needs" : "quiet";
-}
-
-/** One order on the phone as a card: the stage chain and the status head it, then who, what
- * and what's next. The status, not the current stage's name: that names the step still to
- * come, so "Shipped" would head an order Printify hasn't shipped yet. Swiped, it offers what
- * its Next step can do from the list; held, its menu. */
-function OrderCard({
-  row,
-  acts,
-  showMenu,
-}: {
-  row: OrderRow;
-  acts: Omit<ListActs, "open" | "review">;
-  showMenu: ShowMenu;
-}) {
-  const navigate = useNavigate();
-  const open = () => navigate(`/orders/${row.receipt}`);
-  const review = () => navigate(reviewPath(row.receipt));
-  const who = buyerName(row.buyer_first_name) || `#${row.receipt}`;
-  const next = nextLine(row);
-  return (
-    <ListCard
-      title={<CompactStageChain stages={row.stages} waiting={row.group === "waiting"} />}
-      aside={<OrderStatusTag tone={row.tone} label={row.label} className="flex-none" />}
-      tint={cardTint(row)}
-      open={`/orders/${row.receipt}`}
-      openLabel={`${who}: ${row.label}`}
-      actions={orderActions(row, { ...acts, open, review })}
-      onHold={(x, y) => showMenu({ row, x, y })}
-    >
-      <span className="relative flex flex-none self-start">
-        <Thumb row={row} size="h-[52px] w-[52px]" />
-        <KindBadge custom={row.custom} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
-        <TwoNames people={row.people} />
-        <span className="text-md text-ink-soft">
-          {[row.listing, row.variant].filter(Boolean).join(" · ")}
-        </span>
-        {next && (
-          <span
-            className={`mt-[3px] text-md ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
-          >
-            {next}
-          </span>
-        )}
-        {(row.ship_by || row.shipped_at) && (
-          <span className="mt-[6px]">
-            <ShipDates row={row} across />
-          </span>
-        )}
-      </span>
-    </ListCard>
-  );
-}
-
-/** The phone's list (interactions, *Phone*): one swipeable card per order. */
-function PhoneOrders({
-  rows,
-  label,
-  showMenu,
-}: {
-  rows: OrderRow[];
-  label: string;
-  showMenu: ShowMenu;
-}) {
-  const [error, setError] = useState("");
-  const [note, setNote] = useState("");
-  const run: Run = (action) => {
-    setError("");
-    setNote("");
-    action().catch((failure: unknown) => setError(errorMessage(failure, "That didn't work.")));
-  };
-  const notify = (text: string) => {
-    setError("");
-    setNote(text);
-  };
-  return (
-    <>
-      {error && (
-        <p className="app__status" role="alert">
-          {error}
-        </p>
-      )}
-      {note && (
-        <p className={DONE} role="status">
-          <CheckIcon weight="bold" aria-hidden="true" /> {note}
-        </p>
-      )}
-      <ListCards label={label}>
-        {rows.map((row) => (
-          <OrderCard key={row.receipt} row={row} acts={{ run, notify }} showMenu={showMenu} />
-        ))}
-      </ListCards>
-    </>
   );
 }
 
@@ -319,47 +151,19 @@ function DesktopGroups({
   );
 }
 
-/** The list's filters, in the address: `?status=`, `?type=` and `?listing=` (the Listings
- * page's orders link). A bare address shows what needs the seller on a phone, when anything
- * does, and every order on the desktop, which groups them. */
-function useOrderFilters(orders: OrderRow[]) {
-  const { filter, query, setQuery } = useAddressFilters();
-  const phone = useIsPhone();
-  const fallback = phone && orders.some(needsYou) ? "needs_you" : "all";
-  const custom = orders.filter((row) => row.custom);
-  const listings = [...new Set(custom.map((row) => row.listing))].sort();
-  const groups = [
-    filter("status", "Status", orders, (row) => row.group, GROUP_LABELS, fallback),
-    filter("type", "Type", orders, typeOf, TYPE_LABELS),
-    filter(
-      "listing",
-      "Custom listing",
-      custom,
-      (row) => row.listing,
-      Object.fromEntries(listings.map((name) => [name, name])),
-    ),
-  ];
-  const [status, type, listing] = groups.map((group) => group.value);
-  const shown = (row: OrderRow) =>
-    matches(row, query) &&
-    (status === "all" || row.group === status) &&
-    (type === "all" || typeOf(row) === type) &&
-    (listing === "all" || (row.custom && row.listing === listing));
-  const filtering = query.trim() !== "" || groups.some((group) => group.value !== "all");
-  const label = `${status === "all" ? "All" : (GROUP_LABELS[status as Group] ?? status)} orders`;
-  return { groups, query, setQuery, shown, filtering, label };
-}
-
-const typeOf = (row: OrderRow) => (row.custom ? "custom" : "regular");
-
-const needsYou = (row: OrderRow) => row.group === "needs_you";
-
-function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }) {
+function OrdersTab({
+  orderList,
+  tools,
+}: {
+  orderList: ReturnType<typeof useOrderList>;
+  /** The place in the phone's head for this tab's tool. */
+  tools: HTMLElement | null;
+}) {
   const { list, setList, error } = orderList;
   const phone = useIsPhone();
   const orders = useMemo(() => list?.orders ?? [], [list]);
-  const { groups, query, setQuery, shown, filtering, label } = useOrderFilters(orders);
-  const rows = orders.filter(shown);
+  const filters = useOrderFilters(orders);
+  const rows = orders.filter(filters.shown);
   const [menu, setMenu] = useState<OpenOrderMenu | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -392,20 +196,35 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
 
       {orders.length > 0 && (
         <>
-          <FilterSearch
-            groups={groups}
-            query={query}
-            onQuery={setQuery}
-            label="orders"
-            placeholder="Search by order, buyer, item or pet…"
-            total={orders.length}
-          />
           {phone ? (
-            <PhoneOrders rows={rows} label={label} showMenu={setMenu} />
+            <>
+              {tools &&
+                createPortal(
+                  <FindInList
+                    label="orders"
+                    placeholder="Order, buyer, item or pet"
+                    filters={filters}
+                    found={rows.length}
+                    total={orders.length}
+                  />,
+                  tools,
+                )}
+              <PhoneOrders rows={rows} filters={filters} showMenu={setMenu} />
+            </>
           ) : (
-            <DesktopGroups rows={rows} searching={filtering} showMenu={setMenu} />
+            <>
+              <FilterSearch
+                groups={filters.groups}
+                query={filters.query}
+                onQuery={filters.setQuery}
+                label="orders"
+                placeholder="Search by order, buyer, item or pet…"
+                total={orders.length}
+              />
+              <DesktopGroups rows={rows} searching={filters.filtering} showMenu={setMenu} />
+              {rows.length === 0 && <p className="text-ink-soft">No orders match.</p>}
+            </>
           )}
-          {rows.length === 0 && <p className="text-ink-soft">No orders match.</p>}
           {menu && <OrderMenu menu={menu} onClose={closeMenu} />}
         </>
       )}
@@ -413,17 +232,9 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
   );
 }
 
-export function OrdersPage() {
-  const orderList = useOrderList();
-  const { list, setList } = orderList;
-  const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "messages" ? "messages" : "orders";
-  usePageUsable(tab === "orders" && list !== null);
+/** The head on the desktop: the title, how long ago it synced and **Sync orders**, over the tabs. */
+function DesktopHead({ list, setList, tab, pick }: HeadProps) {
   const now = useNow();
-  const phone = useIsPhone();
-  const pick = (next: typeof tab) =>
-    setParams(next === "orders" ? {} : { tab: next }, { replace: true });
-
   return (
     <>
       <div className="page-head">
@@ -436,7 +247,7 @@ export function OrdersPage() {
           </span>
         )}
         <div className="page-head__actions">
-          <SyncButton onSynced={setList} pinned={phone} />
+          <SyncButton onSynced={setList} />
         </div>
       </div>
 
@@ -460,10 +271,29 @@ export function OrdersPage() {
           { id: "messages", label: "Follow-up messages" },
         ]}
       />
+    </>
+  );
+}
+
+export function OrdersPage() {
+  const orderList = useOrderList();
+  const { list, setList } = orderList;
+  const [params, setParams] = useSearchParams();
+  const tab: OrdersView = params.get("tab") === "messages" ? "messages" : "orders";
+  usePageUsable(tab === "orders" && list !== null);
+  const phone = useIsPhone();
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const pick = (next: OrdersView) =>
+    setParams(next === "orders" ? {} : { tab: next }, { replace: true });
+  const head = { list, setList, tab, pick };
+
+  return (
+    <>
+      {phone ? <PhoneHead {...head} toolsRef={setTools} /> : <DesktopHead {...head} />}
 
       {tab === "orders" ? (
         <div role="tabpanel" id="orders-panel-orders" aria-labelledby="orders-tab-orders">
-          <OrdersTab orderList={orderList} />
+          <OrdersTab orderList={orderList} tools={tools} />
         </div>
       ) : (
         <div role="tabpanel" id="orders-panel-messages" aria-labelledby="orders-tab-messages">

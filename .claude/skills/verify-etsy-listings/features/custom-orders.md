@@ -41,7 +41,7 @@ Preconditions:
 - Sync never takes in a real order: a real run's server takes in no receipts, so Sync answers with the alert above, and in a `--fake` run the fake receipts are empty. Taking in a real buyer's order is refused by design (no real buyer's data enters a run), and so are the print-file and Printify order jobs that would follow it.
 - The seed has no regular (stock) orders, so `Type: Regular`, regular rows and the regular order page can't be reached without seeding one (`tests/support/orders.py` `seed_regular_order`); report them `verified-unreachable` otherwise.
 - Done folds after 8 rows behind `Show all <n> finished`; the seed's one Done order never shows it.
-- On a phone a bare `/orders` starts filtered to `status:needs-you` (chip `Remove status:needs-you`).
+- On a phone a bare `/orders` shows only Needs you, and the search and filters are in the `Find orders` sheet ([phone](./phone.md)).
 - After three failed syncs an intake alert with `Sync now` appears. Neither mode's receipts fail, so a run cannot show it.
 - A separate alert appears when the extension read nothing from Etsy; it needs extension health reports, which only [the extension](./extension.md) produces.
 - Wait for the rows rather than for network idle: the list reloads on focus and on order changes.

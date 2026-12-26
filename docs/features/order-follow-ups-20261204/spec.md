@@ -39,12 +39,24 @@ the buyer, Printify or the parcel, and yellow when it needs a look; a skipped st
 Hovering or focusing a stage opens a card: what the stage is, where the order stands with it,
 and what happened, when the record knows (*Proof 2 sent · 27 Nov*, *USPS · 5 Dec*, *★★★★★*).
 On the list the chain sits in the Status cell under the status tag and the current stage's
-name, and the item moves under the buyer in the Order cell. On a phone each order is a card:
-the chain heads it with the current stage named (a picture only, since the card is one button),
-then the buyer, the item, the Next sentence, the ship dates and the status tag; a badge on the
-picture says custom or regular. A message due now adds a **Send** button that opens the order,
-where it is copied and opened in Etsy. The order page's chain drops the names and says
-"Step 5 of 8 · Shipped" under it; tapping a stage there opens its card.
+name, and the item moves under the buyer in the Order cell. The order page's chain drops the
+names and says "Step 5 of 8 · Shipped" under it; tapping a stage there opens its card.
+
+**Phone list.** On a phone each order is a card (design: the marver board *Order list refine*,
+option L, `src/ui/design/scenes/order-list-refine/`). The status is its title, beside the
+picture; an order whose ship-by date is at risk is titled by its step, *Extend ship-by date*.
+Under it come the names, the item, the Next sentence and the ship dates, with the chain across
+the foot. The Next sentence is left out when it only repeats the title. A badge on the picture
+says custom or regular. The corner says how the ship date compares with Etsy's: *2 days early*,
+*On time*, or a red *3 days late* that opens the order with the date ready to move. Late cards
+are red and cards that need a look are yellow, and they come first under their heading, in that
+order. Tapping a card opens its order, and swiping it left shows what its next step can do.
+
+The cards sit under **Needs you**, **Waiting** and **Done** headings with their counts. The
+list opens on Needs you when anything does. One round button by the title opens **Find
+orders**, a sheet with the search and the status, type and listing filters; it is filled in
+while they may be hiding orders. A search looks through every status unless the seller picked
+one. A search, type or listing in use shows above the list with an × to drop it.
 
 **Order page.** `/orders/<receipt>` for both kinds:
 

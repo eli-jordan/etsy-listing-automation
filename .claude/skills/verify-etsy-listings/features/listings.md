@@ -4,7 +4,7 @@ The Listings page lists every listing with its status. The seller can filter by 
 
 ## Sub-features
 
-- `listings-filter` filters by Status and Type (Any, Stock, Custom) in the `Filter listings` dialog, shown as chips in the search field, and searches by name. The filters and the search live in the URL (`?status=`, `?type=`, `?q=`) on desktop and phone.
+- `listings-filter` filters by Status and Type (Any, Stock, Custom) in the `Filter listings` dialog, shown as chips in the search field, and searches by name. A phone has both in its `Find listings` sheet ([phone](./phone.md)). The filters and the search live in the URL (`?status=`, `?type=`, `?q=`) on desktop and phone.
 - `listings-custom-tag` marks custom listings with a `Custom` tag.
 - `listings-orders-link` links a custom listing's open orders, with how many need the seller.
 - `listings-delete` deletes a never-deployed listing, or marks a deployed one for deletion (with undo).

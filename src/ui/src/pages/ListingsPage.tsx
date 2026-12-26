@@ -14,7 +14,8 @@ import { hasOpenTargets } from "../components/openOn";
 import { STATUS_HINT, STATUS_LABELS, STATUS_TAG, StatusTag } from "../components/StatusTag";
 import { FilterSearch } from "../components/FilterSearch";
 import { useAddressFilters } from "../hooks/useAddressFilters";
-import { ListCards } from "../phone/ListCard";
+import { FindInList, Narrowed } from "../phone/FindInList";
+import { PictureCards } from "../phone/PictureCard";
 import { useIsPhone } from "../phone/usePhone";
 import type { ListingSummary } from "../types";
 import { BatchCandidateControl } from "./batchDeploy/BatchCandidateControl";
@@ -168,7 +169,9 @@ function useListFilters(listings: ListingSummary[]) {
     (status.value === "all" || row.status === status.value) &&
     (type.value === "all" || kindOf(row) === type.value) &&
     row.name.toLowerCase().includes(query.toLowerCase());
-  return { groups: [status, type], query, setQuery, shown };
+  const groups = [status, type];
+  const filtering = query.trim() !== "" || groups.some((group) => group.value !== "all");
+  return { groups, query, setQuery, shown, filtering };
 }
 
 interface Loaded {
@@ -210,7 +213,7 @@ export function ListingsPage() {
   usePageUsable(listings !== null);
   const status = statusNow(failure, loaded);
   const isPhone = useIsPhone();
-  const { groups, query, setQuery, shown } = useListFilters(listings ?? []);
+  const filters = useListFilters(listings ?? []);
   const orders = useOrderCounts(listings);
   const [pendingDelete, setPendingDelete] = useState<ListingSummary | null>(null);
   const navigate = useNavigate();
@@ -261,13 +264,26 @@ export function ListingsPage() {
     }
   }, [pendingDelete, refresh, setStatus]);
 
-  const rows = (listings ?? []).filter(shown);
+  const rows = (listings ?? []).filter(filters.shown);
 
   return (
     <div>
       <PageHead
         title="Listings"
         {...(listings === null ? {} : { meta: `${rows.length} shown` })}
+        after={
+          isPhone &&
+          listings !== null && (
+            <FindInList
+              label="listings"
+              placeholder="Listing name"
+              filters={filters}
+              found={rows.length}
+              total={listings.length}
+              className="my-[-12px] mr-[48px] self-center ml-auto phone-landscape:order-last phone-landscape:mr-0 phone-landscape:ml-0"
+            />
+          )
+        }
         moreTitle="Listings"
         more={
           <Link className="btn-quiet action-link" to="/listings/new">
@@ -304,23 +320,24 @@ export function ListingsPage() {
         }
       />
 
-      {listings !== null && (
+      {isPhone && <Narrowed filters={filters} />}
+      {listings !== null && !isPhone && (
         <FilterSearch
-          groups={groups}
-          query={query}
-          onQuery={setQuery}
+          groups={filters.groups}
+          query={filters.query}
+          onQuery={filters.setQuery}
           label="listings"
           placeholder="Search listings…"
           total={listings.length}
         />
       )}
 
-      <p className="app__status" role="status">
+      <p className="app__status phone:empty:min-h-0!" role="status">
         {status}
       </p>
 
       {isPhone ? (
-        <ListCards label="Listings">
+        <PictureCards label="Listings">
           {rows.map((row, index) => (
             <ListingCard
               key={row.name}
@@ -330,7 +347,7 @@ export function ListingsPage() {
               eager={index < 12}
             />
           ))}
-        </ListCards>
+        </PictureCards>
       ) : (
         <ListingsTable
           rows={rows}

@@ -5,9 +5,10 @@ import { useMenuDismiss } from "../hooks/useMenuDismiss";
 import { PhoneSheet } from "../phone/PhoneSheet";
 import { useIsPhone } from "../phone/usePhone";
 import { Chip } from "./ui/Chip";
-import { type FilterGroup, finishedToken, namesValue, tokenValue } from "./filterTokens";
+import { type FilterGroup, tokenValue, typeQuery } from "./filterTokens";
 
-function Groups({ groups, total }: { groups: FilterGroup[]; total: number }) {
+/** Each filter's choices as chips, one picked, with how many items have it. */
+export function FilterGroups({ groups, total }: { groups: FilterGroup[]; total: number }) {
   return (
     <div className="flex flex-col gap-4 pb-2">
       {groups
@@ -64,15 +65,6 @@ export function FilterSearch({
   const on = groups.filter((group) => group.value !== "all");
   const field = useRef<HTMLInputElement>(null);
 
-  function type(text: string) {
-    const token = finishedToken(text);
-    const group = groups.find((g) => g.key === token?.key);
-    const option = group?.options.find((o) => token !== null && namesValue(token.value, o.value));
-    if (token === null || group === undefined || option === undefined) return onQuery(text);
-    group.onChange(option.value);
-    onQuery(token.rest);
-  }
-
   function backspace(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Backspace" && query === "") on.at(-1)?.onChange("all");
   }
@@ -107,7 +99,7 @@ export function FilterSearch({
           aria-label={`Search ${label}`}
           placeholder={on.length === 0 ? placeholder : "Search…"}
           value={query}
-          onChange={(event) => type(event.target.value)}
+          onChange={(event) => typeQuery(event.target.value, groups, onQuery)}
           onKeyDown={backspace}
         />
       </div>
@@ -123,7 +115,7 @@ export function FilterSearch({
       </button>
       {open && phone && (
         <PhoneSheet title={`Filter ${label}`} onClose={close}>
-          <Groups groups={groups} total={total} />
+          <FilterGroups groups={groups} total={total} />
         </PhoneSheet>
       )}
       {open && !phone && (
@@ -132,7 +124,7 @@ export function FilterSearch({
           role="dialog"
           aria-label={`Filter ${label}`}
         >
-          <Groups groups={groups} total={total} />
+          <FilterGroups groups={groups} total={total} />
         </div>
       )}
     </div>

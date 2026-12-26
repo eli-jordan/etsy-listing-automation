@@ -1,7 +1,7 @@
 """Custom designs on a phone through the built SPA, upright (390x844) and on its side (844x390
-with touch, so the coarse-pointer landscape query holds): an Orders row opens its order,
-the Design editor sheet runs an edit against the scripted T3 host, and the Customisation tab's
-Add sample sheet saves a sample."""
+with touch, so the coarse-pointer landscape query holds): an Orders card opens its order,
+the find sheet searches every order, the Design editor sheet runs an edit against the scripted
+T3 host, and the Customisation tab's Add sample sheet saves a sample."""
 
 from __future__ import annotations
 
@@ -21,7 +21,12 @@ from tests.browser.conftest import DEFAULT_TIMEOUT_MS
 from tests.support import orders
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 from tests.support.clients import FakeClients
-from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT, assert_mobile_page_fits
+from tests.support.mobile import (
+    PHONE_CONTEXT,
+    PHONE_LANDSCAPE_CONTEXT,
+    assert_mobile_page_fits,
+    swipe,
+)
 from tests.support.orders import (
     DESIGN_ASSETS,
     TEMPLATE,
@@ -141,6 +146,35 @@ def test_a_row_opens_its_order_and_the_design_editor_sheet_runs_an_edit(
     sheet.get_by_role("button", name="Done").tap()
     # The timeline is in the page, after the design.
     page.get_by_text("Eyes greener; the rest kept.", exact=False).wait_for()
+
+
+def test_the_find_sheet_searches_every_status_and_a_swipe_shows_the_next_step(
+    phone, calibrator_server: str
+) -> None:
+    page = phone
+    page.goto(f"{calibrator_server}/orders")
+    page.get_by_role("list", name="Needs you orders").wait_for()
+    waiting = page.get_by_role("list", name="Waiting orders")
+    assert waiting.count() == 0
+
+    page.get_by_role("button", name="Search and filter orders (on)").tap()
+    sheet = page.get_by_role("dialog", name="Find orders")
+    sheet.get_by_role("searchbox", name="Search orders").fill(str(orders.PROOF_SENT))
+    sheet.get_by_text(re.compile("^Showing 1 of ")).wait_for()
+    sheet.get_by_role("button", name="Done", exact=True).tap()
+    sheet.wait_for(state="detached")
+    waiting.get_by_role("listitem").wait_for()
+    assert_mobile_page_fits(page)
+
+    page.get_by_role("button", name="Clear the search").tap()
+    card = page.get_by_role("listitem").filter(has_text="Review revision")
+    card.scroll_into_view_if_needed()
+    box = card.bounding_box()
+    y = box["y"] + 40
+    swipe(page, (box["x"] + box["width"] - 20, y), (box["x"] + 60, y))
+    assert page.url.endswith("/orders")
+    card.get_by_role("button", name="Review & send").click()
+    page.get_by_role("heading", name=f"#{orders.REVISION}").wait_for()
 
 
 def test_the_add_sample_sheet_saves_a_sample(
