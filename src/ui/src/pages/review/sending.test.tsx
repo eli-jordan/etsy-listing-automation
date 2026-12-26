@@ -28,7 +28,7 @@ async function ended(listings: ReviewListing[]) {
 }
 
 describe("Send", () => {
-  it("starts the plan Deploy reviewed starts, and opens its page", async () => {
+  it("starts the plan Deploy approved starts, and opens its page", async () => {
     const { runs, router } = await ended([done("moth"), done("rain"), reviewListing("lake")]);
     expect(send()).toHaveTextContent("Send 2 drafts to Etsy");
     fireEvent.click(send());
@@ -52,7 +52,7 @@ describe("Send", () => {
     runs.create.mockResolvedValueOnce(refusal(500, "No."));
     fireEvent.click(send());
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not start a deploy of this batch's reviewed listings.",
+      "Could not start a deploy of this batch's approved listings.",
     );
     fireEvent.click(send());
     await waitFor(() => expect(deployPage()).toBeInTheDocument());

@@ -384,7 +384,7 @@ export function EditorHead({
       <DeployControl name={detail.name} flush={flush} />
     </>
   );
-  // Plan P5: a template's pin is Start batch, where a listing has Mark reviewed and Deploy.
+  // Plan P5: a template's pin is Start batch, where a listing has Approve and Deploy.
   const pins = listing ? deploy : <StartBatchPin template={detail.name} flush={flush} />;
 
   return (
@@ -417,7 +417,7 @@ export function EditorHead({
           actions={isPhone ? null : deploy}
           actionsClassName="self-center"
         />
-        {/* Plan P5: Mark reviewed and Deploy, or Start batch, as round pins beside ⋯. */}
+        {/* Plan P5: Approve and Deploy, or Start batch, as round pins beside ⋯. */}
         {isPhone && <PhoneBar listing={listing} section={section} pins={pins} />}
         {isPhone && (
           <div

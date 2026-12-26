@@ -43,7 +43,7 @@ it and brings up the next.
 
 | Word | Means |
 |---|---|
-| Approve | The seller's judgement that a listing is good to go. It is today's *Reviewed*, the same stored value |
+| Approve | The seller's judgement that a listing is good to go. Before this feature the app called it *Reviewed*; the stored value is the same |
 | Flag | A mark on one image that says something is wrong with it. It has no reason |
 | Setup | A listing's garment profile, description template and pricing, compared with the batch's |
 | Shared image | An image or video that came with the listing template and is the same on every listing, such as a size guide |
@@ -153,8 +153,8 @@ Approving doesn't send anything to Etsy.
 - *Flag* marks the image on screen. Pressing it again takes the mark off. No reason is asked for
   or kept.
 - A listing can have several flagged images.
-- Flagging takes an approval away. Approving a listing takes its flags off, here and from *Mark
-  reviewed* in the editor. So does deploying it, which marks it approved today.
+- Flagging takes an approval away. Approving a listing takes its flags off, here and from *Approve*
+  in the editor. So does deploying it, which marks it approved today.
 - When a flagged image changes, whoever changed it and wherever, the flag has done its job. The
   image reads *Image changed*, and the listing waits for Approve again.
 - A flag goes when its image leaves the gallery. It stays through a new order of images and a renamed
@@ -186,7 +186,7 @@ deploy aren't shown.
 A listing with such a problem can't be approved in the review until the problem is gone. One that only
 lacks its words is reviewed in its turn, since they are written while its images are looked at. One with
 any other problem is set aside.
-*Mark reviewed* in the editor and on the batch page still works as today.
+*Approve* in the editor and on the batch page still works as before.
 
 ## The last screen
 
@@ -291,12 +291,13 @@ opacity, never holds up a press, and is off for people who ask for reduced motio
   review goes back to the review.
 - [Faster orders and a new look](../faster-orders-new-look-20261222/spec.md) left a batch review
   walk-through for later. This is it.
-- If the last PR of the plan lands, the words *Mark reviewed*, *Reviewed* and *Deploy reviewed* in the
-  app become *Approve*, *Approved* and *Deploy approved*.
+- The words *Mark reviewed*, *Reviewed* and *Deploy reviewed* in the app became *Approve*, *Approved*
+  and *Deploy approved* (C7).
 
 ## To confirm with the seller
 
-The design made these choices, and the seller hasn't said yes to them yet.
+The design made these choices. The seller said yes to C7 on 2026-12-26 and hasn't answered the others,
+which are built as they stand here.
 
 | # | Choice | If the answer is no |
 |---|---|---|

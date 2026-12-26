@@ -64,7 +64,7 @@ def test_a_batch_with_nothing_to_deploy_is_refused(workspace: Workspace) -> None
     store = batch_naming(workspace, "b1", "deployed")
     applied(workspace, "deployed")
 
-    with pytest.raises(NothingToDeployError, match="no reviewed listings with changes"):
+    with pytest.raises(NothingToDeployError, match="no approved listings with changes"):
         batch_deploy_listings(workspace, store, "b1")
     with pytest.raises(MissingError, match="no batch"):
         batch_deploy_listings(workspace, store, "nope")

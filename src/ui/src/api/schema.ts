@@ -645,7 +645,7 @@ export interface paths {
     get?: never;
     /**
      * Set Reviewed
-     * @description Mark reviewed / Mark needs review.
+     * @description Approve, or take the approval back.
      */
     put: operations["set_reviewed_api_batches__batch_id__rows__row__reviewed_put"];
     post?: never;

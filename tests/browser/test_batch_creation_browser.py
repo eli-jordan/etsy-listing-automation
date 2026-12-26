@@ -8,7 +8,7 @@ browser.
   asserted on the ``listing.yaml`` and ``designs/*.png`` the UI wrote.
 * Create a batch of two -> both briefs are ready -> edit a brief in the
   editor -> start AI Mode to generate suggestions from the edited brief.
-* The summary -> a listing's name -> Mark reviewed in the editor -> Back to batch ->
+* The summary -> a listing's name -> Approve in the editor -> Back to batch ->
   the summary shows the row reviewed, and the batch's record says so
   (batch plan PR 5; UI doc §7, §8).
 * Drop a ZIP with nested folders, a duplicate, a text file and a design
@@ -116,7 +116,7 @@ def test_drop_three_pngs_fix_a_name_and_create_three_listings(page, workspace_ro
 def test_a_batch_of_one_is_reviewed_grows_by_two_and_the_sidebar_opens_it(
     page, workspace_root: Path
 ) -> None:
-    """The summary -> a listing's name -> Mark reviewed -> Back to batch shows the row
+    """The summary -> a listing's name -> Approve -> Back to batch shows the row
     reviewed and the batch's record says so; the batch page's Add designs stages two PNGs
     into the batch (Batches section plan, PR 3); and the sidebar's Batches item lists the
     batch, whose row opens its page (PR 1)."""
@@ -132,20 +132,21 @@ def test_a_batch_of_one_is_reviewed_grows_by_two_and_the_sidebar_opens_it(
     batch_url = page.url
     counts = page.locator(".bc-counts")
     expect(counts).to_contain_text("1 drafted")
-    expect(counts).to_contain_text("0 of 1 reviewed")
+    expect(counts).to_contain_text("0 of 1 approved")
     rows = page.locator("table.bc-table tbody tr")
     expect(rows).to_have_count(1)
 
     rows.filter(has_text="lake-loop").get_by_role("link", name="lake-loop").click()
     page.wait_for_url(re.compile(r"/listings/lake-loop\?batch="))
-    page.get_by_role("button", name="Mark reviewed").click()
-    expect(page.get_by_role("button", name="Reviewed")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Approve", exact=True).click()
+    approved = page.get_by_role("button", name="Approved", exact=True)
+    expect(approved).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name=re.compile("^Back to batch")).click()
 
     page.wait_for_url(batch_url)
-    expect(counts).to_contain_text("1 of 1 reviewed")
+    expect(counts).to_contain_text("1 of 1 approved")
     row = rows.filter(has_text="lake-loop")
-    expect(row.get_by_role("button", name="Reviewed")).to_be_visible()
+    expect(row.get_by_role("button", name="Approved")).to_be_visible()
     (batch,) = BatchStore(workspace).all()
     assert [r.reviewed for r in batch.rows] == [True]
 

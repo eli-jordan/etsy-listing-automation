@@ -180,10 +180,9 @@ describe("a listing", () => {
     expect(title("moth")).toBeInTheDocument();
   });
 
-  it("has no wall and no arrows with a single image", async () => {
+  it("has no wall with a single image", async () => {
     await opened([reviewListing("moth", { images: [image("photo", "Cafe", "Ivory")] })]);
     expect(tiles().queryAllByRole("button")).toEqual([]);
-    expect(screen.queryByRole("button", { name: "Next image" })).toBeNull();
   });
 });
 
@@ -227,7 +226,7 @@ describe("going through the batch", () => {
 
   it("announces the listing, and starts the keyboard at the page's start", async () => {
     await opened(three());
-    screen.getByRole("button", { name: "Next image" }).focus();
+    tiles().getByRole("button", { name: "Size guide" }).focus();
     press("j");
     expect(screen.getByText("Rain, 2 of 3")).toHaveAttribute("role", "status");
     const page = document.activeElement;
@@ -272,7 +271,7 @@ describe("the image at the left", () => {
 
   it("is the first again on another listing", async () => {
     await opened(three());
-    fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+    press("ArrowRight");
     expect(shown()).toBe("Folded, Crimson");
     press("j");
     expect(shown()).toBe("Folded, Ivory");

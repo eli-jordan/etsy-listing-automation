@@ -1,10 +1,8 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import type { ReviewImage, ReviewListing } from "../../../api/batches";
 import { called, describe, isVideo } from "../images";
-import { RING_IN_PHOTO, RING_ON_PHOTO } from "../parts/buttons";
+import { RING_IN_PHOTO } from "../parts/buttons";
 import { Changed } from "../parts/Changed";
 import { ImageTools, PILL, PLAIN } from "../parts/ImageTools";
 import { Key } from "../parts/Key";
@@ -13,10 +11,9 @@ import { hasChanged } from "../reviewRules";
 
 const NAME = `${PILL} ${PLAIN} min-w-0`;
 const WHOLE = `inset-0 cursor-zoom-in rounded-[10px] ${RING_IN_PHOTO}`;
-const ROUND = `${PLAIN} ${RING_ON_PHOTO} grid size-[34px] cursor-pointer place-items-center rounded-[50%] border-0 p-0 text-[14px] [box-shadow:0_1px_3px_rgb(32_30_29/14%)] hover:text-accent-600`;
 
-/** The large image at the left, with its name and the way back to the first one at its top, and
- * the arrows at its foot. Nothing covers its middle, where the print is. */
+/** The large image at the left, with its name and the way back to the first one at its top. Nothing
+ * covers its middle, where the print is, or its bottom left, where some photos name the colour. */
 export function FirstImage({
   listing,
   image,
@@ -26,7 +23,6 @@ export function FirstImage({
   covered,
   onLarge,
   onFirst,
-  onStep,
   onFlag,
 }: {
   listing: ReviewListing;
@@ -39,8 +35,6 @@ export function FirstImage({
   covered: boolean;
   onLarge: () => void;
   onFirst: () => void;
-  /** None for a listing with one image. */
-  onStep: ((by: 1 | -1) => void) | null;
   onFlag: (id: string) => void;
 }) {
   const name = called(image, first);
@@ -102,28 +96,6 @@ export function FirstImage({
         <Changed
           className={`${PILL} ${PLAIN} pointer-events-none absolute top-[48px] left-[12px]`}
         />
-      )}
-      {onStep && (
-        <div className="absolute bottom-[10px] left-[10px] flex gap-[6px]">
-          <button
-            type="button"
-            aria-label="Previous image"
-            title="Previous image (←)"
-            onClick={() => onStep(-1)}
-            className={ROUND}
-          >
-            <ArrowLeftIcon weight="bold" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Next image"
-            title="Next image (→)"
-            onClick={() => onStep(1)}
-            className={ROUND}
-          >
-            <ArrowRightIcon weight="bold" aria-hidden="true" />
-          </button>
-        </div>
       )}
     </div>
   );

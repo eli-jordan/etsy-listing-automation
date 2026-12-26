@@ -88,7 +88,7 @@ function SectionCell({
 }
 
 const DELETE_DETAILS =
-  "Deleting the batch record keeps every listing, design, brief and proposal it made. Its queued and running AI work is cancelled first, and its review flags go with the record.";
+  "Deleting the batch record keeps every listing, design, brief and proposal it made. Its queued and running AI work is cancelled first, and its approvals and flags go with the record.";
 
 function ReviewedCell({
   batch,
@@ -104,11 +104,11 @@ function ReviewedCell({
     <span className="flex items-center gap-2 whitespace-nowrap max-[900px]:flex-wrap">
       <Chip
         on={row.reviewed}
-        title={row.reviewed ? "Mark needs review" : "Mark reviewed"}
+        title={row.reviewed ? "Take approval back" : "Approve"}
         onClick={() => onReview(!row.reviewed)}
       >
         {row.reviewed && <CheckIcon size={12} weight="bold" aria-hidden="true" />}
-        {row.reviewed ? "Reviewed" : "Mark reviewed"}
+        {row.reviewed ? "Approved" : "Approve"}
       </Chip>
       {row.flagged && (
         <Link to={flaggedUrl(batch, row)} className="no-underline">
@@ -361,7 +361,7 @@ export function BatchSummaryPage() {
                 <strong>
                   {reviewed} of {listings.length}
                 </strong>{" "}
-                reviewed
+                approved
               </Count>
               <BatchRunStatus batchId={id} />
               <ReviewLink batch={id} rows={rows} />
@@ -390,7 +390,7 @@ export function BatchSummaryPage() {
                 <th style={{ width: "22%" }}>Listing</th>
                 <th>Status</th>
                 <th style={{ width: "20%" }}>Shop section</th>
-                <th style={{ width: "22%" }}>Reviewed</th>
+                <th style={{ width: "22%" }}>Approved</th>
                 <th className={END}> </th>
               </tr>
             </thead>

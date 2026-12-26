@@ -357,9 +357,7 @@ export function BatchListingDrawer({
           className="batch-drawer__body grid min-h-0 flex-[1_1_auto] auto-rows-max [align-content:start] gap-4 overflow-y-auto px-6 pt-4 pb-6 [overscroll-behavior:contain] [scrollbar-gutter:stable] [touch-action:pan-y] phone:px-3 phone:pb-[calc(var(--space-6)+env(safe-area-inset-bottom,0px))]"
         >
           {plan === null || comparison === null ? (
-            (pending ?? (
-              <EmptyState>The reviewed plan is no longer available for this listing.</EmptyState>
-            ))
+            (pending ?? <EmptyState>The plan is no longer available for this listing.</EmptyState>)
           ) : (
             <DrawerPlan
               name={name}

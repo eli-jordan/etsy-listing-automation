@@ -9,7 +9,7 @@ export const PIN_ACCENT = "bg-accent text-[#fff] [box-shadow:0_2px_10px_rgb(32_3
 /** The title in a bar of round pins: a section's name, or a screen's (`PinnedScreen`). */
 export const BAR_TITLE = "m-0 min-w-0 flex-1 truncate font-body text-base font-semibold text-text";
 
-/** The editor's round buttons left of ⋯, top right over the page: a listing's Mark reviewed and
+/** The editor's round buttons left of ⋯, top right over the page: a listing's Approve and
  * Deploy, or a template's Start batch. On a section's screen `title` names the section in the
  * bar, between the pinned ‹ and the round buttons, cut short when long. */
 export function PinnedActions({

@@ -339,7 +339,7 @@ def test_a_click_leaves_enter_with_the_main_button(page, undecided: Batch, revie
     page.goto(review)
     on_listing(page, undecided.rows[0].name)
     looked_at(page)
-    page.get_by_role("button", name="Next image").click()
+    page.get_by_role("button", name=re.compile("^Look at")).last.click()
     page.keyboard.press("Enter")
     on_listing(page, undecided.rows[1].name)
     looked_at(page)
@@ -695,7 +695,7 @@ def test_nothing_moves_while_a_title_grows(
     page.keyboard.press("Enter")
     expect(page.get_by_title("Saved")).to_have_count(1)
     images = [_box(page.get_by_role("group", name="The image")), _box(strip(page))]
-    page.get_by_role("button", name="Next image").click()
+    page.get_by_role("button", name=re.compile("^Look at")).last.click()
     assert [_box(page.get_by_role("group", name="The image")), _box(strip(page))] == images
 
 

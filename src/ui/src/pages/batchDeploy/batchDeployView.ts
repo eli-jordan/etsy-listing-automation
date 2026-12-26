@@ -35,7 +35,7 @@ const SCOPE_COPY: Record<RunSummary["scope"], ScopeCopy> = {
     back: "← Back to listings",
     returnTo: "return to Listings",
     planRefused: "Could not start a fresh workspace plan.",
-    applyRefused: "Could not start the reviewed workspace apply.",
+    applyRefused: "Could not start the workspace apply.",
     titles: {
       planning: "Planning all listings…",
       applying: "Applying all changes…",
@@ -46,15 +46,15 @@ const SCOPE_COPY: Record<RunSummary["scope"], ScopeCopy> = {
   batch: {
     noun: "batch",
     plan: "batch plan",
-    across: "for the reviewed listings in this batch",
+    across: "for the approved listings in this batch",
     back: "← Back to batch",
     returnTo: "return to the batch",
     planRefused:
-      "Could not start a fresh batch plan. There may be no reviewed listings left to deploy.",
-    applyRefused: "Could not start the reviewed batch apply.",
+      "Could not start a fresh batch plan. There may be no approved listings left to deploy.",
+    applyRefused: "Could not start the batch apply.",
     titles: {
-      planning: "Planning reviewed listings…",
-      applying: "Applying reviewed changes…",
+      planning: "Planning approved listings…",
+      applying: "Applying approved listings…",
       applied: "Batch result",
       review: "Review batch changes",
     },
@@ -157,5 +157,5 @@ export function batchFooterMessage(facts: FooterFacts): string {
   if (facts.result.blocked > 0) return "Resolve the blocked listings, then plan again.";
   return facts.nothingToDo
     ? "No remote changes were found."
-    : "Apply unlocks once the reviewed previews are ready.";
+    : "Apply unlocks once the previews are ready.";
 }

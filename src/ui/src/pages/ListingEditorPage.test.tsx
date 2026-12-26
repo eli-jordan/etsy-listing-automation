@@ -268,33 +268,33 @@ describe("ListingEditorPage", () => {
         .mockResolvedValueOnce({ rows: [row(false)] } as batchesApi.BatchDetail);
       await openListing({}, "/listings/take-a-hike?batch=b1");
 
-      fireEvent.click(await screen.findByRole("button", { name: "Mark reviewed" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
 
-      const reviewed = await screen.findByRole("button", { name: "Reviewed" });
+      const reviewed = await screen.findByRole("button", { name: "Approved" });
       expect(reviewed).toHaveAttribute("aria-pressed", "true");
-      expect(reviewed).toHaveAttribute("title", "Mark needs review");
+      expect(reviewed).toHaveAttribute("title", "Take approval back");
       expect(mark).toHaveBeenCalledWith("b1", "r1", true);
       fireEvent.click(reviewed);
 
-      expect(await screen.findByRole("button", { name: "Mark reviewed" })).toHaveAttribute(
+      expect(await screen.findByRole("button", { name: "Approve" })).toHaveAttribute(
         "aria-pressed",
         "false",
       );
       expect(mark).toHaveBeenLastCalledWith("b1", "r1", false);
     });
 
-    it("offers Mark reviewed from anywhere, but Back to batch only from the batch", async () => {
+    it("offers Approve from anywhere, but Back to batch only from the batch", async () => {
       await openListing();
 
-      await screen.findByRole("button", { name: "Mark reviewed" });
+      await screen.findByRole("button", { name: "Approve" });
       expect(screen.queryByRole("button", { name: /Back to batch/ })).toBeNull();
     });
 
-    it("holds Mark reviewed back while the batch is still drafting the listing", async () => {
+    it("holds Approve back while the batch is still drafting the listing", async () => {
       inBatch({ reviewable: false });
       await openListing({}, "/listings/take-a-hike?batch=b1");
 
-      expect(await screen.findByRole("button", { name: "Mark reviewed" })).toBeDisabled();
+      expect(await screen.findByRole("button", { name: "Approve" })).toBeDisabled();
     });
 
     it("goes back to the batch, not Listings, after deleting a draft", async () => {
@@ -309,18 +309,18 @@ describe("ListingEditorPage", () => {
       expect(del).toHaveBeenCalledWith("take-a-hike");
     });
 
-    it("pins Mark reviewed beside Deploy on a phone, not behind ⋯", () =>
+    it("pins Approve beside Deploy on a phone, not behind ⋯", () =>
       onAPhone(async () => {
         const { container } = await openListing({}, "/listings/take-a-hike?batch=b1");
 
-        const mark = await screen.findByRole("button", { name: "Mark reviewed" });
+        const mark = await screen.findByRole("button", { name: "Approve" });
         expect(mark.closest("[aria-label='Listing actions']")).not.toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "More actions" }));
         const sheet = within(
           must(container.ownerDocument.querySelector<HTMLElement>(".head-more__list")),
         );
         expect(sheet.getByRole("button", { name: "Create listing template" })).toBeVisible();
-        expect(sheet.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+        expect(sheet.queryByRole("button", { name: "Approve" })).toBeNull();
       }));
   });
 
@@ -581,7 +581,7 @@ describe("ListingEditorPage", () => {
     await openListing();
 
     await screen.findByRole("button", { name: "Create listing template" });
-    expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Back to batch/ })).toBeNull();
   });
 

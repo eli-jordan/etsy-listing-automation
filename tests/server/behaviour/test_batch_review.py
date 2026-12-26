@@ -145,7 +145,7 @@ def test_a_listing_that_refuses_the_section_leaves_the_rest_moved(
 def test_a_later_edit_or_a_regenerated_proposal_leaves_reviewed_alone(
     client: TestClient, workspace: Workspace
 ) -> None:
-    """Spec, *Review workflow*: Reviewed is the seller's judgement, and
+    """Spec, *Review workflow*: Approved is the seller's judgement, and
     nothing else resets it."""
     batch_id = _batch(client, "night-hike-club")
     row = _drafted(client, batch_id)["rows"][0]["id"]
@@ -265,7 +265,7 @@ def test_clearing_the_cache_keeps_the_batches_and_the_workspace(
     client: TestClient, workspace: Workspace
 ) -> None:
     """Listing templates, designs, listings and accepted copy are the workspace's; a confirmed
-    batch and its Reviewed flags are the app's records in ``.state/`` (ADR-0071, which amends
+    batch and its approvals are the app's records in ``.state/`` (ADR-0071, which amends
     the spec's acceptance criterion 10); only staging is cache."""
     batch_id = _batch(client, "night-hike-club")
     row = _drafted(client, batch_id)["rows"][0]["id"]

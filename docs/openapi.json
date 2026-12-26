@@ -24977,7 +24977,7 @@
     },
     "/api/batches/{batch_id}/rows/{row}/reviewed": {
       "put": {
-        "description": "Mark reviewed / Mark needs review.",
+        "description": "Approve, or take the approval back.",
         "operationId": "set_reviewed_api_batches__batch_id__rows__row__reviewed_put",
         "parameters": [
           {
