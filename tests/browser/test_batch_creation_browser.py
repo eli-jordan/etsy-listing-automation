@@ -138,8 +138,9 @@ def test_a_batch_of_one_is_reviewed_grows_by_two_and_the_sidebar_opens_it(
 
     rows.filter(has_text="lake-loop").get_by_role("link", name="lake-loop").click()
     page.wait_for_url(re.compile(r"/listings/lake-loop\?batch="))
-    page.get_by_role("button", name="Approve").click()
-    expect(page.get_by_role("button", name="Approved")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Approve", exact=True).click()
+    approved = page.get_by_role("button", name="Approved", exact=True)
+    expect(approved).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name=re.compile("^Back to batch")).click()
 
     page.wait_for_url(batch_url)
