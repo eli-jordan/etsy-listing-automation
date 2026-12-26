@@ -139,8 +139,8 @@ def _flag_from_the_wall(page: Page, name: str) -> None:
 
 
 def _move_the_print(page: Page, device: Device) -> None:
-    """On the image's own page of the editor, by a finger where the browser has one."""
-    page.get_by_role("button", name="Adjust position").tap()
+    """On the image's own page of the editor, by a finger where the browser has one. *Adjust
+    position* is on already."""
     print_box = page.get_by_role("button", name=re.compile("^Design position"))
     print_box.wait_for(state="visible")
     page.wait_for_function("document.getAnimations().every(one => one.playState !== 'running')")

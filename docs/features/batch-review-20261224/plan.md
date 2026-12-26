@@ -71,6 +71,7 @@ The PRs stack in this order.
 | 10d | Small colours and large photos | standard |
 | 10e | What each part of the setup is, and the way to change it | standard |
 | 11 | One word: approved | mechanical |
+| 12 | *Edit* opens ready to move the print | standard |
 
 Size: under about 1,000 changed lines per PR, not counting regenerated OpenAPI and client files,
 lockfiles and screenshots. A PR that can't fit splits at a seam the orchestrator agrees.
@@ -506,6 +507,19 @@ Exit when:
 - G1, G2, G3 and G4 pass.
 
 If PR 11 is left out, G4 runs on the last PR before it.
+
+### PR 12 — Edit opens ready to move the print
+
+Not in the plan when the stack began. The seller asked how *Edit* on an image differs from *Full
+editor*, and said yes to opening it with *Adjust position* on. Interactions: *Edit, and coming back*.
+
+Exit when:
+
+- A test each: on for the image that was opened, off for every other, off after a reload, and waiting
+  for a template that is being prepared.
+- The buttons under the picture stay where they are when a print is moved, at 1280 and 1440 px, for a
+  template with several colours too.
+- G1, G2 and G3 pass.
 
 ## Shared gates
 

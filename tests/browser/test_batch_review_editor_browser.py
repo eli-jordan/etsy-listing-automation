@@ -88,14 +88,18 @@ def _image(page: Page) -> Locator:
     return page.get_by_role("group", name="The image")
 
 
-def _picture(page: Page) -> str:
+def _picture(page: Page, name: str = "Woman at a cafe, Ivory") -> str:
     """The address of the large picture, once it is there."""
-    picture = _image(page).get_by_role("img", name="Woman at a cafe, Ivory")
+    picture = _image(page).get_by_role("img", name=name)
     expect(picture).to_be_visible()
     page.wait_for_function(
         "img => img.complete && img.naturalWidth > 0", arg=picture.element_handle()
     )
     return picture.get_attribute("src") or ""
+
+
+def _first_picture(page: Page) -> str:
+    return _picture(page, "Folded with hat, Ivory")
 
 
 def _look_at_the_cafe(page: Page, review: str, row: BatchRow) -> str:
@@ -122,7 +126,7 @@ def _positions(root: Path, name: str) -> dict[str, Any]:
 
 
 def _move_the_print(page: Page) -> None:
-    page.get_by_role("switch", name="Adjust position").click()
+    """In the editor opened on an image, where *Adjust position* is on already."""
     box = page.get_by_role("button", name=re.compile("^Design position"))
     box.wait_for(state="visible")
     drag(page, box, 14, 0, steps=8)
@@ -182,18 +186,23 @@ def _within(page: Page, *shown: Locator) -> None:
 
 
 @pytest.mark.parametrize("window", WINDOWS, ids=lambda window: f"{window['width']}")
+@pytest.mark.parametrize("image", ["one shirt", "one of five colours"])
 def test_a_print_is_moved_and_left_without_scrolling(
-    page: Page, review: str, row: BatchRow, window: Any
+    page: Page, review: str, row: BatchRow, window: Any, image: str
 ) -> None:
     page.set_viewport_size(window)
-    before = _look_at_the_cafe(page, review, row)
+    if image == "one shirt":
+        before = _look_at_the_cafe(page, review, row)
+    else:
+        page.goto(f"{review}/{row.id}")
+        before = _first_picture(page)
     page.evaluate(KEEP_THE_PLACE)
     page.get_by_role("link", name="Edit", exact=True).click()
     pane = page.locator(".preview-pane")
     adjust = pane.get_by_role("switch", name="Adjust position")
     back = pane.get_by_role("link", name="Back to review")
     adjust.wait_for()
-    expect(page.locator(".preview-stage img")).to_be_visible()
+    expect(adjust).to_have_attribute("aria-checked", "true")
     page.wait_for_load_state("networkidle")
     _within(page, page.locator(".preview-stage"), adjust, back)
     _within(page, pane.get_by_role("button", name="Edit image"))
@@ -201,17 +210,24 @@ def test_a_print_is_moved_and_left_without_scrolling(
     # Never seen anywhere else, whatever has loaded since.
     assert len(set(page.evaluate("window.places"))) == 1
 
+    edit = pane.get_by_role("button", name="Edit image")
+    stood = [one.bounding_box() for one in (adjust, edit, back)]
     _move_the_print(page)
     reset = pane.get_by_role("button", name="Reset to template")
     reset.wait_for()
     _within(page, page.locator(".preview-stage"), adjust, reset, back)
+    assert [one.bounding_box() for one in (adjust, edit, back)] == stood
     adjust.click()
-    _within(page, adjust, back, pane.get_by_role("button", name="Edit image"))
+    _within(page, adjust, back, edit)
     assert page.evaluate("scrollY") == there
     back.click()
 
-    _is_back(page, review, row)
-    assert _picture(page) != before
+    expect(_image(page)).to_be_visible()
+    if image == "one shirt":
+        _is_back(page, review, row)
+        assert _picture(page) != before
+    else:
+        assert _first_picture(page) != before
 
 
 @pytest.mark.parametrize("window", WINDOWS, ids=lambda window: f"{window['width']}")
@@ -267,7 +283,8 @@ def test_the_editor_goes_to_the_image_once(page: Page, review: str, row: BatchRo
     page.get_by_role("switch", name="Adjust position").wait_for()
     assert page.evaluate("scrollY") == 0
     page.reload()
-    page.get_by_role("switch", name="Adjust position").wait_for()
+    adjust = page.get_by_role("switch", name="Adjust position")
+    expect(adjust).to_have_attribute("aria-checked", "false")
     page.wait_for_load_state("networkidle")
     assert page.evaluate("scrollY") == 0
 
@@ -502,11 +519,9 @@ def test_on_a_phone_an_image_opened_from_the_review_goes_back_to_it(
     back = f"?review={review.split('/')[-2]}%2F{row.id}&image={CAFE}"
     page.goto(f"{review.split('/batches/')[0]}{here}/{CAFE}{back}")
     image = page.get_by_role("dialog", name=re.compile("^Image"))
-    image.get_by_role("button", name="Adjust position").wait_for()
-    _stands_still(page)
-    image.get_by_role("button", name="Adjust position").tap()
     box = image.get_by_role("button", name=re.compile("^Design position"))
     box.wait_for(state="visible")
+    _stands_still(page)
     at = box.bounding_box()
     assert at is not None
     x, y = at["x"] + at["width"] / 2, at["y"] + at["height"] / 2

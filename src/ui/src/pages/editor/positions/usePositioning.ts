@@ -81,7 +81,13 @@ interface Args {
   /** A phone's image page, whose controls stay from Adjust position until Done, the design's
    * place reset or not. */
   phone?: boolean;
+  /** The pane that starts with Adjust position on (`paneOf`). */
+  startsOn?: string | null;
 }
+
+/** What Adjust position is on or off for: one colour of a template. */
+export const paneOf = (template: string, colour: string | null | undefined) =>
+  `${template}/${colour ?? ""}`;
 
 export function positionTarget(
   focus: Focus | null,
@@ -89,7 +95,7 @@ export function positionTarget(
   editable: boolean,
 ): { template: string | null; pane: string } {
   if (focus?.kind !== "template") return { template: null, pane: "" };
-  const pane = `${focus.template}/${focus.colour ?? ""}`;
+  const pane = paneOf(focus.template, focus.colour);
   return { template: editable && inListing ? focus.template : null, pane };
 }
 
@@ -339,6 +345,19 @@ function resetOf(
   return footEditing && positioned ? { label, run } : null;
 }
 
+/** As the seller last set it for this pane. Before that it is on for a box outside the limits, and
+ * for the pane that starts on, unless its template is still being prepared. */
+function isOn(
+  adjust: { pane: string; on: boolean } | null,
+  { pane, startsOn }: Args,
+  stored: readonly Layer[],
+  isWaiting: boolean,
+): boolean {
+  if (adjust?.pane === pane) return adjust.on;
+  const starts = adjust === null && pane === startsOn && !isWaiting;
+  return starts || stored.some((layer) => layer.refusal !== null);
+}
+
 function toggled(on: boolean, readiness: PositionReadiness, flip: () => void) {
   if (!on && readiness.waiting) readiness.refuse();
   else flip();
@@ -368,7 +387,7 @@ export function usePositioning(args: Args): Positioning | null {
   const layers = withDraft(stored, gestures.draft, name);
   const layer = selectionOf(layers, chosen, name);
   if (layer === undefined) return null;
-  const on = adjust?.pane === pane ? adjust.on : stored.some((l) => l.refusal !== null);
+  const on = isOn(adjust, args, stored, readiness.waiting);
   const footEditing = on || phone;
 
   // Deliberately this render's `positions`: a nudge's save builds on the positions its last key press saw.
