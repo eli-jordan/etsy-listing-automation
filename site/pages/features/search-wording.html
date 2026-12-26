@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="Search wording, Naturally Inked Workbench"
+      description="Naturally Inked Workbench looks at how comparable listings on Etsy are worded, then proposes a title, tags and an opening line for the description. The seller keeps or rejects each suggestion."
+      path="features/search-wording.html"
+      colour="#ff7a66"
+    }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main" style="--spot: #ff7a66; --spot-on: #1b1856">
+      <div class="f-hero ground" style="--ground: #ff7a66; --on: #1b1856">
+        {{feature-header}}
+        <div class="wrap main">
+          <div class="f-copy">
+            <p class="f-name">Search wording</p>
+            <h1 class="reg">Use the words buyers type.</h1>
+            <p class="lead">
+              Naturally Inked Workbench looks at how comparable listings on Etsy are worded, then
+              proposes a title, tags and an opening line for the description. The seller keeps or
+              rejects each suggestion.
+            </p>
+          </div>
+          <div class="f-tee">
+            {{feature-tee feature="search-wording" shirt="#ff7a66" design="magnifier" print="print over"}}
+          </div>
+        </div>
+      </div>
+      {{edge id="e8" above="#ff7a66" below="#f6f5ff"}}
+      <div class="wrap demo" style="">
+        <div class="win">
+          <div class="win-head">
+            <b>Suggested tags</b><span>Kept <strong data-count>0</strong> of 4</span>
+          </div>
+          <div class="scroll flush">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Tag</th>
+                  <th>Why</th>
+                  <th><span class="sr">Decision</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>sunset swim shirt</td>
+                  <td>Names the design and the product</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="act alt"
+                      data-done="Kept"
+                      aria-label="Keep sunset swim shirt"
+                    >
+                      Keep
+                    </button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>retro beach tee</td>
+                  <td>Matches the style of the artwork</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="act alt"
+                      data-done="Kept"
+                      aria-label="Keep retro beach tee"
+                    >
+                      Keep
+                    </button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>wild swimming gift</td>
+                  <td>Says who would want it</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="act alt"
+                      data-done="Kept"
+                      aria-label="Keep wild swimming gift"
+                    >
+                      Keep
+                    </button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>open water swimmer</td>
+                  <td>Names the hobby</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="act alt"
+                      data-done="Kept"
+                      aria-label="Keep open water swimmer"
+                    >
+                      Keep
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="fine">Drawn for this page. The names, numbers and designs are invented.</p>
+      </div>
+      <div class="wrap f-body">
+        <section class="use">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>Start with a brief</h3>
+              <p>
+                A few sentences on what the design is. The seller writes it, or AI Mode drafts it
+                from the artwork.
+              </p>
+            </li>
+            <li>
+              <h3>Look at Etsy</h3>
+              <p>Workbench looks at how comparable listings on Etsy are worded.</p>
+            </li>
+            <li>
+              <h3>Propose the wording</h3>
+              <p>AI Mode proposes titles, tags and opening lines for the description.</p>
+            </li>
+            <li>
+              <h3>Keep or reject</h3>
+              <p>
+                Each suggestion waits until the seller decides. Nothing changes on the listing
+                before that.
+              </p>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>Worth knowing</h2>
+          <div class="points">
+            <div>
+              <h3>Reasons included</h3>
+              <p>The main phrases come with a reason for using them.</p>
+            </div>
+            <div>
+              <h3>More than one angle</h3>
+              <p>
+                There are three titles and three opening lines to choose from, and twenty tags for
+                Etsy's thirteen places.
+              </p>
+            </div>
+            <div>
+              <h3>Facts stay facts</h3>
+              <p>
+                What the shirt is and what the design shows are taken from the listing and its
+                artwork.
+              </p>
+            </div>
+            <div>
+              <h3>A second look</h3>
+              <p>Workbench warns about phrases that may be someone's trademark.</p>
+            </div>
+          </div>
+        </section>
+        <section class="why">
+          <h2>Why it helps</h2>
+          <div>
+            <p class="lead">
+              The person who drew a shirt rarely describes it the way a shopper would. AI Mode
+              suggests plainer words and says why, and the seller, who knows the design, has the
+              last say.
+            </p>
+          </div>
+        </section>
+        <nav class="nexts" aria-label="More features">
+          <a href="image-editor.html"
+            >{{tee shirt="#ffc929" design="layers" print="print over"}}<span>Image editor</span></a
+          ><a href="custom-orders.html"
+            ><span>Custom orders</span
+            >{{tee shirt="#ff9d3b" design="dog" print="print over"}}</a>
+        </nav>
+      </div>
+    </main>
+    {{footer}}
+  </body>
+</html>

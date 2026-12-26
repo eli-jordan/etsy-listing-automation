@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="Image editor, Naturally Inked Workbench"
+      description="Add a caption, a sticker, a shape or a photo card to any mockup in the gallery. The layers stay linked to the listing, so they keep up when the listing changes."
+      path="features/image-editor.html"
+      colour="#ffc929"
+    }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main" style="--spot: #ffc929; --spot-on: #1b1856">
+      <div class="f-hero ground" style="--ground: #ffc929; --on: #1b1856">
+        {{feature-header}}
+        <div class="wrap main">
+          <div class="f-copy">
+            <p class="f-name">Image editor</p>
+            <h1 class="reg">Put things on the picture.</h1>
+            <p class="lead">
+              Add a caption, a sticker, a shape or a photo card to any mockup in the gallery. The
+              layers stay linked to the listing, so they keep up when the listing changes.
+            </p>
+          </div>
+          <div class="f-tee">
+            {{feature-tee feature="image-editor" shirt="#ffc929" design="layers" print="print over"}}
+          </div>
+        </div>
+      </div>
+      {{edge id="e7" above="#ffc929" below="#f6f5ff"}}
+      <div class="wrap demo" style="">
+        <div class="win">
+          <div class="layers3d">
+            <svg
+              viewBox="0 0 800 520"
+              role="img"
+              aria-label="Four layers lifted off a mockup photo: a sticker, a caption, a photo card and the mockup itself"
+            >
+              <g transform="translate(270 405) scale(1 .5) rotate(45)">
+                <rect
+                  x="-130"
+                  y="-130"
+                  width="260"
+                  height="260"
+                  rx="14"
+                  fill="#ffb3c7"
+                  fill-opacity="1"
+                  stroke="#1b1856"
+                  stroke-width="2.5"
+                />
+                <g transform="rotate(-45)">
+                  <g transform="translate(-92 -92) scale(.92)">
+                    {{designs/sunset}}
+                  </g>
+                </g>
+              </g>
+              <g transform="translate(270 305) scale(1 .5) rotate(45)">
+                <rect
+                  x="-130"
+                  y="-130"
+                  width="260"
+                  height="260"
+                  rx="14"
+                  fill="#ffffff"
+                  fill-opacity=".8"
+                  stroke="#1b1856"
+                  stroke-width="2.5"
+                />
+                <g transform="rotate(-45)">
+                  <rect
+                    x="-62"
+                    y="-84"
+                    width="124"
+                    height="150"
+                    rx="6"
+                    fill="#fff"
+                    stroke="#1b1856"
+                    stroke-width="4"
+                  />
+                  <g transform="translate(-50 -72) scale(.5)">
+                    <rect width="200" height="200" fill="#9ccbff" />
+                    {{designs/dog}}
+                  </g>
+                </g>
+              </g>
+              <g transform="translate(270 205) scale(1 .5) rotate(45)">
+                <rect
+                  x="-130"
+                  y="-130"
+                  width="260"
+                  height="260"
+                  rx="14"
+                  fill="#ffffff"
+                  fill-opacity=".72"
+                  stroke="#1b1856"
+                  stroke-width="2.5"
+                />
+                <g transform="rotate(-45)">
+                  <text
+                    y="16"
+                    text-anchor="middle"
+                    font-family="Dela Gothic One"
+                    font-size="46"
+                    fill="#2b44e0"
+                  >
+                    Good dog
+                  </text>
+                </g>
+              </g>
+              <g transform="translate(270 105) scale(1 .5) rotate(45)">
+                <rect
+                  x="-130"
+                  y="-130"
+                  width="260"
+                  height="260"
+                  rx="14"
+                  fill="#ffffff"
+                  fill-opacity=".6"
+                  stroke="#1b1856"
+                  stroke-width="2.5"
+                />
+                <g transform="rotate(-45)">
+                  <path
+                    d="M0-92l24 50 55 7-40 38 10 55-49-27-49 27 10-55-40-38 55-7Z"
+                    fill="#ff4a5c"
+                    stroke="#1b1856"
+                    stroke-width="4"
+                  />
+                </g>
+              </g>
+              <path d="M458 105h54" stroke="#1b1856" stroke-width="2" />
+              <text x="524" y="104" font-weight="750" font-size="20" fill="#1b1856">Sticker</text>
+              <text x="524" y="127" font-size="17" fill="#56528c">Your own, or emoji art</text>
+              <path d="M458 205h54" stroke="#1b1856" stroke-width="2" />
+              <text x="524" y="204" font-weight="750" font-size="20" fill="#1b1856">Text</text>
+              <text x="524" y="227" font-size="17" fill="#56528c">
+                Google Fonts, straight or curved
+              </text>
+              <path d="M458 305h54" stroke="#1b1856" stroke-width="2" />
+              <text x="524" y="304" font-weight="750" font-size="20" fill="#1b1856">
+                Photo card
+              </text>
+              <text x="524" y="327" font-size="17" fill="#56528c">A shared component</text>
+              <path d="M458 405h54" stroke="#1b1856" stroke-width="2" />
+              <text x="524" y="404" font-weight="750" font-size="20" fill="#1b1856">Mockup</text>
+              <text x="524" y="427" font-size="17" fill="#56528c">Locked at the bottom</text>
+            </svg>
+          </div>
+          <div class="split">
+            <div class="pane">
+              <h3>Photo card</h3>
+              <p>Caption: <strong>Good dog</strong></p>
+              <p>Photo: <strong>from the sample</strong></p>
+            </div>
+            <div class="pane">
+              <h3>Change it once</h3>
+              <p>Edit the card and every picture that uses it follows.</p>
+            </div>
+          </div>
+        </div>
+        <p class="fine">Drawn for this page. The names, numbers and designs are invented.</p>
+      </div>
+      <div class="wrap f-body">
+        <section class="use">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>Open a picture</h3>
+              <p>Press Edit on any mockup in the gallery.</p>
+            </li>
+            <li>
+              <h3>Add layers</h3>
+              <p>Text, pictures, stickers, shapes, or a shared component.</p>
+            </li>
+            <li>
+              <h3>Link them</h3>
+              <p>
+                Point a caption at the listing's name or a sample's answer instead of typing it.
+              </p>
+            </li>
+            <li>
+              <h3>Close it</h3>
+              <p>
+                Changes save as they're made. Naturally Inked Workbench renders the finished
+                picture.
+              </p>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>Worth knowing</h2>
+          <div class="points">
+            <div>
+              <h3>Shared components</h3>
+              <p>
+                Build a badge or a photo card once and place it anywhere. Edit the original and
+                every copy follows. Detach a copy when it needs to go its own way.
+              </p>
+            </div>
+            <div>
+              <h3>The tools you'd expect</h3>
+              <p>Groups, locked layers, undo, curved text, outlines and shadows.</p>
+            </div>
+            <div>
+              <h3>Blank canvases</h3>
+              <p>
+                A picture doesn't need a mockup behind it. Start from a white square for size guides
+                and info cards.
+              </p>
+            </div>
+            <div>
+              <h3>Values on the phone</h3>
+              <p>
+                Arranging layers needs a big screen. Changing a caption or a colour doesn't, and
+                works on the phone.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section class="why">
+          <h2>Why it helps</h2>
+          <div>
+            <p class="lead">
+              Info pictures made in another program go stale the moment the design changes. These
+              don't, because Workbench draws them from the listing each time.
+            </p>
+          </div>
+        </section>
+        <nav class="nexts" aria-label="More features">
+          <a href="mockups.html"
+            >{{tee shirt="#2f55f0" design="waves" print="print"}}<span>Mockups</span></a
+          ><a href="search-wording.html"
+            ><span>Search wording</span
+            >{{tee shirt="#ff7a66" design="magnifier" print="print over"}}</a>
+        </nav>
+      </div>
+    </main>
+    {{footer}}
+  </body>
+</html>

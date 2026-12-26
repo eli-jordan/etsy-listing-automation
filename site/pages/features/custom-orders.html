@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="Custom orders, Naturally Inked Workbench"
+      description="For listings made to order, Naturally Inked Workbench checks the photo, has an AI agent draw the designs in the listing's style, and takes the order through proofs and changes to a print file."
+      path="features/custom-orders.html"
+      colour="#ff9d3b"
+    }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main" style="--spot: #ff9d3b; --spot-on: #1b1856">
+      <div class="f-hero ground" style="--ground: #ff9d3b; --on: #1b1856">
+        {{feature-header}}
+        <div class="wrap main">
+          <div class="f-copy">
+            <p class="f-name">Custom orders</p>
+            <h1 class="reg">A buyer's photo becomes a shirt.</h1>
+            <p class="lead">
+              For listings made to order, Naturally Inked Workbench checks the photo, has an AI
+              agent draw the designs in the listing's style, and takes the order through proofs and
+              changes to a print file.
+            </p>
+          </div>
+          <div class="f-tee">
+            {{feature-tee feature="custom-orders" shirt="#ff9d3b" design="dog" print="print over"}}
+          </div>
+        </div>
+      </div>
+      {{edge id="e10" above="#ff9d3b" below="#f6f5ff"}}
+      <div class="wrap demo" style="">
+        <div class="win">
+          <div class="win-head"><b>Order for Sam</b><span class="st wait">Pick a proof</span></div>
+          <div class="trio">
+            <div class="pane stack-s">
+              <svg
+                viewBox="0 0 200 200"
+                role="img"
+                aria-label="A drawing standing in for the buyer's photo of a dog"
+              >
+                <rect width="200" height="200" rx="12" fill="#cfe0ff" />
+                <g transform="translate(20 22) scale(.8)">
+                  {{dog ears="#9a5b34" coat="#e9b27a" muzzle="#fff4e4"}}
+                </g>
+              </svg>
+              <h3>The photo</h3>
+              <p class="fine">"This is Biscuit. Please keep his grumpy face."</p>
+            </div>
+            <div class="pane stack-s">
+              {{tee shirt="#fbfaff" design="dog" print="print over"}}
+              <h3>Version 1</h3>
+              <button
+                type="button"
+                class="act alt"
+                data-group="proof"
+                data-done="Picked"
+                aria-label="Pick Version 1"
+              >
+                Pick
+              </button>
+            </div>
+            <div class="pane stack-s">
+              {{tee shirt="#fbfaff" design="dog-pink" print="print over"}}
+              <h3>Version 2</h3>
+              <button
+                type="button"
+                class="act alt"
+                data-group="proof"
+                data-done="Picked"
+                aria-label="Pick Version 2"
+              >
+                Pick
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="fine">Drawn for this page. The names, numbers and designs are invented.</p>
+      </div>
+      <div class="wrap f-body">
+        <section class="use">
+          <h2>How it goes</h2>
+          <ol>
+            <li>
+              <h3>Check the photo</h3>
+              <p>Too dark or cut off? Workbench drafts a kind request for another one.</p>
+            </li>
+            <li>
+              <h3>Draw the proofs</h3>
+              <p>
+                The agent makes one design for each image model the listing names, checks its own
+                work and redraws what fails.
+              </p>
+            </li>
+            <li>
+              <h3>Pick a proof</h3>
+              <p>
+                The seller chooses one, checks it on the shirt colour the buyer ordered, and
+                approves the message that goes with it.
+              </p>
+            </li>
+            <li>
+              <h3>Print it</h3>
+              <p>
+                After approval Workbench checks the print file and places the order with Printify on
+                hold. The seller releases it.
+              </p>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>Worth knowing</h2>
+          <div class="points">
+            <div>
+              <h3>Changes included</h3>
+              <p>
+                A buyer can ask for changes. Two rounds are included by default, and the seller sets
+                the number.
+              </p>
+            </div>
+            <div>
+              <h3>One thread per order</h3>
+              <p>
+                All the agent's work on an order lives in one conversation the seller can open, read
+                and steer.
+              </p>
+            </div>
+            <div>
+              <h3>When a buyer goes quiet</h3>
+              <p>
+                Workbench drafts a reminder after a day. After two days, by default, the latest
+                proof counts as approved. The seller still has to release the order for printing.
+              </p>
+            </div>
+            <div>
+              <h3>Photos don't stay</h3>
+              <p>
+                Workbench deletes the buyer's photo, the designs and the message text 90 days after
+                delivery.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section class="why">
+          <h2>Why it helps</h2>
+          <div>
+            <p class="lead">
+              Made-to-order work is mostly waiting and remembering. Who is owed a proof? Who asked
+              for a red collar? The order page knows.
+            </p>
+            <p>For now this covers t-shirts only.</p>
+          </div>
+        </section>
+        <nav class="nexts" aria-label="More features">
+          <a href="search-wording.html"
+            >{{tee shirt="#ff7a66" design="magnifier" print="print over"}}<span>Search wording</span></a
+          ><a href="buyer-messages.html"
+            ><span>Buyer messages</span
+            >{{tee shirt="#9ccbff" design="chat" print="print over"}}</a>
+        </nav>
+      </div>
+    </main>
+    {{footer}}
+  </body>
+</html>

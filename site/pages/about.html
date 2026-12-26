@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{head
+      title="About and contact, Naturally Inked Workbench"
+      description="Naturally Inked Studio is owned by Eli Jordan. How to get in touch about Naturally Inked Workbench, the shop, or your data."
+      path="about.html"
+      colour="#ff9d3b"
+    }}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <main id="main">
+      <div class="ground" style="--ground: #ff9d3b">
+        <header class="top">
+          <div class="wrap">
+            {{brand}}
+            <nav aria-label="Main">
+              <a href="~/index.html#features">Features</a><a href="~/privacy.html">Privacy</a
+              ><a href="~/about.html" aria-current="page">Contact</a>
+            </nav>
+          </div>
+        </header>
+        <div class="wrap contact-grid">
+          <div class="stack">
+            <h1 class="reg">One shop, one owner, one tool.</h1>
+            <p class="lead">
+              Naturally Inked Studio is a print-on-demand t-shirt shop owned by Eli Jordan.
+              Naturally Inked Workbench is the software Eli built to run it.
+            </p>
+            <a class="mail" href="mailto:elias.k.jordan@gmail.com">elias.k.jordan@gmail.com</a>
+            <div class="row">
+              <a class="btn" href="mailto:elias.k.jordan@gmail.com">Write to Eli</a
+              ><a class="btn quiet" href="https://www.etsy.com/shop/NaturallyInkedStudio"
+                >Visit the shop on Etsy</a
+              >
+            </div>
+          </div>
+          <div class="f-tee">
+            {{tee shirt="#fbfaff" design="sunset" print="print over"}}
+          </div>
+        </div>
+      </div>
+      {{edge id="e16" above="#ff9d3b" below="#f6f5ff"}}
+      <div class="wrap f-body" style="padding-top: 60px">
+        <section class="points" style="margin: 0">
+          <div>
+            <h2>Who can use it</h2>
+            <p>
+              Only the shop's owner. Workbench has no accounts, no price and no waiting list. This
+              site says what it does and how it treats data, for buyers and for the companies whose
+              services it connects to.
+            </p>
+          </div>
+          <div>
+            <h2>What to write about</h2>
+            <p>
+              If you bought from the shop and want to know what is kept about you, or want it
+              deleted, write to the address above. The
+              <a href="~/privacy.html">privacy policy</a> explains what there is.
+            </p>
+            <p>
+              Reviewing Naturally Inked Workbench for API access? The same address reaches the
+              person who wrote it.
+            </p>
+          </div>
+          <div>
+            <h2>Why the name</h2>
+            <p>
+              The shop is Naturally Inked Studio, and this is its workbench. Listings, orders, buyer
+              messages and pins all get worked on here.
+            </p>
+          </div>
+          <div>
+            <h2>Built in the open</h2>
+            <p>
+              The code is public on
+              <a href="https://github.com/eli-jordan/naturally-inked-workbench">GitHub</a>. The shop's
+              own data and sign-ins are not in it.
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+    {{footer}}
+  </body>
+</html>
